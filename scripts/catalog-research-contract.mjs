@@ -104,22 +104,22 @@ export const RUNNER_TEXT_FIELDS = new Set(["location", "aid_stations", "cutoff_t
 // Patterns run on normalizeText output (lower case, no accents, straight apostrophes).
 export const RUNNER_TEXT_FORBIDDEN_PATTERNS = Object.freeze([
   ["sources_consulted", /\bsources? consultees?\b/],
-  ["source_citation", /(?<!\ba la )\bsources? ?:|\bsources? (?:principale|secondaire|officielle|consultee)s?\b|\bcomme source\b/],
+  ["source_citation", /(?<!\ba la )(?<!\beau de )(?<!\beau de la )\bsources? ?:|\bsources? (?:principale|secondaire|officielle|consultee)s?\b|\bcomme source\b/],
   ["page_silent", /\b(?:la page )?ne precise pas\b|\bnon precise(?:e|s|es)?\b/],
   // "à vérifier dans le règlement / sur le site" defers to a source; "pense à vérifier ta frontale" is runner copy.
-  ["reconfirm", /\b(?:a )?reconfirmer\b|\ba confirmer\b|\bdevra etre confirme|\ba verifier (?:dans|sur|aupres)\b/],
+  ["reconfirm", /\b(?:a )?reconfirmer\b|\ba confirmer(?=\s*(?:[.;,)\]]|$|pour\b|selon\b|aupres\b|lors\b|par l))|\bdevra etre confirme|\ba verifier (?:(?:dans|sur)\b|aupres (?:de l'|de la |du |des )?(?:organisat|reglement|site|page))/],
   ["page_reference", /\bpage (?:communale|organisateur|officielle|francaise|programme|principale)\b/],
   ["organizer_announced", /\bannonce(?:e|s|es)? (?:par|sur) (?:l'|la |le |les )?(?:organisat|page|site|communication|calendrier)/],
-  ["per_source", /\bselon (?:le|la|les|l') ?(?:programme|page|site|sources?|communication|calendriers?|fiche)\b/],
+  ["per_source", /\bselon (?:le|la|les|l') ?(?:page|site|sources?|communication|calendriers?|fiche)\b|\bselon (?:le|la|l') ?programme (?:actuellement|publie|officiel|de l'organisat)/],
   // "confirmé 2026", "confirmé par l'organisateur / sur la page" are provenance; "inscription confirmée par e-mail" is not.
   ["confirmation_status", /\bconfirme(?:e|s|es)? (?:20\d{2}|(?:par|sur) (?:l'|la |le |les )?(?:organisat|page|site|programme|calendrier|source|miles|klikego))|\bnon confirme(?:e|s|es)?\b/],
   ["not_published", /\b(?:non|pas encore|pas) publie(?:e|s|es)?\b|\bnon communique(?:e|s|es)?\b|\bpas (?:encore )?communique(?:e|s|es)?\b/],
-  ["previous_editions", /\beditions? precedentes?\b|\bancienne (?:adresse|edition|fiche|page)\b/],
+  ["previous_editions", /(?<!\bcomme lors (?:des |de l'|de la ))\beditions? precedentes?\b|\bancienne (?:adresse|edition|fiche|page)\b/],
   ["currently_published", /\bactuellement (?:publie|en ligne|affiche)/],
   ["year_unstated", /\bannee non explicit|\bne precise pas (?:explicitement )?l'annee\b/],
   // Platform names in prose. URLs are stripped first, so a booking link stays allowed; "finishers" alone is
   // everyday copy ("pasta party des finishers"), only the domain names the platform.
-  ["third_party_platform", /\b(?:miles ?republic|klikego|betrail|njuko|finishers\.com|protiming|chrono-?start|sportips|le-sportif|ahotu|runtrail|kerrun|helloasso|billetweb|ats-sport|timepulse|wanatime|jogging-plus|normandiecourseapied|trace de trail)\b/],
+  ["third_party_platform", /\b(?:miles ?republic|klikego|betrail|njuko|finishers\.com|protiming|chrono-?start|sportips|le-sportif|ahotu|runtrail|kerrun|helloasso|billetweb|ats-sport|timepulse|wanatime|jogging-plus|normandiecourseapied)\b|\b(?:sur|via|chez|selon|d'apres) trace de trail\b|\bsource ?: ?trace de trail\b|\btrace de trail officiel\b/],
 ]);
 const URL_IN_TEXT = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
 const isUrlLike = value => /^(?:https?:\/\/|www\.)\S+$/i.test(String(value).trim());

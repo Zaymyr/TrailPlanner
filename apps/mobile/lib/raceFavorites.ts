@@ -11,9 +11,19 @@ export const GUEST_FAVORITES_STORAGE_KEY = 'pace.guestFavorites.v1';
 /** Set once the "added to My races" hint has been shown, so it only appears for the first favorite. */
 export const GUEST_FAVORITE_HINT_STORAGE_KEY = 'pace.guestFavoriteHint.v1';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * True for a real race event id. Synthetic catalog groups such as `__orphans__` are not
+ * favoritable: the account API and the `race_events` uuid column reject them.
+ */
+export function isFavoritableEventId(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value);
+}
+
 function sanitizeEventIds(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value.filter((item): item is string => typeof item === 'string' && item.length > 0))];
+  return [...new Set(value.filter(isFavoritableEventId))];
 }
 
 /** Event ids a guest favorited on this device, most recent first. Never throws. */
@@ -84,6 +94,24 @@ async function fetchAccountFavoriteEventIds(session: AccountSession) {
   return payload.eventIds.filter((value): value is string => typeof value === 'string');
 }
 
+/** A rejected favorites upload; `status` lets the guest sync tell a permanent refusal from a transient one. */
+export class RaceFavoritesRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'RaceFavoritesRequestError';
+  }
+}
+
+/** A 4xx that retrying the same payload cannot fix (401, 408 and 429 are transient). */
+function isPermanentRejection(error: unknown) {
+  return (
+    error instanceof RaceFavoritesRequestError
+    && error.status >= 400
+    && error.status < 500
+    && ![401, 408, 429].includes(error.status)
+  );
+}
+
 /** Replaces the account favorites with `eventIds` and returns the persisted list. */
 export async function saveRaceFavoriteEventIds(eventIds: string[]) {
   const { data } = await supabase.auth.getSession();
@@ -104,7 +132,7 @@ export async function saveRaceFavoriteEventIds(eventIds: string[]) {
 
   const payload = (await response.json().catch(() => null)) as { eventIds?: unknown; message?: string } | null;
   if (!response.ok || !Array.isArray(payload?.eventIds)) {
-    throw new Error(payload?.message ?? 'Unable to update race favorites.');
+    throw new RaceFavoritesRequestError(payload?.message ?? 'Unable to update race favorites.', response.status);
   }
 
   return payload.eventIds.filter((value): value is string => typeof value === 'string');
@@ -133,7 +161,21 @@ export function syncGuestFavoritesToAccount(): Promise<number> {
       const accountEventIds = await fetchAccountFavoriteEventIds(session);
       const merged = mergeFavoriteEventIds(accountEventIds, local);
       if (merged.length !== accountEventIds.length) {
-        await saveRaceFavoriteEventIds(merged);
+        try {
+          await saveRaceFavoriteEventIds(merged);
+        } catch (error) {
+          if (!isPermanentRejection(error)) throw error;
+          // The server refuses this payload for good: upload the ids one by one, drop the ones it
+          // rejects, so a single bad id never blocks the others and the sync cannot retry forever.
+          let accepted = accountEventIds;
+          for (const id of local.filter((item) => !accountEventIds.includes(item))) {
+            try {
+              accepted = await saveRaceFavoriteEventIds([id, ...accepted]);
+            } catch (itemError) {
+              if (!isPermanentRejection(itemError)) throw itemError;
+            }
+          }
+        }
       }
       await clearGuestFavoriteEventIds();
       captureAnalyticsEvent('guest favorites synced', { count: local.length });

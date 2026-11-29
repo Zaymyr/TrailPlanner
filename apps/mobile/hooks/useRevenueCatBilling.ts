@@ -25,6 +25,7 @@ import { isAnonymousSession } from '../lib/appSession';
 import {
   REVENUECAT_PAYMENT_PENDING_CODE,
   REVENUECAT_PRODUCT_ALREADY_PURCHASED_CODE,
+  resolveAuthorizationRefusal,
   type PremiumPurchaseStatus,
 } from '../lib/premiumPurchaseFlow';
 
@@ -345,7 +346,7 @@ export function useRevenueCatBilling() {
         && authorizationPayload.productId === selectedPackage.product.identifier
         && selectedPackage.product.currencyCode?.toUpperCase() === 'EUR'
         && Math.abs(selectedPackage.product.price - 29.99) < 0.001;
-      if (authorization?.status === 403) {
+      if (resolveAuthorizationRefusal({ status: authorization?.status, isAnonymous: isAnonymousSession(session) }) === 'account_required') {
         setState((current) => ({ ...current, isPurchasing: false }));
         captureAnalyticsEvent('premium checkout account required', { placement });
         return { status: 'account_required' };

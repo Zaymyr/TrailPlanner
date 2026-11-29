@@ -217,7 +217,7 @@ Current code expects `races.event_id` to reference `race_events.id`, but the vis
 
 Event-scoped child tables added later include:
 
-- `user_favorite_race_events.event_id`
+- `user_favorite_race_events.event_id` (`PUT /api/race-favorites` checks new ids against `race_events` first and ignores unknown ones instead of failing on this foreign key)
 - `race_event_updates.event_id`
 - `race_event_update_reads` reaches the event through its parent update
 

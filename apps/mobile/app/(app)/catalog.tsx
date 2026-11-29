@@ -76,6 +76,7 @@ import { formatDistanceValue } from '../../lib/displayFormat';
 import {
   consumeGuestFavoriteHint,
   fetchRaceFavoriteEventIds,
+  isFavoritableEventId,
   saveGuestFavoriteEventIds,
   saveRaceFavoriteEventIds,
   syncGuestFavoritesToAccount,
@@ -1574,6 +1575,7 @@ export default function CatalogScreen() {
               trailing={selectedEvent ? (
                 <View style={styles.sheetTrailing}>
                   {isDemoRaceEventId(selectedEvent.id) ? <StatusPill label={t.catalog.demoBadge} tone="neutral" /> : null}
+                {isFavoritableEventId(selectedEvent.id) ? (
                 <IconAction
                   accessibilityLabel={favoriteEventIds.includes(selectedEvent.id)
                     ? (locale === 'fr' ? 'Retirer cette course des favoris' : 'Remove this race from favorites')
@@ -1585,6 +1587,7 @@ export default function CatalogScreen() {
                   }}
                   tone="brand"
                 />
+                ) : null}
                 </View>
               ) : null}
             />
@@ -1797,7 +1800,14 @@ type CatalogEventRowProps = Omit<ComponentProps<typeof RaceEventSummaryCard<Race
 const CatalogEventRow = memo(function CatalogEventRow({ event, onToggleFavoriteEvent, onOpenEvent, ...cardProps }: CatalogEventRowProps) {
   const handleToggle = useCallback(() => onToggleFavoriteEvent(event.id), [event.id, onToggleFavoriteEvent]);
   const handleOpen = useCallback(() => onOpenEvent(event), [event, onOpenEvent]);
-  return <RaceEventSummaryCard {...cardProps} event={event} onToggleFavorite={handleToggle} onOpenFormats={handleOpen} />;
+  return (
+    <RaceEventSummaryCard
+      {...cardProps}
+      event={event}
+      onToggleFavorite={isFavoritableEventId(event.id) ? handleToggle : undefined}
+      onOpenFormats={handleOpen}
+    />
+  );
 });
 
 const styles = StyleSheet.create({

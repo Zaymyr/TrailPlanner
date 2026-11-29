@@ -123,3 +123,5 @@ Catalog scroll performance (2026-11-09): the Courses list renders memoized `Cata
 Catalog end date (2026-11-14): `catalog.tsx` now hides/sorts events by their last format day (`getCatalogEventEndDate`) instead of `race_events.race_date`; read tracking is unchanged.
 
 Catalog list grouping (2026-11-29, app UX audit lot C): the Courses list regrouping (month headers, past events moved to « Mes courses », guest favorites kept on the device) keeps read tracking as is: receipts are still read and upserted only for an identified session.
+
+The catalog's synthetic « Autres courses » group (`__orphans__`) is not a `race_events` row: it shows no favorite heart, so it can never be followed and has no update targets or read receipts.

@@ -45,6 +45,18 @@ export function resolvePurchaseOutcome(status: PremiumPurchaseStatus): PremiumPu
   }
 }
 
+/**
+ * A 403 from `purchase-authorization` means "account required" only for an anonymous session. The web
+ * route also answers 403 when it cannot confirm an identified account, which is a plain
+ * `unavailable` (no intent is stored for it).
+ */
+export function resolveAuthorizationRefusal(input: {
+  status: number | undefined;
+  isAnonymous: boolean;
+}): 'account_required' | null {
+  return input.status === 403 && input.isAnonymous ? 'account_required' : null;
+}
+
 export const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 /** Apple's standard EULA on iOS, the app's own terms everywhere else. */

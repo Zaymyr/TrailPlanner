@@ -19,6 +19,7 @@ import { PasswordField } from '../../components/account/PasswordField';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { beginAnonymousEmailUpgrade } from '../../lib/accountConversion';
 import { isAnonymousSession } from '../../lib/appSession';
+import { markAwaitingEmailConfirmation } from '../../lib/authIntentAbandon';
 import { useAppleAuth } from '../../hooks/useAppleAuth';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { supabase } from '../../lib/supabase';
@@ -123,7 +124,9 @@ export default function SignupScreen() {
       // The root guard routes the identified session (account intent resume included).
       return;
     }
-    // Otherwise the e-mail must be confirmed first.
+    // Otherwise the e-mail must be confirmed first: the account intent must survive the exit
+    // from the auth screens, the confirmation link may arrive later through auth/callback.
+    markAwaitingEmailConfirmation();
     setSuccess(true);
   }
 

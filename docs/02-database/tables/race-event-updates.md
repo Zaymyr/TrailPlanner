@@ -191,3 +191,5 @@ Catalog scroll performance (2026-11-09): the Courses list renders memoized `Cata
 Catalog end date (2026-11-14): `catalog.tsx` now hides/sorts events by their last format day (`getCatalogEventEndDate`) instead of `race_events.race_date`, so updates of an ongoing multi-day event stay reachable; update queries are unchanged.
 
 Catalog list grouping (2026-11-29, app UX audit lot C): month headers, the demo badge, the upcoming-race banner and the device-stored guest favorites reshape the Courses list only; `catalog.tsx` still embeds the latest event updates with the same select, order and preview limit.
+
+The catalog's synthetic « Autres courses » group (`__orphans__`) is not a `race_events` row: it shows no favorite heart, so it can never be followed and has no update targets or read receipts.

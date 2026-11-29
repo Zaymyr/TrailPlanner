@@ -11,6 +11,9 @@ import { DEMO_EDITION_ID, DEMO_EVENT_ID } from "./demo-race";
 export { DEMO_EDITION_ID, DEMO_EVENT_ID, isDemoRaceEventId } from "./demo-race";
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** A well-formed day that is also a real calendar date ("2026-13-01" matches the pattern but not the calendar). */
+const isValidIsoDay = (value: unknown): value is string =>
+  typeof value === "string" && ISO_DAY.test(value) && Number.isFinite(Date.parse(`${value}T00:00:00Z`));
 
 /** Calendar day in France, where the demo event takes place. */
 export function parisIsoDay(now: Date): string {
@@ -40,7 +43,7 @@ export function shiftBibPickupSlots(bibPickup: unknown, day: string): unknown {
   if (!isRecord(bibPickup) || !Array.isArray(bibPickup.locations)) return bibPickup;
   const slotDates = bibPickup.locations.flatMap((location) =>
     isRecord(location) && Array.isArray(location.slots)
-      ? location.slots.flatMap((slot) => (isRecord(slot) && typeof slot.date === "string" && ISO_DAY.test(slot.date) ? [slot.date] : []))
+      ? location.slots.flatMap((slot) => (isRecord(slot) && isValidIsoDay(slot.date) ? [slot.date] : []))
       : []);
   if (slotDates.length === 0) return bibPickup;
   const lastDay = slotDates.reduce((latest, date) => (date > latest ? date : latest));
@@ -53,7 +56,7 @@ export function shiftBibPickupSlots(bibPickup: unknown, day: string): unknown {
         ? {
             ...location,
             slots: location.slots.map((slot) =>
-              isRecord(slot) && typeof slot.date === "string" && ISO_DAY.test(slot.date) ? { ...slot, date: addDays(slot.date, offsetDays) } : slot),
+              isRecord(slot) && isValidIsoDay(slot.date) ? { ...slot, date: addDays(slot.date, offsetDays) } : slot),
           }
         : location),
   };

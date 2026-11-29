@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   APPLE_STANDARD_EULA_URL,
+  resolveAuthorizationRefusal,
   resolvePurchaseOutcome,
   resolveTermsOfUseUrl,
   shouldResumePremiumPurchase,
@@ -62,5 +63,20 @@ describe('shouldResumePremiumPurchase', () => {
     expect(shouldResumePremiumPurchase({ ...ready, alreadyResumed: true })).toBe(false);
     expect(shouldResumePremiumPurchase({ ...ready, resumeParam: undefined })).toBe(false);
     expect(shouldResumePremiumPurchase({ ...ready, resumeParam: 'other' })).toBe(false);
+  });
+});
+
+describe('resolveAuthorizationRefusal', () => {
+  it('asks for an account only when a 403 comes with an anonymous session', () => {
+    expect(resolveAuthorizationRefusal({ status: 403, isAnonymous: true })).toBe('account_required');
+  });
+
+  it('treats a 403 for an identified account as unavailable, not as account required', () => {
+    expect(resolveAuthorizationRefusal({ status: 403, isAnonymous: false })).toBeNull();
+  });
+
+  it('ignores other statuses', () => {
+    expect(resolveAuthorizationRefusal({ status: 200, isAnonymous: true })).toBeNull();
+    expect(resolveAuthorizationRefusal({ status: undefined, isAnonymous: false })).toBeNull();
   });
 });

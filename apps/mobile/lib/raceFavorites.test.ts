@@ -25,6 +25,7 @@ vi.mock('./posthog', () => ({ captureAnalyticsEvent: mocks.capture }));
 
 import {
   GUEST_FAVORITES_STORAGE_KEY,
+  isFavoritableEventId,
   consumeGuestFavoriteHint,
   fetchRaceFavoriteEventIds,
   mergeFavoriteEventIds,
@@ -34,6 +35,13 @@ import {
   selectUpcomingFollowedEvents,
   syncGuestFavoritesToAccount,
 } from './raceFavorites';
+
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const E1 = uid(1);
+const ACC = uid(2);
+const A = uid(3);
+const B = uid(4);
+const ORPHANS = '__orphans__';
 
 const NOW = new Date(2026, 10, 9, 12, 0);
 
@@ -96,8 +104,8 @@ describe('guest favorites on the device', () => {
   });
 
   it('stores favorites deduplicated, most recent first, and clears the key when empty', async () => {
-    expect(await saveGuestFavoriteEventIds(['b', 'a', 'b'])).toEqual(['b', 'a']);
-    expect(await readGuestFavoriteEventIds()).toEqual(['b', 'a']);
+    expect(await saveGuestFavoriteEventIds([B, A, B])).toEqual([B, A]);
+    expect(await readGuestFavoriteEventIds()).toEqual([B, A]);
     await saveGuestFavoriteEventIds([]);
     expect(store.has(GUEST_FAVORITES_STORAGE_KEY)).toBe(false);
   });
@@ -105,8 +113,18 @@ describe('guest favorites on the device', () => {
   it('ignores a corrupted payload', async () => {
     store.set(GUEST_FAVORITES_STORAGE_KEY, '{not json');
     expect(await readGuestFavoriteEventIds()).toEqual([]);
-    store.set(GUEST_FAVORITES_STORAGE_KEY, JSON.stringify([1, 'ok', null, '']));
-    expect(await readGuestFavoriteEventIds()).toEqual(['ok']);
+    store.set(GUEST_FAVORITES_STORAGE_KEY, JSON.stringify([1, E1, null, '']));
+    expect(await readGuestFavoriteEventIds()).toEqual([E1]);
+  });
+
+  it('keeps only real event ids: the synthetic orphans group and other non-uuid values are dropped', async () => {
+    store.set(GUEST_FAVORITES_STORAGE_KEY, JSON.stringify([ORPHANS, E1, 'not-a-uuid', E1]));
+    expect(await readGuestFavoriteEventIds()).toEqual([E1]);
+    expect(await saveGuestFavoriteEventIds([ORPHANS, B])).toEqual([B]);
+    expect(isFavoritableEventId(ORPHANS)).toBe(false);
+    expect(isFavoritableEventId(E1)).toBe(true);
+    await saveGuestFavoriteEventIds([ORPHANS]);
+    expect(store.has(GUEST_FAVORITES_STORAGE_KEY)).toBe(false);
   });
 
   it('shows the first-favorite hint once', async () => {
@@ -115,11 +133,11 @@ describe('guest favorites on the device', () => {
   });
 
   it('reads the device favorites for a guest, with or without a session', async () => {
-    await saveGuestFavoriteEventIds(['e1']);
+    await saveGuestFavoriteEventIds([E1]);
     mocks.getSession.mockResolvedValue({ data: { session: { access_token: 't', user: {} } } });
-    expect(await fetchRaceFavoriteEventIds()).toEqual(['e1']);
+    expect(await fetchRaceFavoriteEventIds()).toEqual([E1]);
     mocks.getSession.mockResolvedValue({ data: { session: null } });
-    expect(await fetchRaceFavoriteEventIds()).toEqual(['e1']);
+    expect(await fetchRaceFavoriteEventIds()).toEqual([E1]);
   });
 });
 
@@ -137,12 +155,18 @@ describe('mergeFavoriteEventIds', () => {
 describe('syncGuestFavoritesToAccount', () => {
   const putBodies: unknown[] = [];
 
-  function stubAccountApi(accountIds: string[], options: { failPut?: boolean } = {}) {
+  function stubAccountApi(
+    accountIds: string[],
+    options: { failPut?: boolean; rejectStatus?: number; rejectIds?: string[]; rejectMessage?: string } = {},
+  ) {
     putBodies.length = 0;
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: { method?: string; body?: string }) => {
       if (init?.method === 'PUT') {
-        if (options.failPut) return { ok: false, json: async () => ({ message: 'nope' }) };
+        if (options.failPut) return { ok: false, status: 500, json: async () => ({ message: 'nope' }) };
         const body = JSON.parse(init.body ?? '{}') as { eventIds: string[] };
+        if (options.rejectIds?.some((id) => body.eventIds.includes(id))) {
+          return { ok: false, status: options.rejectStatus ?? 400, json: async () => ({ message: options.rejectMessage ?? 'rejected' }) };
+        }
         putBodies.push(body.eventIds);
         return { ok: true, json: async () => ({ eventIds: body.eventIds }) };
       }
@@ -162,26 +186,26 @@ describe('syncGuestFavoritesToAccount', () => {
   it('does nothing while the session is still anonymous and keeps the device favorites', async () => {
     mocks.isAnonymous.mockReturnValue(true);
     stubAccountApi([]);
-    await saveGuestFavoriteEventIds(['e1']);
+    await saveGuestFavoriteEventIds([E1]);
     expect(await syncGuestFavoritesToAccount()).toBe(0);
-    expect(await readGuestFavoriteEventIds()).toEqual(['e1']);
+    expect(await readGuestFavoriteEventIds()).toEqual([E1]);
     expect(putBodies).toEqual([]);
   });
 
   it('merges into the account, clears the device copy and reports the count', async () => {
     mocks.isAnonymous.mockReturnValue(false);
-    stubAccountApi(['acc']);
-    await saveGuestFavoriteEventIds(['e1', 'acc']);
+    stubAccountApi([ACC]);
+    await saveGuestFavoriteEventIds([E1, ACC]);
     expect(await syncGuestFavoritesToAccount()).toBe(2);
-    expect(putBodies).toEqual([['e1', 'acc']]);
+    expect(putBodies).toEqual([[E1, ACC]]);
     expect(await readGuestFavoriteEventIds()).toEqual([]);
     expect(mocks.capture).toHaveBeenCalledWith('guest favorites synced', { count: 2 });
   });
 
   it('skips the upload when the account already holds every device favorite', async () => {
     mocks.isAnonymous.mockReturnValue(false);
-    stubAccountApi(['a', 'b']);
-    await saveGuestFavoriteEventIds(['b']);
+    stubAccountApi([A, B]);
+    await saveGuestFavoriteEventIds([B]);
     expect(await syncGuestFavoritesToAccount()).toBe(1);
     expect(putBodies).toEqual([]);
     expect(await readGuestFavoriteEventIds()).toEqual([]);
@@ -190,7 +214,7 @@ describe('syncGuestFavoritesToAccount', () => {
   it('is idempotent: a second run finds nothing to send', async () => {
     mocks.isAnonymous.mockReturnValue(false);
     stubAccountApi([]);
-    await saveGuestFavoriteEventIds(['e1']);
+    await saveGuestFavoriteEventIds([E1]);
     expect(await syncGuestFavoritesToAccount()).toBe(1);
     expect(await syncGuestFavoritesToAccount()).toBe(0);
     expect(putBodies).toHaveLength(1);
@@ -200,9 +224,36 @@ describe('syncGuestFavoritesToAccount', () => {
   it('keeps the device favorites when the upload fails so the next focus retries', async () => {
     mocks.isAnonymous.mockReturnValue(false);
     stubAccountApi([], { failPut: true });
-    await saveGuestFavoriteEventIds(['e1']);
+    await saveGuestFavoriteEventIds([E1]);
     expect(await syncGuestFavoritesToAccount()).toBe(0);
-    expect(await readGuestFavoriteEventIds()).toEqual(['e1']);
+    expect(await readGuestFavoriteEventIds()).toEqual([E1]);
     expect(mocks.capture).not.toHaveBeenCalled();
+  });
+
+  it('drops the ids the server permanently rejects and syncs the others (no endless retry)', async () => {
+    mocks.isAnonymous.mockReturnValue(false);
+    stubAccountApi([ACC], { rejectIds: [A] });
+    await saveGuestFavoriteEventIds([A, E1]);
+    expect(await syncGuestFavoritesToAccount()).toBe(2);
+    expect(putBodies).toEqual([[E1, ACC]]);
+    expect(await readGuestFavoriteEventIds()).toEqual([]);
+    expect(await syncGuestFavoritesToAccount()).toBe(0);
+  });
+
+  it('clears the device copy when every id is permanently rejected', async () => {
+    mocks.isAnonymous.mockReturnValue(false);
+    stubAccountApi([], { rejectIds: [A, B], rejectStatus: 409 });
+    await saveGuestFavoriteEventIds([A, B]);
+    await syncGuestFavoritesToAccount();
+    expect(putBodies).toEqual([]);
+    expect(await readGuestFavoriteEventIds()).toEqual([]);
+  });
+
+  it('keeps the device copy on a transient 429 and on a 5xx', async () => {
+    mocks.isAnonymous.mockReturnValue(false);
+    stubAccountApi([], { rejectIds: [A], rejectStatus: 429 });
+    await saveGuestFavoriteEventIds([A]);
+    expect(await syncGuestFavoritesToAccount()).toBe(0);
+    expect(await readGuestFavoriteEventIds()).toEqual([A]);
   });
 });
