@@ -45,6 +45,8 @@ type ProfilePerformanceSectionProps = {
   onChangeDefaultWater: (value: string) => void;
   onChangeDefaultSodium: (value: string) => void;
   onOpenEstimator: () => void;
+  /** Template such as "ex. {value}": placeholders must not look like values the runner typed. */
+  examplePlaceholderTemplate: string;
 };
 
 function ProfilePerformanceSectionComponent({
@@ -80,7 +82,9 @@ function ProfilePerformanceSectionComponent({
   onChangeDefaultWater,
   onChangeDefaultSodium,
   onOpenEstimator,
+  examplePlaceholderTemplate,
 }: ProfilePerformanceSectionProps) {
+  const example = (value: string) => examplePlaceholderTemplate.replace('{value}', value);
   return (
     <Card variationKey="profile-performance">
       <View style={styles.header}>
@@ -124,7 +128,7 @@ function ProfilePerformanceSectionComponent({
             label={utmbIndexLabel}
             maxLength={4}
             onChangeText={onChangeUtmbIndex}
-            placeholder="600"
+            placeholder={example('600')}
             value={utmbIndex}
           />
 
@@ -179,7 +183,7 @@ function ProfilePerformanceSectionComponent({
             label={defaultCarbsLabel}
             maxLength={3}
             onChangeText={onChangeDefaultCarbs}
-            placeholder="70"
+            placeholder={example('70')}
             unit="g"
             value={defaultCarbsPerHour}
           />
@@ -189,7 +193,7 @@ function ProfilePerformanceSectionComponent({
             label={defaultWaterLabel}
             maxLength={4}
             onChangeText={onChangeDefaultWater}
-            placeholder="500"
+            placeholder={example('500')}
             unit="ml"
             value={defaultWaterPerHour}
           />
@@ -199,7 +203,7 @@ function ProfilePerformanceSectionComponent({
             label={defaultSodiumLabel}
             maxLength={4}
             onChangeText={onChangeDefaultSodium}
-            placeholder="600"
+            placeholder={example('600')}
             unit="mg"
             value={defaultSodiumPerHour}
           />
