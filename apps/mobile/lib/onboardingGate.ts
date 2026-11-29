@@ -9,9 +9,21 @@ import {
   parseOnboardingStatuses,
   selectProfileWithOnboardingStatuses,
 } from './onboardingStatus';
-import { getPendingRunnerRace } from './runnerPlanIntent';
+import {
+  authIntentDestination,
+  consumeAuthIntent,
+  peekAuthIntent,
+  rememberAuthIntent,
+  type AuthIntent,
+} from './authIntent';
+import { captureAnalyticsEvent } from './posthog';
+import { takeLegacyPendingRunnerRace } from './runnerPlanIntent';
 
 const onboardingBypassUntilByUserId = new Map<string, number>();
+/** Keeps the welcome onboarding from replacing the screen an account intent resumed on. */
+const RESUMED_INTENT_ONBOARDING_BYPASS_MS = 30 * 60_000;
+/** Intents already reported as resumed (user, kind, creation time), so repeated gate calls report once. */
+const reportedResumedIntents = new Set<string>();
 
 type OnboardingGateProfileRow = {
   plan_onboarding_status: string | null;
@@ -45,7 +57,7 @@ export async function shouldOpenOnboarding(session: Session | null | undefined) 
   if (!session?.user.id) {
     return false;
   }
-  if (!session.user.is_anonymous && await getPendingRunnerRace()) return false;
+  if (!session.user.is_anonymous && await peekAuthIntent()) return false;
 
   const bypassUntil = onboardingBypassUntilByUserId.get(session.user.id) ?? 0;
   if (bypassUntil > Date.now()) {
@@ -86,10 +98,41 @@ export async function shouldOpenOnboarding(session: Session | null | undefined) 
   return (favoritesResult.count ?? 0) === 0;
 }
 
+/**
+ * The pending account intent, after folding in the legacy pending-race marker once
+ * (a legacy marker never overrides a current intent).
+ */
+async function readPendingAuthIntent(): Promise<AuthIntent | null> {
+  const legacyRaceId = await takeLegacyPendingRunnerRace();
+  const current = await peekAuthIntent();
+  if (current || !legacyRaceId) return current;
+  await rememberAuthIntent({ kind: 'plan', raceId: legacyRaceId });
+  return peekAuthIntent();
+}
+
+/**
+ * Routes an identified account to what it wanted before the account wall. The intent is
+ * only read here: the destination consumes it on arrival (`plan/new` for `plan`, the
+ * profile for `premium`), so repeated gate calls (route guard, auth callback) agree.
+ * A `favorite` intent has no consuming screen and is cleared here.
+ */
+async function resumeAuthIntent(userId: string, intent: AuthIntent) {
+  if (intent.kind === 'favorite') await consumeAuthIntent();
+  markOnboardingJustCompleted(userId, RESUMED_INTENT_ONBOARDING_BYPASS_MS);
+  const reportKey = `${userId}:${intent.kind}:${intent.createdAt}`;
+  if (!reportedResumedIntents.has(reportKey)) {
+    reportedResumedIntents.add(reportKey);
+    captureAnalyticsEvent('auth intent resumed', { kind: intent.kind });
+  }
+  return authIntentDestination(intent);
+}
+
 export async function getPostAuthRoute(session: Session | null | undefined) {
   if (!session?.user.id) return '/(app)/catalog';
-  const pendingRace = !session.user.is_anonymous ? await getPendingRunnerRace() : null;
-  if (pendingRace) return `/(app)/plan/new?catalogRaceId=${pendingRace}&onboarding=plan`;
+  if (!session.user.is_anonymous) {
+    const intent = await readPendingAuthIntent();
+    if (intent) return resumeAuthIntent(session.user.id, intent);
+  }
 
   const profileResult = await selectProfileWithOnboardingStatuses(session.user.id);
   const { data, error } = profileResult;

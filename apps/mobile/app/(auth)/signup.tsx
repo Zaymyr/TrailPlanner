@@ -12,6 +12,10 @@ import { ActionButton } from '../../components/themed/ActionButton';
 import { Field } from '../../components/themed/Field';
 import { TopoCard } from '../../components/themed/TopoCard';
 import { Link, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AuthScreenHeader } from '../../components/account/AuthScreenHeader';
+import { PasswordField } from '../../components/account/PasswordField';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { beginAnonymousEmailUpgrade } from '../../lib/accountConversion';
 import { isAnonymousSession } from '../../lib/appSession';
@@ -28,6 +32,7 @@ const passwordHasRequiredShape = (value: string) =>
 export default function SignupScreen() {
   const { t } = useI18n();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -46,7 +51,6 @@ export default function SignupScreen() {
     noOauthUrlMessage: t.auth.noOauthUrl,
     session,
   });
-  const hasSocialAuth = Boolean((appleModule && appleAvailable) || googleAvailable);
 
   useEffect(() => {
     let mounted = true;
@@ -107,10 +111,19 @@ export default function SignupScreen() {
       return;
     }
 
-    if ('session' in signupResult.data && signupResult.data.session) {
-      await ensureTrialStatusForSession(signupResult.data.session);
+    // A guest upgrade (`updateUser`) returns no session: read the current one, which is no
+    // longer anonymous when the e-mail was applied without a confirmation step.
+    const createdSession = isGuestSession
+      ? (await supabase.auth.getSession()).data.session
+      : 'session' in signupResult.data
+        ? signupResult.data.session
+        : null;
+    if (createdSession && !isAnonymousSession(createdSession)) {
+      await ensureTrialStatusForSession(createdSession);
+      // The root guard routes the identified session (account intent resume included).
+      return;
     }
-
+    // Otherwise the e-mail must be confirmed first.
     setSuccess(true);
   }
 
@@ -159,17 +172,26 @@ export default function SignupScreen() {
     }
   }
 
+  const showBack = router.canGoBack() || Boolean(session);
+  const leaveAuth = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(app)/catalog');
+  };
+  const showApple = Platform.OS === 'ios' && Boolean(appleModule && appleAvailable);
+  const hasSocialAuth = showApple || googleAvailable;
+
   if (success) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
+        <StatusBar style="dark" />
         <View style={styles.inner}>
           <TopoCard surface="brand" variant="featured" style={styles.successCard}>
             <Text style={styles.successIcon}>OK</Text>
-            <Text style={styles.successTitle}>
+            <Text accessibilityRole="header" style={styles.successTitle}>
               {isGuestSession ? t.auth.guestAccountCreated : t.auth.accountCreated}
             </Text>
-            <Text style={styles.successText}>
-              {isGuestSession ? t.auth.guestVerifyEmail : t.auth.verifyEmail}
+            <Text accessibilityLiveRegion="polite" style={styles.successText}>
+              {t.auth.checkEmailAfterSignUp}
             </Text>
             <ActionButton fullWidth size="lg" onPress={() => router.replace('/(auth)/login')}>
               {t.auth.loginLink}
@@ -185,90 +207,30 @@ export default function SignupScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <TopoCard surface="brand" variant="featured" style={styles.hero}>
-          <Text style={styles.title}>Pace Yourself</Text>
-          <Text style={styles.subtitle}>
-            {isGuestSession ? t.auth.guestSignUpSubtitle : t.auth.signUpSubtitle}
-          </Text>
-        </TopoCard>
+      <StatusBar style="dark" />
+      <ScrollView
+        contentContainerStyle={[styles.inner, { paddingTop: insets.top + 12 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <AuthScreenHeader
+          backLabel={t.common.back}
+          backTestID="auth-signup-back"
+          onBack={showBack ? leaveAuth : undefined}
+          title={t.auth.signUpScreenSubtitle}
+        />
 
         {isGuestSession ? (
           <TopoCard surface="cream" style={styles.infoCard}>
-            <Text style={styles.infoTitle}>{t.auth.guestModeTitle}</Text>
-            <Text style={styles.infoBody}>{t.auth.guestSignUpHint}</Text>
+            <Text style={styles.infoTitle}>{t.auth.guestNoticeTitle}</Text>
+            <Text style={styles.infoBody}>{t.auth.guestSignUpNotice}</Text>
+            {/* Google / Apple may land on an existing account: the guest merge then does not
+                move gear checks, so the promise above is qualified rather than absolute. */}
+            <Text style={[styles.infoBody, styles.infoBodyFollowUp]}>{t.auth.guestSignInNotice}</Text>
           </TopoCard>
         ) : null}
 
-        <Field
-          accessibilityLabel={t.auth.firstNamePlaceholder}
-          containerStyle={styles.field}
-          placeholder={t.auth.firstNamePlaceholder}
-          value={fullName}
-          onChangeText={setFullName}
-          textContentType="givenName"
-          autoCapitalize="words"
-        />
-
-        <Field
-          accessibilityLabel={t.auth.emailPlaceholder}
-          containerStyle={styles.field}
-          placeholder={t.auth.emailPlaceholder}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-        />
-
-        <Field
-          accessibilityLabel={t.auth.passwordMin}
-          containerStyle={styles.field}
-          placeholder={t.auth.passwordMin}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          textContentType="newPassword"
-        />
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <ActionButton
-          fullWidth
-          isLoading={loading}
-          size="lg"
-          onPress={handleSignup}
-          disabled={loading}
-        >
-          {t.auth.signUpCta}
-        </ActionButton>
-
         {hasSocialAuth ? (
           <>
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{t.auth.alternativeDivider}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            {appleModule && appleAvailable ? (
-              <>
-                <View
-                  pointerEvents={loading ? 'none' : 'auto'}
-                  style={[styles.appleButtonWrap, loading && styles.buttonDisabled]}
-                >
-                  <appleModule.AppleAuthenticationButton
-                    buttonStyle={appleModule.AppleAuthenticationButtonStyle.BLACK}
-                    buttonType={appleModule.AppleAuthenticationButtonType.SIGN_UP}
-                    cornerRadius={12}
-                    onPress={() => void handleAppleSignup()}
-                    style={styles.appleButton}
-                  />
-                </View>
-                {googleAvailable ? <View style={styles.altSpacing} /> : null}
-              </>
-            ) : null}
-
             {googleAvailable ? (
               nativeGoogleEnabled && googleModule ? (
                 <View style={[styles.googleNativeButtonWrap, loading && styles.buttonDisabled]}>
@@ -292,8 +254,84 @@ export default function SignupScreen() {
                 </ActionButton>
               )
             ) : null}
+
+            {showApple && appleModule ? (
+              <>
+                {googleAvailable ? <View style={styles.altSpacing} /> : null}
+                <View
+                  pointerEvents={loading ? 'none' : 'auto'}
+                  style={[styles.appleButtonWrap, loading && styles.buttonDisabled]}
+                >
+                  <appleModule.AppleAuthenticationButton
+                    buttonStyle={appleModule.AppleAuthenticationButtonStyle.BLACK}
+                    buttonType={appleModule.AppleAuthenticationButtonType.SIGN_UP}
+                    cornerRadius={12}
+                    onPress={() => void handleAppleSignup()}
+                    style={styles.appleButton}
+                  />
+                </View>
+              </>
+            ) : null}
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>{t.auth.alternativeDivider}</Text>
+              <View style={styles.dividerLine} />
+            </View>
           </>
         ) : null}
+
+        <Field
+          autoCapitalize="words"
+          autoComplete="given-name"
+          containerStyle={styles.field}
+          label={t.auth.firstNameLabel}
+          onChangeText={setFullName}
+          placeholder={t.auth.firstNamePlaceholder}
+          testID="auth-signup-first-name"
+          textContentType="givenName"
+          value={fullName}
+        />
+
+        <Field
+          autoCapitalize="none"
+          autoComplete="email"
+          autoCorrect={false}
+          containerStyle={styles.field}
+          keyboardType="email-address"
+          label={t.auth.emailLabel}
+          onChangeText={setEmail}
+          placeholder={t.auth.emailPlaceholder}
+          testID="auth-signup-email"
+          textContentType="emailAddress"
+          value={email}
+        />
+
+        <PasswordField
+          autoComplete="new-password"
+          containerStyle={styles.field}
+          helper={t.auth.passwordHelp}
+          hideLabel={t.auth.hidePassword}
+          label={t.auth.passwordLabel}
+          onChangeText={setPassword}
+          showLabel={t.auth.showPassword}
+          testID="auth-signup-password"
+          textContentType="newPassword"
+          value={password}
+        />
+
+        {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+
+        <ActionButton
+          fullWidth
+          isLoading={loading}
+          size="lg"
+          testID="auth-signup-submit"
+          onPress={handleSignup}
+          disabled={loading}
+        >
+          {t.auth.signUpCta}
+        </ActionButton>
 
         <View style={styles.loginRow}>
           <Text style={styles.loginText}>{t.auth.alreadyAccount} </Text>
@@ -316,24 +354,7 @@ const styles = StyleSheet.create({
   inner: {
     flexGrow: 1,
     paddingHorizontal: 16,
-    paddingTop: 72,
     paddingBottom: 32,
-  },
-  hero: {
-    marginBottom: 20,
-    paddingVertical: 22,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: Colors.brandPrimary,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: Colors.textSecondary,
-    textAlign: 'center',
   },
   infoCard: {
     marginBottom: 16,
@@ -348,6 +369,9 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
+  },
+  infoBodyFollowUp: {
+    marginTop: 6,
   },
   field: {
     marginBottom: 12,

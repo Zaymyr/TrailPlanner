@@ -11,7 +11,11 @@ import { Text } from '../../components/themed/Text';
 import { ActionButton } from '../../components/themed/ActionButton';
 import { Field } from '../../components/themed/Field';
 import { TopoCard } from '../../components/themed/TopoCard';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AuthScreenHeader } from '../../components/account/AuthScreenHeader';
+import { PasswordField } from '../../components/account/PasswordField';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { clearPendingGuestMerge, preparePendingGuestMerge } from '../../lib/accountConversion';
 import { isAnonymousSession } from '../../lib/appSession';
@@ -24,6 +28,8 @@ import { ensureTrialStatusForSession } from '../../lib/trial';
 
 export default function LoginScreen() {
   const { t } = useI18n();
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +46,6 @@ export default function LoginScreen() {
     noOauthUrlMessage: t.auth.noOauthUrl,
     session,
   });
-  const hasSocialAuth = Boolean((appleModule && appleAvailable) || googleAvailable);
 
   useEffect(() => {
     let mounted = true;
@@ -133,88 +138,40 @@ export default function LoginScreen() {
     await ensureTrialStatusForSession(data.session);
   }
 
+  const showBack = router.canGoBack() || Boolean(session);
+  const leaveAuth = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(app)/catalog');
+  };
+  const showApple = Platform.OS === 'ios' && Boolean(appleModule && appleAvailable);
+  const hasSocialAuth = showApple || googleAvailable;
+
   return (
     <KeyboardAvoidingView
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
-      <ScrollView contentContainerStyle={styles.inner} keyboardShouldPersistTaps="handled">
-        <TopoCard surface="brand" variant="featured" style={styles.hero}>
-          <Text style={styles.title}>Pace Yourself</Text>
-          <Text style={styles.subtitle}>
-            {isGuestSession ? t.auth.guestLoginSubtitle : t.auth.loginSubtitle}
-          </Text>
-        </TopoCard>
+      <StatusBar style="dark" />
+      <ScrollView
+        contentContainerStyle={[styles.inner, { paddingTop: insets.top + 12 }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <AuthScreenHeader
+          backLabel={t.common.back}
+          backTestID="auth-login-back"
+          onBack={showBack ? leaveAuth : undefined}
+          title={t.auth.signInScreenSubtitle}
+        />
 
         {isGuestSession ? (
           <TopoCard surface="cream" style={styles.infoCard}>
-            <Text style={styles.infoTitle}>{t.auth.guestModeTitle}</Text>
-            <Text style={styles.infoBody}>{t.auth.guestLoginHint}</Text>
+            <Text style={styles.infoTitle}>{t.auth.guestNoticeTitle}</Text>
+            <Text style={styles.infoBody}>{t.auth.guestSignInNotice}</Text>
           </TopoCard>
         ) : null}
 
-        <Field
-          accessibilityLabel={t.auth.emailPlaceholder}
-          testID="auth-login-email"
-          containerStyle={styles.field}
-          placeholder={t.auth.emailPlaceholder}
-          value={email}
-          onChangeText={setEmail}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          textContentType="emailAddress"
-        />
-
-        <Field
-          accessibilityLabel={t.auth.passwordPlaceholder}
-          testID="auth-login-password"
-          containerStyle={styles.field}
-          placeholder={t.auth.passwordPlaceholder}
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-          textContentType="password"
-        />
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <ActionButton
-          fullWidth
-          isLoading={loading}
-          size="lg"
-          testID="auth-login-submit"
-          onPress={handleLogin}
-          disabled={loading}
-        >
-          {t.auth.loginCta}
-        </ActionButton>
-
         {hasSocialAuth ? (
           <>
-            <View style={styles.dividerRow}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>{t.auth.alternativeDivider}</Text>
-              <View style={styles.dividerLine} />
-            </View>
-
-            {appleModule && appleAvailable ? (
-              <>
-                <View
-                  pointerEvents={loading ? 'none' : 'auto'}
-                  style={[styles.appleButtonWrap, loading && styles.buttonDisabled]}
-                >
-                  <appleModule.AppleAuthenticationButton
-                    buttonStyle={appleModule.AppleAuthenticationButtonStyle.BLACK}
-                    buttonType={appleModule.AppleAuthenticationButtonType.SIGN_IN}
-                    cornerRadius={12}
-                    onPress={() => void handleAppleLogin()}
-                    style={styles.appleButton}
-                  />
-                </View>
-                {googleAvailable ? <View style={styles.altSpacing} /> : null}
-              </>
-            ) : null}
-
             {googleAvailable ? (
               nativeGoogleEnabled && googleModule ? (
                 <View style={[styles.googleNativeButtonWrap, loading && styles.buttonDisabled]}>
@@ -238,8 +195,71 @@ export default function LoginScreen() {
                 </ActionButton>
               )
             ) : null}
+
+            {showApple && appleModule ? (
+              <>
+                {googleAvailable ? <View style={styles.altSpacing} /> : null}
+                <View
+                  pointerEvents={loading ? 'none' : 'auto'}
+                  style={[styles.appleButtonWrap, loading && styles.buttonDisabled]}
+                >
+                  <appleModule.AppleAuthenticationButton
+                    buttonStyle={appleModule.AppleAuthenticationButtonStyle.BLACK}
+                    buttonType={appleModule.AppleAuthenticationButtonType.SIGN_IN}
+                    cornerRadius={12}
+                    onPress={() => void handleAppleLogin()}
+                    style={styles.appleButton}
+                  />
+                </View>
+              </>
+            ) : null}
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>{t.auth.alternativeDivider}</Text>
+              <View style={styles.dividerLine} />
+            </View>
           </>
         ) : null}
+
+        <Field
+          autoCapitalize="none"
+          autoComplete="email"
+          autoCorrect={false}
+          containerStyle={styles.field}
+          keyboardType="email-address"
+          label={t.auth.emailLabel}
+          onChangeText={setEmail}
+          placeholder={t.auth.emailPlaceholder}
+          testID="auth-login-email"
+          textContentType="emailAddress"
+          value={email}
+        />
+
+        <PasswordField
+          autoComplete="current-password"
+          containerStyle={styles.field}
+          hideLabel={t.auth.hidePassword}
+          label={t.auth.passwordLabel}
+          onChangeText={setPassword}
+          showLabel={t.auth.showPassword}
+          testID="auth-login-password"
+          textContentType="password"
+          value={password}
+        />
+
+        {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
+
+        <ActionButton
+          fullWidth
+          isLoading={loading}
+          size="lg"
+          testID="auth-login-submit"
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          {t.auth.loginCta}
+        </ActionButton>
 
         <View style={styles.signupRow}>
           <Text style={styles.signupText}>{t.auth.noAccount} </Text>
@@ -262,24 +282,7 @@ const styles = StyleSheet.create({
   inner: {
     flexGrow: 1,
     paddingHorizontal: 16,
-    paddingTop: 72,
     paddingBottom: 32,
-  },
-  hero: {
-    marginBottom: 20,
-    paddingVertical: 22,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '800',
-    color: Colors.brandPrimary,
-    textAlign: 'center',
-    marginBottom: 6,
-  },
-  subtitle: {
-    fontSize: 16,
-    color: Colors.textSecondary,
-    textAlign: 'center',
   },
   infoCard: {
     marginBottom: 16,

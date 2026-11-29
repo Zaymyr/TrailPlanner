@@ -357,7 +357,7 @@ Fuel types are defined by the `public.fuel_type` enum and app types:
 - Nutrition filter chips now reuse the shared mobile filter geometry, brand rows vertically center their text block, missing brand images use an initial, and text-bearing product counts use the sans font. None of these presentation choices changes grouping, favorites, nutrients or allocation.
 
 - Guided Plan onboarding uses the ordinary Nutrition favorites surface before standard plan creation. It does not introduce a second product-allocation algorithm or require a favorite before continuing.
-- The guest account prompt shown at the plan-count limit runs before plan creation and does not alter nutrition defaults, catalog hydration, or allocation behavior.
+- The guest account sheet shown before any guest plan creation runs before plan seeding (a guest `plan/new` stops once the race name is loaded, without reading profile defaults, elevation or aid stations) and does not alter nutrition defaults, catalog hydration, or allocation behavior.
 
 - Official organizer ravito-product overlays are available only when the source edition is Pro. A downgrade removes the live overlay without rewriting the runner's stored plan snapshot.
 
