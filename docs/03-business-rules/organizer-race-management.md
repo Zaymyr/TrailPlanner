@@ -2,7 +2,7 @@
 title: Organizer Race Management
 scope: business-rule
 
-last_verified: 2026-11-25
+last_verified: 2026-11-29
 # Supporter onboarding (2026-11-18): the mobile guided catalog gains a `supporter` mode over the same public event list; no read, table or RLS change here (the only schema change is `user_profiles.supporter_onboarding_status`).
 # Inbox push badge (2026-11-18): apps/web/lib/push.ts adds an iOS badge only to admin inbox pushes (unread user_notifications count); race event update pushes, schema and RLS are unchanged.
 # Livret supporter private preview (2026-11-18): an active organizer opens the private Livret supporter (catalog entry, app screen and web page send the session token); runners still need a public format.
@@ -346,7 +346,7 @@ Because that copy can take several seconds, the shared new-edition dialog remain
 
 This document records the organizer portal rules: authenticated users create a catalog-visible event, receive immediate event-scoped organizer access, manage formats and runner-facing details on the web, and mobile exposes each populated Racebook to its active organizers for preview while keeping runner access behind the edition entitlement and publication flag.
 
-The public homepage and navigation label this route `Espace organisateur`. The homepage sends organizers through `/organisateurs` before `/organizers`, while the runner planner labels its separate user-owned creation flow `Course personnelle` and links back to the organizer explanation.
+The public homepage and navigation label this route `Espace organisateur`. The homepage sends organizers through `/organisateurs` before `/organizers` (since 2026-11-29 through the organizer door of `AudienceDoors`; the runner door leads to `/coureurs`), while the runner planner labels its separate user-owned creation flow `Course personnelle` and links back to the organizer explanation.
 
 ## Key Concepts
 

@@ -1,7 +1,7 @@
 ---
 title: Public Race Discovery
 scope: business-rule
-last_verified: 2026-11-25
+last_verified: 2026-11-29
 # Event hubs and landing pages (2026-11-22): permanent year-free event hubs (race_events.slug) are the indexable event pages and edition pages canonicalize to them; region (INSEE code) and month landing pages join the distance pages, all upcoming-only, paginated, ItemList, five-format minimum.
 # Business card QR (2026-11-18): ?src=carte on the guide page redirects to /carte-visite (app on Android, Google Play / App Store listing otherwise).
 # Livret supporter private preview (2026-11-18): the client guide page retries with the stored session token so an active organizer previews a private edition; public behavior unchanged.
@@ -306,7 +306,7 @@ Edition slugs follow the same no-chain rule through `race_event_edition_slug_red
 
 `/courses/evenements/[slug]/suivre` is an indexable, server-rendered summary of the public Livret supporter of an edition: programme by day, supporter points and aid stations open to supporters (allowed or restricted) per format, deduplicated access, parking and shuttle rows, and links to the full client guide (`/courses/supporter-guide/[raceId]`, still `noindex`). It reads the public `/api/supporter-guide` endpoint (never organizer preview) through `getPublicSupporterGuide`, with an ISR-compatible fetch cache of 15 minutes and the RaceBook edition cache tag, trying up to three formats because the endpoint answers 404 for a non-public format (calling the `no-store` service loader inside a statically regenerated page made Next.js abort with DYNAMIC_SERVER_USAGE and return 404 in production); when no format is live with an effective `supporter_guide` module the route returns 404 and is never indexed. The event page shows a « Suivre la course » link only for upcoming editions with such a guide. Follow pages are not listed in the sitemap (discovery is through the event page link) to avoid loading every guide at sitemap build.
 
-`sitemap.ts` also lists `/survol` (2026-11-22), the organizer flyover video order page ([Organizer Flyover Video Orders](flyover-video-orders.md)); its order pages `/survol/commande/<id>` are noindex and not listed.
+`sitemap.ts` also lists `/survol` (2026-11-22), the organizer flyover video order page ([Organizer Flyover Video Orders](flyover-video-orders.md)); its order pages `/survol/commande/<id>` are noindex and not listed. Since 2026-11-29 it also lists `/coureurs`, the indexable runner landing page reached from the home page (self-canonical, French metadata, `WebPage` + `BreadcrumbList` JSON-LD); it adds no race selection and changes no catalog rule.
 
 `/livret-coureur` and `/livret-supporter` are static, indexable product pages for runners and for supporters (family, friends, public), listed in the sitemap and the footer; they describe only existing surfaces and route organizers to `/organisateurs`.
 
