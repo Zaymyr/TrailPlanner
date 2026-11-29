@@ -246,7 +246,7 @@ export default function FollowedPlanScreen() {
     setFollow({ ...follow, archivedAt: archived ? new Date().toISOString() : null });
   };
 
-  const confirmUnfollow = () => Alert.alert(t.planFollow.confirmUnfollowTitle, t.planFollow.confirmUnfollowBody, [
+  const confirmUnfollow = () => Alert.alert(t.planFollow.confirmUnfollowTitle, t.planFollow.confirmUnfollowBodySupporting, [
     { text: t.common.cancel, style: 'cancel' },
     { text: t.planFollow.unfollow, style: 'destructive', onPress: () => void (async () => {
       if (!id) return;

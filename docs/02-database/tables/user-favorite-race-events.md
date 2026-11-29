@@ -52,9 +52,9 @@ The Courses card image placeholder does not change the favorite action, its posi
 
 - Event favorite: one runner follows one `race_events` row.
 - Owner row: favorites are readable and mutable only by the owning user.
-- Catalog pinning and retention: mobile uses these rows to pin favorite events above the normal catalog sort (first displayed format date, event date as fallback) and keep a past favorite visible through the fourteenth calendar day after its event date.
+- Catalog order and retention: the mobile catalog no longer pins favorites; it lists events chronologically by their next upcoming format date, grouped by month, and drops an event once all its formats are past, favorite or not (a past favorite stays reachable from "Mes courses"). The favorite rows feed the "Mes courses" list, the favorites quick filter and the upcoming-race banner.
 - Edition rollover is independent from favorite ownership: when a newer visible edition is online, formats from the older edition remain through day 14 after that edition's latest visible format date, then the card retains only the newest dated edition.
-- Catalog feedback: for identified runners, mobile updates a card-local heart state in the same interaction frame with a reduced-motion-aware pulse, then resynchronizes it with the parent/server result while preserving the current list order and viewport. Guest hearts do not flip before the account prompt.
+- Catalog feedback: the heart flips in the same interaction frame with a reduced-motion-aware pulse, then resynchronizes with the parent/server result while preserving the current list order and viewport. A guest has no account row: the heart is stored on the device (`pace.guestFavorites.v1`) and, once the session is no longer anonymous, merged into this table through `PUT /api/race-favorites` (ids already favorited are not duplicated) before the device copy is cleared.
 - The shared event card preserves favorite behavior when a format has no published D+; it labels the metric as unavailable instead of rendering a false zero.
 - Notification audience: organizer update pushes target users who favorited the event.
 

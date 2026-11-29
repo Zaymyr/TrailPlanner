@@ -11,7 +11,7 @@ function startOfLocalDay(value: Date) {
   return date;
 }
 
-function parseCatalogDate(value: string) {
+export function parseCatalogDate(value: string) {
   const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (dateOnlyMatch) {
     const year = Number(dateOnlyMatch[1]);
@@ -130,32 +130,49 @@ export function getCatalogEventEndDate(event: CatalogEventDates): string | null 
   return endIso ?? event.race_date;
 }
 
+/**
+ * D10: the main catalog lists an event until its last format day ends. An event
+ * whose formats are all before today leaves the list (its livret stays reachable
+ * from "Mes courses"). Favorites no longer extend the listing, so what is listed
+ * never depends on how late the favorites load.
+ */
+export function isCatalogEventListed(endIsoDate: string | null | undefined, now = new Date()) {
+  return !isCatalogEventPast(endIsoDate, now);
+}
+
+/**
+ * First day an event still has something to run: the earliest format date that is
+ * today or later, else the earliest known date (a finished event). A retained
+ * previous edition (past formats kept for 14 days next to the next edition) must
+ * not pull the whole event back to its old date.
+ */
+export function getCatalogEventNextStartDate(event: CatalogEventDates, now = new Date()): Date | null {
+  const today = startOfLocalDay(now);
+  const formatDates = (event.races ?? [])
+    .map((race) => (race.race_date ? parseCatalogDate(race.race_date) : null))
+    .filter((date): date is Date => date !== null);
+  const upcoming = formatDates.filter((date) => date >= today);
+  if (upcoming.length > 0) return new Date(Math.min(...upcoming.map((date) => date.getTime())));
+  if (formatDates.length > 0) return new Date(Math.min(...formatDates.map((date) => date.getTime())));
+  return event.race_date ? parseCatalogDate(event.race_date) : null;
+}
+
 type SortableCatalogEvent = { id: string; name: string } & CatalogEventDates;
 
 /**
- * Upcoming events always come before past ones; favorites are pinned first only
- * inside each group so a finished favorite never sits above an upcoming race.
+ * Upcoming events always come before past ones; favorites (when given) are pinned
+ * first only inside each group so a finished favorite never sits above an
+ * upcoming race. The order is total (date, then name, then id): it never depends
+ * on the input order or on a previous render.
  */
 export function sortCatalogEvents<TEvent extends SortableCatalogEvent>(
   events: TEvent[],
   favoriteEventIds: string[] = [],
   now = new Date(),
 ) {
-  const getTimestamp = (value: string | null) => {
-    if (!value) return Number.MAX_SAFE_INTEGER;
-    const parsed = parseCatalogDate(value);
-    return parsed ? parsed.getTime() : Number.MAX_SAFE_INTEGER;
-  };
   const favoriteIds = new Set(favoriteEventIds);
-  // Order by the first displayed format rather than the event row date: a stale
-  // event date (previous edition still current) must not pull an event whose
-  // retained formats belong to a later edition to the top of the list.
-  const getStartTimestamp = (event: TEvent) => {
-    const formatTimestamps = (event.races ?? [])
-      .map((race) => getTimestamp(race.race_date ?? null))
-      .filter((timestamp) => timestamp !== Number.MAX_SAFE_INTEGER);
-    return formatTimestamps.length > 0 ? Math.min(...formatTimestamps) : getTimestamp(event.race_date);
-  };
+  const getStartTimestamp = (event: TEvent) =>
+    getCatalogEventNextStartDate(event, now)?.getTime() ?? Number.MAX_SAFE_INTEGER;
 
   return [...events].sort((left, right) => {
     const leftPast = isCatalogEventPast(getCatalogEventEndDate(left), now);
@@ -166,10 +183,9 @@ export function sortCatalogEvents<TEvent extends SortableCatalogEvent>(
     const rightFavorite = favoriteIds.has(right.id);
     if (leftFavorite !== rightFavorite) return leftFavorite ? -1 : 1;
 
-    const timestampDiff = leftPast
-      ? getStartTimestamp(right) - getStartTimestamp(left)
-      : getStartTimestamp(left) - getStartTimestamp(right);
-    if (timestampDiff !== 0) return timestampDiff;
-    return left.name.localeCompare(right.name);
+    const leftStart = getStartTimestamp(left);
+    const rightStart = getStartTimestamp(right);
+    if (leftStart !== rightStart) return leftPast ? rightStart - leftStart : leftStart - rightStart;
+    return left.name.localeCompare(right.name) || left.id.localeCompare(right.id);
   });
 }

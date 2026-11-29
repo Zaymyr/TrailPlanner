@@ -37,7 +37,7 @@ export function FollowedPlansList({ contentTopInset, t, onScroll }: Props) {
         ) : <Text tone="secondary">{t.planFollow.unavailable}</Text>}
       </View>
       <Button disabled={follow.status !== 'active'} onPress={() => router.push({ pathname: '/(app)/plan/followed/[id]', params: { id: follow.id } })}>
-        {t.planFollow.assistantTab}
+        {t.planFollow.supportingTab}
       </Button>
       {completedSection ? <Button variant="ghost" onPress={() => void updateFollowedPlan(follow.id, { archived: false }).then(() => followed.refresh())}>{t.planFollow.unarchive}</Button> : null}
     </Card>
