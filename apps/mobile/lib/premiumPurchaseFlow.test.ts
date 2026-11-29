@@ -14,6 +14,27 @@ describe('resolvePurchaseOutcome', () => {
     expect(resolvePurchaseOutcome('account_required')).toBe('account_required');
     expect(resolvePurchaseOutcome('unavailable')).toBe('unavailable_message');
     expect(resolvePurchaseOutcome('cancelled')).toBe('silent');
+    expect(resolvePurchaseOutcome('pending')).toBe('silent');
+    expect(resolvePurchaseOutcome('already_active')).toBe('success');
+  });
+});
+
+describe('guest purchase proof (criterion B1, case 2)', () => {
+  it('a guest never reaches a checkout: the account comes first, then the purchase resumes once', () => {
+    expect(resolvePurchaseOutcome('account_required')).toBe('account_required');
+    // Still a guest on return: nothing starts.
+    expect(
+      shouldResumePremiumPurchase({
+        resumeParam: 'premium',
+        billingReady: true,
+        isAnonymous: true,
+        alreadyResumed: false,
+      }),
+    ).toBe(false);
+    // Account created: it starts once, never twice.
+    const afterSignup = { resumeParam: 'premium', billingReady: true, isAnonymous: false, alreadyResumed: false };
+    expect(shouldResumePremiumPurchase(afterSignup)).toBe(true);
+    expect(shouldResumePremiumPurchase({ ...afterSignup, alreadyResumed: true })).toBe(false);
   });
 });
 

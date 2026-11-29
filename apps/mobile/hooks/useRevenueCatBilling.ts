@@ -22,7 +22,11 @@ import { emitPremiumStatusChange } from '../lib/premiumEvents';
 import { captureAnalyticsEvent } from '../lib/posthog';
 import { WEB_API_BASE_URL } from '../lib/webApi';
 import { isAnonymousSession } from '../lib/appSession';
-import type { PremiumPurchaseStatus } from '../lib/premiumPurchaseFlow';
+import {
+  REVENUECAT_PAYMENT_PENDING_CODE,
+  REVENUECAT_PRODUCT_ALREADY_PURCHASED_CODE,
+  type PremiumPurchaseStatus,
+} from '../lib/premiumPurchaseFlow';
 
 type PurchasePlacement = 'feature_gate' | 'profile';
 
@@ -414,6 +418,18 @@ export function useRevenueCatBilling() {
       if (isRevenueCatPurchaseCancelled(error)) {
         captureAnalyticsEvent('premium checkout cancelled', baseAnalyticsProperties);
         return { status: 'cancelled' };
+      }
+
+      const purchaseErrorCode = String((error as { code?: unknown } | null)?.code ?? '');
+      if (purchaseErrorCode === REVENUECAT_PAYMENT_PENDING_CODE) {
+        captureAnalyticsEvent('premium checkout pending', baseAnalyticsProperties);
+        return { status: 'pending' };
+      }
+
+      if (purchaseErrorCode === REVENUECAT_PRODUCT_ALREADY_PURCHASED_CODE) {
+        captureAnalyticsEvent('premium checkout already active', baseAnalyticsProperties);
+        await restore().catch(() => 'unavailable');
+        return { status: 'already_active' };
       }
 
       if (isRevenueCatPurchaseUnavailable(error)) {

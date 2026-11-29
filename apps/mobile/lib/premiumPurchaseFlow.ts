@@ -3,6 +3,8 @@ export type PremiumPurchaseStatus =
   | 'unverified'
   | 'cancelled'
   | 'unavailable'
+  | 'pending'
+  | 'already_active'
   | 'account_required';
 
 /** What the screen does once a purchase attempt has ended. */
@@ -13,6 +15,10 @@ export type PremiumPurchaseOutcome =
   | 'unavailable_message'
   | 'silent';
 
+/** RevenueCat purchase error codes the purchase flow tells apart from a generic failure. */
+export const REVENUECAT_PRODUCT_ALREADY_PURCHASED_CODE = '6';
+export const REVENUECAT_PAYMENT_PENDING_CODE = '20';
+
 /**
  * Maps a purchase status to the single UI reaction. A purchase button never sends the user
  * to the store's subscription management: that stays the job of "Manage my subscription".
@@ -20,6 +26,8 @@ export type PremiumPurchaseOutcome =
 export function resolvePurchaseOutcome(status: PremiumPurchaseStatus): PremiumPurchaseOutcome {
   switch (status) {
     case 'purchased':
+    case 'already_active':
+      // Already active: the store holds the subscription, so the account is simply Premium.
       return 'success';
     case 'unverified':
       return 'verification_failed';
@@ -28,6 +36,8 @@ export function resolvePurchaseOutcome(status: PremiumPurchaseStatus): PremiumPu
     case 'unavailable':
       return 'unavailable_message';
     case 'cancelled':
+    case 'pending':
+      // Cancelled: the user chose it. Pending: the store confirms later and the entitlement syncs then.
       return 'silent';
   }
 }
