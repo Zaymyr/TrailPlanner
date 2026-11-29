@@ -23,6 +23,12 @@ function samplePoints<T>(points: T[], maxCount: number) {
   return sampled;
 }
 
+// Publication GPX paths are meant to be immutable (organizer uploads get a new timestamped path), but a storage
+// object can still be replaced in place: the demo GPX upload of 2026-11-23 did, and an unbounded `force-cache`
+// kept serving the old 11-point track (13,9 km for the 18,4 km format) for days. One hour matches the CDN TTL
+// of the response (racebook-cache.ts), so a replaced object is picked up within the same bound.
+const PUBLISHED_GPX_REVALIDATE_SECONDS = 3600;
+
 const responseError = (message: string, status: number) => withSecurityHeaders(NextResponse.json({ message }, { status }));
 
 export async function GET(request: NextRequest) {
@@ -53,7 +59,7 @@ export async function GET(request: NextRequest) {
     if (!path) return responseError("Published GPX not available.", 404);
     const gpxResponse = await fetch(`${config.supabaseUrl}/storage/v1/object/race-gpx/${encodeURI(path)}`, {
       headers: serviceHeaders(config, ""),
-      cache: "force-cache",
+      next: { revalidate: PUBLISHED_GPX_REVALIDATE_SECONDS },
     });
     if (!gpxResponse.ok) return responseError("Unable to load published GPX.", 502);
     const parsed = parseGpx(await gpxResponse.text());

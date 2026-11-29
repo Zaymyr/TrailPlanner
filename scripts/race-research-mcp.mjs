@@ -5,7 +5,7 @@
 // stdout is reserved for JSON-RPC; diagnostics go to stderr.
 import { fetchPage, searchFieldContexts } from "./enrich-format-import-queue.mjs";
 import { parseGpx } from "./research-format-catalog.mjs";
-import { isUnsafeResearchUrl } from "./catalog-research-contract.mjs";
+import { findRunnerTextViolations, isUnsafeResearchUrl } from "./catalog-research-contract.mjs";
 import { fetchResearchResource } from "./catalog-research-http.mjs";
 
 const tools = [
@@ -38,6 +38,11 @@ const tools = [
     name: "parse_gpx",
     description: "Parse a GPX payload and return distance, elevation, altitude, coordinates and waypoints.",
     inputSchema: { type: "object", additionalProperties: false, required: ["content"], properties: { content: { type: "string" } } },
+  },
+  {
+    name: "check_runner_text",
+    description: "Check runner-facing text (bib pickup, access, services, equipment, schedule notes...) before it is written to a draft. Returns the forbidden formulations found: sources, doubt, 'à reconfirmer', 'annoncé par l'organisateur', third-party platform names. Write for the runner, second person, present tense; keep provenance in the evidence, and leave a field empty rather than saying it is unknown.",
+    inputSchema: { type: "object", additionalProperties: false, required: ["value"], properties: { value: { description: "Text, JSON string or object to check" } } },
   },
   {
     name: "download_and_parse_gpx",
@@ -99,6 +104,10 @@ const callTool = async (name, args) => {
     };
   }
   if (name === "parse_gpx") return parseGpx(String(args.content));
+  if (name === "check_runner_text") {
+    const violations = findRunnerTextViolations(args.value);
+    return { ok: violations.length === 0, violations };
+  }
   if (name === "download_and_parse_gpx") {
     const resource = await fetchResearchResource(String(args.url),{maxBytes:12_000_000});
     return { url: resource.url, ...parseGpx(resource.html) };

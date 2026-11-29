@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DEMO_EDITION_ID, DEMO_EVENT_ID, isDemoRaceEventId, moveDemoRaceToDay, parisIsoDay, shiftProgrammeDates } from "./demo-race-refresh";
+import { DEMO_EDITION_ID, DEMO_EVENT_ID, isDemoRaceEventId, moveDemoRaceToDay, parisIsoDay, shiftBibPickupSlots, shiftProgrammeDates } from "./demo-race-refresh";
 
 const config = { supabaseUrl: "https://db.example", supabaseServiceRoleKey: "service" } as never;
 const RACES = [{ id: "race-a", race_date: "2026-11-18" }, { id: "race-b", race_date: "2026-11-18" }];
@@ -67,6 +67,70 @@ describe("demo race refresh", () => {
     const { fetchImpl } = supabaseStub({ start: "2027-01-01", end: "2027-01-01", year: 2026, races: today, programme: null });
 
     await expect(moveDemoRaceToDay(config, "2027-01-01", fetchImpl)).resolves.toMatchObject({ moved: true });
+  });
+
+  // Shape of the production demo event on 2026-11-29: two locations whose slots were still on the seed days
+  // 2027-09-26 / 2027-09-27, shown as « Dim. 26 sept. » in the Livret of a race held on 29/11.
+  it("moves the bib pickup slots so the last pickup day is the race day, keeping the eve on the eve", () => {
+    const bibPickup = {
+      note: "Retrait par un tiers possible.",
+      locations: [
+        { location: "Salle du Criou", slots: [{ date: "2027-09-26", startTime: "10:00", endTime: "13:00" }, { date: "2027-09-26", startTime: "15:00", endTime: "20:00" }, { date: "2027-09-27", startTime: "06:30", endTime: "08:30" }, { date: null, startTime: "10:00" }] },
+        { location: "Maison de la Montagne", slots: [{ date: "2027-09-26", startTime: "10:00", endTime: "18:00" }] },
+        { location: "Sans créneau" },
+      ],
+    };
+
+    expect(shiftBibPickupSlots(bibPickup, "2026-11-29")).toEqual({
+      note: "Retrait par un tiers possible.",
+      locations: [
+        { location: "Salle du Criou", slots: [{ date: "2026-11-28", startTime: "10:00", endTime: "13:00" }, { date: "2026-11-28", startTime: "15:00", endTime: "20:00" }, { date: "2026-11-29", startTime: "06:30", endTime: "08:30" }, { date: null, startTime: "10:00" }] },
+        { location: "Maison de la Montagne", slots: [{ date: "2026-11-28", startTime: "10:00", endTime: "18:00" }] },
+        { location: "Sans créneau" },
+      ],
+    });
+    // A single pickup day becomes the race day: the rule cannot tell an eve-only pickup apart.
+    expect(shiftBibPickupSlots({ locations: [{ slots: [{ date: "2027-09-26" }] }] }, "2026-11-29"))
+      .toEqual({ locations: [{ slots: [{ date: "2026-11-29" }] }] });
+    const shifted = shiftBibPickupSlots(bibPickup, "2026-11-29");
+    expect(shiftBibPickupSlots(shifted, "2026-11-29")).toBe(shifted);
+    expect(shiftBibPickupSlots({ locations: [] }, "2026-11-29")).toEqual({ locations: [] });
+    expect(shiftBibPickupSlots(null, "2026-11-29")).toBeNull();
+  });
+
+  it("crosses month and year boundaries when moving bib pickup slots", () => {
+    expect(shiftBibPickupSlots({ locations: [{ slots: [{ date: "2026-12-30" }, { date: "2026-12-31" }] }] }, "2027-03-01"))
+      .toEqual({ locations: [{ slots: [{ date: "2027-02-28" }, { date: "2027-03-01" }] }] });
+  });
+
+  it("moves stale bib pickup slots even when the edition, formats and programme are already on today", async () => {
+    const today = RACES.map((race) => ({ ...race, race_date: "2026-11-29" }));
+    const writes: Array<{ path: string; body: unknown }> = [];
+    const details = {
+      programme: [{ id: "village", date: "2026-11-29" }],
+      bibPickup: { locations: [{ location: "Salle du Criou", slots: [{ date: "2027-09-26", startTime: "15:00" }, { date: "2027-09-27", startTime: "06:30" }] }] },
+    };
+    const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = url.replace("https://db.example/rest/v1/", "");
+      if (init?.method === "PATCH") {
+        writes.push({ path: path.split("?")[0]!, body: JSON.parse(String(init.body)) });
+        return new Response(null, { status: 204 });
+      }
+      if (path.startsWith("race_event_editions")) return Response.json([{ id: DEMO_EDITION_ID, event_id: DEMO_EVENT_ID, edition_year: 2026, start_date: "2026-11-29", end_date: "2026-11-29" }]);
+      if (path.startsWith("races")) return Response.json(today);
+      return Response.json([{ organizer_details: details }]);
+    });
+
+    await expect(moveDemoRaceToDay(config, "2026-11-29", fetchImpl as unknown as typeof fetch)).resolves.toMatchObject({ moved: true });
+    expect(writes.at(-1)).toEqual({
+      path: "race_events",
+      body: {
+        organizer_details: {
+          programme: [{ id: "village", date: "2026-11-29" }],
+          bibPickup: { locations: [{ location: "Salle du Criou", slots: [{ date: "2026-11-28", startTime: "15:00" }, { date: "2026-11-29", startTime: "06:30" }] }] },
+        },
+      },
+    });
   });
 
   it("identifies only the demo event", () => {
