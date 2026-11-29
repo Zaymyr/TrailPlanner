@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   filterCatalogRacesByEditionRetention,
   getCatalogEventEndDate,
+  getCatalogEventNextStartDate,
+  isCatalogEventListed,
   isCatalogEventPast,
   isCatalogEventVisible,
   sortCatalogEvents,
@@ -127,5 +129,62 @@ describe('filterCatalogRacesByEditionRetention', () => {
 
   it('leaves a single known edition unchanged', () => {
     expect(filterCatalogRacesByEditionRetention(previousEdition, NOW)).toBe(previousEdition);
+  });
+});
+
+describe('isCatalogEventListed (D10)', () => {
+  const end = (event: Parameters<typeof getCatalogEventEndDate>[0]) => getCatalogEventEndDate(event);
+
+  it('drops an event whose formats are all before today, favorite or not', () => {
+    const yesterday = { race_date: '2026-09-27', races: [{ race_date: '2026-09-27' }] };
+    expect(isCatalogEventListed(end(yesterday), NOW)).toBe(false);
+  });
+
+  it('keeps an event that runs today', () => {
+    const today = { race_date: '2026-09-28', races: [{ race_date: '2026-09-28' }] };
+    expect(isCatalogEventListed(end(today), NOW)).toBe(true);
+  });
+
+  it('keeps a multi-day event until its last format day has ended', () => {
+    const multiDay = { race_date: '2026-09-26', races: [{ race_date: '2026-09-26' }, { race_date: '2026-09-28' }] };
+    expect(isCatalogEventListed(end(multiDay), NOW)).toBe(true);
+    expect(isCatalogEventListed(end(multiDay), new Date(2026, 8, 29, 8))).toBe(false);
+  });
+
+  it('keeps undated events listed', () => {
+    expect(isCatalogEventListed(null, NOW)).toBe(true);
+  });
+});
+
+describe('catalog order is stable', () => {
+  const now = new Date(2026, 10, 29, 9);
+  // Retained previous edition (28/11, past) next to the next edition (2027): the
+  // event stays listed but must not jump to the top because of the old date.
+  const retained = {
+    id: 'hoka',
+    name: 'HOKA Chiang Mai',
+    race_date: '2026-11-28',
+    races: [{ race_date: '2026-11-28' }, { race_date: '2027-11-27' }],
+  };
+  const soon = { id: 'soon', name: 'Soon', race_date: '2026-12-05', races: [{ race_date: '2026-12-05' }] };
+  const today = { id: 'today', name: 'Today', race_date: '2026-11-29', races: [{ race_date: '2026-11-29' }] };
+
+  it('orders an event with a retained past edition by its next upcoming format', () => {
+    expect(getCatalogEventNextStartDate(retained, now)).toEqual(new Date(2027, 10, 27));
+    const sorted = sortCatalogEvents([retained, soon, today], [], now);
+    expect(sorted.map((item) => item.id)).toEqual(['today', 'soon', 'hoka']);
+  });
+
+  it('gives the same order whatever the input order or the favorites loaded', () => {
+    const inputs = [[retained, soon, today], [today, retained, soon], [soon, today, retained]];
+    const orders = inputs.map((events) => sortCatalogEvents(events, [], now).map((item) => item.id));
+    expect(new Set(orders.map((order) => order.join())).size).toBe(1);
+  });
+
+  it('breaks date and name ties by id', () => {
+    const a = { id: 'a', name: 'Same', race_date: '2026-12-05', races: [{ race_date: '2026-12-05' }] };
+    const b = { id: 'b', name: 'Same', race_date: '2026-12-05', races: [{ race_date: '2026-12-05' }] };
+    expect(sortCatalogEvents([b, a], [], now).map((item) => item.id)).toEqual(['a', 'b']);
+    expect(sortCatalogEvents([a, b], [], now).map((item) => item.id)).toEqual(['a', 'b']);
   });
 });
