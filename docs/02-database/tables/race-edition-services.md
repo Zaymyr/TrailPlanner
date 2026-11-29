@@ -149,3 +149,5 @@ The RaceBook onboarding tour only switches tabs, scrolls and highlights zones; i
 The Organizer shows the historical-content conversion banner only when legacy text exists and keeps structured services in category cards; rows, autosave, and non-destructive conversion remain unchanged.
 
 The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
+
+The Livret polish of 2026-11-29 (empty sections hidden, hero descent shown as a dash when never entered, plan offer timing, supporter share text, gear checklist feedback) is presentation-only on the mobile screens: nothing about the data, publication, partner, offline or analytics contracts described here changes (see [Mobile app](../../01-architecture/mobile-app.md) "Livret polish").

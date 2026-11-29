@@ -324,13 +324,21 @@ export function buildGuideAccessPresentation(
   };
 }
 
+/**
+ * A "Séjour" tab holding nothing but the affiliate lodging link is not worth a
+ * tab: the link moves to the end of "Pratique".
+ */
+export function isStayMergedIntoPractical(guide: Pick<SupporterGuidePayload, 'stayServices' | 'lodgingPartner'>): boolean {
+  return guide.stayServices.length === 0 && Boolean(guide.lodgingPartner?.clickUrl);
+}
+
 export function resolveVisibleGuideSections(guide: SupporterGuidePayload): SupporterGuideSection[] {
   const visible: Record<SupporterGuideSection, boolean> = {
     programme: resolveGuideTimeline(guide).length > 0 || guide.formats.length > 0,
     follow: guide.formats.some(hasFollowContent),
     onsite: guide.onSiteServices.length > 0,
-    stay: guide.stayServices.length > 0 || Boolean(guide.lodgingPartner?.clickUrl),
-    practical: guide.practical.access.length > 0 || guide.practical.thirdPartyBibPickup.length > 0,
+    stay: guide.stayServices.length > 0,
+    practical: guide.practical.access.length > 0 || guide.practical.thirdPartyBibPickup.length > 0 || isStayMergedIntoPractical(guide),
   };
   return (['programme', 'follow', 'onsite', 'stay', 'practical'] as const).filter((section) => visible[section]);
 }
@@ -451,4 +459,29 @@ export function resolveFormatColors(formats: readonly Pick<SupporterGuideFormat,
       .sort((left, right) => left.distanceKm - right.distanceKm || left.name.localeCompare(right.name))
       .map((format, index) => [format.raceId, palette[index % palette.length]!]),
   );
+}
+
+/**
+ * Message sent when a runner shares their Livret supporter: the race, its day
+ * and (when known) its start time, then the link. `templates` are the
+ * `supporterGuide.shareMessageWithRace` / `shareMessageNoTime` texts.
+ */
+export function buildSupporterShareMessage(input: {
+  templates: { withTime: string; noTime: string };
+  raceName: string;
+  raceDate: string | null | undefined;
+  startTime: string | null | undefined;
+  url: string;
+  locale: Locale;
+}): { message: string; hasTime: boolean } {
+  const date = formatGuideDateRange(input.raceDate, null, input.locale) ?? '';
+  const time = input.startTime?.trim() ?? '';
+  const hasTime = time.length > 0;
+  const template = hasTime ? input.templates.withTime : input.templates.noTime;
+  const message = template
+    .replace('{raceName}', input.raceName)
+    .replace('{date}', date)
+    .replace('{time}', time)
+    .replace('{url}', input.url);
+  return { message, hasTime };
 }

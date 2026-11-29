@@ -230,3 +230,5 @@ RaceBook polish (2026-11-09): the runner hero keeps the format/event thumbnail b
 Sponsor active/loading/banner settings now share the Organizer switch-row presentation; sponsor limits, rows, counters, and persistence are unchanged.
 
 Sponsor creation is now collapsed until requested and the edition count is visible; the ten-sponsor/loading limits, rows, ordering, counters, and API behavior are unchanged.
+
+The Livret polish of 2026-11-29 (empty sections hidden, hero descent shown as a dash when never entered, plan offer timing, supporter share text, gear checklist feedback) is presentation-only on the mobile screens: nothing about the data, publication, partner, offline or analytics contracts described here changes (see [Mobile app](../../01-architecture/mobile-app.md) "Livret polish").

@@ -21,6 +21,7 @@ import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from '
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { StatusBar } from 'expo-status-bar';
 import {
   RACEBOOK_EDITION_LOGO_ENABLED,
   resolveRacebookTheme,
@@ -38,6 +39,7 @@ import { RidgeDivider } from '../../../../components/themed/Ridge';
 import { TopoCard } from '../../../../components/themed/TopoCard';
 import { TrailTabs } from '../../../../components/themed/TrailTabs';
 import { OnboardingGuideCard } from '../../../../components/onboarding/OnboardingGuideCard';
+import { SummitCelebration } from '../../../../components/themed/SummitCelebration';
 import { SpotlightTutorial } from '../../../../components/help/SpotlightTutorial';
 import { useQuickReturnHeader } from '../../../../hooks/useQuickReturnHeader';
 import { useRacebookOnboardingTour } from '../../../../hooks/useRacebookOnboardingTour';
@@ -141,7 +143,18 @@ import {
   resolveOfficialCutoffSchedule,
 } from '../../../../lib/racebookPlanReflection';
 import { resolveRacebookFinishStation } from '../../../../lib/racebookAidStationPresentation';
-import { resolveRacebookCourseTabKeys, type RacebookCourseTabKey } from '../../../../lib/racebookCourseTabs';
+import { fallbackRacebookCourseTab, resolveRacebookCourseTabKeys, shouldShowRacebookCourseTabBar, type RacebookCourseTabKey } from '../../../../lib/racebookCourseTabs';
+import { claimGearCelebration } from '../../../../lib/racebookGearCompletion';
+import { resolveElevationLossM } from '../../../../lib/racebookElevation';
+import { shouldShowPlanOffer } from '../../../../lib/racebookPlanOffer';
+import {
+  dismissRacebookPlanOffer,
+  markRacebookTourShownThisSession,
+  recordRacebookOpening,
+  wasRacebookTourShownThisSession,
+} from '../../../../lib/racebookPlanOfferStorage';
+import { recordRecentRace } from '../../../../lib/recentRaces';
+import { buildSupporterShareMessage } from '../../../../lib/supporterGuide';
 import { WEB_API_BASE_URL } from '../../../../lib/webApi';
 import { isPlanSourceRevisionPending } from '../../../../lib/planSourceRevision';
 import { normalizeStoredPlanValues } from '../../../../lib/raceLivePlan';
@@ -209,7 +222,6 @@ type BibPickupSlot = RacebookScreenData['runnerDetails']['bibPickup']['locations
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 /** Single-tab RaceBook: reading time before the guided plan offer appears. */
-const RACEBOOK_ONBOARDING_SINGLE_TAB_OFFER_DELAY_MS = 8_000;
 /** Room kept free for the guided tour card next to a highlighted zone. */
 const RACEBOOK_TOUR_MIN_CARD_SPACE = 260;
 const DEFAULT_RACEBOOK_THEME = resolveRacebookTheme(null);
@@ -642,12 +654,13 @@ export default function RaceRacebookScreen() {
   const [gearChecksLoadedRaceId, setGearChecksLoadedRaceId] = useState<string | null>(null);
   const [courseConstraintsExpanded, setCourseConstraintsExpanded] = useState(false);
   const [onboardingBusy, setOnboardingBusy] = useState(false);
-  // Guided RaceBook tour: the spotlight tour of the real zones, then the
-  // optional plan offer. A skipped tour falls back to free exploration of the
-  // tabs before the offer.
-  const [onboardingStage, setOnboardingStage] = useState<'tour' | 'exploring' | 'planOffer' | 'done'>('tour');
-  // Tabs the runner opened from the tab bar after skipping the tour.
-  const onboardingVisitedTabsRef = useRef(new Set<RacebookTabKey>());
+  // Guided RaceBook tour: the spotlight tour of the real zones. The optional
+  // plan offer no longer follows it (a third overlay in a row): it comes on a
+  // later opening, see `shouldShowPlanOffer`.
+  const [onboardingStage, setOnboardingStage] = useState<'tour' | 'done'>('tour');
+  const [gearCelebrationVisible, setGearCelebrationVisible] = useState(false);
+  const [planOfferState, setPlanOfferState] = useState<{ raceId: string; openCount: number; dismissedAt: number | null } | null>(null);
+  const openRecordedRaceIdRef = useRef<string | null>(null);
   // Measured RaceBook tab bar height (safe-area inset included): guide cards float above it.
   const [racebookTabBarHeight, setRacebookTabBarHeight] = useState(0);
   const [loading, setLoading] = useState(() => !initialSnapshot);
@@ -894,6 +907,13 @@ export default function RaceRacebookScreen() {
 
     return () => { cancelled = true; };
   }, [id]);
+
+  // Last item ticked: one celebration per race and per app session.
+  function handleGearChecklistCompleted(total: number) {
+    if (!id || !claimGearCelebration(id)) return;
+    setGearCelebrationVisible(true);
+    captureRacebookInteraction('racebook gear completed', { race_id: id, total });
+  }
 
   async function toggleGearItem(itemKey: string, checked: boolean) {
     if (!id || pendingGearItemKeys.has(itemKey)) return;
@@ -1165,6 +1185,8 @@ export default function RaceRacebookScreen() {
     locale,
   );
   const formattedRaceDate = formatDate(data?.race.raceDate ?? null, locale);
+  // The stored descent defaults to 0 when never entered: show a dash, not a false "0 m".
+  const raceElevationLossM = data ? resolveElevationLossM(data.race.elevationLossM, data.race.elevationGainM) : null;
   const eventLocationDetails = data?.event.organizerDetails.eventLocation;
   const raceLocationDetails = data?.race.organizerDetails.raceLocation;
   const headerLocation =
@@ -1381,6 +1403,11 @@ export default function RaceRacebookScreen() {
       ? t.catalog.racebookCountdownToday
       : t.catalog.racebookCountdownDays.replace('{days}', String(raceCountdownDays));
 
+  const gpxDisplay = data?.race.organizerDetails.gpxDisplay;
+  // Map or profile actually published for this format; otherwise the "Tracé" sub-tab is empty.
+  const hasRouteContent = Boolean(gpxDisplay)
+    && ((Boolean(gpxDisplay?.showRoute) && routePreviewPoints.length >= 2)
+      || (Boolean(gpxDisplay?.showElevationProfile) && elevationProfile.length >= 2));
   const courseTabs = useMemo(() => {
     const labels: Record<CourseTabKey, string> = {
       route: t.catalog.racebookCourseTabRoute,
@@ -1390,12 +1417,14 @@ export default function RaceRacebookScreen() {
       awards: t.catalog.racebookCourseTabAwards,
     };
     return resolveRacebookCourseTabKeys({
+      route: hasRouteContent,
       aidStations: Boolean(sponsorPresentation.modules.aid_stations),
       relay: Boolean(sponsorPresentation.modules.relay) && relaySegments.length > 0,
       startWaves: Boolean(sponsorPresentation.modules.start_waves) && (data?.startWaves.length ?? 0) > 0,
       awards: Boolean(sponsorPresentation.modules.awards) && (data?.awards.length ?? 0) > 0,
     }).map((key) => ({ key, label: labels[key] }));
   }, [
+    hasRouteContent,
     relaySegments.length,
     data?.startWaves.length,
     data?.awards.length,
@@ -1408,7 +1437,9 @@ export default function RaceRacebookScreen() {
   ]);
 
   useEffect(() => {
-    if (!courseTabs.some((tab) => tab.key === activeCourseTab)) setActiveCourseTab('route');
+    if (!courseTabs.some((tab) => tab.key === activeCourseTab)) {
+      setActiveCourseTab(fallbackRacebookCourseTab(courseTabs.map((tab) => tab.key)));
+    }
   }, [activeCourseTab, courseTabs]);
 
   const accessPresentation = useMemo(() => {
@@ -1825,7 +1856,21 @@ export default function RaceRacebookScreen() {
     && data?.race.elevationGainM !== undefined
     && (raceDaysRemaining === null || raceDaysRemaining >= 0);
   const showPlanInvite = canOfferPlan && onboarding !== 'racebook';
-  const handlePlanCtaPress = useCallback(async (entryPoint: 'course_invite' | 'onboarding_end' = 'course_invite') => {
+  // "Envie d'aller plus loin ?": never on the first opening, never in a session
+  // where a guide was displayed, hidden 7 days after "Plus tard".
+  const planOfferVisible = canOfferPlan
+    && onboarding !== 'racebook'
+    && !showLoading
+    && !unavailable
+    && planOfferState !== null
+    && planOfferState.raceId === id
+    && shouldShowPlanOffer({
+      openCount: planOfferState.openCount,
+      tourShownThisSession: wasRacebookTourShownThisSession(),
+      dismissedAt: planOfferState.dismissedAt,
+      now: Date.now(),
+    });
+  const handlePlanCtaPress = useCallback(async (entryPoint: 'course_invite' | 'plan_offer' = 'course_invite') => {
     if (!id || planCtaBusy) return;
 
     const raceId = id;
@@ -1884,7 +1929,6 @@ export default function RaceRacebookScreen() {
     if (tab === activeTab) return;
 
     persistCurrentScrollPosition();
-    onboardingVisitedTabsRef.current.add(tab);
     setActiveTab(tab);
     const session = analyticsSessionRef.current;
     if (!session) return;
@@ -1930,13 +1974,24 @@ export default function RaceRacebookScreen() {
   const shareSupporterGuide = useCallback(() => {
     if (!id) return;
     const url = `${WEB_API_BASE_URL}/courses/supporter-guide/${encodeURIComponent(id)}`;
+    // Named message: the race, its day and its official start time (the runner's
+    // personal departure is not what supporters see on the course).
+    const { message, hasTime } = buildSupporterShareMessage({
+      templates: { withTime: t.supporterGuide.shareMessageWithRace, noTime: t.supporterGuide.shareMessageNoTime },
+      raceName: data?.race.name ?? '',
+      raceDate: data?.race.raceDate ?? data?.event.raceDate ?? null,
+      startTime: officialStartTime,
+      url,
+      locale,
+    });
     captureRacebookInteraction('racebook action clicked', { action: 'supporter_guide_shared' });
+    captureAnalyticsEvent('supporter guide shared', { race_id: id, has_time: hasTime });
     void Share.share({
       title: t.supporterGuide.shareTitle,
-      message: t.supporterGuide.shareMessage.replace('{url}', url),
+      message,
       url,
     }).catch(() => Alert.alert(t.common.error, t.supporterGuide.shareFailed));
-  }, [captureRacebookInteraction, id, t.common.error, t.supporterGuide]);
+  }, [captureRacebookInteraction, data, id, locale, officialStartTime, t.common.error, t.supporterGuide]);
 
   const exitRacebookToCatalog = useCallback(() => {
     if (exitingToCatalogRef.current) return;
@@ -2044,24 +2099,27 @@ export default function RaceRacebookScreen() {
     restoreCurrentScrollPosition();
   }, [activeCourseTab, activeTab, id, loadedRaceId, restoreCurrentScrollPosition, revealHeader, showLoading, unavailable]);
 
-  // Skipped tour only: offer the plan after the runner opened 2 other tabs (all
-  // of them when the RaceBook has fewer), never right after skipping. A
-  // single-tab RaceBook has nothing to explore: the offer then follows a short
-  // reading delay. A finished tour offers the plan directly.
-  const onboardingTabsToExplore = Math.min(2, Math.max(0, tabs.length - 1));
+  // The guide was displayed in this app session: the plan offer stays away.
   useEffect(() => {
-    if (onboarding !== 'racebook' || onboardingStage !== 'exploring') return undefined;
-    const offerPlan = () => {
-      if (canOfferPlan) setOnboardingStage('planOffer');
-      else router.setParams({ onboarding: undefined });
-    };
-    if (onboardingTabsToExplore === 0) {
-      const timer = setTimeout(offerPlan, RACEBOOK_ONBOARDING_SINGLE_TAB_OFFER_DELAY_MS);
-      return () => clearTimeout(timer);
-    }
-    if (onboardingVisitedTabsRef.current.size >= onboardingTabsToExplore) offerPlan();
-    return undefined;
-  }, [activeTab, canOfferPlan, onboarding, onboardingStage, onboardingTabsToExplore, router]);
+    if (onboarding === 'racebook') markRacebookTourShownThisSession();
+  }, [onboarding]);
+
+  // A livret opened successfully: remember it for "Consultées récemment" and
+  // count the opening that gates the plan offer. Once per race per screen.
+  useEffect(() => {
+    if (showLoading || unavailable || !data || !id || loadedRaceId !== id) return;
+    if (openRecordedRaceIdRef.current === id) return;
+    openRecordedRaceIdRef.current = id;
+    void recordRecentRace({
+      raceId: id,
+      eventId: data.event.id ?? undefined,
+      name: data.race.name,
+      raceDate: data.race.raceDate ?? data.event.raceDate ?? undefined,
+    }).catch(() => undefined);
+    void recordRacebookOpening(id).then((record) => {
+      if (activeRaceIdRef.current === id) setPlanOfferState({ raceId: id, ...record });
+    });
+  }, [data, id, loadedRaceId, showLoading, unavailable]);
 
   async function finishRacebookOnboarding(completed: boolean) {
     if (onboardingBusy) return;
@@ -2070,18 +2128,6 @@ export default function RaceRacebookScreen() {
       if (completed) await completeOnboarding('racebook');
       else await skipOnboardingKind('racebook', 'racebook');
       setOnboardingBusy(false);
-      if (completed && canOfferPlan) {
-        // The tour is recorded as done: the optional plan closes it.
-        setOnboardingStage('planOffer');
-        return;
-      }
-      if (!completed && canOfferPlan && !unavailable) {
-        // Skipped tour: the plan is offered later, once the runner has
-        // actually explored a few tabs.
-        onboardingVisitedTabsRef.current.clear();
-        setOnboardingStage('exploring');
-        return;
-      }
       setOnboardingStage('done');
       router.setParams({ onboarding: undefined });
     } catch (caught) {
@@ -2193,6 +2239,8 @@ export default function RaceRacebookScreen() {
       onLayout={tour.handleRootLayout}
       style={[styles.screen, { backgroundColor: brandTheme.primarySurfaceColor }]}
     >
+      {/* Light loading / unavailable screen: dark icons stay readable in the OS dark mode. */}
+      {showLoading || unavailable ? <StatusBar style="dark" /> : null}
       {!showLoading && !unavailable && data ? (
         <RacebookCollapsibleHero
           scrollY={scrollY}
@@ -2213,7 +2261,7 @@ export default function RaceRacebookScreen() {
           distanceLabel={formatDistance(data.race.distanceKm, locale)}
           distanceCaption={t.planWorkspace.distance}
           elevationGainLabel={formatElevation(data.race.elevationGainM, locale)}
-          elevationLossLabel={data.race.elevationLossM !== null ? formatElevation(data.race.elevationLossM, locale) : null}
+          elevationLossLabel={raceElevationLossM !== null ? formatElevation(raceElevationLossM, locale) : null}
           elevationCaption={t.planWorkspace.elevationGain}
           descentCaption={t.planWorkspace.elevationLoss}
           showPlanMetrics={showPlanWorkspace}
@@ -2383,6 +2431,7 @@ export default function RaceRacebookScreen() {
                 checkedItemKeys={checkedGearItemKeys}
                 pendingItemKeys={pendingGearItemKeys}
                 onToggleItem={toggleGearItem}
+                onChecklistCompleted={handleGearChecklistCompleted}
                 decathlonLink={decathlonPartnerLink}
                 decathlonLogoUrl={equipmentPartnerSlot.mode === 'partner' ? equipmentPartnerSlot.logoUrl : null}
                 onOpenDecathlonLink={() => {
@@ -2448,16 +2497,18 @@ export default function RaceRacebookScreen() {
 
             {activeTab === 'course' ? (
               <>
-                <View ref={tour.registerTarget('courseTabs')} collapsable={false}>
-                  <TrailTabs
-                    activeKey={activeCourseTab}
-                    onChange={handleCourseTabPress}
-                    scrollable
-                    stretch
-                    style={styles.courseTabsWrap}
-                    tabs={courseTabs.map((tab) => ({ key: tab.key, label: tab.label }))}
-                  />
-                </View>
+                {shouldShowRacebookCourseTabBar(courseTabs.map((tab) => tab.key)) ? (
+                  <View ref={tour.registerTarget('courseTabs')} collapsable={false}>
+                    <TrailTabs
+                      activeKey={activeCourseTab}
+                      onChange={handleCourseTabPress}
+                      scrollable
+                      stretch
+                      style={styles.courseTabsWrap}
+                      tabs={courseTabs.map((tab) => ({ key: tab.key, label: tab.label }))}
+                    />
+                  </View>
+                ) : null}
 
                 {data.supporterGuideAvailable ? (
                   <TopoCard
@@ -2575,11 +2626,7 @@ export default function RaceRacebookScreen() {
                         />
                       ) : null}
                     </>
-                  ) : (
-                    <SectionCard title={t.catalog.racebookCourseTabRoute}>
-                      <EmptyState message={t.catalog.racebookEmptyCourse} />
-                    </SectionCard>
-                  )
+                  ) : null
                 ) : null}
 
                 <RacebookStructuredCourseSections
@@ -2611,7 +2658,7 @@ export default function RaceRacebookScreen() {
                       label: t.catalog.racebookMapFinish,
                       distanceKm: data.race.distanceKm,
                       elevationGainM: data.race.elevationGainM,
-                      elevationLossM: data.race.elevationLossM,
+                      elevationLossM: raceElevationLossM,
                       cutoffTime: data.runnerDetails.schedule.finishCutoffTime,
                     }}
                     startTime={resolvedStartTime}
@@ -2836,7 +2883,7 @@ export default function RaceRacebookScreen() {
           />
         </View>
       ) : null}
-      {onboarding === 'racebook' && !showLoading && onboardingStage === 'planOffer' && canOfferPlan ? (
+      {planOfferVisible ? (
         <OnboardingGuideCard
           title={t.onboarding.tours.planOfferTitle}
           body={t.onboarding.tours.planOfferBody}
@@ -2844,12 +2891,15 @@ export default function RaceRacebookScreen() {
           actionKind="navigate"
           // Same path as the RaceBook course "Créer un plan" invite: opens the
           // plan creation route for this race (or the existing plan).
-          onAction={() => { void handlePlanCtaPress('onboarding_end'); }}
+          onAction={() => { void handlePlanCtaPress('plan_offer'); }}
           skipLabel={t.onboarding.tours.planOfferLater}
           onSkip={() => {
-            // Stay on this RaceBook: only leave the guided mode.
-            setOnboardingStage('done');
-            router.setParams({ onboarding: undefined });
+            // "Plus tard": hidden for 7 days for this race.
+            if (!id) return;
+            const dismissedAt = Date.now();
+            setPlanOfferState((current) => (current && current.raceId === id ? { ...current, dismissedAt } : current));
+            void dismissRacebookPlanOffer(id, dismissedAt);
+            captureRacebookInteraction('racebook action clicked', { action: 'plan_offer_dismissed' });
           }}
           busy={planCtaBusy}
           bottomOffset={unavailable || !data ? 0 : racebookTabBarHeight}
@@ -2864,6 +2914,14 @@ export default function RaceRacebookScreen() {
           busy={onboardingBusy}
         />
       ) : null}
+      <SummitCelebration
+        dismissLabel={t.planWorkspace.summitDismiss}
+        onDone={() => setGearCelebrationVisible(false)}
+        profile={elevationProfile}
+        subtitle={t.catalog.racebookGearCompleteSubtitle}
+        title={t.catalog.racebookGearCompleteTitle}
+        visible={gearCelebrationVisible}
+      />
       <SpotlightTutorial
         activeStepIndex={tour.stepIndex}
         closeLabel={tourCopy.skip}
