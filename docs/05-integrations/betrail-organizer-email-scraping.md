@@ -1,7 +1,7 @@
 ---
 title: BeTrail Organizer Email Scraping
 scope: integration
-last_verified: 2026-09-29
+last_verified: 2026-11-29
 ai_priority: medium
 related_files:
   - scripts/scrape-betrail-organizer-emails.mjs
@@ -39,6 +39,7 @@ related_files:
   - scripts/catalog-research-benchmark.test.mjs
   - scripts/catalog-research-http.mjs
   - scripts/catalog-research-reliability.test.mjs
+  - scripts/catalog-research-runner-text.test.mjs
   - scripts/scrape-utmb-world-series-catalog.mjs
   - scripts/scrape-utmb-world-series-catalog.test.mjs
   - apps/web/app/api/admin/race-catalog/betrail-import/research-contract.ts
@@ -181,7 +182,7 @@ Only three fields are mandatory for **draft import**: exact date, official locat
 
 Set `OPENAI_API_KEY` and optionally `OPENAI_ORGANIZER_IMPORT_MODEL`, `LLM_API_URL`, or `LLM_MODEL`; omit `--no-llm` to enable semantic extraction. The LLM still researches optional fields after deterministic mandatory-field extraction. Its context is bounded to 24,000 characters and assembled from whole ranked document blocks, with mandatory-field cues first and strong penalties for neighboring formats or historical sections. There is no separate paid page-mapping pass. The 60-second timeout covers both response headers and body; provider errors preserve deterministic evidence and do not abort the batch. Structured logistics are returned as JSON-encoded claim strings for strict-schema compatibility.
 
-The local `race-research-mcp.mjs` server exposes `crawl_source`, `fetch_page`, `search_page`, `parse_gpx`, and `download_and_parse_gpx`. The default adapter starts the MCP bridge automatically. Its crawl request includes the target edition, campaign bounds, city, prospect city and country so MCP discovery applies the same homonym and edition checks as direct HTTP. A failed request closes only that client, starts a fresh bridge, and retries the current race once; a second failure falls back to direct HTTP for that race. Non-JSON diagnostics accidentally written to child stdout are ignored and reported on stderr instead of poisoning every later request. `RACE_RESEARCH_USE_MCP=0` selects direct HTTP. `crawl_transport` records the path used. MCP and HTTP use the same evidence rules and requested field set; neither is an authority. Every row prints a start marker before network or LLM work; `--verbose` additionally shows decisions without printing credentials.
+The local `race-research-mcp.mjs` server exposes `crawl_source`, `fetch_page`, `search_page`, `parse_gpx`, `check_runner_text`, and `download_and_parse_gpx`. The default adapter starts the MCP bridge automatically. Its crawl request includes the target edition, campaign bounds, city, prospect city and country so MCP discovery applies the same homonym and edition checks as direct HTTP. A failed request closes only that client, starts a fresh bridge, and retries the current race once; a second failure falls back to direct HTTP for that race. Non-JSON diagnostics accidentally written to child stdout are ignored and reported on stderr instead of poisoning every later request. `RACE_RESEARCH_USE_MCP=0` selects direct HTTP. `crawl_transport` records the path used. MCP and HTTP use the same evidence rules and requested field set; neither is an authority. Every row prints a start marker before network or LLM work; `--verbose` additionally shows decisions without printing credentials.
 
 ### V9 robustness layers
 
@@ -190,6 +191,10 @@ Every selected root, including a directly supplied URL, receives an auditable id
 Pages are converted into stable structured blocks retaining URL, heading path/section, text, detected dates/distances and field cues. The single semantic call receives whole ranked blocks rather than equal arbitrary page slices; mandatory fields are prioritized with a bounded quota that reserves room for optional logistics, while neighboring-format and archive blocks are penalized. Context remains bounded to 24,000 characters and carries explicit block/source/section labels. Every semantic claim must return the exact `block_id`, source URL and an excerpt grounded inside that block; ungrounded IDs or cross-block synthesis are discarded. This preserves the one-call workflow while reducing cross-format contamination.
 
 Claims are normalized and validated individually, then resolved together through `catalog-research-claim-ledger.mjs`; their input order cannot change the outcome. Equivalent values are clustered, support and independent source counts are retained, stronger format specificity wins, and equal-strength disagreements create a stable blocking conflict. LLM confidence and rationale remain audit-only metadata and never raise a claim's authority.
+
+Runner-facing text (2026-11-29). The values of `location`, `aid_stations`, `cutoff_times`, `mandatory_equipment`, `bib_pickup`, `access`, `parking`, `shuttle`, `services` and `event_details` (`RUNNER_TEXT_FIELDS` in `catalog-research-contract.mjs`) end up in the Livret coureur and the course pages, so they are written for the runner, in the second person and the present tense. Provenance and doubt belong in `field_provenance_json` (evidence, source URL, context), never in the value. `findRunnerTextViolations` checks every prose leaf of a value (string, JSON string or object; URLs, alone or inside prose, are ignored) against `RUNNER_TEXT_FORBIDDEN_PATTERNS`: consulted sources and source citations, « la page ne précise pas », « à (re)confirmer », page references (« page communale / organisateur »), « annoncé par l'organisateur », « selon le programme / la page », « confirmé 2026 », « non publié / non communiqué », previous editions, « actuellement publié », unstated year, and third-party platform names (Miles Republic, Klikego, Njuko…). Such a claim is rejected as `runner_text_meta` and the field stays empty: the Livret hides an empty section instead of telling the runner what is unknown. `verifiedValue` also refuses a stored proof that violates the rule (rows researched before it), and the `events.csv` merge never selects such a candidate. The MCP tool `check_runner_text` lets an agent check a text before writing it. The grid accepts ordinary runner copy such as « pasta party des finishers », « pense à vérifier ta frontale » or a booking link inside a sentence.
+
+This guard covers the research pipeline only. The meta-commentary found in published Livrets on 2026-11-29 (Boucles de l'Oison, Ribines de l'Aber Ildut, Trail Ton Château, Grand Raid Réunion, Hyères…) was not written by it: no current publication carries `organizer_details.catalogResearch`; those rows carry the hand-written `catalogSource` shape of the catalog seed data migrations and of direct SQL seeding of September–October 2026 (one event, Hyères Running Days, already had an organizer when first published, so organizer input cannot be excluded there; the organizer website import is another writer the pipeline guard does not cover). A matching check at publication time (`racebook-publication-checks.ts`) is the remaining follow-up.
 
 `events.csv` merges complementary event-wide values and source pages from every format instead of using the first row. Differing candidates are exported deterministically in `event_conflicts_json`, with selected support in `event_field_provenance_json`; these conflicts require review and are not permission to publish the selected representative.
 
@@ -222,7 +227,7 @@ Drafts remain `data_status = draft` and `is_live = false`. Supported schedule, v
 Validation commands:
 
 ```bash
-node --test --test-isolation=none scripts/build-format-import-queue.test.mjs scripts/enrich-format-import-queue.test.mjs scripts/catalog-research-reliability.test.mjs scripts/catalog-research-benchmark.test.mjs scripts/catalog-research-claim-ledger.test.mjs scripts/catalog-research-crawl-identity.test.mjs scripts/catalog-research-document-blocks.test.mjs scripts/catalog-research-event-merge.test.mjs scripts/catalog-research-format-parser.test.mjs scripts/catalog-research-queue-input.test.mjs
+node --test --test-isolation=none scripts/build-format-import-queue.test.mjs scripts/enrich-format-import-queue.test.mjs scripts/catalog-research-reliability.test.mjs scripts/catalog-research-benchmark.test.mjs scripts/catalog-research-claim-ledger.test.mjs scripts/catalog-research-crawl-identity.test.mjs scripts/catalog-research-document-blocks.test.mjs scripts/catalog-research-event-merge.test.mjs scripts/catalog-research-format-parser.test.mjs scripts/catalog-research-queue-input.test.mjs scripts/catalog-research-runner-text.test.mjs
 node node_modules/vitest/vitest.mjs run apps/web/app/api/admin/race-catalog/betrail-import/route.test.ts --pool=threads --poolOptions.threads.singleThread
 ```
 

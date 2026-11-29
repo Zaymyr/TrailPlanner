@@ -103,7 +103,9 @@ export async function GET(request: NextRequest) {
           apikey: supabaseService.supabaseServiceRoleKey,
           Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
         },
-        cache: "force-cache",
+        // Bounded like /api/racebook-gpx: a GPX replaced in place (demo upload of 2026-11-23) must not stay
+        // cached forever under the same storage path.
+        next: { revalidate: 3600 },
       }
     );
 
