@@ -291,10 +291,8 @@ export function ProfileNotificationsSection({
       <View style={styles.container}>
         <ContactActions copy={copy} />
         <EmptyState
-        actionLabel={copy.refresh}
         description={copy.emptyBody}
         icon={<Ionicons color={Colors.brandPrimary} name="notifications-outline" size={30} />}
-        onActionPress={() => void loadFirstPage()}
         title={copy.emptyTitle}
         />
       </View>

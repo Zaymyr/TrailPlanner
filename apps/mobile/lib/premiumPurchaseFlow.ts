@@ -1,0 +1,62 @@
+export type PremiumPurchaseStatus =
+  | 'purchased'
+  | 'unverified'
+  | 'cancelled'
+  | 'unavailable'
+  | 'account_required';
+
+/** What the screen does once a purchase attempt has ended. */
+export type PremiumPurchaseOutcome =
+  | 'success'
+  | 'verification_failed'
+  | 'account_required'
+  | 'unavailable_message'
+  | 'silent';
+
+/**
+ * Maps a purchase status to the single UI reaction. A purchase button never sends the user
+ * to the store's subscription management: that stays the job of "Manage my subscription".
+ */
+export function resolvePurchaseOutcome(status: PremiumPurchaseStatus): PremiumPurchaseOutcome {
+  switch (status) {
+    case 'purchased':
+      return 'success';
+    case 'unverified':
+      return 'verification_failed';
+    case 'account_required':
+      return 'account_required';
+    case 'unavailable':
+      return 'unavailable_message';
+    case 'cancelled':
+      return 'silent';
+  }
+}
+
+export const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+
+/** Apple's standard EULA on iOS, the app's own terms everywhere else. */
+export function resolveTermsOfUseUrl(platformOS: string, webApiBaseUrl: string): string {
+  return platformOS === 'ios' ? APPLE_STANDARD_EULA_URL : `${webApiBaseUrl}/legal/cgu`;
+}
+
+export const PREMIUM_RESUME_PARAM = 'resume';
+export const PREMIUM_RESUME_VALUE = 'premium';
+
+/**
+ * The purchase resumes once, after the account was created: the screen asked for it
+ * (`resume=premium`), billing finished loading and the session is no longer anonymous.
+ */
+export function shouldResumePremiumPurchase(input: {
+  resumeParam: string | string[] | undefined;
+  billingReady: boolean;
+  isAnonymous: boolean;
+  alreadyResumed: boolean;
+}): boolean {
+  const resume = Array.isArray(input.resumeParam) ? input.resumeParam[0] : input.resumeParam;
+  return (
+    resume === PREMIUM_RESUME_VALUE &&
+    input.billingReady &&
+    !input.isAnonymous &&
+    !input.alreadyResumed
+  );
+}
