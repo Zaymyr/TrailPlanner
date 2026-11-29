@@ -33,7 +33,7 @@ import type {
 } from '../components/profile/types';
 import { isAnonymousSession } from '../lib/appSession';
 import { usePremiumAccountPrompt } from '../components/premium/usePremiumAccountPrompt';
-import { consumeAuthIntent } from '../lib/authIntent';
+import { consumePremiumIntentOnArrival } from '../lib/premiumIntentArrival';
 import {
   resolvePurchaseOutcome,
   resolveTermsOfUseUrl,
@@ -46,6 +46,7 @@ import {
   type PushRegistrationStatus,
 } from '../lib/pushRegistration';
 import { supabase } from '../lib/supabase';
+import type { Session } from '@supabase/supabase-js';
 import { getRunnerAccessModeErrorMessage } from '../lib/runnerPlanAccess';
 import { WEB_API_BASE_URL } from '../lib/webApi';
 import { usePremium } from './usePremium';
@@ -65,6 +66,7 @@ export function useProfileScreen() {
   const router = useRouter();
   const { resume: resumeParam } = useLocalSearchParams<{ resume?: string }>();
   const premiumResumedRef = useRef(false);
+  const premiumIntentArrivedRef = useRef(false);
   const [purchaseNotice, setPurchaseNotice] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [isAnonymousAccount, setIsAnonymousAccount] = useState(false);
@@ -971,7 +973,27 @@ export function useProfileScreen() {
     showUpgradeAction,
   ]);
 
-  // After the account was created, the purchase the guest asked for resumes once.
+  // Arriving with resume=premium as an account fulfils the stored premium intent right away,
+  // even if billing never becomes ready: otherwise every cold start for 24 h would reopen the
+  // profile and hide the onboarding. The session is read here, not from the profile load state.
+  useEffect(() => {
+    if (resumeParam === undefined || premiumIntentArrivedRef.current) return;
+    // No cancellation: clearing the intent stays right even if the screen moved on meanwhile.
+    void supabase.auth
+      .getSession()
+      .then(({ data }: { data: { session: Session | null } | null }) => {
+        const session = data?.session;
+        if (!session || premiumIntentArrivedRef.current || isAnonymousSession(session)) return;
+        premiumIntentArrivedRef.current = true;
+        return consumePremiumIntentOnArrival({ resumeParam, isAnonymous: false });
+      })
+      .catch((caught: unknown) => {
+        console.warn('Unable to clear the resumed Premium intent:', caught);
+      });
+  }, [resumeParam]);
+
+  // After the account was created, the purchase the guest asked for resumes once (the stored
+  // intent was already cleared on arrival, above).
   useEffect(() => {
     if (resumeParam === undefined) return;
     const billingReady = !loading && inAppBillingEnabled && !billing.isLoading;
@@ -988,7 +1010,6 @@ export function useProfileScreen() {
 
     premiumResumedRef.current = true;
     router.setParams({ resume: undefined });
-    void consumeAuthIntent();
     if (showUpgradeAction) {
       void handleUpgrade();
     }
