@@ -106,7 +106,7 @@ The repository skill `$mobile-ux-ui-auditor` turns this workflow into a dedicate
     does not replay when returning to the editor. At 130% text, labels must wrap
     or shrink without obscuring actions; pills remain limited to statuses and
     selections.
-18. In Profile, inspect the four-sub-tab trail-tab scroller at normal and enlarged text sizes. Create both pending-onboarding and unread-notification conditions and confirm that the bottom Profile icon shows one red dot whose screen-reader label announces both. Open Notifications, verify its own unread dot, loading/error/empty/list states, pagination and retry, then confirm a card becomes read only after opening it and the bulk action clears remaining unread dots. Open a push href targeting `/(app)/profile?tab=notifications&notificationId=<uuid>` and confirm the owner-visible card expands and becomes read even when it was outside the first page.
+18. In Profile, inspect the four-sub-tab trail-tab scroller at normal and enlarged text sizes. Create both pending-onboarding and unread-notification conditions and confirm that the bottom Profile icon shows one red dot whose screen-reader label announces both. Open Notifications, verify its own unread dot, loading/error/empty/list states, pagination and retry, then confirm a card becomes read only after opening it and the bulk action clears remaining unread dots. Open a push href targeting `/(app)/profile?tab=notifications&notificationId=<uuid>` and confirm the owner-visible card expands and becomes read even when it was outside the first page. For a guest (anonymous) session, confirm the Profile icon never shows the onboarding condition: only unread messages light it.
 
 ## Visual Review Rubric
 

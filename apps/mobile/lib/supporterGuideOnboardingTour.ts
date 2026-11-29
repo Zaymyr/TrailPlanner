@@ -1,3 +1,4 @@
+import type { MobileTranslations } from '../locales/types';
 import type { SupporterGuideSection } from './supporterGuide';
 
 /** Measured zones of the Livret supporter screen the tour can highlight. */
@@ -15,30 +16,50 @@ export type SupporterTourStepSpec = {
   scroll: 'top' | 'content';
 };
 
+/** The sections the three-step guide walks, in tab-bar order. */
+export const SUPPORTER_GUIDE_TOUR_SECTIONS = ['programme', 'follow', 'practical'] as const satisfies readonly SupporterGuideSection[];
+
+export type SupporterGuideStepsCopy = MobileTranslations['onboarding']['guideSteps'];
+
 /**
- * Guided Livret supporter tour built from what this guide actually shows:
- * the tab bar, each visible section in tab-bar order, the organizer emergency
- * call when published, then a centered wrap-up.
+ * Copy of a guide step (`onboarding.guideSteps.supporter*`), or null for a key
+ * the three-step guide never emits (the caller keeps its fallback text).
+ */
+export function resolveSupporterTourStepCopy(
+  key: SupporterTourStepKey,
+  copy: SupporterGuideStepsCopy,
+): { title: string; body: string } | null {
+  switch (key) {
+    case 'programme':
+      return { title: copy.supporterProgrammeTitle, body: copy.supporterProgrammeBody };
+    case 'follow':
+      return { title: copy.supporterFollowTitle, body: copy.supporterFollowBody };
+    case 'practical':
+      return { title: copy.supporterPracticalTitle, body: copy.supporterPracticalBody };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Three-step Livret supporter guide: Programme, Suivre, Pratique, in tab-bar
+ * order, each only when this guide shows the section. A guide with none of them
+ * still gets a centered wrap-up so the guide can be finished. Nothing repeats
+ * the onboarding screen.
  */
 export function buildSupporterGuideTourSteps({
   sections,
-  hasEmergency,
 }: {
   sections: SupporterGuideSection[];
-  hasEmergency: boolean;
+  /** Kept for call-site compatibility: the three-step guide no longer points at the emergency call. */
+  hasEmergency?: boolean;
 }): SupporterTourStepSpec[] {
-  const steps: SupporterTourStepSpec[] = [];
-  const firstSection = sections[0] ?? null;
+  const steps: SupporterTourStepSpec[] = SUPPORTER_GUIDE_TOUR_SECTIONS
+    .filter((section) => sections.includes(section))
+    .map((section) => ({ key: section, target: 'tabContent', section, scroll: 'content' }));
 
-  if (sections.length > 0) {
-    steps.push({ key: 'tabBar', target: 'tabBar', section: firstSection, scroll: 'top' });
+  if (steps.length === 0) {
+    steps.push({ key: 'wrapUp', target: null, section: null, scroll: 'top' });
   }
-  for (const section of sections) {
-    steps.push({ key: section, target: 'tabContent', section, scroll: 'content' });
-  }
-  if (hasEmergency) {
-    steps.push({ key: 'emergency', target: 'emergency', section: null, scroll: 'top' });
-  }
-  steps.push({ key: 'wrapUp', target: null, section: null, scroll: 'top' });
   return steps;
 }
