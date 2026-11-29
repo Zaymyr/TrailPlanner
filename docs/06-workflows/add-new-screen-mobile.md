@@ -360,3 +360,7 @@ The authenticated followed-plan detail consumes only the narrow server `raceCont
 Checkpoint cards in that detail collapse once passed (confirmed, or before the last confirmation) and reopen on tap. A confirmed card offers "Corriger l'heure" (inline `HH:mm`) and "Annuler ce passage" instead of re-confirming. The "À donner" list is a checkbox list (Ionicons `checkbox`/`square-outline`, 44 pt rows) persisted under `paceyourself.followed-plan-handover:<follow id>`; the preparation list reuses the same row style. New copy lives under `planFollow` in the locale files.
 
 - Catalog past/upcoming decisions must use `getCatalogEventEndDate` (latest of event and format `race_date`), never `race_events.race_date` alone, so multi-day events are not hidden while ongoing.
+
+## Locale additions for shared UX contracts
+
+New copy for multi-screen work is added as new keys in `locales/fr.ts`, `en.ts` and `types.ts` (strict parity) before the screens switch to them; existing values are never edited in place, so a text cannot ship before the code that makes it true. The 2026-11 app UX audit adds `plans.guest*`, `auth.sheet*` and `auth.guest*Notice`, `profile.premium*`, `catalog.upcomingRace*`, `onboarding.guideSteps`, `supporterGuide.shareMessageWithRace` and `planFollow.supportingTab` this way.

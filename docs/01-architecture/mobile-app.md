@@ -124,6 +124,8 @@ related_files:
   - apps/mobile/components/onboarding/OnboardingNutritionProductsStep.tsx
   - apps/mobile/lib/onboardingGate.ts
   - apps/mobile/lib/onboardingStatus.ts
+  - apps/mobile/lib/authIntent.ts
+  - apps/mobile/lib/recentRaces.ts
   - apps/mobile/lib/onboardingStatusCore.ts
   - apps/mobile/components/onboarding/OnboardingGuideCard.tsx
   - apps/mobile/components/profile/ProfileOnboardingSection.tsx
@@ -802,3 +804,7 @@ Catalog scroll performance (2026-11-09): the Courses list renders memoized `Cata
 ## Notifications inbox: feedback surveys
 
 A `feedback_survey` message is labelled "Questionnaire". When its card is expanded, `FeedbackSurveyForm` renders under the body: a required yes/no "As-tu trouvé l'application utile ?" and two optional free-text fields ("Qu'est-ce qui t'a été utile ?", "Qu'est-ce qui t'a manqué ?", 2000 characters max). `submitFeedbackSurveyResponse` inserts into `feedback_survey_responses` with only the notification id and answers; the database checks ownership and attaches the campaign. A duplicate answer (`23505`) shows the thank-you state. `loadAnsweredSurveyIds` reads which loaded surveys are already answered, so the form is replaced by "Merci pour tes réponses !". After a "yes" answer the form shows an optional store-review step (`Laisser un avis` / `Plus tard`). Campaign pushes use the existing `tab=notifications&notificationId=<uuid>` href, so the push opens the survey expanded. Apply `20261116180000_add_feedback_surveys.sql` before shipping the mobile update. See [feedback_survey_responses](../02-database/tables/feedback-survey-responses.md).
+
+## Guest intent and recent races (device-local)
+
+Two small AsyncStorage modules carry guest state across auth. `lib/authIntent.ts` (key `pace.authIntent.v1`, 24 h) remembers what the user wanted before creating an account (premium, plan for a race, favorite) so it survives the confirmation e-mail and the Google round trip; `authIntentDestination` maps it to the route to resume. `lib/recentRaces.ts` (key `pace.recentRaces.v1`, 10 entries, deduplicated by race id) feeds the guest `plans.recentRacesTitle` section. Both are on-device only, never written to Supabase, and tolerate corrupted JSON.

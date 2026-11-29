@@ -120,6 +120,12 @@ export type MobileTranslations = {
     guestModeBannerTitle: string;
     guestModeBannerBody: string;
     guestModeBannerCta: string;
+    guestPlanSheetTitle: string;
+    guestPlanSheetBody: string;
+    guestRacesBannerTitle: string;
+    guestRacesBannerBody: string;
+    emptyFavoritesSubtitle: string;
+    recentRacesTitle: string;
     unlockButton: string;
     autoFillPremiumTitle: string;
     autoFillPremiumMessage: string;
@@ -138,6 +144,8 @@ export type MobileTranslations = {
   planFollow: {
     myPlansTab: string;
     assistantTab: string;
+    supportingTab: string;
+    confirmUnfollowBodySupporting: string;
     emptyTitle: string;
     emptyBody: string;
     followTitle: string;
@@ -210,6 +218,8 @@ export type MobileTranslations = {
     bookingDescription: string;
     shareAction: string;
     shareMessage: string;
+    shareMessageWithRace: string;
+    shareMessageNoTime: string;
     shareFailed: string;
     title: string;
     shareTitle: string;
@@ -459,6 +469,21 @@ export type MobileTranslations = {
     notificationsEmptyTitle: string;
     notificationsEmptyBody: string;
     notificationsLoadFailed: string;
+    premiumBlockTitle: string;
+    premiumAnnualOfferLabel: string;
+    premiumBenefitFuelToFinish: string;
+    premiumBenefitAutoFillProducts: string;
+    premiumBenefitPrintAndGpx: string;
+    premiumBenefitAllPlans: string;
+    premiumCourseHint: string;
+    premiumAccountRequired: string;
+    purchaseUnavailableExplained: string;
+    messagesEmptyTitle: string;
+    messagesEmptyBody: string;
+    messagesLoadFailed: string;
+    guestAccountCardTitle: string;
+    guestAccountCardBody: string;
+    examplePlaceholder: string;
     notificationsMarkAllRead: string;
     notificationsMarkingAllRead: string;
     notificationsLoadMore: string;
@@ -688,6 +713,21 @@ export type MobileTranslations = {
     verifyEmail: string;
     guestVerifyEmail: string;
     noOauthUrl: string;
+    sheetCreateAccount: string;
+    sheetSignIn: string;
+    sheetLater: string;
+    guestNoticeTitle: string;
+    signUpScreenSubtitle: string;
+    signInScreenSubtitle: string;
+    guestSignUpNotice: string;
+    guestSignInNotice: string;
+    checkEmailAfterSignUp: string;
+    firstNameLabel: string;
+    emailLabel: string;
+    passwordLabel: string;
+    passwordHelp: string;
+    showPassword: string;
+    hidePassword: string;
   };
   onboarding: {
     stepLabel: string;
@@ -850,6 +890,20 @@ export type MobileTranslations = {
       practicalTitle: string; practicalBody: string;
       emergencyTitle: string; emergencyBody: string;
       wrapUpTitle: string; wrapUpBody: string;
+    };
+    guideSteps: {
+      runnerInfoTitle: string;
+      runnerInfoBody: string;
+      runnerGearTitle: string;
+      runnerGearBody: string;
+      runnerEmergencyTitle: string;
+      runnerEmergencyBody: string;
+      supporterProgrammeTitle: string;
+      supporterProgrammeBody: string;
+      supporterFollowTitle: string;
+      supporterFollowBody: string;
+      supporterPracticalTitle: string;
+      supporterPracticalBody: string;
     };
     tours: {
       discoverLater: string;
@@ -1045,6 +1099,14 @@ export type MobileTranslations = {
     racebookGearChecked: string;
     racebookGearUnchecked: string;
     racebookGearProgress: string;
+    demoBadge: string;
+    guestFavoriteSaved: string;
+    upcomingRaceToday: string;
+    upcomingRaceTomorrow: string;
+    upcomingRaceInDays: string;
+    openRacebook: string;
+    racebookGearCompleteTitle: string;
+    racebookGearCompleteSubtitle: string;
     racebookGearSaveError: string;
     racebookAidProducts: string;
     racebookAidWater: string;
