@@ -14,7 +14,7 @@ describe('resolvePurchaseOutcome', () => {
     expect(resolvePurchaseOutcome('account_required')).toBe('account_required');
     expect(resolvePurchaseOutcome('unavailable')).toBe('unavailable_message');
     expect(resolvePurchaseOutcome('cancelled')).toBe('silent');
-    expect(resolvePurchaseOutcome('pending')).toBe('silent');
+    expect(resolvePurchaseOutcome('pending')).toBe('pending_message');
     expect(resolvePurchaseOutcome('already_active')).toBe('success');
   });
 });

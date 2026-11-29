@@ -13,6 +13,7 @@ export type PremiumPurchaseOutcome =
   | 'verification_failed'
   | 'account_required'
   | 'unavailable_message'
+  | 'pending_message'
   | 'silent';
 
 /** RevenueCat purchase error codes the purchase flow tells apart from a generic failure. */
@@ -35,9 +36,11 @@ export function resolvePurchaseOutcome(status: PremiumPurchaseStatus): PremiumPu
       return 'account_required';
     case 'unavailable':
       return 'unavailable_message';
-    case 'cancelled':
     case 'pending':
-      // Cancelled: the user chose it. Pending: the store confirms later and the entitlement syncs then.
+      // The store confirms later and the entitlement syncs then: say so instead of staying silent.
+      return 'pending_message';
+    case 'cancelled':
+      // The user chose it.
       return 'silent';
   }
 }

@@ -644,7 +644,10 @@ export function useProfileScreen() {
         const outcome = resolvePurchaseOutcome(result.status);
 
         if (outcome === 'success') {
-          Alert.alert(t.common.ok, t.profile.purchaseSuccess);
+          Alert.alert(
+            t.common.ok,
+            result.status === 'already_active' ? t.profile.purchaseAlreadyActive : t.profile.purchaseSuccess,
+          );
         } else if (outcome === 'verification_failed') {
           Alert.alert(t.common.error, t.profile.purchaseFailed);
         } else if (outcome === 'account_required') {
@@ -652,6 +655,8 @@ export function useProfileScreen() {
         } else if (outcome === 'unavailable_message') {
           // Explained in the page; the store's subscription management is never a purchase fallback.
           setPurchaseNotice(t.profile.purchaseUnavailableExplained);
+        } else if (outcome === 'pending_message') {
+          setPurchaseNotice(t.profile.purchasePending);
         }
 
         return;
@@ -676,7 +681,9 @@ export function useProfileScreen() {
     t.common.error,
     t.common.ok,
     t.profile.premiumFallback,
+    t.profile.purchaseAlreadyActive,
     t.profile.purchaseFailed,
+    t.profile.purchasePending,
     t.profile.purchaseSuccess,
     t.profile.purchaseUnavailableExplained,
   ]);

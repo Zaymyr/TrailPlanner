@@ -167,13 +167,18 @@ function PremiumUpsellModalContent({
         const outcome = resolvePurchaseOutcome(result.status);
         if (outcome === 'success') {
           onClose();
-          Alert.alert(t.common.ok, t.profile.purchaseSuccess);
+          Alert.alert(
+            t.common.ok,
+            result.status === 'already_active' ? t.profile.purchaseAlreadyActive : t.profile.purchaseSuccess,
+          );
         } else if (outcome === 'verification_failed') {
           Alert.alert(t.common.error, t.profile.purchaseFailed);
         } else if (outcome === 'account_required') {
           promptAccountForPremium();
         } else if (outcome === 'unavailable_message') {
           setPurchaseNotice(t.profile.purchaseUnavailableExplained);
+        } else if (outcome === 'pending_message') {
+          setPurchaseNotice(t.profile.purchasePending);
         }
         return;
       } catch (purchaseError) {

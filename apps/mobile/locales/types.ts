@@ -484,6 +484,9 @@ export type MobileTranslations = {
     guestAccountCardTitle: string;
     guestAccountCardBody: string;
     examplePlaceholder: string;
+    planSettingsOptionalTitle: string;
+    purchasePending: string;
+    purchaseAlreadyActive: string;
     notificationsMarkAllRead: string;
     notificationsMarkingAllRead: string;
     notificationsLoadMore: string;

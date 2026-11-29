@@ -573,7 +573,7 @@ export default function ProfileScreen() {
         {activeProfileTab === 'performance' && isAnonymousAccount ? (
           // Guests cannot create a plan: plan settings stay folded (and open for the guided tour).
           <ProfileCollapsibleGroup
-            title={t.profile.planToolsTitle}
+            title={t.profile.planSettingsOptionalTitle}
             subtitle={t.profile.planToolsSubtitle}
             expanded={planSettingsExpanded || tutorialVisible}
             onToggle={() => setPlanSettingsExpanded((current) => !current)}
