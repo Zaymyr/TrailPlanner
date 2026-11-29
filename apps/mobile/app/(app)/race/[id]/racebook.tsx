@@ -48,6 +48,7 @@ import {
   buildRacebookTourSteps,
   fitRacebookTourHighlight,
   resolveRacebookTourScrollOffset,
+  resolveRacebookTourStepCopy,
   type RacebookTourStepKey,
   type RacebookTourStepSpec,
 } from '../../../../lib/racebookOnboardingTour';
@@ -2200,6 +2201,7 @@ export default function RaceRacebookScreen() {
   tourViewportHeightRef.current = tour.viewport.height || viewportHeight;
 
   const tourCopy = t.onboarding.racebookTour;
+  const guideStepsCopy = t.onboarding.guideSteps;
   const tutorialSteps = useMemo<TutorialStep<RacebookTourStepKey>[]>(() => tourSteps.map((step) => {
     const copy: Record<RacebookTourStepKey, { title: string; body: string }> = {
       lastMinute: { title: tourCopy.lastMinuteTitle, body: tourCopy.lastMinuteBody },
@@ -2217,11 +2219,11 @@ export default function RaceRacebookScreen() {
     return {
       screenKey: 'racebook',
       targetKey: step.key,
-      ...copy[step.key],
+      ...(resolveRacebookTourStepCopy(step.key, guideStepsCopy) ?? copy[step.key]),
       centered: step.target === null,
       highlightPadding: step.target === 'tabBar' ? 4 : 8,
     };
-  }), [tourCopy, tourSteps]);
+  }), [guideStepsCopy, tourCopy, tourSteps]);
 
   function handleTourNext() {
     if (tour.isLastStep) {

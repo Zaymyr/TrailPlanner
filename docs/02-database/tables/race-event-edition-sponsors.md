@@ -231,4 +231,4 @@ Sponsor active/loading/banner settings now share the Organizer switch-row presen
 
 Sponsor creation is now collapsed until requested and the edition count is visible; the ten-sponsor/loading limits, rows, ordering, counters, and API behavior are unchanged.
 
-The Livret polish of 2026-11-29 (empty sections hidden, hero descent shown as a dash when never entered, plan offer timing, supporter share text, gear checklist feedback) is presentation-only on the mobile screens: nothing about the data, publication, partner, offline or analytics contracts described here changes (see [Mobile app](../../01-architecture/mobile-app.md) "Livret polish").
+Material partner placement (2026-11-29): the equipment partner card sits below the Material checklist, never as its first block, and is hidden once every item is ticked; sponsor rows, normalization and impression counting are unchanged.

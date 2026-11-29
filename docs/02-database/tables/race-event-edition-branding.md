@@ -215,4 +215,4 @@ The branding logo control now uses the shared file field and exposes the existin
 
 Branding preview surfaces now use theme tokens in light and dark mode; stored colors, logo, draft state, and publication lifecycle are unchanged.
 
-The Livret polish of 2026-11-29 (empty sections hidden, hero descent shown as a dash when never entered, plan offer timing, supporter share text, gear checklist feedback) is presentation-only on the mobile screens: nothing about the data, publication, partner, offline or analytics contracts described here changes (see [Mobile app](../../01-architecture/mobile-app.md) "Livret polish").
+Branding on the mobile loading states (2026-11-29): the light loading and unavailable RaceBook screens force dark status-bar icons, while a loaded hero still follows the edition theme's `onPrimaryColor`; the back blade now carries a chevron that is dark on light or organizer-coloured blades (`apps/mobile/lib/bladeChevron.ts`). Stored branding is unchanged.

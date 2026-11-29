@@ -506,5 +506,3 @@ Event slugs are immutable (`assign_race_event_slug`), so merging two rows that d
 ## Course weather touch (2026-11-23)
 
 The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
-
-The Livret polish of 2026-11-29 (empty sections hidden, hero descent shown as a dash when never entered, plan offer timing, supporter share text, gear checklist feedback) is presentation-only on the mobile screens: nothing about the data, publication, partner, offline or analytics contracts described here changes (see [Mobile app](../../01-architecture/mobile-app.md) "Livret polish").

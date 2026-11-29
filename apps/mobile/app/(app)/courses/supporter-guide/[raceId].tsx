@@ -85,6 +85,7 @@ import { completeOnboarding, skipOnboardingKind } from '../../../../lib/onboardi
 import { fitRacebookTourHighlight, resolveRacebookTourScrollOffset } from '../../../../lib/racebookOnboardingTour';
 import {
   buildSupporterGuideTourSteps,
+  resolveSupporterTourStepCopy,
   type SupporterTourStepKey,
   type SupporterTourStepSpec,
 } from '../../../../lib/supporterGuideOnboardingTour';
@@ -446,6 +447,7 @@ export default function SupporterGuideScreen() {
   tourViewportHeightRef.current = tour.viewport.height || viewportHeight;
 
   const tourCopy = t.onboarding.supporterTour;
+  const guideStepsCopy = t.onboarding.guideSteps;
   const tutorialSteps = useMemo<TutorialStep<SupporterTourStepKey>[]>(() => tourSteps.map((step) => {
     const stepCopy: Record<SupporterTourStepKey, { title: string; body: string }> = {
       tabBar: { title: tourCopy.tabBarTitle, body: tourCopy.tabBarBody },
@@ -460,11 +462,11 @@ export default function SupporterGuideScreen() {
     return {
       screenKey: 'supporter-guide',
       targetKey: step.key,
-      ...stepCopy[step.key],
+      ...(resolveSupporterTourStepCopy(step.key, guideStepsCopy) ?? stepCopy[step.key]),
       centered: step.target === null,
       highlightPadding: step.target === 'tabBar' ? 4 : 8,
     };
-  }), [tourCopy, tourSteps]);
+  }), [guideStepsCopy, tourCopy, tourSteps]);
 
   const finishSupporterOnboarding = useCallback(async (completed: boolean) => {
     if (onboardingBusy) return;
