@@ -34,6 +34,13 @@ related_files:
   - apps/mobile/lib/runnerProfile.ts
   - apps/mobile/lib/runnerProfile.test.ts
   - apps/mobile/hooks/useSupportPurchase.ts
+  - apps/mobile/hooks/useRevenueCatBilling.ts
+  - apps/mobile/lib/premiumPurchaseFlow.ts
+  - apps/mobile/lib/premiumPurchaseFlow.test.ts
+  - apps/mobile/lib/premiumIntentArrival.ts
+  - apps/mobile/lib/premiumIntentArrival.test.ts
+  - apps/mobile/components/premium/PremiumUpsellModal.tsx
+  - apps/mobile/components/premium/usePremiumAccountPrompt.ts
   - apps/web/lib/runner-support.ts
   - apps/web/app/api/runner/support/route.ts
 related_tables:
@@ -158,6 +165,14 @@ The RaceBook Course tab (Tracé, Ravitos, Où encourager) uses `TrailTabs` with 
 
 The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
 
+### Mobile guest purchase and Premium block (2026-11-29)
+
+- A guest (anonymous session) cannot buy: `GET /api/runner/purchase-authorization` answers 403 for anonymous users. `useRevenueCatBilling.purchase()` therefore checks the session **before** any API call and returns `account_required` for an anonymous session, ; a 403 from the API is read as « account required » only when the local session is anonymous (`resolveAuthorizationRefusal`), because the route also answers 403 when it cannot confirm an identified account, which is then an `unavailable` outcome that stores no intent. The pure `resolvePurchaseOutcome` (`lib/premiumPurchaseFlow.ts`) maps each status to one reaction: success, verification failure, account required, an inline "unavailable" message, an inline pending message (`profile.purchasePending`: the store payment confirms later and the entitlement syncs then), or silence (cancellation). A subscription the store reports as already owned is restored and treated as success, with its own text (`profile.purchaseAlreadyActive`, which points to « Restaurer mes achats » if Premium does not show).
+- `account_required` explains why (`profile.premiumAccountRequired`), stores `rememberAuthIntent({ kind: 'premium' })` and opens sign-up or sign-in. After the account exists, `authIntentDestination` returns to `/(app)/profile?tab=settings&resume=premium`; the profile opens Réglages and clears the stored `premium` intent as soon as it sees a non-anonymous session (`consumePremiumIntentOnArrival`, `lib/premiumIntentArrival.ts`), without waiting for billing, so a store that never becomes ready cannot send every cold start back to the profile for 24 hours; a guest session or a newer `plan` intent is left untouched. Separately, once billing is ready and the session is no longer anonymous, the screen relaunches the purchase exactly once and clears the parameter. The same rule applies to `PremiumUpsellModal` (placement `feature_gate`).
+- `unavailable` for a real account shows `profile.purchaseUnavailableExplained` inside the page. A purchase button never opens the store's subscription management any more; "Gérer mon abonnement" stays the only path to it.
+- The guest profile folds the plan settings under « Réglages de plan (facultatif) » (`profile.planSettingsOptionalTitle`); signed-in runners keep the open « Pour mon plan » section. The Premium block shows our own title (`profile.premiumBlockTitle`), never the store product title (casing and wording belong to the store consoles). The price comes only from the store; when no package is loaded the price line is absent (no hard-coded fallback). Mobile lists three benefits (fuel to the finish, auto-fill with the runner's products, all plans). "Printable sheet and GPX export" is a web right with no mobile implementation, so it is not advertised in the app. The single-race price (`profile.premiumCourseHint`) appears only when `coursePriceStatus === 'available'`; the course itself is still bought from an open plan.
+- Terms of use: Apple's standard EULA on iOS, `/legal/cgu` on every other platform (`resolveTermsOfUseUrl`), in the profile and in the modal.
+
 ## Related Docs
 
 - [Runner Billing Tables](../02-database/tables/runner-billing.md)
@@ -184,3 +199,7 @@ Goal: let the visitor feel the plan before asking for anything. A visitor (no se
 
 ## Web funnel analytics (2026-11-22)
 `/premium` (2026-11-23 conversion overhaul) is now a selling page: outcome hero, differentiated course/annual cards (the course card links to `/race-planner` when no `planId` is present, the anonymous CTA reads "Créer mon compte et débloquer"), a free-vs-full comparison table, deliverables, reassurance (Stripe, account-bound purchase, plans kept), an FAQ and a link to `/methodologie`. Copy lives in `premium-copy.ts`; no price is hardcoded and no refund or guarantee is promised. `/premium` now emits `premium paywall viewed` and, after the checkout session is created, `premium checkout started` or `runner course checkout started` with `offer`; the planner modal and profile page emit the annual event. Purchase verification is emitted after the Stripe return once the entitlement is visible. Offers, prices, access rules and the checkout API are unchanged, and no price string is sent to analytics. Web runner funnel analytics (2026-11-22): see [analytics.md](../05-integrations/analytics.md#web-runner-funnel-2026-11-22).
+
+Terms of Use label (2026-11-29): the profile and the Premium modal show « Conditions d'utilisation (EULA) » on iOS only, where the link opens Apple's standard EULA, and « Conditions d'utilisation » elsewhere (`resolveTermsOfUseLabel`).
+
+Guest Premium wall (2026-11-29): `usePremiumAccountPrompt` now shows the same branded account sheet as the plan wall (source `premium`) instead of a three-button system alert. The contract is unchanged: no checkout for an anonymous session, `rememberAuthIntent({ kind: 'premium', source })` before sign-up or sign-in opens, and no stored intent when the guest closes the sheet.

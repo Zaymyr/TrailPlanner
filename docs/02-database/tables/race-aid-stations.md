@@ -194,3 +194,5 @@ Per-format GPX route/profile visibility is stored beside other race details and 
 The same route's `buildSlug` now strips accents (2026-11-25); aid-station rows are untouched.
 
 `app/api/race-catalog/route.ts` now exports its write handler through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`catalog.race-create`) to the admin action journal ([`admin_audit_log`](./admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+The followed-plan screen (`plan/followed/[id].tsx`) only renamed the tab cited by its unfollow confirmation to « J’accompagne » (2026-11-29); it reads aid stations as before.

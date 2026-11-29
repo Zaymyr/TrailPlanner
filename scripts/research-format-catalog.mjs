@@ -11,7 +11,7 @@ import { buildFormatQueue, FORMAT_QUEUE_HEADERS } from "./build-format-import-qu
 import { enrichQueue, normalizeGpxReference, refreshImportReadiness } from "./enrich-format-import-queue.mjs";
 
 import { createHash } from "node:crypto";
-import { RESEARCH_SCHEMA_VERSION, FIELD_COLUMNS, jsonValue, numericValue, normalizeAidStations, targetEdition, verifiedValue } from "./catalog-research-contract.mjs";
+import { RESEARCH_SCHEMA_VERSION, FIELD_COLUMNS, jsonValue, numericValue, normalizeAidStations, targetEdition, verifiedValue, RUNNER_TEXT_FIELDS, findRunnerTextViolations } from "./catalog-research-contract.mjs";
 import { fetchResearchResource } from "./catalog-research-http.mjs";
 
 const GPX_TIMEOUT_MS = 15_000;
@@ -149,6 +149,8 @@ export const buildExports = (rows) => {
   const normalizedComparable = (value) => compact(value).toLocaleLowerCase("fr");
   const addCandidate = (eventKey, field, value, row, provenance) => {
     if (value == null || compact(value) === "") return;
+    // A runner-facing event field never inherits provenance or doubt wording: it stays empty instead.
+    if (RUNNER_TEXT_FIELDS.has(proofField[field]) && findRunnerTextViolations(value).length) return;
     const fieldProof = provenance[proofField[field]] || {};
     const key = `${eventKey}\u0000${field}`;
     const candidates = eventCandidates.get(key) || [];

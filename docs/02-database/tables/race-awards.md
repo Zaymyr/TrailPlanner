@@ -137,3 +137,7 @@ The RaceBook onboarding tour only switches tabs, scrolls and highlights zones; i
 The services-only conversion-banner presentation change shares the structured editor file but does not change award rows or autosave.
 
 The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
+
+Course sub-tabs (2026-11-29): the runner RaceBook offers the awards sub-tab only when that content is published (`resolveRacebookCourseTabKeys`), and the sub-tab bar itself appears only when at least two Course sub-tabs have content (`shouldShowRacebookCourseTabBar`), so a format whose only Course content is its awards shows it without a bar. Rows, reads and publication rules are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

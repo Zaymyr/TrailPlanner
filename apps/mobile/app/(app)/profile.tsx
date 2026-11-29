@@ -25,6 +25,7 @@ import {
   RootCollapsibleHeader,
 } from '../../components/navigation/RootCollapsibleHeader';
 import { ProfileAccountSection } from '../../components/profile/ProfileAccountSection';
+import { ProfileCollapsibleGroup } from '../../components/profile/ProfileCollapsibleGroup';
 import { ProfileChangelogModal } from '../../components/profile/ProfileChangelogModal';
 import { ProfileEstimatorModal } from '../../components/profile/ProfileEstimatorModal';
 import { ProfileLanguageSection } from '../../components/profile/ProfileLanguageSection';
@@ -47,6 +48,7 @@ import { useProfileScreen } from '../../hooks/useProfileScreen';
 import { useRunnerLaunchInfo } from '../../hooks/useRunnerLaunchInfo';
 import { useUnreadNotificationCount } from '../../hooks/useUnreadNotificationCount';
 import { type TutorialStep } from '../../lib/helpTutorial';
+import { resolveTermsOfUseLabel } from '../../lib/premiumPurchaseFlow';
 import { shouldOpenNotificationsTab } from '../../lib/userNotifications';
 import {
   addOnboardingStatusListener,
@@ -81,6 +83,7 @@ export default function ProfileScreen() {
     setOnboardingStatusesKnown(true);
   }, []);
   const [keyboardInset, setKeyboardInset] = useState(0);
+  const [planSettingsExpanded, setPlanSettingsExpanded] = useState(false);
   const {
     userId,
     locale,
@@ -144,6 +147,9 @@ export default function ProfileScreen() {
     subscriptionOfferTitle,
     subscriptionOfferDuration,
     subscriptionOfferPrice,
+    premiumCourseHint,
+    premiumRenewalDisclosure,
+    purchaseNotice,
     billingActionBusy,
     isPurchasing,
     subscriptionHint,
@@ -226,6 +232,9 @@ export default function ProfileScreen() {
   useEffect(() => {
     if (shouldOpenNotificationsTab(tab, notificationId)) {
       setActiveProfileTab('notifications');
+    } else if (tab === 'settings') {
+      // Deep link used to resume a Premium purchase after account creation.
+      setActiveProfileTab('settings');
     }
   }, [notificationId, setActiveProfileTab, tab]);
 
@@ -308,6 +317,10 @@ export default function ProfileScreen() {
     ],
     [t.helpTutorial],
   );
+  const examplePlaceholder = useCallback(
+    (value: string) => t.profile.examplePlaceholder.replace('{value}', value),
+    [t.profile.examplePlaceholder],
+  );
   const showSaveAction =
     (activeProfileTab === 'personal' || activeProfileTab === 'performance') &&
     (isProfileDirty || saving);
@@ -346,6 +359,68 @@ export default function ProfileScreen() {
     onActiveTabChange: setActiveProfileTab,
     steps: tutorialSteps,
   });
+  const planSettingsContent = (
+    <>
+      <ProfilePlanToolsSection
+        title={t.profile.planToolsTitle}
+        subtitle={t.profile.planToolsSubtitle}
+        rows={[
+          {
+            key: 'products',
+            icon: 'nutrition-outline',
+            label: t.profile.planToolsProducts,
+            hint: t.profile.planToolsProductsHint,
+            onPress: () => router.push('/(app)/nutrition'),
+          },
+          {
+            key: 'training',
+            icon: 'walk-outline',
+            label: t.profile.planToolsTraining,
+            hint: t.profile.planToolsTrainingHint,
+            onPress: () => router.push('/(app)/training-live' as never),
+          },
+        ]}
+      />
+      <TutorialTarget onMeasure={registerTutorialTarget} targetKey="settings">
+        <ProfilePerformanceSection
+          title={t.profile.performanceSectionTitle}
+          subtitle={t.profile.performanceSectionSubtitle}
+          effortTitle={t.profile.performanceEffortSectionTitle}
+          effortHint={t.profile.performanceEffortSectionSubtitle}
+          waterBagLabel={t.profile.waterBagLabel}
+          utmbIndexLabel={t.profile.utmbIndexLabel}
+          comfortableFlatPaceLabel={t.profile.comfortableFlatPaceLabel}
+          paceMinutesLabel={t.profile.comfortableFlatPaceMinutesLabel}
+          paceSecondsLabel={t.profile.comfortableFlatPaceSecondsLabel}
+          planDefaultsTitle={t.profile.planDefaultsSectionTitle}
+          planDefaultsHint={t.profile.planDefaultsSectionSubtitle}
+          estimatorInlineHint={t.profile.estimatorInlineHint}
+          estimatorButtonLabel={t.profile.estimatorButton}
+          defaultCarbsLabel={t.profile.defaultCarbsPerHourLabel}
+          defaultWaterLabel={t.profile.defaultWaterPerHourLabel}
+          defaultSodiumLabel={t.profile.defaultSodiumPerHourLabel}
+          waterBagOptions={WATER_BAG_OPTIONS}
+          waterBagLiters={waterBagLiters}
+          utmbIndex={utmbIndex}
+          paceMinutes={comfortableFlatPaceMinutes}
+          paceSeconds={comfortableFlatPaceSeconds}
+          defaultCarbsPerHour={defaultCarbsPerHour}
+          defaultWaterPerHour={defaultWaterPerHour}
+          defaultSodiumPerHour={defaultSodiumPerHour}
+          onSelectWaterBag={setWaterBagLiters}
+          onChangeUtmbIndex={handleChangeUtmbIndex}
+          onChangePaceMinutes={handleChangePaceMinutes}
+          onChangePaceSeconds={handleChangePaceSeconds}
+          onChangeDefaultCarbs={handleChangeDefaultCarbs}
+          onChangeDefaultWater={handleChangeDefaultWater}
+          onChangeDefaultSodium={handleChangeDefaultSodium}
+          onOpenEstimator={handleOpenEstimator}
+          examplePlaceholderTemplate={t.profile.examplePlaceholder}
+        />
+      </TutorialTarget>
+    </>
+  );
+
   if (loading) {
     return (
       <View style={styles.screen}>
@@ -449,6 +524,18 @@ export default function ProfileScreen() {
           </View>
         ) : null}
 
+        {activeProfileTab === 'personal' && isAnonymousAccount ? (
+          <ProfileAccountSection
+            title={t.profile.guestAccountCardTitle}
+            body={t.profile.guestAccountCardBody}
+            primaryLabel={t.profile.guestCreateAccountCta}
+            primaryTone="brand"
+            onPrimaryPress={handleOpenCreateAccount}
+            secondaryLabel={t.profile.guestExistingAccountCta}
+            onSecondaryPress={handleOpenExistingAccountLogin}
+          />
+        ) : null}
+
         {activeProfileTab === 'personal' ? (
           <TutorialTarget onMeasure={registerTutorialTarget} targetKey="personal">
             <ProfilePersonalSection
@@ -462,9 +549,9 @@ export default function ProfileScreen() {
               birthDateClearLabel={t.profile.birthDateClear}
               birthDateError={fieldErrors.birthDate}
               weightLabel={t.profile.weightLabel}
-              weightPlaceholder={t.profile.weightPlaceholder}
+              weightPlaceholder={examplePlaceholder(t.profile.weightPlaceholder)}
               heightLabel={t.profile.heightLabel}
-              heightPlaceholder={t.profile.heightPlaceholder}
+              heightPlaceholder={examplePlaceholder(t.profile.heightPlaceholder)}
               heightError={fieldErrors.height}
               locale={locale}
               datePickerUnavailableMessage={t.common.datePickerUnavailable}
@@ -482,66 +569,18 @@ export default function ProfileScreen() {
           </TutorialTarget>
         ) : null}
 
-        {activeProfileTab === 'performance' ? (
-          <ProfilePlanToolsSection
-            title={t.profile.planToolsTitle}
-            subtitle={t.profile.planToolsSubtitle}
-            rows={[
-              {
-                key: 'products',
-                icon: 'nutrition-outline',
-                label: t.profile.planToolsProducts,
-                hint: t.profile.planToolsProductsHint,
-                onPress: () => router.push('/(app)/nutrition'),
-              },
-              {
-                key: 'training',
-                icon: 'walk-outline',
-                label: t.profile.planToolsTraining,
-                hint: t.profile.planToolsTrainingHint,
-                onPress: () => router.push('/(app)/training-live' as never),
-              },
-            ]}
-          />
-        ) : null}
+        {activeProfileTab === 'performance' && !isAnonymousAccount ? planSettingsContent : null}
 
-        {activeProfileTab === 'performance' ? (
-          <TutorialTarget onMeasure={registerTutorialTarget} targetKey="settings">
-            <ProfilePerformanceSection
-              title={t.profile.performanceSectionTitle}
-              subtitle={t.profile.performanceSectionSubtitle}
-              effortTitle={t.profile.performanceEffortSectionTitle}
-              effortHint={t.profile.performanceEffortSectionSubtitle}
-              waterBagLabel={t.profile.waterBagLabel}
-              utmbIndexLabel={t.profile.utmbIndexLabel}
-              comfortableFlatPaceLabel={t.profile.comfortableFlatPaceLabel}
-              paceMinutesLabel={t.profile.comfortableFlatPaceMinutesLabel}
-              paceSecondsLabel={t.profile.comfortableFlatPaceSecondsLabel}
-              planDefaultsTitle={t.profile.planDefaultsSectionTitle}
-              planDefaultsHint={t.profile.planDefaultsSectionSubtitle}
-              estimatorInlineHint={t.profile.estimatorInlineHint}
-              estimatorButtonLabel={t.profile.estimatorButton}
-              defaultCarbsLabel={t.profile.defaultCarbsPerHourLabel}
-              defaultWaterLabel={t.profile.defaultWaterPerHourLabel}
-              defaultSodiumLabel={t.profile.defaultSodiumPerHourLabel}
-              waterBagOptions={WATER_BAG_OPTIONS}
-              waterBagLiters={waterBagLiters}
-              utmbIndex={utmbIndex}
-              paceMinutes={comfortableFlatPaceMinutes}
-              paceSeconds={comfortableFlatPaceSeconds}
-              defaultCarbsPerHour={defaultCarbsPerHour}
-              defaultWaterPerHour={defaultWaterPerHour}
-              defaultSodiumPerHour={defaultSodiumPerHour}
-              onSelectWaterBag={setWaterBagLiters}
-              onChangeUtmbIndex={handleChangeUtmbIndex}
-              onChangePaceMinutes={handleChangePaceMinutes}
-              onChangePaceSeconds={handleChangePaceSeconds}
-              onChangeDefaultCarbs={handleChangeDefaultCarbs}
-              onChangeDefaultWater={handleChangeDefaultWater}
-              onChangeDefaultSodium={handleChangeDefaultSodium}
-              onOpenEstimator={handleOpenEstimator}
-            />
-          </TutorialTarget>
+        {activeProfileTab === 'performance' && isAnonymousAccount ? (
+          // Guests cannot create a plan: plan settings stay folded (and open for the guided tour).
+          <ProfileCollapsibleGroup
+            title={t.profile.planSettingsOptionalTitle}
+            subtitle={t.profile.planToolsSubtitle}
+            expanded={planSettingsExpanded || tutorialVisible}
+            onToggle={() => setPlanSettingsExpanded((current) => !current)}
+          >
+            {planSettingsContent}
+          </ProfileCollapsibleGroup>
         ) : null}
 
         {activeProfileTab === 'notifications' ? (
@@ -549,9 +588,9 @@ export default function ProfileScreen() {
             copy={{
               title: t.profile.notificationsTitle,
               subtitle: t.profile.notificationsSubtitle,
-              emptyTitle: t.profile.notificationsEmptyTitle,
-              emptyBody: t.profile.notificationsEmptyBody,
-              loadFailed: t.profile.notificationsLoadFailed,
+              emptyTitle: t.profile.messagesEmptyTitle,
+              emptyBody: t.profile.messagesEmptyBody,
+              loadFailed: t.profile.messagesLoadFailed,
               refresh: t.common.retry,
               markAllRead: t.profile.notificationsMarkAllRead,
               markingAllRead: t.profile.notificationsMarkingAllRead,
@@ -600,7 +639,9 @@ export default function ProfileScreen() {
                 showPremiumBenefits={showUpgradeAction}
                 showUpgradeAction={showUpgradeAction}
                 upgradeLabel={upgradeLabel}
-                upgradeVariant={isAnonymousAccount ? 'secondary' : 'primary'}
+                courseHint={premiumCourseHint}
+                renewalDisclosure={premiumRenewalDisclosure}
+                purchaseNotice={purchaseNotice}
                 offerTitle={subscriptionOfferTitle}
                 offerDuration={subscriptionOfferDuration}
                 offerPrice={subscriptionOfferPrice}
@@ -609,7 +650,7 @@ export default function ProfileScreen() {
                 onUpgrade={() => void handleUpgrade()}
                 privacyPolicyLabel={t.profile.privacyPolicyButton}
                 onOpenPrivacyPolicy={() => void handleOpenPrivacyPolicy()}
-                termsOfUseLabel={t.profile.termsOfUseButton}
+                termsOfUseLabel={resolveTermsOfUseLabel(Platform.OS, { terms: t.profile.termsOfUseButton, eula: t.profile.termsOfUseEulaButton })}
                 onOpenTermsOfUse={() => void handleOpenTermsOfUse()}
                 subscriptionHint={subscriptionHint}
                 canManageSubscription={canManagePaidSubscription}
@@ -748,9 +789,9 @@ export default function ProfileScreen() {
         subtitle={t.profile.estimatorSubtitle}
         bodyMetricsTitle={t.profile.estimatorBodyMetricsTitle}
         weightLabel={t.profile.weightLabel}
-        weightPlaceholder={t.profile.weightPlaceholder}
+        weightPlaceholder={examplePlaceholder(t.profile.weightPlaceholder)}
         heightLabel={t.profile.heightLabel}
-        heightPlaceholder={t.profile.heightPlaceholder}
+        heightPlaceholder={examplePlaceholder(t.profile.heightPlaceholder)}
         carbQuestion={t.profile.estimatorCarbQuestion}
         hydrationQuestion={t.profile.estimatorHydrationQuestion}
         sodiumQuestion={t.profile.estimatorSodiumQuestion}

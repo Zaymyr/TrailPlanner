@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-29 — Livrets : texte coureur sans source ni doute, GPX publié en cache borné
+
+**Contexte.** L'audit UX de l'app : des livrets publiés affichaient du méta-commentaire de recherche (« identifié dans les sources consultées », « à reconfirmer pour 2026 », « annoncé par l'organisateur / Miles Republic ») et la démo Trail TST montrait « Tracé partiel : 13,9 km sur 18,4 km » et un retrait des dossards le « Dim. 26 sept. » pour une course du 29/11. Le texte venait des données de catalogue saisies à la main en septembre–octobre (migrations et SQL directs, forme `catalogSource` ; pour un événement, une saisie organisateur n'est pas exclue), pas du pipeline de recherche ; le tracé venait d'un `fetch` `force-cache` sans limite dans `/api/racebook-gpx` alors que l'objet Storage avait été remplacé sur place le 23/11.
+
+**Décision.** Les champs affichés au coureur sont rédigés à la 2e personne, au présent, sans source ni doute ; la provenance reste dans les preuves. Le pipeline de recherche rejette ces formulations (`runner_text_meta`) et laisse le champ vide. Les livrets existants sont corrigés par le brouillon puis une republication, après relecture du mainteneur (propositions dans `tmp/app-ux-audit/livrets-rewrite.md`), jamais par un `UPDATE` des instantanés. La lecture Storage du GPX publié (`/api/racebook-gpx`, `/api/onboarding/race-profile`) est revalidée toutes les heures. Le rafraîchissement de la démo déplace aussi les créneaux de retrait des dossards.
+
+**Conséquence.** Aucune migration. Une vérification équivalente au moment de la publication (`racebook-publication-checks.ts`) reste à faire. Voir [BeTrail Organizer Email Scraping](../05-integrations/betrail-organizer-email-scraping.md) et [Public Race Discovery](../03-business-rules/public-race-discovery.md#trail-tst-demo-and-catalogue-data-quality-2026-11-22).
+
 ## 2026-11-25 — Météo intégrée aux ravitos, à l'heure de passage
 
 **Contexte.** La carte « Météo » ajoutée en bas du Livret coureur et du Livret supporter était lue comme un bloc de plus, séparé des temps de passage ; le propriétaire voulait la météo avec les horaires des coureurs.
@@ -72,7 +80,7 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Contexte.** L'audit de conversion du planificateur web : l'aperçu gratuit montrait d'abord les étapes de réglage, perdait les ravitos du catalogue et le D+ réel (valeur par défaut de 2200 m), proposait trois boutons d'enregistrement, et la modale premium vendait seulement l'abonnement avec un prix de repli faux (« 7,99 $/mois »). La démo Trail TST avait des GPX de 13 points (≈ 24 km pour la course de 42 km).
 
-**Décision.** Le visiteur voit d'abord le résultat : frise du plan avec départ et 1er ravito déjà remplis (remplissage automatique une seule fois à l'ouverture), réglages repliés après, une seule action « Garder mon plan ». L'aperçu lit les ravitos et le D+ du catalogue. La modale premium met « Débloquer cette course » (prix course) en premier quand un plan est ouvert, l'annuel en second ; prix de repli « 9,99 € la course ou 29,99 €/an ». L'état vide devient une landing (`PlannerLanding`). GPX de démo régénérés (script) ; l'envoi en production attend le go du mainteneur.
+**Décision.** Le visiteur voit d'abord le résultat : frise du plan avec départ et 1er ravito déjà remplis (remplissage automatique une seule fois à l'ouverture), réglages repliés après, une seule action « Garder mon plan ». L'aperçu lit les ravitos et le D+ du catalogue. La modale premium met « Débloquer cette course » (prix course) en premier quand un plan est ouvert, l'annuel en second ; prix de repli « 9,99 € la course ou 29,99 €/an ». L'état vide devient une landing (`PlannerLanding`). GPX de démo régénérés (script) et envoyés en production le 23/11 avec le go du mainteneur : six lignes `races` mises à jour (voir [Public Race Discovery](../03-business-rules/public-race-discovery.md#trail-tst-demo-and-catalogue-data-quality-2026-11-22)). *Correction du 29/11 : l'entrée disait « attend le go » ; le Livret coureur servait encore l'ancien tracé à cause d'un cache, voir l'entrée du 29/11.*
 
 **Conséquence.** Aucune migration ni changement de droits ; la route publique des ravitos du catalogue renvoie aussi `solid_available` et `assistance_allowed`. Les produits organisateurs restent réservés aux comptes. Les événements analytics checkout portent l'offre réellement choisie. Voir `docs/03-business-rules/runner-monetization.md` et `plan-storage.md`.
 

@@ -161,7 +161,7 @@ The mobile Plan onboarding now uses the ordinary Courses and Nutrition screens, 
 
 
 
-When a guest reaches the one-plan limit, mobile opens the shared account prompt with separate account-creation and existing-account sign-in actions. The prompt runs before another insert and therefore does not create a duplicate or inaccessible `race_plans` row.
+A guest never creates a mobile plan: `plan/new` opens the shared account sheet (separate account-creation and existing-account sign-in actions) before any insert, so no guest-owned or inaccessible `race_plans` row is created. It stores only a device-local `plan` intent (`pace.authIntent.v1`, race id and timestamp, 24 hours) that brings the new account back to `plan/new` for that race; `plan/new` clears it on arrival with an identified session, and leaving the sheet without an account clears it too.
 
 When the in-app recap opens, mobile sends the regenerated recap snapshot to `apps/web/app/api/plan-shares/route.ts`; an explicit share reuses the same synchronization result. The web API verifies the Supabase bearer token, checks ownership of the parent `race_plans` row, stores the snapshot in `plan_share_links`, and returns a public `/share/plan/[token]` URL for the crew. New shares use a stable server-derived token. Later recap refreshes update the existing snapshot and return the same URL, so previously distributed links immediately resolve to the latest regenerated values instead of becoming stale or requiring redirects. The mobile synchronizer deduplicates an in-flight or already completed request for an unchanged recap and retries after failure. The public snapshot includes each checkpoint's assistance state so the crew can see where it may be present. Recap UIs should emphasize assistance checkpoints and visually mute no-assistance checkpoints; no-assistance checkpoints should not render a "to give" product block. This public snapshot remains separate from editable plan state and changes only when the authenticated recap is opened/refreshed or deliberately shared.
 
@@ -289,3 +289,5 @@ The web planner now restores `?planId=` on mount and updates it with `router.rep
 ## Plan creation analytics (2026-11-22)
 
 `plan created` and `plan saved` now carry `source_race` (the plan's catalog race id) through `trackPlanPersisted`. Storage, payload and save semantics are unchanged. Web runner funnel analytics (2026-11-22): see [analytics.md](../05-integrations/analytics.md#web-runner-funnel-2026-11-22).
+
+Plan creation route (2026-11-29): `plan/new` accepts an optional `catalogEventId` param only to know which catalog event sheet to reopen when a guest leaves the account wall; it is not stored and does not change how plans are created or saved.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useFocusEffect } from '@react-navigation/native';
 
 import {
@@ -32,6 +32,13 @@ import type {
   SodiumEstimatorLevel,
 } from '../components/profile/types';
 import { isAnonymousSession } from '../lib/appSession';
+import { usePremiumAccountPrompt } from '../components/premium/usePremiumAccountPrompt';
+import { consumePremiumIntentOnArrival } from '../lib/premiumIntentArrival';
+import {
+  resolvePurchaseOutcome,
+  resolveTermsOfUseUrl,
+  shouldResumePremiumPurchase,
+} from '../lib/premiumPurchaseFlow';
 import { useI18n } from '../lib/i18n';
 import { captureAnalyticsEvent } from '../lib/posthog';
 import {
@@ -39,6 +46,7 @@ import {
   type PushRegistrationStatus,
 } from '../lib/pushRegistration';
 import { supabase } from '../lib/supabase';
+import type { Session } from '@supabase/supabase-js';
 import { getRunnerAccessModeErrorMessage } from '../lib/runnerPlanAccess';
 import { WEB_API_BASE_URL } from '../lib/webApi';
 import { usePremium } from './usePremium';
@@ -48,7 +56,6 @@ import { formatDebugTimestamp, formatPushRegistrationDetails, resolveIsAdminFrom
 const ANDROID_PACKAGE_NAME = Constants.expoConfig?.android?.package ?? 'com.paceyourself.app';
 const PLAY_SUBSCRIPTIONS_URL = `https://play.google.com/store/account/subscriptions?package=${ANDROID_PACKAGE_NAME}`;
 const IOS_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
-const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
 function sanitizeDigits(value: string, maxLength: number): string {
   return value.replace(/\D/g, '').slice(0, maxLength);
@@ -57,6 +64,10 @@ function sanitizeDigits(value: string, maxLength: number): string {
 export function useProfileScreen() {
   const { locale, setLocale, t } = useI18n();
   const router = useRouter();
+  const { resume: resumeParam } = useLocalSearchParams<{ resume?: string }>();
+  const premiumResumedRef = useRef(false);
+  const premiumIntentArrivedRef = useRef(false);
+  const [purchaseNotice, setPurchaseNotice] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [isAnonymousAccount, setIsAnonymousAccount] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -611,36 +622,43 @@ export function useProfileScreen() {
   const upgradeLabel = billing.currentPackage
     ? t.profile.premiumAnnualCta.replace('{price}', billing.currentPackage.product.priceString)
     : t.profile.premiumAnnualFallbackCta;
-  const subscriptionOfferTitle =
-    billing.currentPackage?.product.title?.trim() || t.profile.subscriptionOfferTitle;
-  const subscriptionOfferDuration = t.profile.subscriptionDurationAnnual;
-  const subscriptionOfferPrice = t.profile.subscriptionPriceAnnual.replace(
-    '{price}',
-    billing.currentPackage?.product.priceString ?? 'EUR 9',
-  );
+  // Our own title and labels: the store product title (casing, wording) is not ours to display.
+  const subscriptionOfferTitle = t.profile.premiumBlockTitle;
+  const subscriptionOfferDuration = t.profile.premiumAnnualOfferLabel;
+  // The price only ever comes from the store; without a loaded package the line is simply absent.
+  const subscriptionOfferPrice = billing.currentPackage
+    ? t.profile.subscriptionPriceAnnual.replace('{price}', billing.currentPackage.product.priceString)
+    : null;
+  const premiumCourseHint =
+    billing.coursePriceStatus === 'available' && billing.coursePriceString
+      ? t.profile.premiumCourseHint.replace('{price}', billing.coursePriceString)
+      : null;
   const isWebManagedPremium = hasPaidPremium && paidPremiumSource === 'web';
 
+  const promptAccountForPremium = usePremiumAccountPrompt('profile');
+
   const handleUpgrade = useCallback(async () => {
+    setPurchaseNotice(null);
+
     if (inAppBillingEnabled) {
       try {
         const result = await billing.purchase('profile');
+        const outcome = resolvePurchaseOutcome(result.status);
 
-        if (result.status === 'purchased') {
-          Alert.alert(t.common.ok, t.profile.purchaseSuccess);
-          return;
-        }
-
-        if (result.status === 'unverified') {
-          Alert.alert(t.common.error, t.profile.purchaseFailed);
-          return;
-        }
-
-        if (result.status === 'unavailable') {
-          const fallbackStoreUrl = Platform.OS === 'ios' ? IOS_SUBSCRIPTIONS_URL : PLAY_SUBSCRIPTIONS_URL;
-          await openExternalUrl(
-            billing.managementUrl ?? fallbackStoreUrl,
-            t.profile.purchaseUnavailable,
+        if (outcome === 'success') {
+          Alert.alert(
+            t.common.ok,
+            result.status === 'already_active' ? t.profile.purchaseAlreadyActive : t.profile.purchaseSuccess,
           );
+        } else if (outcome === 'verification_failed') {
+          Alert.alert(t.common.error, t.profile.purchaseFailed);
+        } else if (outcome === 'account_required') {
+          promptAccountForPremium();
+        } else if (outcome === 'unavailable_message') {
+          // Explained in the page; the store's subscription management is never a purchase fallback.
+          setPurchaseNotice(t.profile.purchaseUnavailableExplained);
+        } else if (outcome === 'pending_message') {
+          setPurchaseNotice(t.profile.purchasePending);
         }
 
         return;
@@ -661,14 +679,15 @@ export function useProfileScreen() {
     billing,
     inAppBillingEnabled,
     openExternalUrl,
-    paidPremiumSource,
+    promptAccountForPremium,
     t.common.error,
     t.common.ok,
     t.profile.premiumFallback,
+    t.profile.purchaseAlreadyActive,
     t.profile.purchaseFailed,
+    t.profile.purchasePending,
     t.profile.purchaseSuccess,
-    t.profile.purchaseUnavailable,
-    t.profile.subscriptionLabel,
+    t.profile.purchaseUnavailableExplained,
   ]);
 
   const handleManageSubscription = useCallback(async () => {
@@ -777,7 +796,7 @@ export function useProfileScreen() {
 
   const handleOpenTermsOfUse = useCallback(async () => {
     await openExternalUrl(
-      APPLE_STANDARD_EULA_URL,
+      resolveTermsOfUseUrl(Platform.OS, WEB_API_BASE_URL),
       t.profile.termsOfUseFallback,
       t.profile.accountSectionTitle,
     );
@@ -951,6 +970,57 @@ export function useProfileScreen() {
     billing.currentPackage?.identifier,
     billing.currentPackage?.product.identifier,
     inAppBillingEnabled,
+    showUpgradeAction,
+  ]);
+
+  // Arriving with resume=premium as an account fulfils the stored premium intent right away,
+  // even if billing never becomes ready: otherwise every cold start for 24 h would reopen the
+  // profile and hide the onboarding. The session is read here, not from the profile load state.
+  useEffect(() => {
+    if (resumeParam === undefined || premiumIntentArrivedRef.current) return;
+    // No cancellation: clearing the intent stays right even if the screen moved on meanwhile.
+    void supabase.auth
+      .getSession()
+      .then(({ data }: { data: { session: Session | null } | null }) => {
+        const session = data?.session;
+        if (!session || premiumIntentArrivedRef.current || isAnonymousSession(session)) return;
+        premiumIntentArrivedRef.current = true;
+        return consumePremiumIntentOnArrival({ resumeParam, isAnonymous: false });
+      })
+      .catch((caught: unknown) => {
+        console.warn('Unable to clear the resumed Premium intent:', caught);
+      });
+  }, [resumeParam]);
+
+  // After the account was created, the purchase the guest asked for resumes once (the stored
+  // intent was already cleared on arrival, above).
+  useEffect(() => {
+    if (resumeParam === undefined) return;
+    const billingReady = !loading && inAppBillingEnabled && !billing.isLoading;
+    if (
+      !shouldResumePremiumPurchase({
+        resumeParam,
+        billingReady,
+        isAnonymous: isAnonymousAccount,
+        alreadyResumed: premiumResumedRef.current,
+      })
+    ) {
+      return;
+    }
+
+    premiumResumedRef.current = true;
+    router.setParams({ resume: undefined });
+    if (showUpgradeAction) {
+      void handleUpgrade();
+    }
+  }, [
+    billing.isLoading,
+    handleUpgrade,
+    inAppBillingEnabled,
+    isAnonymousAccount,
+    loading,
+    resumeParam,
+    router,
     showUpgradeAction,
   ]);
 
@@ -1164,14 +1234,19 @@ export function useProfileScreen() {
     ],
   );
 
+  // Mobile Premium rights (docs/03-business-rules/runner-monetization.md): full editing of every plan,
+  // auto-fill with the runner's products, all plans. Printable sheet and GPX export exist on the web only,
+  // so the app does not advertise them.
   const premiumBenefits = useMemo(
     () => [
-      t.profile.premiumBenefitPlans,
-      t.profile.premiumBenefitAutoFill,
+      t.profile.premiumBenefitFuelToFinish,
+      t.profile.premiumBenefitAutoFillProducts,
+      t.profile.premiumBenefitAllPlans,
     ],
     [
-      t.profile.premiumBenefitAutoFill,
-      t.profile.premiumBenefitPlans,
+      t.profile.premiumBenefitAllPlans,
+      t.profile.premiumBenefitAutoFillProducts,
+      t.profile.premiumBenefitFuelToFinish,
     ],
   );
 
@@ -1313,6 +1388,9 @@ export function useProfileScreen() {
     subscriptionOfferTitle,
     subscriptionOfferDuration,
     subscriptionOfferPrice,
+    premiumCourseHint,
+    premiumRenewalDisclosure: t.profile.premiumAnnualRenewalDisclosure,
+    purchaseNotice,
     billingActionBusy,
     isPurchasing: billing.isPurchasing,
     subscriptionHint: isWebManagedPremium ? t.profile.webManagedSubscription : null,

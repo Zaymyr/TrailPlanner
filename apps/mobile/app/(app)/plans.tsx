@@ -4,6 +4,7 @@ import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FollowedRacesSection } from '../../components/plans/FollowedRacesSection';
+import { RecentRacesSection } from '../../components/plans/RecentRacesSection';
 import { PlansList } from '../../components/plans/PlansList';
 import { FollowedPlansList } from '../../components/plans/FollowedPlansList';
 import { Colors } from '../../constants/colors';
@@ -24,6 +25,7 @@ import { TapeAlertBanner } from '../../components/racebook/TapeAlertBanner';
 import { formatOfflineSavedAt } from '../../lib/offlineCacheFormat';
 import { useFollowedRaces } from '../../hooks/useFollowedRaces';
 import { usePlansScreen } from '../../hooks/usePlansScreen';
+import { listRecentRaces, type RecentRace } from '../../lib/recentRaces';
 
 /**
  * "Mes courses": upcoming followed races first (RaceBook-led), then the
@@ -33,6 +35,16 @@ export default function PlansScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const followedEvents = useFollowedRaces();
+  const [recentRaces, setRecentRaces] = useState<RecentRace[]>([]);
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void listRecentRaces(5).then((races) => {
+      if (active) setRecentRaces(races);
+    });
+    return () => {
+      active = false;
+    };
+  }, []));
   const scrollY = useRef(new Animated.Value(0)).current;
   const [activeList, setActiveList] = useState<'owned' | 'following'>('owned');
   const [selectorHeight, setSelectorHeight] = useState(60);
@@ -117,7 +129,7 @@ export default function PlansScreen() {
         stretch
         tabs={[
           { key: 'owned' as const, label: t.planFollow.myPlansTab },
-          { key: 'following' as const, label: t.planFollow.assistantTab },
+          { key: 'following' as const, label: t.planFollow.supportingTab },
         ]}
       />
     </Animated.View>
@@ -186,7 +198,7 @@ export default function PlansScreen() {
             .replace('{seconds}', String(seconds).padStart(2, '0')),
         }}
         departureLabel={t.plans.departureLabel}
-        emptySubtitle={hasFollowedRaces ? t.plans.emptyPlansOptionalSubtitle : t.plans.emptySubtitle}
+        emptySubtitle={hasFollowedRaces ? t.plans.emptyPlansOptionalSubtitle : t.plans.emptyFavoritesSubtitle}
         emptyTitle={hasFollowedRaces ? t.plans.emptyPlansOptionalTitle : t.plans.empty}
         inProgressLabel={t.plans.inProgress}
         liveLabel={t.plans.live}
@@ -227,14 +239,21 @@ export default function PlansScreen() {
               onOpenEvent={handleOpenFollowedEvent}
             />
 
+            <RecentRacesSection
+              locale={locale}
+              onOpenRace={handleOpenRacebook}
+              races={recentRaces}
+              title={t.plans.recentRacesTitle}
+            />
+
             {isAnonymous ? (
               <Card surface="cream" style={styles.guestBanner}>
                 <View style={styles.guestBannerCopy}>
                   <Text tone="brand" size="base" weight="bold">
-                    {t.plans.guestModeBannerTitle}
+                    {t.plans.guestRacesBannerTitle}
                   </Text>
                   <Text tone="secondary" size="sm" lineHeight="normal">
-                    {t.plans.guestModeBannerBody}
+                    {t.plans.guestRacesBannerBody}
                   </Text>
                 </View>
                 <Button onPress={handleOpenGuestAccountUpgrade} style={styles.guestBannerButton}>

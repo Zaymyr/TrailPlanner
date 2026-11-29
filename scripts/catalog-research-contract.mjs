@@ -98,12 +98,60 @@ export const normalizeAidStations = (value) => {
     return result;
   }).filter(item => item.name || item.distanceKm !== undefined || item.details);
 };
+// Fields whose text ends up in the Livret coureur / course pages. They are written for the runner
+// (second person, present tense): provenance and doubt live in field_provenance_json, never in the value.
+export const RUNNER_TEXT_FIELDS = new Set(["location", "aid_stations", "cutoff_times", "mandatory_equipment", "bib_pickup", "access", "parking", "shuttle", "services", "event_details"]);
+// Patterns run on normalizeText output (lower case, no accents, straight apostrophes).
+export const RUNNER_TEXT_FORBIDDEN_PATTERNS = Object.freeze([
+  ["sources_consulted", /\bsources? consultees?\b/],
+  ["source_citation", /(?<!\ba la )(?<!\beau de )(?<!\beau de la )\bsources? ?:|\bsources? (?:principale|secondaire|officielle|consultee)s?\b|\bcomme source\b/],
+  ["page_silent", /\b(?:la page )?ne precise pas\b|\bnon precise(?:e|s|es)?\b/],
+  // "à vérifier dans le règlement / sur le site" defers to a source; "pense à vérifier ta frontale" is runner copy.
+  ["reconfirm", /\b(?:a )?reconfirmer\b|\ba confirmer(?=\s*(?:[.;,)\]]|$|pour\b|selon\b|aupres\b|lors\b|par l))|\bdevra etre confirme|\ba verifier (?:(?:dans|sur)\b|aupres (?:de l'|de la |du |des )?(?:organisat|reglement|site|page))/],
+  ["page_reference", /\bpage (?:communale|organisateur|officielle|francaise|programme|principale)\b/],
+  ["organizer_announced", /\bannonce(?:e|s|es)? (?:par|sur) (?:l'|la |le |les )?(?:organisat|page|site|communication|calendrier)/],
+  ["per_source", /\bselon (?:le|la|les|l') ?(?:page|site|sources?|communication|calendriers?|fiche)\b|\bselon (?:le|la|l') ?programme (?:actuellement|publie|officiel|de l'organisat)/],
+  // "confirmé 2026", "confirmé par l'organisateur / sur la page" are provenance; "inscription confirmée par e-mail" is not.
+  ["confirmation_status", /\bconfirme(?:e|s|es)? (?:20\d{2}|(?:par|sur) (?:l'|la |le |les )?(?:organisat|page|site|programme|calendrier|source|miles|klikego))|\bnon confirme(?:e|s|es)?\b/],
+  ["not_published", /\b(?:non|pas encore|pas) publie(?:e|s|es)?\b|\bnon communique(?:e|s|es)?\b|\bpas (?:encore )?communique(?:e|s|es)?\b/],
+  ["previous_editions", /(?<!\bcomme lors (?:des |de l'|de la ))\beditions? precedentes?\b|\bancienne (?:adresse|edition|fiche|page)\b/],
+  ["currently_published", /\bactuellement (?:publie|en ligne|affiche)/],
+  ["year_unstated", /\bannee non explicit|\bne precise pas (?:explicitement )?l'annee\b/],
+  // Platform names in prose. URLs are stripped first, so a booking link stays allowed; "finishers" alone is
+  // everyday copy ("pasta party des finishers"), only the domain names the platform.
+  ["third_party_platform", /\b(?:miles ?republic|klikego|betrail|njuko|finishers\.com|protiming|chrono-?start|sportips|le-sportif|ahotu|runtrail|kerrun|helloasso|billetweb|ats-sport|timepulse|wanatime|jogging-plus|normandiecourseapied)\b|\b(?:sur|via|chez|selon|d'apres) trace de trail\b|\bsource ?: ?trace de trail\b|\btrace de trail officiel\b/],
+]);
+const URL_IN_TEXT = /\bhttps?:\/\/\S+|\bwww\.\S+/gi;
+const isUrlLike = value => /^(?:https?:\/\/|www\.)\S+$/i.test(String(value).trim());
+const textLeaves = value => {
+  if (value === null || value === undefined) return [];
+  if (Array.isArray(value)) return value.flatMap(textLeaves);
+  if (typeof value === "object") return Object.entries(value).flatMap(([key, item]) => (/url$/i.test(key) ? [] : textLeaves(item)));
+  if (typeof value !== "string") return [];
+  const parsed = /^[[{]/.test(value.trim()) ? jsonValue(value, null) : null;
+  return parsed && typeof parsed === "object" ? textLeaves(parsed) : [value];
+};
+/**
+ * Returns the ids of the forbidden runner-facing formulations found in a value (string, JSON string or
+ * structured object). URLs, alone or inside prose, are ignored: only the prose shown to the runner is checked.
+ */
+export const findRunnerTextViolations = (value) => {
+  const found = new Set();
+  for (const leaf of textLeaves(value)) {
+    if (isUrlLike(leaf)) continue;
+    const text = normalizeText(String(leaf).replace(URL_IN_TEXT, " "));
+    for (const [id, pattern] of RUNNER_TEXT_FORBIDDEN_PATTERNS) if (pattern.test(text)) found.add(id);
+  }
+  return [...found];
+};
 export const verifiedValue = (row, field) => {
   const proof = jsonValue(row.field_provenance_json)[field];
   const conflicts = String(row.conflict_fields || "").split(";");
   if (row.research_schema_version !== RESEARCH_SCHEMA_VERSION || !proof || proof.status !== "verified" || !proof.source_url || !proof.evidence || conflicts.includes(field)) return undefined;
   const value = row[FIELD_COLUMNS[field]];
   if (value === undefined || value === "" || value === null) return undefined;
+  // Rows researched before the runner-text rule keep their proofs, but such a value is never imported.
+  if (RUNNER_TEXT_FIELDS.has(field) && findRunnerTextViolations(value).length) return undefined;
   const comparable = item => typeof item === "object" ? JSON.stringify(item) : String(item);
   return comparable(proof.value) === comparable(value) ? proof.value : undefined;
 };

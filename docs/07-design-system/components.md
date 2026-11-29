@@ -41,6 +41,7 @@ related_files:
   - apps/mobile/components/themed/ChoiceChip.tsx
   - apps/mobile/components/themed/Field.tsx
   - apps/mobile/components/themed/IconAction.tsx
+  - apps/mobile/lib/bladeChevron.ts
   - apps/mobile/components/themed/MetricTile.tsx
   - apps/mobile/components/themed/SectionHeading.tsx
   - apps/mobile/components/themed/StatusPill.tsx
@@ -311,7 +312,7 @@ color, so it survives organizer RaceBook colors:
 - `TopoContourPattern` draws the brand contour lines, or, when given a usable
   `profile`, nested iso-lines derived from that course's real elevation profile
   so each race carries its own fingerprint.
-- `SummitCelebration` is the one-off reward when a plan is created: the course
+- `SummitCelebration` is the one-off reward when a plan is created or when the runner ticks the last item of a RaceBook Material checklist (once per race and per session; `profile` is optional, the signature ridge is the fallback): the course
   ridge draws itself, a flag carrying the blaze is planted on the summit, a
   success haptic plays and the title is announced to assistive technologies.
   It dismisses on tap or by itself and stays static under reduced motion.
@@ -379,8 +380,9 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   the button in neutral, brand or danger tones, always with an
   `accessibilityLabel`. `tone="onBrand"` (forest-dark case, cream bezel,
   forest-light dome) is for forest headers. `variant="back"` draws a small sign
-  blade pointing left with no glyph (the pointed plank is the arrow; an
-  explicit `icon` is still honoured), drawn as a small painted plank (rounded post end,
+  blade pointing left with a chevron on the plank (`lib/bladeChevron.ts`:
+  white on dark blades, dark on light or organizer blades; an explicit `icon`
+  replaces it), drawn as a small painted plank (rounded post end,
   thickness, cast shadow, routed groove, two bolts; cream with
   `tone="onBrand"`, or `bladeColor` for organizer headers, the relief
   being dark overlays so any colour keeps its hue). Root header actions are 48-point watch

@@ -64,7 +64,7 @@ Stores immutable, versioned RaceBook snapshots assembled and validated by the se
 | `content` | JSON object | Validated canonical snapshot. |
 | `content_hash` | 64 lowercase hex characters | Canonical SHA-256 digest. |
 | `source_draft_revision` | positive bigint | Draft generation captured. |
-| `published_by`, `published_at` | nullable actor, required timestamp | Audit facts. `published_by` is null only for the automated Trail TST demo refresh. |
+| `published_by`, `published_at` | nullable actor, required timestamp | Audit facts. `published_by` is null for the automated Trail TST demo refresh (which leaves a bib pickup slot with an impossible calendar date unchanged), and for the first versions of catalog events seeded by data migrations or direct SQL before organizers joined (for example Boucles de l'Oison v1 on 2026-09-16, Ribines de l'Aber Ildut v1 on 2026-10-09). |
 | `restored_from_publication_id` | nullable UUID provenance | Source of a restore; intentionally survives source pruning. |
 
 ## Foreign Keys

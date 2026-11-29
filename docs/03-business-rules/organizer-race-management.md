@@ -356,7 +356,7 @@ The public homepage and navigation label this route `Espace organisateur`. The h
 - Format: one `races` row under an event.
 - Source data: organizer edits update `race_events`, `races`, and `race_aid_stations`.
 - Organizer details: nullable JSONB on `race_events`, `races`, and `race_aid_stations` for progressive dashboard fields that do not yet need normalized tables. Edition start/end dates are normalized in `race_event_editions`; the current range is mirrored into legacy event fields for mobile/catalog compatibility. Event details keep fields such as `officialWebsiteUrl`, `instagramUrl`, `facebookUrl`, the structured `emergencyContact` name/phone, equipment, and geocoded location metadata, while format websites remain on `races.external_site_url`. Mobile opens these validated links through one runner-facing handler that preserves telephone `+` prefixes and reports an opening failure instead of silently discarding it.
-- Event follower: authenticated runner who favorites one `race_events` row.
+- Event follower: authenticated runner who favorites one `race_events` row (an id with no matching row is ignored by `PUT /api/race-favorites`).
 - Organizer update: manual runner-facing announcement stored in `race_event_updates`, optionally scoped to one format, and pushed to event followers.
 - Runner snapshot: already-created `race_plans` stay unchanged when source race data changes, except that official ravito product suggestions are refreshed into `/api/plans` responses for plans linked to a `race_id`.
 
@@ -862,3 +862,7 @@ The runner plan timeline (`ActionPlan.tsx`) and `RacePlannerPageContent.tsx` cha
 ## Course weather touch (2026-11-23)
 
 The race planner mounts `CoursePlanWeather` (display-only forecast weather at each planned passage, read from the plan segments, never written back) through a `weatherContent` slot of `PlanPrimaryContent`. It adds no plan, nutrition or pacing logic and no data model change. See [Design Components](../07-design-system/components.md) "Course weather".
+
+Livret display rules (2026-11-29): a section or sub-tab with no published content is not rendered (empty "Documents à avoir", "Tracé" with neither map nor profile), and a Livret supporter "Séjour" tab holding only the affiliate lodging link is merged into "Pratique". Publication checks and organizer data are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

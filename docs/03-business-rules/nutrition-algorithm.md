@@ -357,7 +357,7 @@ Fuel types are defined by the `public.fuel_type` enum and app types:
 - Nutrition filter chips now reuse the shared mobile filter geometry, brand rows vertically center their text block, missing brand images use an initial, and text-bearing product counts use the sans font. None of these presentation choices changes grouping, favorites, nutrients or allocation.
 
 - Guided Plan onboarding uses the ordinary Nutrition favorites surface before standard plan creation. It does not introduce a second product-allocation algorithm or require a favorite before continuing.
-- The guest account prompt shown at the plan-count limit runs before plan creation and does not alter nutrition defaults, catalog hydration, or allocation behavior.
+- The guest account sheet shown before any guest plan creation runs before plan seeding (a guest `plan/new` stops once the race name is loaded, without reading profile defaults, elevation or aid stations) and does not alter nutrition defaults, catalog hydration, or allocation behavior.
 
 - Official organizer ravito-product overlays are available only when the source edition is Pro. A downgrade removes the live overlay without rewriting the runner's stored plan snapshot.
 
@@ -477,3 +477,5 @@ The web plan timeline (`ActionPlan.tsx`, `PlanPrimaryContent.tsx`) and `RacePlan
 ## Course weather touch (2026-11-23)
 
 The race planner mounts `CoursePlanWeather` (display-only forecast weather at each planned passage, read from the plan segments, never written back) through a `weatherContent` slot of `PlanPrimaryContent`. It adds no plan, nutrition or pacing logic and no data model change. See [Design Components](../07-design-system/components.md) "Course weather".
+
+Plan creation route (2026-11-29): `plan/new` accepts an optional `catalogEventId` param only to know which catalog event sheet to reopen when a guest leaves the account wall; it is not stored and does not change how plans are created or saved.

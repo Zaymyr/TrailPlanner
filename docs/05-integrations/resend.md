@@ -96,7 +96,8 @@ The per-user contact route:
 
 `apps/mobile/app/_layout.tsx` also owns navigation-shell route options, including hiding the bottom tab bar during required onboarding and the light-system/dark-status-bar presentation. Keep those device presentation changes independent from the Resend sync trigger.
 Its returning-plan store-review check is another independent client-side presentation effect: it sends no e-mail, changes no contact subscription, and must never be coupled to Resend configuration or delivery success.
-Its normal post-auth destination is the Courses catalog; changing that destination must not move or delay the identified-user contact sync.
+Its normal post-auth destination is the Courses catalog, or the screen a stored account intent resumes (plan creation, Premium in the profile); changing that destination must not move or delay the identified-user contact sync.
+It also mounts the branded guest account sheet (`GuestAccountSheetHost`). Opening or closing that sheet sends no e-mail and starts no contact sync: a guest is synced to Resend only once sign-up or sign-in produces a non-anonymous session, through the same `useSessionSideEffects` path.
 The same layout marks owner/admin PostHog identities as internal, but that analytics classification remains independent from Resend contact eligibility and subscription state.
 
 The admin bulk sync route:

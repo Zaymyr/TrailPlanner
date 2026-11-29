@@ -107,7 +107,7 @@ export function RacebookBibSection({
   onOpenUrl,
 }: RacebookBibSectionProps) {
   const hasStructuredSchedule = locationGroups.some((group) => group.days.length > 0);
-  const hasContent = locationGroups.length > 0 || Boolean(fallbackSchedule) || Boolean(requiredDocuments) || rules.length > 0;
+  const hasContent = locationGroups.length > 0 || Boolean(fallbackSchedule) || requiredDocuments.length > 0 || rules.length > 0;
 
   if (!hasContent) {
     return (
@@ -146,7 +146,7 @@ export function RacebookBibSection({
         </Card>
       ) : null}
 
-      {requiredDocuments ? (
+      {requiredDocuments.length > 0 ? (
         <Card style={styles.card}>
           <View style={styles.documentHeader}>
             <View style={[styles.documentIcon, { backgroundColor: Colors.brandSurface }]}>

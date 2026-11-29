@@ -1,12 +1,15 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Image, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Cote } from '../themed/Cote';
+import { DataText } from '../themed/DataText';
 import { StatusPill } from '../themed/StatusPill';
 import { Text } from '../themed/Text';
+import { TopoContourPattern } from '../themed/TopoContourPattern';
 import { TrailSignButton } from '../themed/TrailSignButton';
 import { HeartMark } from '../themed/trail/HeartMark';
 import { Colors } from '../../constants/colors';
+import { buildEventSeedProfile, isDistanceOnlyLabel } from '../../lib/catalogGrouping';
 import { formatDistance, formatDistanceRange } from '../../lib/displayFormat';
 
 export type RaceEventSummaryRace = {
@@ -41,6 +44,13 @@ type RaceEventSummaryCardProps<T extends RaceEventSummaryRace> = {
   hasNewUpdate?: boolean;
   /** Shown as a badge when at least one format has a published RaceBook. */
   racebookAvailableLabel?: string | null;
+  /** Shown next to the RaceBook badge when the event is the Trail TST demo. */
+  demoBadgeLabel?: string | null;
+  /**
+   * `catalog`: list presentation (seeded contour thumbnail, one compact mono line
+   * instead of the format sign, no repeated format name). Default is unchanged.
+   */
+  variant?: 'default' | 'catalog';
   onToggleFavorite?: () => void;
   onOpenFormats: () => void;
 };
@@ -104,6 +114,8 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
   allowOptimisticFavoriteToggle = false,
   hasNewUpdate = false,
   racebookAvailableLabel = null,
+  demoBadgeLabel = null,
+  variant = 'default',
   onToggleFavorite,
   onOpenFormats,
 }: RaceEventSummaryCardProps<T>) {
@@ -120,6 +132,26 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
       ? singleFormatLabel
       : multipleFormatsLabel.replace('{count}', String(event.races.length));
   const formatsCote = splitCountLabel(formatsLabel);
+  const isCatalogVariant = variant === 'catalog';
+  const seedProfile = useMemo(
+    () => (isCatalogVariant ? buildEventSeedProfile(String(event.id)) : null),
+    [event.id, isCatalogVariant],
+  );
+  // Catalog list: a single format shows "30 km · D+ 1270 m" on the figures line and only
+  // keeps its name below when the name says more than the distance.
+  const singleRaceName = primaryRace ? getRaceShortLabel(primaryRace.name, event.name) : null;
+  const catalogSingleName = isCatalogVariant && primaryRace && singleRaceName
+    && !isDistanceOnlyLabel(singleRaceName, primaryRace.distance_km)
+    ? singleRaceName
+    : null;
+  const catalogFiguresLine = isCatalogVariant
+    ? (event.races.length === 1 && primaryRace
+      ? [
+        formatDistance(primaryRace.distance_km, locale),
+        primaryRace.elevation_gain_m === null ? null : formatElevation(primaryRace.elevation_gain_m, locale),
+      ].filter(Boolean).join(' · ')
+      : [formatsLabel, distanceRange].filter(Boolean).join(' · '))
+    : null;
 
   useEffect(() => {
     setDisplayedFavorite(isFavorite);
@@ -166,7 +198,13 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
         // Events without an image (or with a broken one) keep the same rail so
         // every card in the list shares one layout.
         <View accessible={false} style={[styles.imageRail, styles.imagePlaceholder]} testID="race-event-image-placeholder">
-          <Ionicons color={Colors.brandPrimary} name="trail-sign" size={24} />
+          {seedProfile ? (
+            // Catalog list: a contour seeded from the event id, so the cards without a photo
+            // stop sharing one repeated sign.
+            <TopoContourPattern color={Colors.brandPrimary} opacity={0.55} profile={seedProfile} />
+          ) : (
+            <Ionicons color={Colors.brandPrimary} name="trail-sign" size={24} />
+          )}
         </View>
       )}
 
@@ -199,9 +237,18 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
               </Pressable>
             ) : null}
           </View>
-          {racebookAvailableLabel ? (
-            <View style={styles.racebookBadge} testID="race-event-racebook-badge">
-              <StatusPill label={racebookAvailableLabel} tone="brand" />
+          {racebookAvailableLabel || demoBadgeLabel ? (
+            <View style={styles.badgeRow}>
+              {racebookAvailableLabel ? (
+                <View testID="race-event-racebook-badge">
+                  <StatusPill label={racebookAvailableLabel} tone="brand" />
+                </View>
+              ) : null}
+              {demoBadgeLabel ? (
+                <View testID="race-event-demo-badge">
+                  <StatusPill label={demoBadgeLabel} tone="neutral" />
+                </View>
+              ) : null}
             </View>
           ) : null}
           {event.location || dateStr ? (
@@ -214,6 +261,23 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
           </View>
         </View>
 
+      {isCatalogVariant ? (
+        // The whole card opens the formats: one compact mono line with a chevron replaces the sign.
+        <View>
+          <View style={styles.compactRow}>
+            <DataText numberOfLines={1} size="sm" style={styles.compactLine} tone="brand" weight="semibold">
+              {catalogFiguresLine}
+            </DataText>
+            <Ionicons color={Colors.brandPrimary} name="chevron-forward" size={16} />
+          </View>
+          {catalogSingleName ? (
+            <Text style={styles.supportText} numberOfLines={1}>{catalogSingleName}</Text>
+          ) : null}
+          {event.races.length > 1 && showChooseFormatHint ? (
+            <Text style={styles.supportText} numberOfLines={2}>{chooseFormatHint}</Text>
+          ) : null}
+        </View>
+      ) : (
       <View>
         {/* Count and range stacked on the left so the sign always fits on the right. */}
         <View style={styles.summaryRow}>
@@ -243,6 +307,7 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
         ) : null}
 
         </View>
+      )}
       </View>
       </View>
     </Pressable>
@@ -292,9 +357,21 @@ const styles = StyleSheet.create({
   newBadge: {
     alignSelf: 'center',
   },
-  racebookBadge: {
-    alignSelf: 'flex-start',
+  badgeRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
     marginTop: 4,
+  },
+  compactRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 4,
+    minHeight: 24,
+  },
+  compactLine: {
+    flexShrink: 1,
   },
   meta: {
     fontSize: 13,

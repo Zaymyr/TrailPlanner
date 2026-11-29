@@ -29,6 +29,10 @@ describe("GET /api/racebook-gpx", () => {
     const response = await GET(new NextRequest(`http://localhost/api/racebook-gpx?raceId=${raceId}`));
     expect(response.status).toBe(200);
     expect(String(fetchMock.mock.calls[1]?.[0])).toContain("published/course.gpx");
+    // A storage object replaced in place must be picked up: bounded revalidation, never an unbounded force-cache.
+    const storageInit = fetchMock.mock.calls[1]?.[1] as RequestInit & { next?: { revalidate?: number } };
+    expect(storageInit.cache).toBeUndefined();
+    expect(storageInit.next).toEqual({ revalidate: 3600 });
     expect(await response.json()).toMatchObject({ publicationRevision: 2, elevationProfile: [{ distanceKm: 0, elevationM: 1000 }, { distanceKm: 1.5, elevationM: 1100 }] });
   });
 

@@ -214,3 +214,7 @@ Publication checks and partner slots (2026-11-09): pre-publication checks and th
 The branding logo control now uses the shared file field and exposes the existing preview, replace and remove actions; the branding row and publication lifecycle are unchanged.
 
 Branding preview surfaces now use theme tokens in light and dark mode; stored colors, logo, draft state, and publication lifecycle are unchanged.
+
+Branding on the mobile loading states (2026-11-29): the light loading and unavailable RaceBook screens force dark status-bar icons, while a loaded hero still follows the edition theme's `onPrimaryColor`; the back blade now carries a chevron that is dark on light or organizer-coloured blades (`apps/mobile/lib/bladeChevron.ts`). Stored branding is unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
