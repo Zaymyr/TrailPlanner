@@ -27,6 +27,7 @@ const PUBLISHED_META_TEXTS = [
   ["Plouarzel — départ exact 2026 à confirmer", "reconfirm"],
   ["08:00 (programme organisateur actuellement publié, année non explicitée)", "year_unstated"],
   ["Barrière horaire annoncée à 14:00 ; son emplacement n'est pas publié.", "not_published"],
+  ["Liste détaillée 2026 à vérifier dans le règlement officiel. Les bâtons sont strictement interdits.", "reconfirm"],
   ["Le matériel détaillé 2027 devra être confirmé lors de la publication du règlement.", "reconfirm"],
   ["Kit grand froid à confirmer selon activation par l’organisation. Source : https://example.org/reglement.pdf", "source_citation"],
   ["Buffet complet à l’arrivée avec boissons et bière annoncé par l’organisateur.", "organizer_announced"],

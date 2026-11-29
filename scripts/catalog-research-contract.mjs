@@ -106,8 +106,8 @@ export const RUNNER_TEXT_FORBIDDEN_PATTERNS = Object.freeze([
   ["sources_consulted", /\bsources? consultees?\b/],
   ["source_citation", /(?<!\ba la )\bsources? ?:|\bsources? (?:principale|secondaire|officielle|consultee)s?\b|\bcomme source\b/],
   ["page_silent", /\b(?:la page )?ne precise pas\b|\bnon precise(?:e|s|es)?\b/],
-  // "à vérifier" stays allowed: "pense à vérifier ta frontale" is runner copy.
-  ["reconfirm", /\b(?:a )?reconfirmer\b|\ba confirmer\b|\bdevra etre confirme/],
+  // "à vérifier dans le règlement / sur le site" defers to a source; "pense à vérifier ta frontale" is runner copy.
+  ["reconfirm", /\b(?:a )?reconfirmer\b|\ba confirmer\b|\bdevra etre confirme|\ba verifier (?:dans|sur|aupres)\b/],
   ["page_reference", /\bpage (?:communale|organisateur|officielle|francaise|programme|principale)\b/],
   ["organizer_announced", /\bannonce(?:e|s|es)? (?:par|sur) (?:l'|la |le |les )?(?:organisat|page|site|communication|calendrier)/],
   ["per_source", /\bselon (?:le|la|les|l') ?(?:programme|page|site|sources?|communication|calendriers?|fiche)\b/],
