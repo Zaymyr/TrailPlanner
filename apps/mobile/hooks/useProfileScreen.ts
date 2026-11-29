@@ -1236,7 +1236,7 @@ export function useProfileScreen() {
 
   // Mobile Premium rights (docs/03-business-rules/runner-monetization.md): full editing of every plan,
   // auto-fill with the runner's products, all plans. Printable sheet and GPX export exist on the web only,
-  // so `premiumBenefitPrintAndGpx` is deliberately not listed here.
+  // so the app does not advertise them.
   const premiumBenefits = useMemo(
     () => [
       t.profile.premiumBenefitFuelToFinish,
