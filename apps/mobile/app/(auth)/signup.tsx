@@ -111,14 +111,19 @@ export default function SignupScreen() {
       return;
     }
 
-    const createdSession = 'session' in signupResult.data ? signupResult.data.session : null;
-    if (createdSession) {
+    // A guest upgrade (`updateUser`) returns no session: read the current one, which is no
+    // longer anonymous when the e-mail was applied without a confirmation step.
+    const createdSession = isGuestSession
+      ? (await supabase.auth.getSession()).data.session
+      : 'session' in signupResult.data
+        ? signupResult.data.session
+        : null;
+    if (createdSession && !isAnonymousSession(createdSession)) {
       await ensureTrialStatusForSession(createdSession);
+      // The root guard routes the identified session (account intent resume included).
+      return;
     }
-
-    // A usable account session is routed by the root guard (intent resume included);
-    // otherwise the e-mail must be confirmed first.
-    if (createdSession && !isAnonymousSession(createdSession)) return;
+    // Otherwise the e-mail must be confirmed first.
     setSuccess(true);
   }
 
@@ -218,6 +223,9 @@ export default function SignupScreen() {
           <TopoCard surface="cream" style={styles.infoCard}>
             <Text style={styles.infoTitle}>{t.auth.guestNoticeTitle}</Text>
             <Text style={styles.infoBody}>{t.auth.guestSignUpNotice}</Text>
+            {/* Google / Apple may land on an existing account: the guest merge then does not
+                move gear checks, so the promise above is qualified rather than absolute. */}
+            <Text style={[styles.infoBody, styles.infoBodyFollowUp]}>{t.auth.guestSignInNotice}</Text>
           </TopoCard>
         ) : null}
 
@@ -361,6 +369,9 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
+  },
+  infoBodyFollowUp: {
+    marginTop: 6,
   },
   field: {
     marginBottom: 12,

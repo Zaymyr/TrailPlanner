@@ -31,7 +31,6 @@ export function PasswordField({ label, helper, showLabel, hideLabel, containerSt
         <Pressable
           accessibilityLabel={`${toggleLabel} ${label.toLowerCase()}`}
           accessibilityRole="button"
-          accessibilityState={{ checked: visible }}
           hitSlop={8}
           onPress={() => setVisible((current) => !current)}
           style={styles.toggle}
