@@ -48,7 +48,7 @@ function GuestAccountSheet({ request }: { request: GuestAccountPromptRequest }) 
   const insets = useSafeAreaInsets();
   const settledRef = useRef(false);
   const titleRef = useRef<View>(null);
-  const { source, title, message, onDismiss } = request;
+  const { source, title, message, onDismiss, onConvert } = request;
 
   useEffect(() => {
     // Screen readers start on the title rather than on the backdrop.
@@ -77,9 +77,14 @@ function GuestAccountSheet({ request }: { request: GuestAccountPromptRequest }) 
       captureAnalyticsEvent('guest account conversion started', { source, method });
       // Cleared before navigating so the sheet never stays over the auth screens.
       hideGuestAccountPrompt();
-      router.push(method === 'create_account' ? '/(auth)/signup' : '/(auth)/login');
+      const destination = method === 'create_account' ? '/(auth)/signup' : '/(auth)/login';
+      // The caller may store a resume intent first; a failure never blocks the sign-up.
+      void Promise.resolve()
+        .then(() => onConvert?.(method))
+        .catch((caught) => console.warn('Unable to prepare the account conversion.', caught))
+        .finally(() => router.push(destination));
     },
-    [router, source],
+    [onConvert, router, source],
   );
 
   return (

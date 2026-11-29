@@ -174,3 +174,5 @@ Locale verification (2026-11-23): the `apps/web/locales/fr.ts` / `en.ts` change 
 `app/api/admin/partner-links/route.ts` now exports its write handler through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`partner.links`) to the admin action journal ([`admin_audit_log`](../02-database/tables/admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
 
 Display only (2026-11-29): the Material affiliate card is shown below the checklist, never as the first block, and disappears once every item is ticked; a lodging-only "Séjour" tab of the Livret supporter is merged at the end of "Pratique". Redirects, counted clicks, slots and impressions are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

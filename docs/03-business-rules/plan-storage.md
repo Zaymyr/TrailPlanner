@@ -289,3 +289,5 @@ The web planner now restores `?planId=` on mount and updates it with `router.rep
 ## Plan creation analytics (2026-11-22)
 
 `plan created` and `plan saved` now carry `source_race` (the plan's catalog race id) through `trackPlanPersisted`. Storage, payload and save semantics are unchanged. Web runner funnel analytics (2026-11-22): see [analytics.md](../05-integrations/analytics.md#web-runner-funnel-2026-11-22).
+
+Plan creation route (2026-11-29): `plan/new` accepts an optional `catalogEventId` param only to know which catalog event sheet to reopen when a guest leaves the account wall; it is not stored and does not change how plans are created or saved.

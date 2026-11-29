@@ -162,3 +162,5 @@ Mobile course-purchase analytics are informational only: `runner course checkout
 ## Admin runner profile (2026-11-23)
 
 The Accès tab of the admin runner profile (`GET /api/admin/users/[id]`, `lib/admin-runner-profile.ts`, pure and tested) shows the resolution order above read-only: subscription (`active` / `trialing` with a future or missing period end), legacy trial, then grants. Every `premium_grants` row is listed (active, scheduled or ended: explicit `ends_at`, else start + `initial_duration_days`). « Accorder Premium » (POST), « Modifier » (PATCH: start, duration, reason of a running or scheduled grant) and « Révoquer » (DELETE = `ends_at` now) call the unchanged `/api/admin/premium`. Course unlocks and support purchases are listed as purchases and never shown as Premium.
+
+Terms of Use label (2026-11-29): the profile and the Premium modal show « Conditions d'utilisation (EULA) » on iOS only, where the link opens Apple's standard EULA, and « Conditions d'utilisation » elsewhere (`resolveTermsOfUseLabel`).

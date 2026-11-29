@@ -477,3 +477,5 @@ The web plan timeline (`ActionPlan.tsx`, `PlanPrimaryContent.tsx`) and `RacePlan
 ## Course weather touch (2026-11-23)
 
 The race planner mounts `CoursePlanWeather` (display-only forecast weather at each planned passage, read from the plan segments, never written back) through a `weatherContent` slot of `PlanPrimaryContent`. It adds no plan, nutrition or pacing logic and no data model change. See [Design Components](../07-design-system/components.md) "Course weather".
+
+Plan creation route (2026-11-29): `plan/new` accepts an optional `catalogEventId` param only to know which catalog event sheet to reopen when a guest leaves the account wall; it is not stored and does not change how plans are created or saved.

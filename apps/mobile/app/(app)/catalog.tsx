@@ -83,7 +83,6 @@ import {
 } from '../../lib/raceFavorites';
 import { flattenCatalogGroups, groupCatalogEventsByMonth, type CatalogListRow } from '../../lib/catalogGrouping';
 import { isDemoRaceEventId } from '../../lib/demoRace';
-import { listRecentRaces, type RecentRace } from '../../lib/recentRaces';
 import { findUpcomingRace, type UpcomingRaceCandidate } from '../../lib/upcomingRace';
 import { markRacebookTourShownThisSession } from '../../lib/racebookPlanOfferStorage';
 
@@ -623,7 +622,7 @@ export default function CatalogScreen() {
     }
     router.push({
       pathname: '/(app)/plan/new',
-      params: { catalogRaceId },
+      params: catalogEvent?.id ? { catalogRaceId, catalogEventId: catalogEvent.id } : { catalogRaceId },
     });
   }
 
@@ -948,16 +947,6 @@ export default function CatalogScreen() {
     ),
     [eventGroups],
   );
-  const [recentRaces, setRecentRaces] = useState<RecentRace[]>([]);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    void listRecentRaces(10).then((races) => {
-      if (active) setRecentRaces(races);
-    });
-    return () => {
-      active = false;
-    };
-  }, []));
   const upcomingRace = useMemo(() => {
     if (onboardingMode) return null;
     const favorites: UpcomingRaceCandidate[] = openableEventGroups
@@ -968,15 +957,10 @@ export default function CatalogScreen() {
         name: event.name,
         date: getCatalogEventNextStartDate(event),
       }));
-    const recents: UpcomingRaceCandidate[] = recentRaces.map((race) => ({
-      source: 'recent',
-      raceId: race.raceId,
-      eventId: race.eventId,
-      name: race.name,
-      date: race.raceDate,
-    }));
-    return findUpcomingRace(favorites, recents);
-  }, [favoriteEventIds, onboardingMode, openableEventGroups, recentRaces, todayKey]);
+    // Favorites only: the runner can favorite the race they take part in, whereas a
+    // merely viewed race (the demo, a browsed event) says nothing about their plans.
+    return findUpcomingRace(favorites);
+  }, [favoriteEventIds, onboardingMode, openableEventGroups, todayKey]);
   const listRows = useMemo<CatalogRow[]>(() => {
     const rows: CatalogRow[] = isGuidedLivretMode
       ? visibleEventGroups.map((event) => ({ kind: 'event', id: event.id, event }))
@@ -993,8 +977,7 @@ export default function CatalogScreen() {
     const event = candidate.eventId
       ? openableEventGroups.find((item) => item.id === candidate.eventId) ?? null
       : null;
-    const raceId = candidate.raceId
-      ?? event?.races.find((race) => isRaceRacebookAvailable(event, race))?.id;
+    const raceId = event?.races.find((race) => isRaceRacebookAvailable(event, race))?.id;
     if (raceId) {
       void prefetchRacebookSponsors(raceId);
       router.push({ pathname: '/(app)/race/[id]/racebook', params: { id: raceId } });

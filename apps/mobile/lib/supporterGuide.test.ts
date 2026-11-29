@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   availableGuideKinds,
   buildSupporterShareMessage,
+  resolveShareRaceLabel,
   isStayMergedIntoPractical,
   resolveVisibleGuideSections,
   buildGuideAccessPresentation,
@@ -150,6 +151,20 @@ describe('supporter share message', () => {
     expect(message).toContain('départ 08:30');
     expect(message).toContain('15');
     expect(message.endsWith('https://x/y')).toBe(true);
+  });
+
+  it('names the event first and the format in brackets', () => {
+    const { message } = buildSupporterShareMessage({ ...base, eventName: 'Boucles de l’Oison', raceName: 'Course 7,5 km', startTime: '09:20' });
+    expect(message).toContain('Suis ma course Boucles de l’Oison (Course 7,5 km) le');
+    expect(message).not.toContain('{');
+  });
+
+  it('does not repeat the event or fall back wrongly', () => {
+    expect(resolveShareRaceLabel('Trail TST', 'Balcon des Érables')).toBe('Trail TST (Balcon des Érables)');
+    expect(resolveShareRaceLabel('Trail des Crêtes', 'Trail des Crêtes – 42 km')).toBe('Trail des Crêtes – 42 km');
+    expect(resolveShareRaceLabel('Ultra des Cimes', 'Ultra des Cimes')).toBe('Ultra des Cimes');
+    expect(resolveShareRaceLabel(null, 'Course 7,5 km')).toBe('Course 7,5 km');
+    expect(resolveShareRaceLabel('  ', 'Course 7,5 km')).toBe('Course 7,5 km');
   });
 
   it('uses the variant without time when the start time is missing', () => {

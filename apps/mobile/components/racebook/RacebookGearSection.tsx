@@ -279,6 +279,20 @@ export function RacebookGearSection({
 
       {showEmptyMessage ? <Text style={styles.emptyText}>{copy.emptyMessage}</Text> : null}
 
+      {notes.length > 0 ? (
+        <View style={styles.noteBlock}>
+          <Ionicons color={Colors.textSecondary} name="information-circle-outline" size={18} />
+          <View style={styles.noteContent}>
+            {notes.map((note, index) => (
+              <Text key={`${note}-${index}`} style={styles.noteText}>
+                {note}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Affiliate card always last: the organizer's own instructions come first. */}
       {showDecathlon && decathlonLink ? (
         <>
           <Pressable
@@ -305,19 +319,6 @@ export function RacebookGearSection({
           </Pressable>
           {decathlonLink.isAffiliate ? <Text style={styles.disclosure}>{copy.affiliateDisclosure}</Text> : null}
         </>
-      ) : null}
-
-      {notes.length > 0 ? (
-        <View style={styles.noteBlock}>
-          <Ionicons color={Colors.textSecondary} name="information-circle-outline" size={18} />
-          <View style={styles.noteContent}>
-            {notes.map((note, index) => (
-              <Text key={`${note}-${index}`} style={styles.noteText}>
-                {note}
-              </Text>
-            ))}
-          </View>
-        </View>
       ) : null}
     </Card>
   );

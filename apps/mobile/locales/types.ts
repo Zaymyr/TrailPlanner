@@ -661,6 +661,7 @@ export type MobileTranslations = {
     privacyPolicyButton: string;
     privacyPolicyFallback: string;
     termsOfUseButton: string;
+    termsOfUseEulaButton: string;
     termsOfUseFallback: string;
     deleteAccountButton: string;
     deleteAccountTitle: string;

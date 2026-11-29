@@ -461,6 +461,19 @@ export function resolveFormatColors(formats: readonly Pick<SupporterGuideFormat,
   );
 }
 
+/** "Event (Format)", or just one of them when the other is missing or already contained. */
+export function resolveShareRaceLabel(eventName: string | null | undefined, raceName: string): string {
+  const event = eventName?.trim() ?? '';
+  const format = raceName.trim();
+  if (!event) return format;
+  if (!format) return event;
+  const eventKey = event.toLocaleLowerCase();
+  const formatKey = format.toLocaleLowerCase();
+  if (formatKey.includes(eventKey)) return format;
+  if (eventKey.includes(formatKey)) return event;
+  return `${event} (${format})`;
+}
+
 /**
  * Message sent when a runner shares their Livret supporter: the race, its day
  * and (when known) its start time, then the link. `templates` are the
@@ -469,6 +482,8 @@ export function resolveFormatColors(formats: readonly Pick<SupporterGuideFormat,
 export function buildSupporterShareMessage(input: {
   templates: { withTime: string; noTime: string };
   raceName: string;
+  /** Event name; shown first, with the format name in brackets when it adds something. */
+  eventName?: string | null;
   raceDate: string | null | undefined;
   startTime: string | null | undefined;
   url: string;
@@ -479,7 +494,7 @@ export function buildSupporterShareMessage(input: {
   const hasTime = time.length > 0;
   const template = hasTime ? input.templates.withTime : input.templates.noTime;
   const message = template
-    .replace('{raceName}', input.raceName)
+    .replace('{raceName}', () => resolveShareRaceLabel(input.eventName, input.raceName))
     .replace('{date}', date)
     .replace('{time}', time)
     .replace('{url}', input.url);

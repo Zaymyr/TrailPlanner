@@ -192,3 +192,5 @@ RaceBook polish (2026-11-09): the runner hero keeps the format/event thumbnail b
 Publication checks and partner slots (2026-11-09): pre-publication checks and the Matériel/hébergement partner slots read the built snapshot and their own table only. They do not read, write or change this domain's rows or contracts.
 
 Course sub-tabs (2026-11-29): the runner RaceBook offers the relay sub-tab only when that content is published (`resolveRacebookCourseTabKeys`), and the sub-tab bar itself appears only when at least two Course sub-tabs have content (`shouldShowRacebookCourseTabBar`), so a format whose only Course content is its relay points shows it without a bar. Rows, reads and publication rules are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

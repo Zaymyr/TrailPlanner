@@ -24,7 +24,7 @@ import { completeOnboarding } from '../../../lib/onboardingStatus';
 import { parseRunnerProfile } from '../../../lib/runnerProfile';
 import { splitLabelUnit } from '../../../lib/fieldLabel';
 import { consumeAuthIntent, peekAuthIntent, rememberAuthIntent } from '../../../lib/authIntent';
-import { racebookOriginHref, resolveGuestPromptExit } from '../../../lib/guestAccountPrompt';
+import { catalogOriginHref, racebookOriginHref, resolveGuestPromptExit } from '../../../lib/guestAccountPrompt';
 
 /** Clears the plan intent stored for this race when the guest leaves the wall without an account. */
 async function forgetPlanIntent(raceId: string) {
@@ -123,9 +123,11 @@ function buildPlannerValues(values: PlanFormValues) {
 }
 
 export default function NewPlanScreen() {
-  const { raceId, catalogRaceId, onboarding, racebookTab, racebookCourseTab, targetAidStationId } = useLocalSearchParams<{
+  const { raceId, catalogRaceId, catalogEventId, onboarding, racebookTab, racebookCourseTab, targetAidStationId } = useLocalSearchParams<{
     raceId?: string;
     catalogRaceId?: string;
+    /** The catalog event sheet that opened plan creation: leaving the guest wall reopens it. */
+    catalogEventId?: string;
     onboarding?: 'plan';
     racebookTab?: string;
     racebookCourseTab?: string;
@@ -142,16 +144,24 @@ export default function NewPlanScreen() {
     [raceId, racebookCourseTab, racebookTab],
   );
 
+  // Computed once: the nonce makes the catalog reopen the event sheet on return.
+  const catalogHref = useMemo(
+    () => catalogOriginHref({ eventId: catalogEventId, nonce: Date.now() }),
+    [catalogEventId],
+  );
+
   // Single way out of plan creation: header back, hardware back and the guest wall.
   const exitPlanCreation = useCallback(() => {
     const exit = resolveGuestPromptExit({
       source: 'plan_creation',
       canGoBack: router.canGoBack(),
       originHref,
+      catalogOriginHref: catalogHref,
     });
     if (exit.kind === 'back') router.back();
     else if (exit.kind === 'replace') router.replace(exit.href as never);
-  }, [originHref, router]);
+    else if (exit.kind === 'navigate') router.navigate(exit.href as never);
+  }, [catalogHref, originHref, router]);
 
   const [selectedRace, setSelectedRace] = useState<RaceInfo | null>(null);
   const [loading, setLoading] = useState(Boolean(resolvedRaceId));

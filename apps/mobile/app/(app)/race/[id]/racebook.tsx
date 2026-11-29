@@ -1980,6 +1980,7 @@ export default function RaceRacebookScreen() {
     const { message, hasTime } = buildSupporterShareMessage({
       templates: { withTime: t.supporterGuide.shareMessageWithRace, noTime: t.supporterGuide.shareMessageNoTime },
       raceName: data?.race.name ?? '',
+      eventName: data?.event.name ?? null,
       raceDate: data?.race.raceDate ?? data?.event.raceDate ?? null,
       startTime: officialStartTime,
       url,
@@ -2885,7 +2886,7 @@ export default function RaceRacebookScreen() {
           />
         </View>
       ) : null}
-      {planOfferVisible ? (
+      {planOfferVisible && !gearCelebrationVisible ? (
         <OnboardingGuideCard
           title={t.onboarding.tours.planOfferTitle}
           body={t.onboarding.tours.planOfferBody}

@@ -59,6 +59,11 @@ export function resolveAuthorizationRefusal(input: {
 
 export const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
 
+/** The "(EULA)" mention only makes sense where the link opens Apple's EULA, i.e. on iOS. */
+export function resolveTermsOfUseLabel(platformOS: string, labels: { terms: string; eula: string }): string {
+  return platformOS === 'ios' ? labels.eula : labels.terms;
+}
+
 /** Apple's standard EULA on iOS, the app's own terms everywhere else. */
 export function resolveTermsOfUseUrl(platformOS: string, webApiBaseUrl: string): string {
   return platformOS === 'ios' ? APPLE_STANDARD_EULA_URL : `${webApiBaseUrl}/legal/cgu`;

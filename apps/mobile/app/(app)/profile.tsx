@@ -48,6 +48,7 @@ import { useProfileScreen } from '../../hooks/useProfileScreen';
 import { useRunnerLaunchInfo } from '../../hooks/useRunnerLaunchInfo';
 import { useUnreadNotificationCount } from '../../hooks/useUnreadNotificationCount';
 import { type TutorialStep } from '../../lib/helpTutorial';
+import { resolveTermsOfUseLabel } from '../../lib/premiumPurchaseFlow';
 import { shouldOpenNotificationsTab } from '../../lib/userNotifications';
 import {
   addOnboardingStatusListener,
@@ -649,7 +650,7 @@ export default function ProfileScreen() {
                 onUpgrade={() => void handleUpgrade()}
                 privacyPolicyLabel={t.profile.privacyPolicyButton}
                 onOpenPrivacyPolicy={() => void handleOpenPrivacyPolicy()}
-                termsOfUseLabel={t.profile.termsOfUseButton}
+                termsOfUseLabel={resolveTermsOfUseLabel(Platform.OS, { terms: t.profile.termsOfUseButton, eula: t.profile.termsOfUseEulaButton })}
                 onOpenTermsOfUse={() => void handleOpenTermsOfUse()}
                 subscriptionHint={subscriptionHint}
                 canManageSubscription={canManagePaidSubscription}

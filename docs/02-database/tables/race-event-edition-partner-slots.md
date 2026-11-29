@@ -108,3 +108,5 @@ Display only (2026-11-29): the equipment partner card in the Material tab disapp
 - [Affiliate partner links](../../05-integrations/affiliate-partner-links.md)
 - [Organizer commercial offers](../../03-business-rules/organizer-commercial-offers.md)
 - [RLS checklist](../../04-auth-and-security/rls-checklist.md)
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

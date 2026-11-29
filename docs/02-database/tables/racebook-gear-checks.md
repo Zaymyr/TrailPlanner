@@ -145,3 +145,5 @@ RaceBook polish (2026-11-09): the runner hero keeps the format/event thumbnail b
 Publication checks and partner slots (2026-11-09): pre-publication checks and the Matériel/hébergement partner slots read the built snapshot and their own table only. They do not read, write or change this domain's rows or contracts.
 
 Ticking the last remaining Material item (2026-11-29) opens a one-off on-device celebration and hides the affiliate card, and each tick or untick plays a light haptic; the row model, the owner-scoped insert/delete and the item keys are unchanged. Event: `racebook gear completed` (see [Analytics](../../05-integrations/analytics.md)).
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

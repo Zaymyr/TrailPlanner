@@ -1,4 +1,4 @@
-export type GuestAccountPromptSource = 'plan_creation' | 'race_favorite';
+export type GuestAccountPromptSource = 'plan_creation' | 'race_favorite' | 'premium';
 
 /** How the guest left the sheet without choosing an account action. */
 export type GuestAccountPromptDismissMethod = 'later' | 'back' | 'backdrop';
@@ -9,12 +9,19 @@ export type GuestAccountPromptRequest = {
   message: string;
   /** Runs after the sheet closed without an account action (later, hardware back or backdrop). */
   onDismiss?: (method: GuestAccountPromptDismissMethod) => void;
+  /**
+   * Runs (and is awaited) when the guest chooses "Créer mon compte" or "J'ai déjà un compte",
+   * before sign-up / sign-in opens: the Premium wall stores its resume intent here.
+   */
+  onConvert?: (method: 'create_account' | 'sign_in') => Promise<void> | void;
 };
 
 export type GuestPromptExit =
   | { kind: 'stay' }
   | { kind: 'back' }
-  | { kind: 'replace'; href: string };
+  | { kind: 'replace'; href: string }
+  /** Focus the existing screen with new params (catalog tab: keeps its scroll position). */
+  | { kind: 'navigate'; href: string };
 
 export const GUEST_PROMPT_FALLBACK_HREF = '/(app)/catalog';
 
@@ -31,13 +38,17 @@ export function resolveGuestPromptExit({
   source,
   canGoBack,
   originHref,
+  catalogOriginHref: catalogHref,
 }: {
   source: GuestAccountPromptSource;
   canGoBack: boolean;
   originHref?: string | null;
+  /** The catalog event sheet that opened plan creation (see `catalogOriginHref`). */
+  catalogOriginHref?: string | null;
 }): GuestPromptExit {
   if (source !== 'plan_creation') return { kind: 'stay' };
   if (originHref) return { kind: 'replace', href: originHref };
+  if (catalogHref) return { kind: 'navigate', href: catalogHref };
   if (canGoBack) return { kind: 'back' };
   return { kind: 'replace', href: GUEST_PROMPT_FALLBACK_HREF };
 }
@@ -59,6 +70,16 @@ export function racebookOriginHref({
   const params = new URLSearchParams({ tab: racebookTab });
   if (racebookCourseTab) params.set('courseTab', racebookCourseTab);
   return `/(app)/race/${encodeURIComponent(raceId)}/racebook?${params.toString()}`;
+}
+
+/**
+ * The catalog with the event sheet that opened plan creation reopened. `sheet` is a nonce so the
+ * catalog reopens the sheet even when it was already opened once for that event.
+ */
+export function catalogOriginHref({ eventId, nonce }: { eventId?: string | null; nonce: number }): string | null {
+  if (!eventId) return null;
+  const params = new URLSearchParams({ eventId, sheet: String(nonce) });
+  return `/(app)/catalog?${params.toString()}`;
 }
 
 type Listener = () => void;

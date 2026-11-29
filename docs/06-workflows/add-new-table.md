@@ -235,3 +235,5 @@ Catalog end date (2026-11-14): no table added; the schema overview only records 
 Device-only state is not a table: guest favorites (`pace.guestFavorites.v1`, 2026-11-29) live in AsyncStorage and reach the existing `user_favorite_race_events` only when synced once the session is no longer anonymous (new account or sign-in to an existing one), so `schema-overview.md` documents them as a write path rather than a new entity.
 
 A route that inserts rows referencing another table by ids taken from a client-held list (for example `PUT /api/race-favorites`) should check the ids exist first and ignore unknown ones, instead of failing the whole write on the foreign key.
+
+Schema overview note (2026-11-29): the catalog banner and guest plan wall changes of the phone review add no table, column or policy, so no new-table checklist step applies to them.

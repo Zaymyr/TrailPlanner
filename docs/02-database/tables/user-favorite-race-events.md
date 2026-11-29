@@ -189,3 +189,5 @@ Livret-first navigation (2026-11-09): favorites are now also read by mobile `Mes
 Catalog scroll performance (2026-11-09): the Courses list renders memoized `CatalogEventRow` rows (stable callbacks through a handler ref) over a memoized `RaceEventSummaryCard`, tunes FlatList virtualization (`initialNumToRender` 6, `maxToRenderPerBatch` 4, `windowSize` 9, `removeClippedSubviews` on Android), downsamples rail images (`resizeMethod="resize"`) and reads reduce-motion on favorite press instead of subscribing one accessibility listener per card. Presentation only: no query, payload, analytics event or favorite/update-read behavior changes.
 
 Past/upcoming classification of followed events (catalog and `Mes courses`) uses the event end date: the latest of `race_events.race_date` and its formats' `races.race_date` (`getCatalogEventEndDate`).
+
+The upcoming-race banner of the mobile catalog (2026-11-29) reads only these favorites: the user can favorite the race they take part in, whereas a recently viewed race, the demo included, no longer feeds it.

@@ -368,3 +368,5 @@ New copy for multi-screen work is added as new keys in `locales/fr.ts`, `en.ts` 
 Livret polish (2026-11-29): shared themed components stay export-compatible (the `IconAction` back blade gains a chevron through `lib/bladeChevron.ts`, `SummitCelebration` takes an optional `profile`); new modules follow the existing pure-helper plus AsyncStorage pattern (`lib/racebookPlanOffer.ts` + `racebookPlanOfferStorage.ts`).
 
 A list row shows its favorite heart only when its id is a real event uuid (`isFavoritableEventId` in `lib/raceFavorites.ts`): synthetic groups such as the catalog's `__orphans__` pass no `onToggleFavorite`.
+
+Phone review of PR #950 (2026-11-29): the Material tab shows the organizer's notes before the affiliate card (always last) and the plan offer is hidden during the « Sac prêt ! » celebration; the Terms of Use label carries « (EULA) » on iOS only (`resolveTermsOfUseLabel`); the Livret supporter share message names the event then the format in brackets when it adds something (`resolveShareRaceLabel`); the sign-up and sign-in fields use example placeholders (`auth.firstNamePlaceholder`, `auth.emailPlaceholder`).

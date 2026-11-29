@@ -864,3 +864,5 @@ The runner plan timeline (`ActionPlan.tsx`) and `RacePlannerPageContent.tsx` cha
 The race planner mounts `CoursePlanWeather` (display-only forecast weather at each planned passage, read from the plan segments, never written back) through a `weatherContent` slot of `PlanPrimaryContent`. It adds no plan, nutrition or pacing logic and no data model change. See [Design Components](../07-design-system/components.md) "Course weather".
 
 Livret display rules (2026-11-29): a section or sub-tab with no published content is not rendered (empty "Documents à avoir", "Tracé" with neither map nor profile), and a Livret supporter "Séjour" tab holding only the affiliate lodging link is merged into "Pratique". Publication checks and organizer data are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

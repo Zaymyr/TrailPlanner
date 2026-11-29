@@ -88,3 +88,5 @@ A plan copy stores the raw `race_plans` row, the best elevation profile and only
 - `docs/03-business-rules/organizer-race-management.md`
 
 The Livret polish of 2026-11-29 adds only device-local, non-critical state (`pace.racebookPlanOffer.v1` open counts and "Plus tard" dates, recent races): it is never required offline, losing it only shows the plan offer or the recent-races list differently, and nothing is synchronised.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

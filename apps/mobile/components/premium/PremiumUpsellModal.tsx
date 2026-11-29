@@ -17,7 +17,7 @@ import {
 import { Colors } from '../../constants/colors';
 import { useRevenueCatBilling } from '../../hooks/useRevenueCatBilling';
 import { useI18n } from '../../lib/i18n';
-import { resolvePurchaseOutcome, resolveTermsOfUseUrl } from '../../lib/premiumPurchaseFlow';
+import { resolvePurchaseOutcome, resolveTermsOfUseLabel, resolveTermsOfUseUrl } from '../../lib/premiumPurchaseFlow';
 import { captureAnalyticsEvent } from '../../lib/posthog';
 import { supabase } from '../../lib/supabase';
 import { WEB_API_BASE_URL } from '../../lib/webApi';
@@ -61,7 +61,7 @@ function PremiumUpsellModalContent({
   const reportedCourseFailure = useRef<string | null>(null);
   const isCourseOffer = Boolean(planId);
   const [purchaseNotice, setPurchaseNotice] = useState<string | null>(null);
-  const promptAccountForPremium = usePremiumAccountPrompt('feature_gate', onClose);
+  const promptAccountForPremium = usePremiumAccountPrompt('feature_gate');
 
   useEffect(() => {
     let cancelled = false;
@@ -174,7 +174,9 @@ function PremiumUpsellModalContent({
         } else if (outcome === 'verification_failed') {
           Alert.alert(t.common.error, t.profile.purchaseFailed);
         } else if (outcome === 'account_required') {
-          promptAccountForPremium();
+          // This modal closes first: the account sheet is a root modal and cannot open above another one.
+          onClose();
+          setTimeout(promptAccountForPremium, 350);
         } else if (outcome === 'unavailable_message') {
           setPurchaseNotice(t.profile.purchaseUnavailableExplained);
         } else if (outcome === 'pending_message') {
@@ -311,7 +313,7 @@ function PremiumUpsellModalContent({
               </TouchableOpacity>
               <Text style={styles.legalSeparator}>·</Text>
               <TouchableOpacity disabled={actionBusy} onPress={() => void openExternalUrl(termsUrl, t.profile.termsOfUseFallback)} style={styles.legalLink}>
-                <Text style={styles.legalLinkText}>{t.profile.termsOfUseButton}</Text>
+                <Text style={styles.legalLinkText}>{resolveTermsOfUseLabel(Platform.OS, { terms: t.profile.termsOfUseButton, eula: t.profile.termsOfUseEulaButton })}</Text>
               </TouchableOpacity>
             </View>
 

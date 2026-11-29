@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   GUEST_PROMPT_FALLBACK_HREF,
+  catalogOriginHref,
   getGuestAccountPrompt,
   hideGuestAccountPrompt,
   racebookOriginHref,
@@ -37,6 +38,29 @@ describe('resolveGuestPromptExit', () => {
     expect(
       resolveGuestPromptExit({ source: 'race_favorite', canGoBack: true, originHref: '/(app)/catalog' }),
     ).toEqual({ kind: 'stay' });
+  });
+});
+
+describe('catalog origin', () => {
+  it('rebuilds the catalog link that reopens the event sheet', () => {
+    expect(catalogOriginHref({ eventId: 'ev-1', nonce: 42 })).toBe('/(app)/catalog?eventId=ev-1&sheet=42');
+    expect(catalogOriginHref({ eventId: null, nonce: 42 })).toBeNull();
+  });
+
+  it('navigates back to the catalog sheet when the wall opened from it', () => {
+    expect(
+      resolveGuestPromptExit({ source: 'plan_creation', canGoBack: true, catalogOriginHref: '/(app)/catalog?eventId=ev-1&sheet=42' }),
+    ).toEqual({ kind: 'navigate', href: '/(app)/catalog?eventId=ev-1&sheet=42' });
+  });
+
+  it('prefers the RaceBook origin when both are known', () => {
+    expect(
+      resolveGuestPromptExit({ source: 'plan_creation', canGoBack: true, originHref: '/(app)/race/a/racebook', catalogOriginHref: '/(app)/catalog?eventId=e&sheet=1' }),
+    ).toEqual({ kind: 'replace', href: '/(app)/race/a/racebook' });
+  });
+
+  it('leaves the Premium wall in place on dismissal', () => {
+    expect(resolveGuestPromptExit({ source: 'premium', canGoBack: true })).toEqual({ kind: 'stay' });
   });
 });
 

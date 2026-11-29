@@ -4,6 +4,7 @@ import {
   APPLE_STANDARD_EULA_URL,
   resolveAuthorizationRefusal,
   resolvePurchaseOutcome,
+  resolveTermsOfUseLabel,
   resolveTermsOfUseUrl,
   shouldResumePremiumPurchase,
 } from './premiumPurchaseFlow';
@@ -36,6 +37,15 @@ describe('guest purchase proof (criterion B1, case 2)', () => {
     const afterSignup = { resumeParam: 'premium', billingReady: true, isAnonymous: false, alreadyResumed: false };
     expect(shouldResumePremiumPurchase(afterSignup)).toBe(true);
     expect(shouldResumePremiumPurchase({ ...afterSignup, alreadyResumed: true })).toBe(false);
+  });
+});
+
+describe('resolveTermsOfUseLabel', () => {
+  const labels = { terms: "Conditions d'utilisation", eula: "Conditions d'utilisation (EULA)" };
+  it('mentions the EULA on iOS only', () => {
+    expect(resolveTermsOfUseLabel('ios', labels)).toBe(labels.eula);
+    expect(resolveTermsOfUseLabel('android', labels)).toBe(labels.terms);
+    expect(resolveTermsOfUseLabel('web', labels)).toBe(labels.terms);
   });
 });
 
