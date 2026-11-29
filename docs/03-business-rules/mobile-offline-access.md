@@ -86,3 +86,5 @@ A plan copy stores the raw `race_plans` row, the best elevation profile and only
 - `docs/02-database/tables/plan-share-follows.md`
 - `docs/04-auth-and-security/auth-flows.md`
 - `docs/03-business-rules/organizer-race-management.md`
+
+The Livret polish of 2026-11-29 adds only device-local, non-critical state (`pace.racebookPlanOffer.v1` open counts and "Plus tard" dates, recent races): it is never required offline, losing it only shows the plan offer or the recent-races list differently, and nothing is synchronised.

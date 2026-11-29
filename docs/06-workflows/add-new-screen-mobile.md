@@ -364,3 +364,5 @@ Checkpoint cards in that detail collapse once passed (confirmed, or before the l
 ## Locale additions for shared UX contracts
 
 New copy for multi-screen work is added as new keys in `locales/fr.ts`, `en.ts` and `types.ts` (strict parity) before the screens switch to them; existing values are never edited in place, so a text cannot ship before the code that makes it true. The 2026-11 app UX audit adds `plans.guest*`, `auth.sheet*` and `auth.guest*Notice`, `profile.premium*`, `catalog.upcomingRace*`, `onboarding.guideSteps`, `supporterGuide.shareMessageWithRace` and `planFollow.supportingTab` this way.
+
+Livret polish (2026-11-29): shared themed components stay export-compatible (the `IconAction` back blade gains a chevron through `lib/bladeChevron.ts`, `SummitCelebration` takes an optional `profile`); new modules follow the existing pure-helper plus AsyncStorage pattern (`lib/racebookPlanOffer.ts` + `racebookPlanOfferStorage.ts`).

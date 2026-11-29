@@ -99,6 +99,7 @@ The organizer partner report (`/api/organizer/editions/:id/sponsor-report`) read
 ## Mobile presentation
 
 `RacebookGearSection` presents mandatory gear as a stamped checklist (session-stable stamp rotation, static dotted progress trail, 44-point rows); gear-check storage and partner slots are unchanged.
+Display only (2026-11-29): the equipment partner card in the Material tab disappears once the runner has ticked every item and never comes first when the organizer published no list; slots, impressions and redirects are unchanged.
 
 ## Related Docs
 

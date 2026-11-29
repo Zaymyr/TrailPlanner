@@ -214,3 +214,5 @@ Publication checks and partner slots (2026-11-09): pre-publication checks and th
 The branding logo control now uses the shared file field and exposes the existing preview, replace and remove actions; the branding row and publication lifecycle are unchanged.
 
 Branding preview surfaces now use theme tokens in light and dark mode; stored colors, logo, draft state, and publication lifecycle are unchanged.
+
+The Livret polish of 2026-11-29 (empty sections hidden, hero descent shown as a dash when never entered, plan offer timing, supporter share text, gear checklist feedback) is presentation-only on the mobile screens: nothing about the data, publication, partner, offline or analytics contracts described here changes (see [Mobile app](../../01-architecture/mobile-app.md) "Livret polish").

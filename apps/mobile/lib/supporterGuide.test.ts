@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   availableGuideKinds,
+  buildSupporterShareMessage,
+  isStayMergedIntoPractical,
+  resolveVisibleGuideSections,
   buildGuideAccessPresentation,
   filterGuideTimeline,
   formatCountdown,
@@ -130,5 +133,51 @@ describe('Supporter Guide format colours', () => {
       { raceId: 'moyen', distanceKm: 42, name: 'Moyen' },
     ]);
     expect(colours).toEqual({ court: '#2B6CB0', moyen: '#C05621', ultra: '#6B46C1' });
+  });
+});
+
+describe('supporter share message', () => {
+  const templates = {
+    withTime: 'Suis ma course {raceName} le {date}, départ {time} : infos. {url}',
+    noTime: 'Suis ma course {raceName} le {date} : infos. {url}',
+  };
+  const base = { templates, raceName: 'Boucles de l’Oison', raceDate: '2026-11-15', url: 'https://x/y', locale: 'fr' as const };
+
+  it('names the race, the day and the start time', () => {
+    const { message, hasTime } = buildSupporterShareMessage({ ...base, startTime: '08:30' });
+    expect(hasTime).toBe(true);
+    expect(message).toContain('Boucles de l’Oison');
+    expect(message).toContain('départ 08:30');
+    expect(message).toContain('15');
+    expect(message.endsWith('https://x/y')).toBe(true);
+  });
+
+  it('uses the variant without time when the start time is missing', () => {
+    for (const startTime of [null, undefined, '  ']) {
+      const { message, hasTime } = buildSupporterShareMessage({ ...base, startTime });
+      expect(hasTime).toBe(false);
+      expect(message).not.toContain('départ');
+      expect(message).not.toContain('{');
+    }
+  });
+});
+
+describe('stay tab merged into practical', () => {
+  const lodging = { mode: 'affiliate' as const, name: 'Booking', logoUrl: null, headline: null, clickUrl: 'https://b' };
+  const stay = { id: 's', type: 'accommodation' as const, name: 'Gîte', description: null, location: { label: null, address: null, latitude: null, longitude: null, mapsUrl: null }, websiteUrl: null, phone: null };
+
+  it('merges a stay tab that only holds the affiliate link', () => {
+    expect(isStayMergedIntoPractical({ stayServices: [], lodgingPartner: lodging })).toBe(true);
+    expect(isStayMergedIntoPractical({ stayServices: [stay], lodgingPartner: lodging })).toBe(false);
+    expect(isStayMergedIntoPractical({ stayServices: [], lodgingPartner: null })).toBe(false);
+  });
+
+  it('keeps the stay tab only when it lists real services, and practical when it carries the link', () => {
+    const guide = {
+      formats: [], timeline: [], onSiteServices: [], stayServices: [], lodgingPartner: lodging,
+      practical: { access: [], thirdPartyBibPickup: [], emergencyPhone: null, links: [] },
+    } as unknown as Parameters<typeof resolveVisibleGuideSections>[0];
+    expect(resolveVisibleGuideSections(guide)).toEqual(['practical']);
+    expect(resolveVisibleGuideSections({ ...guide, stayServices: [stay] })).toEqual(['stay']);
   });
 });

@@ -338,3 +338,5 @@ Switch-row presentation preserves the existing race and organizer-details boolea
 ## Retiring a duplicate format (2026-11-23)
 
 Undated legacy formats that duplicate a dated format are unpublished, not deleted, when a runner plan may reference them: set `is_public = false` and `is_live = false`. `sync_race_web_catalog_visibility` only clears `web_catalog_is_live` when `is_public` is false (with `is_live` alone it keeps the previous value), and `enforce_race_catalog_completeness` turns any updated row without `race_date` into a draft. Add the retired URL to `catalogSlugRedirects` in `apps/web/next.config.mjs`. First case: migration `20261123210000` for the Marathon du Mont-Blanc 90K and 42K legacy formats (the 42K keeps one runner plan; plan access also goes through the live parent event).
+
+Mobile display (2026-11-29): `races.elevation_loss_m` is `numeric not null default 0`, so a format whose descent was never entered reads 0. The Livret coureur hero shows a dash instead of "0 m" when the descent is 0 and the elevation gain is positive (`apps/mobile/lib/racebookElevation.ts`); the stored value is not corrected.

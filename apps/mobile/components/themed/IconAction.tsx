@@ -8,9 +8,11 @@ import {
   WATCH_BLADE_WIDTH,
   WATCH_SIZE,
   WatchBackBlade,
+  WatchBackChevron,
   WatchFace,
   type WatchTone,
 } from './trail/WatchButton';
+import { bladeChevronColor } from '../../lib/bladeChevron';
 
 type BaseProps = Omit<PressableProps, 'children' | 'style'> & {
   accessibilityLabel: string;
@@ -22,8 +24,8 @@ type Props = BaseProps & (
   /** Round watch button: thin case ring around a centred push button. */
   | { variant?: 'watch'; icon: ReactNode }
   /**
-   * "Back": small wooden sign blade pointing left, without a glyph (the
-   * pointed plank is the arrow). Forest blade by default; on a forest header
+   * "Back": small wooden sign blade pointing left with a chevron on the
+   * plank (the lone pointed plank was not read as "back"). Forest blade by default; on a forest header
    * use `tone="onBrand"` (cream blade); any other tone is ignored.
    * `bladeColor` overrides the fill (organizer themes: on-primary color).
    */
@@ -61,9 +63,9 @@ export function IconAction(allProps: Props) {
         const isPressed = pressed && !disabled;
         return isBack ? (
           <>
-            {/* The pointed plank alone says "back"; an explicit icon is still honoured. */}
+            {/* Chevron on the plank (readable on dark and light blades); an explicit icon replaces it. */}
             <WatchBackBlade color={bladeColor} />
-            {icon ? <View style={styles.bladeIcon}>{icon}</View> : null}
+            <View style={styles.bladeIcon}>{icon ?? <WatchBackChevron color={bladeChevronColor(bladeColor)} />}</View>
           </>
         ) : (
           // Fixed 48pt box: the face and the icon share one centre even when a
