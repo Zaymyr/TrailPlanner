@@ -42,6 +42,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: toAbsoluteUrl("/calculateur-glucides-trail") },
     { url: toAbsoluteUrl("/a-propos") },
     { url: toAbsoluteUrl("/methodologie") },
+    { url: toAbsoluteUrl("/coureurs") },
     { url: toAbsoluteUrl("/organisateurs") },
     { url: toAbsoluteUrl("/survol") },
     { url: toAbsoluteUrl("/livret-coureur") },

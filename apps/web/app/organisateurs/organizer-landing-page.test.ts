@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 const source = readSource("app/organisateurs/organizer-landing-page.tsx");
 const mockupSource = readSource("components/landing/RaceBookPhoneMockup.tsx");
+const demoViewsSource = readSource("components/landing/livret-demo-views.ts");
 
 describe("organizer landing TST discovery", () => {
   it("renders published RaceBook proof with explicitly estimated readers", () => {
@@ -16,14 +17,14 @@ describe("organizer landing TST discovery", () => {
     expect(source).toContain("featuredProof.uniqueReaders");
   });
 
-  it("leads the social proof with the race logo and testimonial, keeping metrics compact", () => {
+  it("leads the social proof with the race logo and testimonial, and counts the measured figures up from real data", () => {
     expect(source).toContain('id="preuve-sociale"');
     expect(source).toContain('href="#preuve-sociale"');
     expect(source).toContain("<ProofLogo proof={featuredProof}");
     expect(source).toContain("<ProofLogo proof={proof}");
-    expect(source).toContain("text-xl font-medium leading-relaxed text-foreground sm:text-2xl");
-    expect(source).not.toContain("text-4xl font-semibold tracking-[-0.04em]");
-    expect(source).not.toContain("sm:text-5xl");
+    expect(source).toContain("<CountUp value={proof.uniqueReaders} format={formatCount} />");
+    expect(source).toContain("<CountUp value={proof.totalOpens} format={formatCount} />");
+    expect(source).toContain("Statistiques agrégées, hors comptes internes et de test.");
   });
 
   it("keeps the hero demo on-page and the production Android CTA in the full demo", () => {
@@ -48,19 +49,41 @@ describe("organizer landing TST discovery", () => {
     expect(source).not.toContain("Consultable sur mobile");
   });
 
-  it("keeps the hero and information grid compact across short and narrow viewports", () => {
-    expect(source).toContain("md:grid-cols-[minmax(0,1.15fr)_minmax(240px,0.75fr)]");
-    expect(source).toContain("lg:max-w-[clamp(240px,calc(40svh-56px),290px)]");
-    expect(source).toContain("lg:text-[clamp(2.1rem,3.2vw,2.75rem)]");
-    expect(source).toContain("sm:flex-row md:flex-col md:items-start lg:flex-row");
-    expect(source).toContain('<ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">');
-    expect(source).toContain("snap-x snap-mandatory overflow-x-auto");
+  it("keeps the hero to one promise and one action, with the proof and the booklets told further down", () => {
+    const heroEnd = source.indexOf("{/* 2.");
+    const hero = source.slice(source.indexOf("{/* 1. Hero"), heroEnd);
+    expect(hero).toContain('primaryCta("hero", "Créer mon Livret coureur")');
+    expect(hero).toContain("<RaceBookPhoneMockup");
+    expect(hero).not.toContain("livretProducts");
+    expect(hero).not.toContain("quoteText");
+    expect(source.indexOf('id="preuve-sociale"')).toBeGreaterThan(heroEnd);
   });
 
-  it("puts the primary hero CTA right under the subtitle, before the proof card", () => {
+  it("puts the primary hero CTA right under the subtitle, before the proof link", () => {
     const cta = source.indexOf('primaryCta("hero", "Créer mon Livret coureur")');
     expect(cta).toBeGreaterThan(source.indexOf("Publiez vos informations une fois"));
     expect(cta).toBeLessThan(source.indexOf('href="#preuve-sociale"'));
+  });
+
+  it("tells the demo as a scroll story on the real TST screens instead of tabs", () => {
+    expect(source).toContain("<PhoneStory views={livretDemoViews} />");
+    expect(source).not.toContain('role="tablist"');
+    for (const image of ["tst-course-ravitos.jpeg", "tst-dossards.jpeg", "tst-materiel.jpeg", "tst-acces.jpeg"]) {
+      expect(demoViewsSource).toContain(`/landing/organisateurs/${image}`);
+    }
+  });
+
+  it("shows the scattered sources and the booklet content in server-rendered markup", () => {
+    expect(source).toContain("pm-pin pm-converge");
+    expect(source).toContain("scatteredSources.map");
+    expect(source).toContain("runnerInformation.map");
+    expect(source).toContain("Pace Yourself ne remplace pas votre site, vos emails ou vos réseaux sociaux.");
+  });
+
+  it("labels the notification samples as examples", () => {
+    expect(source).toContain("notificationExamples.map");
+    expect(source).toContain("<span>Exemple</span>");
+    expect(source).toContain("Exemples de notifications envoyées aux coureurs");
   });
 
   it("offers both stores in the app download CTAs", () => {
@@ -88,9 +111,24 @@ describe("organizer landing TST discovery", () => {
     expect(source).not.toContain("Sponsors et clics");
   });
 
+  it("keeps the acquisition event and its placements", () => {
+    expect(source).toContain('trackGoogleAnalyticsEvent("organizer_landing_cta_clicked"');
+    for (const placement of ["hero", "demo", "final", "pricing"]) {
+      expect(source).toContain(`"${placement}"`);
+    }
+    expect(source).toContain("href={creationHref as Route}");
+  });
+
   it("explains the complete path to the Trail TST Livret coureur", () => {
     expect(source).toContain("Dans l’onglet Courses, utilisez la recherche et ouvrez la fiche Trail TST.");
     expect(source).toContain("Choisissez l’un des trois formats");
     expect(source).toContain("appuyez sur « Livret coureur »");
+  });
+
+  it("uses design tokens only: no dark: utilities and no raw emerald or slate colours", () => {
+    for (const file of [source, mockupSource]) {
+      expect(file).not.toMatch(/\bdark:/);
+      expect(file).not.toMatch(/\b(emerald|slate)-\d/);
+    }
   });
 });

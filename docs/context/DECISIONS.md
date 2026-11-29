@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-29 — Accueil mixte, page coureurs, récit animé au scroll
+
+**Contexte.** L'audit des pages hero a montré des pages qui disent tout dès le premier écran, sans aucun mouvement au scroll ni signature trail, et une page d'accueil orientée coureur alors que le revenu vient des livrets vendus aux organisateurs.
+
+**Décision.** L'accueil devient mixte : une promesse commune, puis deux portes, « Je suis coureur » vers la nouvelle page `/coureurs` et « Je suis organisateur » vers `/organisateurs`. Ces trois pages racontent le produit au scroll (scènes épinglées, téléphone fixe qui suit le texte, profil de course qui se dessine, compteurs) avec un kit maison sans dépendance (`apps/web/components/motion/`). La police système reste en place : Bricolage Grotesque et JetBrains Mono restent limitées au planificateur et à l'admin.
+
+**Conséquence.** `/coureurs` est une nouvelle URL indexable, ajoutée au sitemap ; le « Comment ça marche » et la FAQ coureur y ont déménagé, la section « Démo : un plan 50K » de l'accueil est supprimée. Tout le contenu reste lisible sans JavaScript et avec les animations réduites. Aucun changement d'API, de schéma ni d'événement analytics. Voir `docs/01-architecture/web-app.md` § Landing scroll narrative.
+
 ## 2026-11-29 — Livrets : texte coureur sans source ni doute, GPX publié en cache borné
 
 **Contexte.** L'audit UX de l'app : des livrets publiés affichaient du méta-commentaire de recherche (« identifié dans les sources consultées », « à reconfirmer pour 2026 », « annoncé par l'organisateur / Miles Republic ») et la démo Trail TST montrait « Tracé partiel : 13,9 km sur 18,4 km » et un retrait des dossards le « Dim. 26 sept. » pour une course du 29/11. Le texte venait des données de catalogue saisies à la main en septembre–octobre (migrations et SQL directs, forme `catalogSource` ; pour un événement, une saisie organisateur n'est pas exclue), pas du pipeline de recherche ; le tracé venait d'un `fetch` `force-cache` sans limite dans `/api/racebook-gpx` alors que l'objet Storage avait été remplacé sur place le 23/11.

@@ -1,0 +1,343 @@
+/*
+ * Landing scroll motion kit (home, /coureurs, /organisateurs).
+ *
+ * Everything is opt-in through attributes that only exist after mount (`data-state`, `data-live`),
+ * so the server HTML, no-JS visitors and reduced-motion visitors always get the full static content.
+ * Scroll-linked scenes read `--p` (0 to 1), written by `ScrollScene`.
+ */
+
+/* ---------- Reveal on scroll ---------- */
+
+[data-reveal][data-state="pending"] {
+  opacity: 0;
+}
+
+[data-reveal="up"][data-state="pending"] {
+  transform: translate3d(0, 32px, 0);
+}
+
+[data-reveal="left"][data-state="pending"] {
+  transform: translate3d(-44px, 0, 0);
+}
+
+[data-reveal="right"][data-state="pending"] {
+  transform: translate3d(44px, 0, 0);
+}
+
+[data-reveal="scale"][data-state="pending"] {
+  transform: scale(0.93);
+}
+
+[data-reveal="draw"][data-state="pending"] {
+  opacity: 1;
+}
+
+[data-reveal][data-state="in"] {
+  transition:
+    opacity 0.8s cubic-bezier(0.2, 0.7, 0.2, 1),
+    transform 0.8s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/*
+ * Lines that draw themselves from left to right. A clip wipe, not a dash offset: these SVGs are
+ * stretched with a non-scaling stroke, where dash lengths no longer follow pathLength.
+ */
+[data-state="pending"] .pm-wipe-x {
+  clip-path: inset(0 100% 0 0);
+}
+
+[data-state="in"] .pm-wipe-x {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 1.9s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- Page-load choreography (CSS only) ---------- */
+
+@keyframes pm-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pm-wipe-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes pm-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pm-enter {
+    animation: pm-enter 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  .pm-enter-wipe-down {
+    animation: pm-wipe-down 1.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+
+  .pm-enter-pop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: pm-pop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+    animation-delay: var(--d, 0ms);
+  }
+}
+
+/* ---------- Pinned scenes ---------- */
+
+.pm-pin[data-live="true"] {
+  height: var(--pin-h, 240svh);
+}
+
+.pm-pin[data-live="true"] > .pm-pin-inner {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+}
+
+/* ---------- Parallax backdrop (range "view") ---------- */
+
+[data-live="true"] > .pm-parallax {
+  transform: translate3d(0, calc((var(--p, 0.5) - 0.5) * var(--shift, -90px)), 0);
+}
+
+/* ---------- Scene: scattered sources converge into one booklet ---------- */
+
+.pm-converge[data-live="true"] {
+  --e: clamp(0, calc((var(--p, 0) - 0.06) / 0.5), 1);
+  --f: clamp(0, calc((var(--p, 0) - 0.58) / 0.3), 1);
+}
+
+/* Small screens: the title takes more of the height, so the chips start closer to the booklet. */
+@media (max-width: 639px) {
+  .pm-converge[data-live="true"] {
+    --ky: 0.7;
+  }
+}
+
+.pm-converge[data-live="true"] .pm-converge-titles {
+  display: grid;
+}
+
+.pm-converge[data-live="true"] .pm-converge-titles > * {
+  grid-area: 1 / 1;
+}
+
+.pm-converge[data-live="true"] .pm-converge-before {
+  opacity: calc(1 - var(--e) * 2.4);
+}
+
+.pm-converge[data-live="true"] .pm-converge-after {
+  opacity: calc(var(--e) * 2.4 - 1.4);
+  transform: translate3d(0, calc((1 - var(--e)) * 18px), 0);
+}
+
+.pm-converge[data-live="true"] .pm-converge-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.pm-converge[data-live="true"] .pm-converge-chips {
+  position: absolute;
+  inset: 0;
+  display: block;
+  pointer-events: none;
+}
+
+.pm-converge[data-live="true"] .pm-chip {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  opacity: calc(1 - var(--e) * var(--e) * var(--e));
+  transform: translate(-50%, -50%)
+    translate(calc(var(--x) * (1 - var(--e))), calc(var(--y) * var(--ky, 1) * (1 - var(--e))))
+    rotate(calc(var(--r) * (1 - var(--e))))
+    scale(calc(1 - 0.5 * var(--e)));
+}
+
+.pm-converge[data-live="true"] .pm-converge-core {
+  opacity: calc(0.12 + 0.88 * var(--e));
+  transform: scale(calc(0.7 + 0.3 * var(--e)));
+}
+
+.pm-converge[data-live="true"] .pm-core-item {
+  --on: clamp(0, calc(var(--f) * var(--count) - var(--i)), 1);
+  opacity: var(--on);
+  transform: translate3d(0, calc((1 - var(--on)) * 10px), 0);
+}
+
+.pm-converge[data-live="true"] .pm-converge-note {
+  opacity: calc(var(--f) * 3 - 2);
+}
+
+/* ---------- Scene: pinned phone following the text ---------- */
+
+.pm-story-shot {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.985);
+  transition:
+    opacity 0.55s ease,
+    transform 0.55s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.pm-story-shot[data-active="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (min-width: 1024px) {
+  .pm-story[data-live="true"] .pm-story-step {
+    transition: opacity 0.45s ease;
+  }
+
+  .pm-story[data-live="true"] .pm-story-step[data-active="false"] {
+    opacity: 0.32;
+  }
+
+  .pm-story[data-live="true"] .pm-story-marker {
+    transition:
+      background-color 0.35s ease,
+      transform 0.35s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+
+  .pm-story[data-live="true"] .pm-story-step[data-active="true"] .pm-story-marker {
+    background-color: hsl(var(--brand));
+    transform: scale(1.25);
+  }
+}
+
+/* ---------- Scene: trail rail filling under a sequence of steps (range "view") ---------- */
+
+[data-live="true"] .pm-rail-fill {
+  transform-origin: left center;
+  transform: scaleX(clamp(0, calc((var(--p, 0) - 0.18) / 0.34), 1));
+}
+
+/* ---------- Scene: one publication, two booklets (home) ---------- */
+
+.pm-flow[data-live="true"] {
+  --a: clamp(0, calc((var(--p, 0) - 0.04) / 0.3), 1);
+  --b: clamp(0, calc((var(--p, 0) - 0.34) / 0.28), 1);
+  --c: clamp(0, calc((var(--p, 0) - 0.6) / 0.26), 1);
+}
+
+.pm-flow[data-live="true"] .pm-flow-item {
+  --on: clamp(0, calc(var(--a) * var(--count) - var(--i)), 1);
+  opacity: calc(0.28 + 0.72 * var(--on));
+}
+
+.pm-flow[data-live="true"] .pm-flow-check {
+  opacity: var(--on);
+  transform: scale(calc(0.4 + 0.6 * var(--on)));
+}
+
+.pm-flow[data-live="true"] .pm-flow-lines-x {
+  clip-path: inset(0 calc((1 - var(--b)) * 100%) 0 0);
+}
+
+.pm-flow[data-live="true"] .pm-flow-lines-y {
+  clip-path: inset(0 0 calc((1 - var(--b)) * 100%) 0);
+}
+
+.pm-flow[data-live="true"] .pm-flow-target {
+  --on: clamp(0, calc(var(--c) * 2 - var(--i)), 1);
+  opacity: calc(0.22 + 0.78 * var(--on));
+  transform: translate3d(0, calc((1 - var(--on)) * 22px), 0) scale(calc(0.95 + 0.05 * var(--on)));
+}
+
+.pm-flow[data-live="true"] .pm-flow-step {
+  opacity: 0.3;
+  transition: opacity 0.4s ease;
+}
+
+.pm-flow[data-live="true"] .pm-flow-step[data-on="true"] {
+  opacity: 1;
+}
+
+/* On small screens the pinned scene has no room for three captions: only the current one shows. */
+@media (max-width: 1023px) {
+  .pm-flow[data-live="true"] .pm-flow-steps > .pm-flow-step {
+    grid-area: 1 / 1;
+    opacity: 0;
+  }
+
+  .pm-flow[data-live="true"] .pm-flow-steps > .pm-flow-step[data-current="true"] {
+    opacity: 1;
+  }
+}
+
+/* ---------- Scene: the personal plan drawn along the course profile (/coureurs) ---------- */
+
+.pm-profile[data-live="true"] {
+  --q: clamp(0, calc((var(--p, 0) - 0.04) / 0.82), 1);
+}
+
+.pm-profile[data-live="true"] .pm-profile-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--q));
+}
+
+.pm-profile[data-live="true"] .pm-profile-area {
+  opacity: calc(var(--q) * 0.9);
+}
+
+.pm-profile[data-live="true"] .pm-station {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0) scale(0.9);
+  transition:
+    opacity 0.4s ease,
+    transform 0.4s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.pm-profile[data-live="true"] .pm-station[data-on="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+.pm-profile[data-live="true"] .pm-station-dot {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.pm-profile[data-live="true"] .pm-station-dot[data-on="true"] {
+  opacity: 1;
+}
+
+.pm-profile[data-live="true"] .pm-gauge-fill {
+  transform-origin: left center;
+  transform: scaleX(var(--q));
+}
+
+.pm-profile:not([data-live="true"]) .pm-runner-dot {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-story-shot,
+  .pm-story-step,
+  .pm-story-marker {
+    transition: none !important;
+  }
+}

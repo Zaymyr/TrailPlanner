@@ -6,26 +6,38 @@ import { describe, expect, it } from "vitest";
 const readSource = (path: string) => readFileSync(resolve(process.cwd(), path), "utf8");
 
 describe("runner and organizer routing", () => {
-  it("offers both audiences explicit destinations in the homepage hero", () => {
-    const source = readSource("components/landing/HeroSection.tsx");
+  it("forks the homepage hero towards one landing page per audience", () => {
+    const hero = readSource("components/landing/HeroSection.tsx");
+    const doors = readSource("components/landing/AudienceDoors.tsx");
 
-    expect(source).toContain('href="/race-planner"');
-    expect(source).toContain('href="/organisateurs"');
-    expect(source).toContain("hero.runnerLabel");
-    expect(source).toContain("hero.organizerLabel");
+    expect(hero).toContain("<AudienceDoors runner={doors.runner} organizer={doors.organizer} />");
+    expect(doors).toContain('href: "/coureurs"');
+    expect(doors).toContain('href: "/organisateurs"');
+    expect(doors.indexOf('href: "/organisateurs"')).toBeGreaterThan(doors.indexOf('href: "/coureurs"'));
+    expect(doors).not.toContain("sm:hidden");
 
     const copy = readSource("components/landing/home-copy.ts");
     expect(copy).toContain("Je suis coureur");
     expect(copy).toContain("Je suis organisateur");
   });
 
-  it("shows the organizer CTA right under the runner CTA, before the bullets and on mobile", () => {
-    const source = readSource("components/landing/HeroSection.tsx");
+  it("repeats the two doors with their points at the end of the home page", () => {
+    const page = readSource("app/landing-page.tsx");
 
-    expect(source.indexOf('href="/organisateurs"')).toBeGreaterThan(source.indexOf('href="/race-planner"'));
-    expect(source.indexOf('href="/organisateurs"')).toBeLessThan(source.indexOf("hero.bullets.map"));
-    expect(source).not.toContain("sm:hidden");
+    expect(page).toContain("<HeroSection hero={landing.hero} doors={landing.doors} />");
+    expect(page).toContain("<AudienceDoors runner={landing.doors.runner} organizer={landing.doors.organizer} detailed />");
+    expect(page.indexOf("<PublishFlowScene")).toBeLessThan(page.indexOf("detailed />"));
+  });
+
+  it("sends runners from their landing page to the planner and the race catalog", () => {
+    const source = readSource("app/coureurs/runner-landing-page.tsx");
+
+    expect(source).toContain('href="/race-planner"');
+    expect(source).toContain('href={"/courses" as Route}');
     expect(source).toContain("<RaceBookPhoneMockup");
+    expect(source).toContain("<PhoneStory views={livretDemoViews} />");
+    expect(source).toContain("<PlanProfileScene copy={copy} />");
+    expect(readSource("app/sitemap.ts")).toContain('toAbsoluteUrl("/coureurs")');
   });
 
   it("speaks to organizers with vous on the event creation page", () => {

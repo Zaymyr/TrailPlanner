@@ -1,105 +1,68 @@
-import Link from "next/link";
-import type { SVGProps } from "react";
+import type { CSSProperties } from "react";
 
-import { RaceBookPhoneMockup } from "./RaceBookPhoneMockup";
+import { ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL } from "../../lib/app-store";
+import { ScrollScene } from "../motion/ScrollScene";
+import { AudienceDoors } from "./AudienceDoors";
 import type { HomeLandingCopy } from "./home-copy";
-
-const IconArrowRight = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 24 24" aria-hidden focusable="false" {...props}>
-    <path
-      d="M5 12h14M13 6l6 6-6 6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const IconCheck = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 24 24" aria-hidden focusable="false" {...props}>
-    <path
-      d="M5 12.5 10 17l9-10"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth={2} />
-  </svg>
-);
-
-const IconPlay = (props: SVGProps<SVGSVGElement>) => (
-  <svg viewBox="0 0 24 24" aria-hidden focusable="false" {...props}>
-    <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth={2} />
-    <path d="M10 8.5 16 12l-6 3.5z" fill="currentColor" />
-  </svg>
-);
+import { TopoBackdrop } from "./TrailMarks";
 
 type HeroSectionProps = {
   hero: HomeLandingCopy["hero"];
+  doors: HomeLandingCopy["doors"];
 };
 
-export function HeroSection({ hero }: HeroSectionProps) {
+const enterDelay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
+
+const storeLinkClassName =
+  "font-semibold text-brand underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+/**
+ * Hero of the mixed home page: one shared promise, then the trail forks towards the two audiences
+ * (runners to /coureurs, organizers to /organisateurs). The fork wipes in on load.
+ */
+export function HeroSection({ hero, doors }: HeroSectionProps) {
   return (
-    <section className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-card via-card/90 to-muted p-4 shadow-[0_24px_70px_rgba(45,80,22,0.10)] sm:p-8 lg:p-12">
-      <div className="absolute inset-x-8 top-8 h-40 rounded-full bg-brand-surface/80 blur-3xl dark:bg-emerald-500/10" aria-hidden />
-      <div className="grid items-center gap-12 lg:grid-cols-[1.05fr_1fr]">
-        <div className="relative space-y-6">
-          <div className="inline-flex items-center rounded-full border border-border bg-card px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-foreground dark:border-emerald-400/30 dark:bg-emerald-400/10 dark:text-emerald-100">
-            {hero.eyebrow}
-          </div>
-          <div className="space-y-3">
-            <h1 className="text-[1.9rem] font-semibold leading-tight text-foreground sm:text-4xl lg:text-[2.6rem]">{hero.heading}</h1>
-            <p className="max-w-3xl text-base leading-relaxed text-muted-foreground sm:text-xl">{hero.subheading}</p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Link
-              href="/race-planner"
-              className="group inline-flex min-h-16 items-center justify-between gap-3 rounded-lg bg-brand px-5 py-3 text-brand-foreground shadow-lg shadow-[rgba(45,80,22,0.18)] transition hover:-translate-y-[1px] hover:bg-brand-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:bg-emerald-400 dark:text-foreground dark:hover:bg-emerald-300 dark:focus-visible:outline-emerald-400"
-            >
-              <span className="flex flex-col">
-                <span className="text-xs font-medium opacity-80">{hero.runnerLabel}</span>
-                <span className="text-sm font-semibold">{hero.primaryCta}</span>
-              </span>
-              <IconArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-            </Link>
-            <Link
-              href="/organisateurs"
-              className="group inline-flex min-h-16 items-center justify-between gap-3 rounded-lg border border-brand-border bg-brand-surface px-5 py-3 text-brand transition hover:-translate-y-[1px] hover:bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-emerald-400/50 dark:bg-emerald-400/10 dark:text-emerald-100 dark:hover:bg-emerald-400/15 dark:focus-visible:outline-emerald-300"
-            >
-              <span className="flex flex-col">
-                <span className="text-xs font-medium opacity-80">{hero.organizerLabel}</span>
-                <span className="text-sm font-semibold">{hero.organizerCta}</span>
-              </span>
-              <IconArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
-            </Link>
-          </div>
-          <Link
-            href="#demo"
-            className="inline-flex items-center gap-2 text-sm font-semibold text-muted-foreground underline-offset-4 transition hover:text-brand hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:text-emerald-200"
-          >
-            <IconPlay className="h-4 w-4" />
-            {hero.secondaryCta}
-          </Link>
-          <ul className="space-y-3 text-base text-muted-foreground">
-            {hero.bullets.map((item) => (
-              <li key={item} className="flex items-start gap-3">
-                <IconCheck className="mt-0.5 h-5 w-5 flex-shrink-0 text-brand dark:text-emerald-300" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-sm font-medium text-muted-foreground dark:text-emerald-200">{hero.socialProof}</p>
+    <ScrollScene
+      as="section"
+      range="view"
+      className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-card via-card/90 to-brand-surface/70 shadow-[0_24px_70px_rgba(45,80,22,0.10)]"
+    >
+      <TopoBackdrop className="pm-parallax pointer-events-none absolute inset-0 h-[120%] w-full" />
+      <div className="relative px-5 pb-8 pt-12 sm:px-10 sm:pb-10 sm:pt-16 lg:px-16 lg:pt-20">
+        <div className="mx-auto max-w-5xl text-center">
+          <h1 className="pm-enter text-[2.3rem] font-semibold leading-[1.03] tracking-[-0.04em] text-foreground sm:text-6xl lg:text-[clamp(3.4rem,5.3vw,4.9rem)]">
+            {hero.heading}
+          </h1>
+          <p className="pm-enter mx-auto mt-5 max-w-2xl text-base leading-7 text-muted-foreground sm:mt-6 sm:text-xl sm:leading-8" style={enterDelay(140)}>
+            {hero.subheading}
+          </p>
         </div>
 
-        <div className="relative">
-          <div className="pointer-events-none absolute -left-12 -top-12 h-40 w-40 rounded-full bg-brand-surface blur-3xl dark:bg-emerald-500/20" />
-          <RaceBookPhoneMockup className="mx-auto w-full max-w-[240px] sm:max-w-[270px]" />
+        <div className="relative mx-auto mt-8 max-w-5xl md:mt-4">
+          <div className="relative hidden md:block" aria-hidden="true">
+            <span className="absolute left-1/2 top-0 -ml-1.5 block h-3 w-3">
+              <span className="pm-enter-pop block h-3 w-3 rounded-full bg-pace-accent-amber" style={enterDelay(320)} />
+            </span>
+            <svg viewBox="0 0 1000 110" preserveAspectRatio="none" focusable="false" className="pm-enter-wipe-down block h-20 w-full lg:h-24" style={enterDelay(420)}>
+              <g fill="none" stroke="hsl(var(--brand))" strokeWidth={2.5} strokeLinecap="round">
+                <path d="M500 8 V34" vectorEffect="non-scaling-stroke" />
+                <path d="M500 34 C500 88 250 46 250 110" vectorEffect="non-scaling-stroke" />
+                <path d="M500 34 C500 88 750 46 750 110" vectorEffect="non-scaling-stroke" />
+              </g>
+            </svg>
+          </div>
+          <div className="pm-enter" style={enterDelay(260)}>
+            <AudienceDoors runner={doors.runner} organizer={doors.organizer} />
+          </div>
         </div>
+
+        <p className="pm-enter mx-auto mt-7 max-w-2xl text-center text-sm leading-6 text-muted-foreground" style={enterDelay(420)}>
+          {hero.appNote}{" "}
+          <a href={PUBLIC_IOS_APP_STORE_URL} target="_blank" rel="noreferrer" className={storeLinkClassName}>App Store</a>
+          {" · "}
+          <a href={ANDROID_APP_STORE_URL} target="_blank" rel="noreferrer" className={storeLinkClassName}>Google Play</a>
+        </p>
       </div>
-    </section>
+    </ScrollScene>
   );
 }
