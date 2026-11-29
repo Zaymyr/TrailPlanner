@@ -222,10 +222,9 @@ export default function SignupScreen() {
         {isGuestSession ? (
           <TopoCard surface="cream" style={styles.infoCard}>
             <Text style={styles.infoTitle}>{t.auth.guestNoticeTitle}</Text>
-            <Text style={styles.infoBody}>{t.auth.guestSignUpNotice}</Text>
-            {/* Google / Apple may land on an existing account: the guest merge then does not
-                move gear checks, so the promise above is qualified rather than absolute. */}
-            <Text style={[styles.infoBody, styles.infoBodyFollowUp]}>{t.auth.guestSignInNotice}</Text>
+            {/* One sentence: Google / Apple may land on an existing account, where the guest
+                merge does not move gear checks, so the promise is qualified rather than absolute. */}
+            <Text style={styles.infoBody}>{t.auth.guestConversionNotice}</Text>
           </TopoCard>
         ) : null}
 
@@ -369,9 +368,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     fontSize: 14,
     lineHeight: 20,
-  },
-  infoBodyFollowUp: {
-    marginTop: 6,
   },
   field: {
     marginBottom: 12,
