@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   AccessibilityInfo,
-  Animated,
   BackHandler,
   Pressable,
   ScrollView,
@@ -18,6 +17,12 @@ import {
 import { ActionButton } from '../themed/ActionButton';
 import { Text } from '../themed/Text';
 import Svg, { Defs, Mask, Rect } from 'react-native-svg';
+import Animated, {
+  useAnimatedProps,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { Colors } from '../../constants/colors';
 import { SpotlightRect, TutorialStep, type SpotlightPlacement } from '../../lib/helpTutorial';
 
@@ -62,8 +67,6 @@ type TutorialTargetProps<TTargetKey extends string = string> = {
   targetKey: TTargetKey;
 };
 
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
-
 const CARD_WIDTH = 320;
 const CARD_GAP = 16;
 const CARD_SIDE_MARGIN = 16;
@@ -74,6 +77,10 @@ const CARD_MIN_VISIBLE_HEIGHT = 168;
 const MIN_BOTTOM_SPACE = 220;
 const SCRIM_COLOR = 'rgba(15, 23, 42, 0.58)';
 const MASK_ID = 'tutorialSpotlightMask';
+const HOLE_MOVE_MS = 220;
+
+// The hole geometry is animated on the UI thread through animated SVG props.
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 export function TutorialTarget<TTargetKey extends string>({
   children,
@@ -117,28 +124,10 @@ export function SpotlightTutorial<TTargetKey extends string = string>({
   viewportHeight,
   viewportWidth,
 }: SpotlightTutorialProps<TTargetKey>) {
-  const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
   const step = steps[activeStepIndex] ?? null;
   const isLastStep = activeStepIndex >= steps.length - 1;
   const hasPrevious = activeStepIndex > 0;
   const centered = step?.centered === true;
-  const holeX = useRef(new Animated.Value(0)).current;
-  const holeY = useRef(new Animated.Value(0)).current;
-  const holeWidth = useRef(new Animated.Value(0)).current;
-  const holeHeight = useRef(new Animated.Value(0)).current;
-  const holeRadius = useRef(new Animated.Value(DEFAULT_HIGHLIGHT_RADIUS)).current;
-
-  useEffect(() => {
-    let mounted = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
-      if (mounted) setReduceMotionEnabled(enabled);
-    });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotionEnabled);
-    return () => {
-      mounted = false;
-      subscription.remove();
-    };
-  }, []);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -153,6 +142,22 @@ export function SpotlightTutorial<TTargetKey extends string = string>({
 
   const highlightPadding = step?.highlightPadding ?? DEFAULT_HIGHLIGHT_PADDING;
   const highlightRadiusValue = step?.highlightRadius ?? DEFAULT_HIGHLIGHT_RADIUS;
+
+  const reduceMotion = useReducedMotion();
+  const holeX = useSharedValue(0);
+  const holeY = useSharedValue(0);
+  const holeWidth = useSharedValue(0);
+  const holeHeight = useSharedValue(0);
+  const holeRadius = useSharedValue(DEFAULT_HIGHLIGHT_RADIUS);
+  const holePlacedRef = useRef(false);
+  const holeAnimatedProps = useAnimatedProps(() => ({
+    x: holeX.value,
+    y: holeY.value,
+    width: holeWidth.value,
+    height: holeHeight.value,
+    rx: holeRadius.value,
+    ry: holeRadius.value,
+  }));
 
   // Screen readers hear each step as soon as it is shown.
   const announcement = visible && step ? `${step.title}. ${step.body}` : null;
@@ -173,61 +178,35 @@ export function SpotlightTutorial<TTargetKey extends string = string>({
     };
   }, [centered, highlightPadding, targetRect, viewportHeight, viewportWidth]);
 
+  // Reduced motion, or the first placement: the hole goes straight to its target.
   useEffect(() => {
-    if (!visible || !highlightRect) return;
-
-    holeX.stopAnimation();
-    holeY.stopAnimation();
-    holeWidth.stopAnimation();
-    holeHeight.stopAnimation();
-    holeRadius.stopAnimation();
-    if (reduceMotionEnabled) {
-      holeX.setValue(highlightRect.x);
-      holeY.setValue(highlightRect.y);
-      holeWidth.setValue(highlightRect.width);
-      holeHeight.setValue(highlightRect.height);
-      holeRadius.setValue(highlightRadiusValue);
+    if (!visible || !highlightRect) {
+      holePlacedRef.current = false;
       return;
     }
-
-    Animated.parallel([
-      Animated.timing(holeX, {
-        toValue: highlightRect.x,
-        duration: 220,
-        useNativeDriver: false,
-      }),
-      Animated.timing(holeY, {
-        toValue: highlightRect.y,
-        duration: 220,
-        useNativeDriver: false,
-      }),
-      Animated.timing(holeWidth, {
-        toValue: highlightRect.width,
-        duration: 220,
-        useNativeDriver: false,
-      }),
-      Animated.timing(holeHeight, {
-        toValue: highlightRect.height,
-        duration: 220,
-        useNativeDriver: false,
-      }),
-      Animated.timing(holeRadius, {
-        toValue: highlightRadiusValue,
-        duration: 220,
-        useNativeDriver: false,
-      }),
-    ]).start();
-  }, [
-    highlightRadiusValue,
-    highlightRect,
-    holeHeight,
-    holeRadius,
-    holeWidth,
-    holeX,
-    holeY,
-    reduceMotionEnabled,
-    visible,
-  ]);
+    const target = {
+      x: highlightRect.x,
+      y: highlightRect.y,
+      width: highlightRect.width,
+      height: highlightRect.height,
+      radius: highlightRadiusValue,
+    };
+    if (reduceMotion || !holePlacedRef.current) {
+      holeX.value = target.x;
+      holeY.value = target.y;
+      holeWidth.value = target.width;
+      holeHeight.value = target.height;
+      holeRadius.value = target.radius;
+    } else {
+      const timing = { duration: HOLE_MOVE_MS };
+      holeX.value = withTiming(target.x, timing);
+      holeY.value = withTiming(target.y, timing);
+      holeWidth.value = withTiming(target.width, timing);
+      holeHeight.value = withTiming(target.height, timing);
+      holeRadius.value = withTiming(target.radius, timing);
+    }
+    holePlacedRef.current = true;
+  }, [highlightRadiusValue, highlightRect, holeHeight, holeRadius, holeWidth, holeX, holeY, reduceMotion, visible]);
 
   const cardStyle = useMemo<StyleProp<ViewStyle>>(() => {
     if (!step) {
@@ -323,13 +302,8 @@ export function SpotlightTutorial<TTargetKey extends string = string>({
             <Rect fill="#ffffff" height={viewportHeight} width={viewportWidth} x={0} y={0} />
             {highlightRect ? (
               <AnimatedRect
+                animatedProps={holeAnimatedProps}
                 fill="#000000"
-                height={holeHeight}
-                rx={holeRadius}
-                ry={holeRadius}
-                width={holeWidth}
-                x={holeX}
-                y={holeY}
               />
             ) : null}
           </Mask>
@@ -347,26 +321,16 @@ export function SpotlightTutorial<TTargetKey extends string = string>({
         {highlightRect ? (
           <>
             <AnimatedRect
+              animatedProps={holeAnimatedProps}
               fill="transparent"
-              height={holeHeight}
-              rx={holeRadius}
-              ry={holeRadius}
               stroke="rgba(255,255,255,0.92)"
               strokeWidth={2}
-              width={holeWidth}
-              x={holeX}
-              y={holeY}
             />
             <AnimatedRect
+              animatedProps={holeAnimatedProps}
               fill="transparent"
-              height={holeHeight}
-              rx={holeRadius}
-              ry={holeRadius}
               stroke="rgba(255,255,255,0.28)"
               strokeWidth={12}
-              width={holeWidth}
-              x={holeX}
-              y={holeY}
             />
           </>
         ) : null}

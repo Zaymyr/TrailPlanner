@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { isMissingSupporterStatusColumn } from './onboardingStatus';
+import { isMissingSupporterStatusColumn, shouldShowProfileOnboardingDot } from './onboardingStatus';
 
 // Hoisted above the import: the status module only needs these at call time.
 vi.mock('@react-native-async-storage/async-storage', () => ({ default: { getItem: vi.fn(), setItem: vi.fn(), removeItem: vi.fn() } }));
@@ -24,5 +24,16 @@ describe('isMissingSupporterStatusColumn', () => {
     expect(isMissingSupporterStatusColumn(null)).toBe(false);
     expect(isMissingSupporterStatusColumn({ code: '42703', message: 'column user_profiles.other does not exist' })).toBe(false);
     expect(isMissingSupporterStatusColumn({ code: '42501', message: 'permission denied for supporter_onboarding_status' })).toBe(false);
+  });
+});
+
+describe('shouldShowProfileOnboardingDot', () => {
+  it('flags pending onboarding on the Profile tab for a signed-in account', () => {
+    expect(shouldShowProfileOnboardingDot({ hasPendingOnboarding: true, isAnonymous: false })).toBe(true);
+    expect(shouldShowProfileOnboardingDot({ hasPendingOnboarding: false, isAnonymous: false })).toBe(false);
+  });
+
+  it('never flags it for a guest session: the dot is for unread messages only', () => {
+    expect(shouldShowProfileOnboardingDot({ hasPendingOnboarding: true, isAnonymous: true })).toBe(false);
   });
 });

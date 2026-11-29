@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import {
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+// Not react-native's SafeAreaView: it insets on iOS only, so on Android the
+// header sat under the status bar.
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors } from '../../constants/colors';
 import { ActionButton } from '../themed/ActionButton';
 import { Text } from '../themed/Text';

@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
+import { fr } from '../locales/fr';
 import {
   buildRacebookTourSteps,
   fitRacebookTourHighlight,
   resolveRacebookTourScrollOffset,
+  resolveRacebookTourStepCopy,
 } from './racebookOnboardingTour';
 
 const ALL_TABS = ['gear', 'bib', 'course', 'access', 'services'] as const;
 
 describe('buildRacebookTourSteps', () => {
-  it('walks every zone of a complete RaceBook in tab-bar order', () => {
+  it('walks the tab bar, the gear tab and the emergency call: three steps', () => {
     const steps = buildRacebookTourSteps({
       hasLastMinuteMessage: true,
       headerTarget: 'emergency',
@@ -17,26 +19,24 @@ describe('buildRacebookTourSteps', () => {
       courseTabs: ['route', 'aid-stations', 'relay'],
     });
 
-    expect(steps.map((step) => step.key)).toEqual([
-      'lastMinute', 'tabBar', 'gear', 'bib', 'course', 'courseTabs', 'access', 'services', 'emergency', 'wrapUp',
-    ]);
-    expect(steps.find((step) => step.key === 'courseTabs')).toMatchObject({ tab: 'course', courseTab: 'aid-stations' });
-    expect(steps.find((step) => step.key === 'course')).toMatchObject({ courseTab: 'route', target: 'tabContent' });
-    expect(steps.at(-1)).toMatchObject({ target: null });
+    expect(steps.map((step) => step.key)).toEqual(['tabBar', 'gear', 'emergency']);
+    expect(steps[0]).toMatchObject({ target: 'tabBar', tab: 'gear', scroll: 'top' });
+    expect(steps[1]).toMatchObject({ target: 'tabContent', tab: 'gear', scroll: 'content' });
+    expect(steps[2]).toMatchObject({ target: 'emergency', scroll: 'top' });
   });
 
   it('skips the zones this RaceBook does not show', () => {
     const steps = buildRacebookTourSteps({
       hasLastMinuteMessage: false,
       headerTarget: null,
-      tabs: [...ALL_TABS],
+      tabs: ['bib', 'course'],
       courseTabs: ['route'],
     });
 
-    expect(steps.map((step) => step.key)).toEqual(['tabBar', 'gear', 'bib', 'course', 'access', 'services', 'wrapUp']);
+    expect(steps.map((step) => step.key)).toEqual(['tabBar']);
   });
 
-  it('points at organizer links when there is no emergency number', () => {
+  it('does not point at organizer links, whose copy is about the emergency number', () => {
     const steps = buildRacebookTourSteps({
       hasLastMinuteMessage: false,
       headerTarget: 'links',
@@ -44,18 +44,32 @@ describe('buildRacebookTourSteps', () => {
       courseTabs: [],
     });
 
-    expect(steps.map((step) => step.key)).toEqual(['tabBar', 'gear', 'links', 'wrapUp']);
+    expect(steps.map((step) => step.key)).toEqual(['tabBar', 'gear']);
   });
 
-  it('uses the second course view when aid stations are not published', () => {
+  it('still ends on a centered wrap-up when no zone is available', () => {
     const steps = buildRacebookTourSteps({
       hasLastMinuteMessage: false,
       headerTarget: null,
-      tabs: ['course'],
-      courseTabs: ['route', 'awards'],
+      tabs: [],
+      courseTabs: [],
     });
 
-    expect(steps.find((step) => step.key === 'courseTabs')?.courseTab).toBe('awards');
+    expect(steps).toEqual([{ key: 'wrapUp', target: null, tab: null, courseTab: null, scroll: 'top' }]);
+  });
+});
+
+describe('resolveRacebookTourStepCopy', () => {
+  it('reads the three guide steps from onboarding.guideSteps', () => {
+    const copy = fr.onboarding.guideSteps;
+    expect(resolveRacebookTourStepCopy('tabBar', copy)).toEqual({ title: copy.runnerInfoTitle, body: copy.runnerInfoBody });
+    expect(resolveRacebookTourStepCopy('gear', copy)?.title).toBe(copy.runnerGearTitle);
+    expect(resolveRacebookTourStepCopy('emergency', copy)?.body).toBe(copy.runnerEmergencyBody);
+  });
+
+  it('leaves the other keys to the caller', () => {
+    expect(resolveRacebookTourStepCopy('bib', fr.onboarding.guideSteps)).toBeNull();
+    expect(resolveRacebookTourStepCopy('wrapUp', fr.onboarding.guideSteps)).toBeNull();
   });
 });
 
