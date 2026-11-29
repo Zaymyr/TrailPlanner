@@ -200,7 +200,7 @@ The expanded identity hero displays the formatted course date beneath the race n
 2. Pick the route group under `apps/mobile/app`.
 3. Create the screen file with Expo Router conventions.
 4. Use existing mobile components/styles before introducing new primitives.
-5. If the screen needs auth, use existing session helpers and route patterns. When an action stays visible to a guest but requires an identified account, call `useGuestAccountPrompt` before optimistic state or persistence so the runner can either create an account or sign in to an existing one.
+5. If the screen needs auth, use existing session helpers and route patterns. When an action stays visible to a guest but requires an identified account, call `useGuestAccountPrompt` before optimistic state or persistence so the runner can either create an account or sign in to an existing one. It opens the branded sheet hosted in the root layout; pass `onDismiss` when the screen has nothing to show behind the wall, and leave through `resolveGuestPromptExit` (`lib/guestAccountPrompt.ts`) as `plan/new` does. Store an `authIntent.ts` intent only when a screen consumes it on arrival, and never show an empty screen under the sheet. A hidden tab route that needs a back button must declare its own `headerLeft` (`IconAction variant="back"`): bottom-tab headers draw none.
 6. If the screen offers social sign-in, keep the provider platform-specific: Apple on iOS, Google on Android.
 7. If the screen needs premium access, read `apps/mobile/hooks/usePremium.ts`.
 8. If the screen calls server functionality, prefer existing web API bridge patterns.

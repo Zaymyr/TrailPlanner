@@ -1,9 +1,11 @@
-import { useCallback, useRef, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, BackHandler, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
 import { Field } from '../../../components/themed/Field';
+import { IconAction } from '../../../components/themed/IconAction';
 import { Text } from '../../../components/themed/Text';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { isRunnerProfileReady, type RunnerProfileValues } from '../../../lib/runnerProfileFields';
 import { DEFAULT_PLAN_VALUES, type PlanFormValues, type ElevationPoint } from '../../../components/PlanForm';
 import { AppHeaderTitle } from '../../../components/navigation/AppHeaderTitle';
@@ -21,7 +23,14 @@ import { supabase } from '../../../lib/supabase';
 import { completeOnboarding } from '../../../lib/onboardingStatus';
 import { parseRunnerProfile } from '../../../lib/runnerProfile';
 import { splitLabelUnit } from '../../../lib/fieldLabel';
-import { rememberRunnerRace, clearPendingRunnerRace } from '../../../lib/runnerPlanIntent';
+import { consumeAuthIntent, peekAuthIntent, rememberAuthIntent } from '../../../lib/authIntent';
+import { racebookOriginHref, resolveGuestPromptExit } from '../../../lib/guestAccountPrompt';
+
+/** Clears the plan intent stored for this race when the guest leaves the wall without an account. */
+async function forgetPlanIntent(raceId: string) {
+  const intent = await peekAuthIntent();
+  if (intent?.kind === 'plan' && intent.raceId === raceId) await consumeAuthIntent();
+}
 
 type RaceInfo = {
   id: string;
@@ -126,7 +135,23 @@ export default function NewPlanScreen() {
   const planCreationSource = catalogRaceId ? 'catalog' : raceId ? 'preselected_race' : 'selector';
   const router = useRouter();
   const { t } = useI18n();
+  const isFocused = useIsFocused();
   const promptGuestAccount = useGuestAccountPrompt();
+  const originHref = useMemo(
+    () => racebookOriginHref({ raceId, racebookTab, racebookCourseTab }),
+    [raceId, racebookCourseTab, racebookTab],
+  );
+
+  // Single way out of plan creation: header back, hardware back and the guest wall.
+  const exitPlanCreation = useCallback(() => {
+    const exit = resolveGuestPromptExit({
+      source: 'plan_creation',
+      canGoBack: router.canGoBack(),
+      originHref,
+    });
+    if (exit.kind === 'back') router.back();
+    else if (exit.kind === 'replace') router.replace(exit.href as never);
+  }, [originHref, router]);
 
   const [selectedRace, setSelectedRace] = useState<RaceInfo | null>(null);
   const [loading, setLoading] = useState(Boolean(resolvedRaceId));
@@ -138,6 +163,33 @@ export default function NewPlanScreen() {
   const [profileStepVisible, setProfileStepVisible] = useState(false);
   const pendingProfilePlan = useRef<{ race: RaceInfo; values: PlanFormValues; elevation: ElevationPoint[] } | null>(null);
   const [profileDraft, setProfileDraft] = useState({ firstName: '', pace: '', water: '1.5', carbs: '60', birthDate: '', height: '', weight: '', utmb: '' });
+  // False once the screen lost focus, so a late wall never opens over another screen.
+  const focusedRef = useRef(false);
+
+  // The guest stays on the loading screen (race name visible) under the account sheet.
+  const showGuestPlanWall = useCallback(
+    async (race: RaceInfo) => {
+      if (!focusedRef.current) return;
+      await rememberAuthIntent({ kind: 'plan', raceId: race.id });
+      if (!focusedRef.current) {
+        await forgetPlanIntent(race.id);
+        return;
+      }
+      setShowRaceSelector(false);
+      setLoadingPlanName(race.name);
+      setLoading(true);
+      promptGuestAccount({
+        source: 'plan_creation',
+        title: t.plans.guestPlanSheetTitle,
+        message: t.plans.guestPlanSheetBody,
+        onDismiss: () => {
+          void forgetPlanIntent(race.id);
+          exitPlanCreation();
+        },
+      });
+    },
+    [exitPlanCreation, promptGuestAccount, t.plans.guestPlanSheetBody, t.plans.guestPlanSheetTitle],
+  );
 
   const openPlan = useCallback(async (planId: string, showHelp = false, created = false) => {
     if (onboarding === 'plan') await completeOnboarding('plan');
@@ -181,14 +233,7 @@ export default function NewPlanScreen() {
       // A plan is a personalized product. Guests may browse races, but must
       // create/sign into a real account before any durable plan is inserted.
       if (isAnonymousSession(session)) {
-        await rememberRunnerRace(race.id);
-        setLoading(false);
-        setShowRaceSelector(false);
-        promptGuestAccount({
-          source: 'plan_creation',
-          title: t.plans.accountRequiredTitle,
-          message: t.plans.accountRequiredMessage,
-        });
+        await showGuestPlanWall(race);
         return;
       }
 
@@ -196,7 +241,6 @@ export default function NewPlanScreen() {
       if (existingPlanId) {
         setOpeningExistingPlan(true);
         setLoadingProgress(1);
-        await clearPendingRunnerRace();
         await openPlan(existingPlanId, onboarding === 'plan');
         return;
       }
@@ -233,7 +277,6 @@ export default function NewPlanScreen() {
         if (concurrentPlanId) {
           setOpeningExistingPlan(true);
           setLoadingProgress(1);
-          await clearPendingRunnerRace();
           await openPlan(concurrentPlanId, onboarding === 'plan');
           return;
         }
@@ -264,11 +307,9 @@ export default function NewPlanScreen() {
         if (legacyOnboardingError) {
           console.warn('Unable to update legacy onboarding completion marker', legacyOnboardingError);
         }
-        await clearPendingRunnerRace();
         await openPlan(data.id, true);
         return;
       }
-      await clearPendingRunnerRace();
       await openPlan(data.id, false, true);
     },
     [
@@ -276,12 +317,10 @@ export default function NewPlanScreen() {
       onboarding,
       openPlan,
       planCreationSource,
-      promptGuestAccount,
       resolvedRaceId,
       router,
+      showGuestPlanWall,
       t.common.error,
-      t.plans.accountRequiredMessage,
-      t.plans.accountRequiredTitle,
     ],
   );
 
@@ -290,12 +329,19 @@ export default function NewPlanScreen() {
     setLoadingProgress(0.12);
     setLoadingPlanName(null);
 
-      const session = await ensureAppSession();
-      const uid = session?.user?.id ?? null;
-      setUserId(uid);
+    const session = await ensureAppSession();
+    const uid = session?.user?.id ?? null;
+    setUserId(uid);
+    const isGuest = isAnonymousSession(session);
+
+    // Arriving here as an account fulfils the plan intent stored before the wall: consume it once.
+    if (uid && !isGuest) {
+      const intent = await peekAuthIntent();
+      if (intent?.kind === 'plan') await consumeAuthIntent();
+    }
 
     let defaultPlanValues = DEFAULT_PLAN_VALUES;
-    if (uid) {
+    if (uid && !isGuest) {
       const profileResult = await supabase
         .from('user_profiles')
         .select('water_bag_liters, comfortable_flat_pace_min_per_km, default_carbs_g_per_hour, default_water_ml_per_hour, default_sodium_mg_per_hour')
@@ -319,6 +365,21 @@ export default function NewPlanScreen() {
       .select('id, name, distance_km, elevation_gain_m')
       .eq('id', resolvedRaceId)
       .single();
+
+    if (isGuest) {
+      // Guests never reach the plan inputs: show the wall as soon as the race name is known.
+      const { data: guestRace, error: guestRaceError } = await raceResultPromise;
+      if (!guestRaceError && guestRace) {
+        setSelectedRace(guestRace as RaceInfo);
+        await showGuestPlanWall(guestRace as RaceInfo);
+        return;
+      }
+      setSelectedRace(null);
+      setLoading(false);
+      setShowRaceSelector(true);
+      return;
+    }
+
     const elevationProfilePromise = fetchRaceElevationProfile(resolvedRaceId);
     const aidStationsPromise = fetchRaceAidStations(resolvedRaceId);
 
@@ -354,13 +415,22 @@ export default function NewPlanScreen() {
     setSelectedRace(null);
     setLoading(false);
     setShowRaceSelector(true);
-  }, [createPlanDraft, resolvedRaceId]);
+  }, [createPlanDraft, resolvedRaceId, showGuestPlanWall]);
 
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       void loadRaceSeed();
+      // Tabs keep this screen mounted: the hardware back listener lives only while it is focused.
+      // Open modals (account sheet, race selector, profile step) handle back before it.
+      const backSubscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        exitPlanCreation();
+        return true;
+      });
 
       return () => {
+        focusedRef.current = false;
+        backSubscription.remove();
         setSelectedRace(null);
         setLoadingPlanName(null);
         setLoadingProgress(0.08);
@@ -368,6 +438,7 @@ export default function NewPlanScreen() {
         setShowRaceSelector(!resolvedRaceId);
       };
     }, [
+      exitPlanCreation,
       loadRaceSeed,
       resolvedRaceId,
     ]),
@@ -418,6 +489,24 @@ export default function NewPlanScreen() {
     [createPlanDraft, userId],
   );
 
+  const headerOptions = {
+    headerStyle: { backgroundColor: Colors.background },
+    headerTintColor: Colors.textPrimary,
+    headerShadowVisible: false,
+    headerTitleAlign: 'left' as const,
+    headerLeft: () => (
+      <IconAction
+        accessibilityLabel={t.common.back}
+        onPress={exitPlanCreation}
+        style={styles.headerBackButton}
+        testID="plan-new-back"
+        variant="back"
+      />
+    ),
+  };
+  // Light screen: dark status bar icons, only while focused (Tabs keep this screen mounted).
+  const statusBar = isFocused ? <StatusBar style="dark" /> : null;
+
   if (loading) {
     const visiblePlanName = loadingPlanName ?? selectedRace?.name ?? null;
 
@@ -425,13 +514,11 @@ export default function NewPlanScreen() {
       <>
         <Stack.Screen
           options={{
-            headerStyle: { backgroundColor: Colors.background },
-            headerTintColor: Colors.textPrimary,
-            headerShadowVisible: false,
-            headerTitleAlign: 'left',
+            ...headerOptions,
             headerTitle: () => <AppHeaderTitle title={t.plans.newPlan} />,
           }}
         />
+        {statusBar}
         <PlanLoadingScreen
           planName={visiblePlanName}
           progress={loadingProgress}
@@ -443,12 +530,10 @@ export default function NewPlanScreen() {
 
   return (
     <>
+      {statusBar}
       <Stack.Screen
         options={{
-          headerStyle: { backgroundColor: Colors.background },
-          headerTintColor: Colors.textPrimary,
-          headerShadowVisible: false,
-          headerTitleAlign: 'left',
+          ...headerOptions,
           headerTitle: () => (
             <AppHeaderTitle
               title={selectedRace ? `${t.plans.newPlanForRace} ${selectedRace.name}` : t.plans.newPlan}
@@ -502,6 +587,7 @@ export default function NewPlanScreen() {
 }
 
 const styles = StyleSheet.create({
+  headerBackButton: { marginLeft: 4 },
   profileBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
   profileCard: { backgroundColor: Colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 10 },
   profileTitle: { color: Colors.textPrimary, fontSize: 22, fontWeight: '700' },

@@ -39,6 +39,14 @@ related_files:
   - apps/mobile/hooks/useAppleAuth.ts
   - apps/mobile/hooks/useGoogleAuth.ts
   - apps/mobile/hooks/useGuestAccountPrompt.ts
+  - apps/mobile/lib/guestAccountPrompt.ts
+  - apps/mobile/lib/guestAccountPrompt.test.ts
+  - apps/mobile/lib/authIntent.ts
+  - apps/mobile/lib/onboardingGate.test.ts
+  - apps/mobile/components/account/GuestAccountSheet.tsx
+  - apps/mobile/components/account/AuthScreenHeader.tsx
+  - apps/mobile/components/account/PasswordField.tsx
+  - apps/mobile/app/auth/callback.tsx
   - apps/mobile/hooks/useProfileScreen.ts
   - apps/mobile/hooks/profileScreenHelpers.ts
   - apps/mobile/lib/onboardingGate.ts
@@ -111,7 +119,11 @@ An admin-created organizer account follows the Supabase invitation flow rather t
 
 ## Mobile Auth
 
-When a guest chooses a course for a new plan, `runnerPlanIntent.ts` retains only that public race id and a 24-hour resume timestamp in local storage. Identified post-auth routing resumes the ordinary new-plan/profile flow before optional tours. This marker never authorizes a write; the server and database still require the identified owner and planning defaults. Successful creation clears it, and the guided Plan completion remains tied to the successful insert.
+When a guest starts a plan, `plan/new` stores what the guest wanted with `authIntent.ts` (`rememberAuthIntent({ kind: 'plan', raceId })`, key `pace.authIntent.v1`, 24-hour TTL, device only) before showing the account wall. `getPostAuthRoute` in `onboardingGate.ts` is the single resume point. For a non-anonymous session it reads the pending intent without clearing it and returns `authIntentDestination(intent)` (plan: `/(app)/plan/new?catalogRaceId=<id>&onboarding=plan`; premium: `/(app)/profile?tab=settings&resume=premium`; favorite: the catalog), so the route guard and the auth callback, which can both run for one sign-in, agree on the destination. The destination consumes the intent once on arrival: `plan/new` clears a `plan` intent when an identified session opens it, and a `premium` intent is left for the Profile screen that resumes the purchase to clear. A `favorite` intent has no consuming screen, so the gate clears it itself. `auth intent resumed` is reported once per intent. A guest session never reads the intent. `shouldOpenOnboarding` stays quiet while an intent is pending and for 30 minutes after the gate resumed one, so the welcome onboarding does not replace the resumed screen. The legacy `runner.pendingRace` key (`runnerPlanIntent.ts`, no longer written) is read once by the gate, turned into a `plan` intent when no current intent exists, and cleared. E-mail with password and Google reach `getPostAuthRoute` through the root route guard (`(auth)` group with a non-anonymous session), the confirmation link through `app/auth/callback.tsx`. An intent never authorizes a write; the server and database still require the identified owner and planning defaults, and the guided Plan completion remains tied to the successful insert.
+
+The account wall is a branded bottom sheet (`components/account/GuestAccountSheet.tsx`) hosted once in the root layout; screens open it through `useGuestAccountPrompt` (`{ source, title, message, onDismiss? }`). « Créer mon compte » and « J'ai déjà un compte » close it and push the signup or login screen. « Plus tard », the hardware back button and the backdrop close it once and run `onDismiss`. Plan creation then clears its own `plan` intent and leaves `plan/new` through `resolveGuestPromptExit` (the RaceBook section that opened it when known, else back, else the catalog); the header back button and the hardware back button of `plan/new` use the same exit. A guest never sees the plan form: `plan/new` keeps its loading screen with the race name under the sheet.
+
+Guest conversion keeps the same Supabase user for an e-mail upgrade (`updateUser`, finalized by the confirmation link) and for a Google or Apple `linkIdentity`, so owned rows and `racebook_gear_checks` stay with the account. Only when the identity already belongs to another account does the `merge-guest` fallback run; it moves the tables listed in `apps/web/lib/guest-merge.ts`, which do not include gear checks or race favorites.
 
 The authenticated onboarding catalog accepts source-backed formats whose D+ is still unpublished. It shows the missing value explicitly and does not allow that format to start plan calculation until the elevation is supplied; this does not alter authentication or onboarding-gate state.
 
@@ -130,7 +142,7 @@ After launch and onboarding overlays have cleared, the same authenticated shell 
 The root keeps auth navigation and analytics identity. `useSessionSideEffects` encapsulates only idempotent trial, Resend, and pending account/guest conversion maintenance.
 
 Mobile account entry points live in `apps/mobile/app/(auth)/login.tsx`, `apps/mobile/app/(auth)/signup.tsx`, and the guest onboarding account choice in `apps/mobile/app/(app)/onboarding.tsx`.
-Guest-only feature gates reuse `apps/mobile/hooks/useGuestAccountPrompt.ts`. It presents separate account-creation and existing-account sign-in choices, then routes through those same auth screens so guest conversion/merge behavior remains centralized. The race-favorite and additional-plan gates invoke it before optimistic UI or persistence.
+Guest-only feature gates reuse `apps/mobile/hooks/useGuestAccountPrompt.ts`, which opens the branded account sheet described above. It presents separate account-creation and existing-account sign-in choices, then routes through those same auth screens so guest conversion/merge behavior remains centralized. The race-favorite and additional-plan gates invoke it before optimistic UI or persistence.
 The onboarding route injects the guest account controls into its extracted presentational overview component. Apple/Google callbacks, loading state, guest continuation, and auth errors remain owned by the route so the component split does not create a second authentication lifecycle.
 The password-login inputs and submit action expose stable `auth-login-*` test ids and localized accessibility labels. The Maestro UX journey uses those hooks so translations can change without breaking authentication tests. Credentials enter the process through ignored local environment files or secret EAS `preview` variables; they are never embedded in the app bundle or flow YAML.
 Login and signup use the shared `Field`, `ActionButton`, and featured `TopoCard`
@@ -141,6 +153,7 @@ their routes. Both screens use the same scrollable keyboard-avoidance layout,
 so account actions remain reachable when the iOS keyboard is open or Dynamic
 Type enlarges the form. Their content starts near the top instead of vertically
 centering a long guest notice, and the social-auth separator is localized.
+A compact `AuthScreenHeader` (back blade, brand line, screen heading) replaces the former brand hero; the back blade appears when the stack can go back or a session exists, and opens Courses when there is no history. Google (then Apple, iOS only) comes before the e-mail form. Fields carry visible labels and `autoComplete`/`textContentType` hints; the password uses `PasswordField` (show / hide toggle) and the signup form states the full rule under it. For a guest, the signup notice says the guest data stays with the new account and the login notice says an existing account replaces the guest session. After an e-mail signup that returns no usable session, the confirmation surface asks the runner to check their inbox. Both screens set dark status-bar icons.
 The session shell resolves required onboarding before navigation; otherwise it opens the Courses catalog directly and does not preload the Plans screen. When the post-auth profile read fails with a transport error (offline launch), `getPostAuthRoute` opens Plans instead, where the device copies of plans and RaceBooks are reachable.
 
 Offline launch (2026-11-18): when the access token has expired and its refresh fails for lack of network, supabase-js reports no session while the refresh token stays stored. The root layout then keeps the persisted session read from the Supabase storage key (`readStoredAuthSession` in `apps/mobile/lib/offlineCache.ts`) instead of bootstrapping a guest session or redirecting to login, and ignores a null `INITIAL_SESSION` event. This session is used for routing and to read user-scoped device copies and cached plan capabilities only; it authorizes nothing server-side, and the first successful refresh replaces it through the ordinary `TOKEN_REFRESHED` event. `SIGNED_OUT` purges every device copy. See [Mobile offline access](../03-business-rules/mobile-offline-access.md).
