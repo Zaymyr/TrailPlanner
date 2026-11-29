@@ -77,3 +77,5 @@ The `(share_link_id, follower_user_id)` pair is unique. A database trigger rejec
 - [RLS policies](../rls-policies.md)
 - [Plan storage](../../03-business-rules/plan-storage.md)
 - [Mobile offline access](../../03-business-rules/mobile-offline-access.md)
+
+Mobile wording (2026-11-29, app UX audit lot C, decision D9): the followed-plans tab and its open action read « J’accompagne » / « Supporting » (`planFollow.supportingTab`), and the unfollow confirmation names that tab (`planFollow.confirmUnfollowBodySupporting`). Follow rows, statuses and access rules are unchanged.

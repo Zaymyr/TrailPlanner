@@ -121,3 +121,5 @@ Livret-first navigation (2026-11-09): the catalog ordering (upcoming before past
 Catalog scroll performance (2026-11-09): the Courses list renders memoized `CatalogEventRow` rows (stable callbacks through a handler ref) over a memoized `RaceEventSummaryCard`, tunes FlatList virtualization (`initialNumToRender` 6, `maxToRenderPerBatch` 4, `windowSize` 9, `removeClippedSubviews` on Android), downsamples rail images (`resizeMethod="resize"`) and reads reduce-motion on favorite press instead of subscribing one accessibility listener per card. Presentation only: no query, payload, analytics event or favorite/update-read behavior changes.
 
 Catalog end date (2026-11-14): `catalog.tsx` now hides/sorts events by their last format day (`getCatalogEventEndDate`) instead of `race_events.race_date`; read tracking is unchanged.
+
+Catalog list grouping (2026-11-29, app UX audit lot C): the Courses list regrouping (month headers, past events moved to « Mes courses », guest favorites kept on the device) keeps read tracking as is: receipts are still read and upserted only for an identified session.

@@ -98,3 +98,5 @@ Trail signature (2026-11-09): the runner supporter-point timeline links its poin
 - [Organizer Race Management](../../03-business-rules/organizer-race-management.md)
 
 Supporter-point kilometer labels use the shared localized distance formatter. Chronology, URLs, access notes, coordinates, publication gates, and RLS remain unchanged.
+
+The followed-plan screen (`plan/followed/[id].tsx`) only renamed the tab cited by its unfollow confirmation to « J’accompagne » (2026-11-29); supporter points are read as before.
