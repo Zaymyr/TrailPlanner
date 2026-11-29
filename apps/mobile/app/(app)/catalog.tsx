@@ -84,6 +84,7 @@ import { flattenCatalogGroups, groupCatalogEventsByMonth, type CatalogListRow } 
 import { isDemoRaceEventId } from '../../lib/demoRace';
 import { listRecentRaces, type RecentRace } from '../../lib/recentRaces';
 import { findUpcomingRace, type UpcomingRaceCandidate } from '../../lib/upcomingRace';
+import { markRacebookTourShownThisSession } from '../../lib/racebookPlanOfferStorage';
 
 type Race = {
   id: string;
@@ -422,6 +423,11 @@ export default function CatalogScreen() {
   // Guided Livret onboarding: the runner picks a race for its Livret coureur, a
   // supporter picks their runner's race for its Livret supporter. Same list.
   const isGuidedLivretMode = onboardingMode === 'racebook' || onboardingMode === 'supporter';
+  // One overlay per session: once the guided catalog card was shown, the
+  // Livret « Envie d'aller plus loin ? » offer stays away until the next session.
+  useEffect(() => {
+    if (onboardingMode) markRacebookTourShownThisSession();
+  }, [onboardingMode]);
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
   // Quick return: the header and the sticky search card leave together while the
