@@ -44,7 +44,14 @@ const outputSchema = z4.object({ caption: z4.string(), hashtags: z4.array(z4.str
 /** Every text drawn on the slides, for the copy check. */
 export const collectSlideTexts = (snapshot: CarouselSnapshot): string[] => {
   if (snapshot.series === "plan") {
-    return [snapshot.h1, "Ton objectif change tout.", snapshot.sentence.map((part) => part.text).join(""), "Ton plan exact · lien en bio"];
+    return [
+      snapshot.h1,
+      "Ton objectif change tout.",
+      snapshot.sentence.map((part) => part.text).join(""),
+      `${snapshot.total} g de glucides, ${snapshot.rowsMode === "hours" ? "heure par heure" : "tronçon par tronçon"}.`,
+      `Soit ${snapshot.rate.carbsPerHour} g par heure pendant ${snapshot.rate.objective}.`,
+      "Ton plan exact · lien en bio",
+    ];
   }
   if (snapshot.series === "brief") {
     return [snapshot.cover.headline, snapshot.stations.title, snapshot.stations.lead, snapshot.closing.title, snapshot.closing.lead, snapshot.closing.cta];

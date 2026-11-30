@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { buildBriefSnapshot } from "../../../../lib/carousels/carousel-brief";
 import { buildPlanSnapshot, mergeCloseStations, type CarouselRaceData } from "../../../../lib/carousels/carousel-plan";
 import { buildWeekSnapshot } from "../../../../lib/carousels/carousel-week";
-import { CarouselStrip, sharedHydration } from "./CarouselStrip";
+import { CarouselStrip, sharedHydration, weekNameSize } from "./CarouselStrip";
 import { primaryFontFamily } from "./carousel-styles";
 
 describe("render fonts", () => {
@@ -77,5 +77,7 @@ describe("carousel strip", () => {
     const week = buildWeekSnapshot([{ eventId: "e", name: "SaintéLyon", location: null, formats: [{ raceId: "a", name: "80 km", date: "2026-11-28", distanceKm: 80, elevationGainM: 2_500, participationMode: "solo" }] }], "2026-11-23");
     if (!week) throw new Error("no week");
     expect(render(week)).toContain("SAM. 28 NOV.");
+    // A long name steps down instead of being cut at the edge of the slide.
+    expect([weekNameSize(54, "Trail du Loup Blanc"), weekNameSize(54, "HOKA Chiang Mai Thailand by UTMB®"), weekNameSize(54, "Ultra-Trail Kosciuszko by UTMB — Australie"), weekNameSize(32, "HOKA Chiang Mai Thailand by UTMB®")]).toEqual([54, 42, 34, 32]);
   });
 });

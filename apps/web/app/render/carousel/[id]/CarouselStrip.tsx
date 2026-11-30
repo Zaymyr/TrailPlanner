@@ -500,6 +500,9 @@ const WEEK_ROW_SIZES = {
   compact: { inner: 4, day: 16, dayPad: "4px 24px 4px 12px", name: 32, km: 19, dp: 0, tile: 32 },
 } as const;
 
+/** Row name: the density's size, stepped down for a long name so it is never cut. */
+export const weekNameSize = (base: number, name: string) => Math.min(base, name.length > 40 ? 34 : name.length > 30 ? 42 : base);
+
 function WeekStrip({ week }: { week: WeekSnapshot }) {
   const size = WEEK_ROW_SIZES[week.density];
   return (
@@ -553,7 +556,7 @@ function WeekStrip({ week }: { week: WeekSnapshot }) {
                 <span className="dayp" style={{ fontSize: size.day, padding: size.dayPad }}>{row.days}</span>
                 {row.meta ? <span className="wmeta">{row.meta}</span> : null}
               </div>
-              <span className="wname" style={{ fontSize: size.name }}>{row.name}</span>
+              <span className="wname" style={{ fontSize: weekNameSize(size.name, row.name) }}>{row.name}</span>
               <div className="tiles">
                 {row.tiles.map((tile) => (
                   <div key={tile.km} className="tile" style={{ minHeight: size.tile }}>
