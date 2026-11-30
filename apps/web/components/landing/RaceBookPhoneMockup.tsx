@@ -58,7 +58,7 @@ export function RaceBookPhoneMockup({
         <div className="relative aspect-[540/1212] overflow-hidden rounded-[1.55rem] bg-card">
           <Image
             src="/landing/organisateurs/racebook-demo-poster.webp"
-            alt="Aperçu du Livret coureur Trail TST affichant le tracé de l’Ultra des Cimes"
+            alt="Aperçu du Livret coureur Trail TST affichant le matériel obligatoire de l’Ultra des Cimes"
             fill
             priority
             sizes="(min-width: 1024px) 290px, (min-width: 768px) 260px, 280px"
@@ -73,7 +73,7 @@ export function RaceBookPhoneMockup({
             playsInline
             preload="metadata"
             poster="/landing/organisateurs/racebook-demo-poster.webp"
-            aria-label="Démonstration du Livret coureur Trail TST, du catalogue aux informations de course"
+            aria-label="Démonstration du Livret coureur Trail TST : matériel, dossard, course et accès, puis retour au catalogue"
             onPlay={() => setIsHeroVideoPlaying(true)}
             onPause={() => setIsHeroVideoPlaying(false)}
           >
