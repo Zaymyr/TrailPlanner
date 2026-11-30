@@ -72,7 +72,7 @@ export function PhoneStory({ views }: PhoneStoryProps) {
 
       <div className="hidden lg:block">
         <div className="sticky top-[calc((100svh-min(78svh,660px))/2)]">
-          <div className={`relative mx-auto aspect-[712/1600] h-[min(78svh,660px)] ${frameClassName}`}>
+          <div className={`relative mx-auto aspect-[810/1818] h-[min(78svh,660px)] ${frameClassName}`}>
             {views.map((view, index) => (
               <Image
                 key={view.key}
