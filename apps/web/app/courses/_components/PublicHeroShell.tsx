@@ -9,8 +9,9 @@ export type PublicHeroMetric = { label: string; value: string };
 const mobileMetricBasis = (count: number) => (count >= 5 || count === 3 ? "basis-[30%]" : count === 1 ? "basis-full" : "basis-[45%]");
 
 /**
- * App-style hero shared by public course and event pages: veiled photo carrying
- * the identity, a metric strip, then page actions. On phones the strip wraps
+ * App-style hero shared by public course and event pages: blurred, veiled
+ * backdrop of the event image carrying the identity (title and metadata stay on
+ * the veil) next to or below the whole image shown contained, a metric strip, then page actions. On phones the strip wraps
  * into rows (3 + 2 for five metrics, 2 + 2 for four) so no label is cut at the
  * screen edge; from `sm` it is a single scrollable row.
  */
@@ -39,29 +40,40 @@ export function PublicHeroShell({
   return (
     <header className="-mx-4 overflow-hidden bg-card shadow-sm sm:mx-0 sm:rounded-2xl sm:border sm:border-border">
       <RaceFunnelTracker context={funnel} />
-      <div className="relative isolate">
+      <div className="relative isolate overflow-hidden">
         {hasImage ? (
           <img
             src={imageUrl as string}
             alt=""
-            width={1200}
-            height={512}
             loading="eager"
             fetchPriority="high"
-            className="absolute inset-0 -z-10 h-full w-full object-cover"
+            className="absolute inset-0 -z-10 h-full w-full scale-110 object-cover blur-2xl"
+            aria-hidden="true"
           />
         ) : null}
         <div
-          className={`absolute inset-0 -z-10 ${hasImage ? "bg-gradient-to-t from-black/85 via-black/55 to-black/25" : "bg-brand"}`}
+          className={`absolute inset-0 -z-10 ${hasImage ? "bg-black/70" : "bg-brand"}`}
           aria-hidden="true"
         />
-        <div className="flex min-h-[13rem] flex-col justify-end gap-2 px-4 pb-4 pt-10 text-white sm:min-h-[17rem] sm:px-8 sm:pb-6">
-          <div className="absolute right-3 top-3">
+        <div
+          className={`flex flex-col gap-4 px-4 pb-4 pt-10 text-white sm:px-8 sm:pb-6 ${hasImage ? "sm:flex-row sm:items-center sm:justify-between sm:gap-8" : "min-h-[13rem] justify-end sm:min-h-[17rem]"}`}
+        >
+          <div className="absolute right-3 top-3 z-10">
             <PublicRaceShare title={share.title} url={share.url} variant="icon" />
           </div>
-          {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/80">{eyebrow}</p> : null}
-          <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">{title}</h1>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/90 sm:text-base">{meta}</div>
+          <div className="flex min-w-0 flex-col justify-end gap-2">
+            {eyebrow ? <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/80">{eyebrow}</p> : null}
+            <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight sm:text-5xl">{title}</h1>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/90 sm:text-base">{meta}</div>
+          </div>
+          {hasImage ? (
+            <img
+              src={imageUrl as string}
+              alt=""
+              loading="eager"
+              className="h-44 w-full shrink-0 rounded-xl object-contain sm:h-60 sm:w-80"
+            />
+          ) : null}
         </div>
       </div>
 

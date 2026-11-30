@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { BrandLogo } from "../components/BrandLogo";
 import { SiteFooter } from "../components/SiteFooter";
 import { HeaderAuth } from "./header-auth";
 import { HeaderMenu } from "./header-menu";
@@ -60,14 +60,7 @@ export function RootChrome({ children }: RootChromeProps) {
       <header className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" aria-label={t.navigation.home} className="inline-flex flex-shrink-0">
-            <Image
-              src="/branding/logo-horizontal-v2.png"
-              alt="Pace Yourself"
-              width={213}
-              height={50}
-              priority
-              className="h-9 w-auto sm:h-10 xl:h-15"
-            />
+            <BrandLogo priority className="text-xl sm:text-2xl" />
           </Link>
           <div className="hidden min-w-0 xl:block">
             <HeaderTabs />

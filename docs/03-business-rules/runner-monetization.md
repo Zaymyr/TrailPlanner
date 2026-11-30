@@ -56,6 +56,8 @@ related_tables:
 
 # Runner Monetization
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only web fixes (PR #952); this doc was not re-verified -->
+
 ## Purpose and task packet
 
 Offer a useful free race estimate, then sell editable preparation for one format/edition or all courses. The change spans web, mobile, billing and database authorization. Organizer commercial offers are independent. Existing local UX work must be preserved. Billing activation requires product configuration, sandbox verification and review before production rollout.

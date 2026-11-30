@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
+import { BrandLogo } from "../../../../components/BrandLogo";
 import { ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL, detectMobileAppPlatform } from "../../../../lib/app-store";
 import { trackCrewAppGate } from "../../../../lib/product-analytics";
 
@@ -111,15 +111,9 @@ export function PlanShareAppGate({
       className="fixed inset-0 z-50 overflow-y-auto bg-background"
     >
       <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-6 px-4 py-6">
-        <Image
-          src="/branding/logo-horizontal-v2.png"
-          alt="Pace Yourself"
-          width={213}
-          height={50}
-          priority
-          unoptimized
-          className="h-10 w-auto self-start"
-        />
+        <span className="self-start">
+          <BrandLogo priority unoptimized className="text-2xl" />
+        </span>
         <div className="flex flex-1 flex-col justify-center gap-5">
           <h1 id="plan-share-app-gate-title" className="break-words text-3xl font-bold leading-tight text-foreground">
             {copy.title.replace("{name}", planName)}

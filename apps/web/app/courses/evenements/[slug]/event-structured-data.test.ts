@@ -35,6 +35,15 @@ describe("event edition structured data", () => {
     expect(buildEventEditionDescription(edition)).toContain("2 formats de 20 à 42 km");
   });
 
+  it("states a single distance once when there is one format or equal distances", () => {
+    const formats = (edition as unknown as { formats: object[] }).formats;
+    const single = { ...edition, formats: [{ ...formats[0], distanceKm: 5.47 }] } as never;
+    const equal = { ...edition, formats: [{ ...formats[0], distanceKm: 20 }, { ...formats[1], distanceKm: 20 }] } as never;
+
+    expect(buildEventEditionDescription(single)).toContain("propose 1 format de 5,47 km.");
+    expect(buildEventEditionDescription(equal)).toContain("propose 2 formats de 20 km.");
+  });
+
   it("adds a structured address from normalized format locality", () => {
     const data = buildEventEditionStructuredData({
       ...edition,

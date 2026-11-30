@@ -6,6 +6,7 @@ last_verified: 2026-11-30
 ai_priority: medium
 related_files:
   - apps/web/components/ui/button.tsx
+  - apps/web/components/BrandLogo.tsx
   - apps/web/components/ui/card.tsx
   - apps/web/components/ui/input.tsx
   - apps/web/components/ui/dialog.tsx
@@ -121,6 +122,8 @@ Current files include:
 - `SectionHeader.tsx`
 - `TimeSeriesLineChart.tsx`
 - admin console primitives (2026-11-22): `StatusBadge.tsx`, `Switch.tsx`, `Select.tsx`, `Drawer.tsx`, `EmptyState.tsx`, `KpiTile.tsx` (+ `kpi-delta.ts`), `Toast.tsx`, `CommandPalette.tsx` (+ `command-palette-filter.ts`), and the shared `focus-trap.ts` helper (see « Admin console primitives » below)
+
+`apps/web/components/BrandLogo.tsx` (2026-11-30) is the web logo lockup (transparent mark + text wordmark); use it instead of the opaque `logo-horizontal-v2.png`, which is kept for emails.
 
 The `cn` helper in `apps/web/components/utils.ts` filters falsey class values and joins strings.
 

@@ -94,7 +94,7 @@ export async function EventEditionSections({
     .filter((value): value is number => value !== null)
     .sort((left, right) => left - right);
   const maxGain = edition.formats.reduce<number | null>(
-    (max, format) => (format.elevationGainM !== null && (max === null || format.elevationGainM > max) ? format.elevationGainM : max),
+    (max, format) => (format.elevationGainM !== null && format.elevationGainM > 0 && (max === null || format.elevationGainM > max) ? format.elevationGainM : max),
     null,
   );
   const dayCount = Math.round((Date.parse(`${edition.endDate}T12:00:00Z`) - Date.parse(`${edition.startDate}T12:00:00Z`)) / 86_400_000) + 1;
@@ -178,7 +178,7 @@ export async function EventEditionSections({
         <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
           {formats.map((format) => {
             const facts = [
-              format.elevationGainM !== null ? `${Math.round(format.elevationGainM).toLocaleString("fr-FR")} m D+` : null,
+              format.elevationGainM !== null && format.elevationGainM > 0 ? `${Math.round(format.elevationGainM).toLocaleString("fr-FR")} m D+` : null,
               format.date ? shortDateFormatter.format(new Date(`${format.date.slice(0, 10)}T12:00:00Z`)) : null,
               format.aidStationCount ? `${format.aidStationCount} ravito${format.aidStationCount > 1 ? "s" : ""}` : null,
             ].filter(Boolean);
