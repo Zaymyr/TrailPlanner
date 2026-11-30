@@ -2,7 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { buildBriefSnapshot, buildClosingSlide, buildStationsSlide, formatCutoff, isPaidLivretEntitlement, selectBriefPalette, type BriefInput } from "./carousel-brief";
 import { formatWeekRange, isoWeekNumber } from "./carousel-format";
-import { buildWeekSnapshot, estimateListHeight, groupWeekDays, isListedFormat, LIST_HEIGHT_BUDGET, paginateWeek, selectWeekEvents, WEEK_LIST_BOTTOM_MARGIN, type WeekEvent } from "./carousel-week";
+import {
+  buildWeekRows,
+  buildWeekSnapshot,
+  eventDaysLabel,
+  isListedFormat,
+  LIST_ROWS_MAX,
+  paginateWeek,
+  PLANK_DISTANCES_MAX,
+  plankCotes,
+  ROW_TILES_MAX,
+  selectWeekEvents,
+  WEEK_LIST_BOTTOM_MARGIN,
+  WEEK_LIST_HEIGHT,
+  weekDensity,
+  weekListHeight,
+  type WeekEvent,
+} from "./carousel-week";
 
 const station = (km: number, cutoffTime: string | null = null, water = true, solid = true) => ({ name: `Ravito ${km}`, km, waterAvailable: water, solidAvailable: solid, cutoffTime });
 
@@ -70,10 +86,14 @@ const format = (raceId: string, date: string, distanceKm: number, name = `${dist
 
 const events: WeekEvent[] = [
   { eventId: "e1", name: "SaintéLyon", location: "Rhône", formats: [format("a", "2026-11-28", 160), format("b", "2026-11-28", 80), format("c", "2026-11-28", 46), format("r", "2026-11-28", 80, "Relais 4")] },
-  { eventId: "e2", name: "Chiang Mai by UTMB", location: "Thaïlande", formats: [format("d", "2026-11-28", 57), format("e", "2026-11-29", 20)] },
+  { eventId: "e2", name: "Chiang Mai by UTMB", location: "Thaïlande", abroad: true, formats: [format("d", "2026-11-28", 57), format("e", "2026-11-29", 20)] },
   { eventId: "e3", name: "Boucles de l'Oison", location: "Eure (27)", formats: [format("f", "2026-11-29", 15), format("w", "2026-11-29", 10, "Marche nordique")] },
   { eventId: "e4", name: "Hors semaine", location: null, formats: [format("g", "2026-12-01", 30)] },
 ];
+
+const manyEvents = (count: number): WeekEvent[] => Array.from({ length: count }, (_, index) => ({
+  eventId: `m${index}`, name: `Course ${index}`, location: null, formats: [format(`r${index}`, "2026-11-28", 20 + index)],
+}));
 
 describe("la semaine qui vient", () => {
   it("excludes relays, duos, teams and walks", () => {
@@ -82,54 +102,78 @@ describe("la semaine qui vient", () => {
     expect(isListedFormat(format("x", "2026-11-28", 20, "Trail des crêtes"))).toBe(true);
   });
 
-  it("keeps the Monday-Sunday races, most formats first", () => {
+  it("keeps the Monday-Sunday races, France first, then most formats", () => {
     const selected = selectWeekEvents(events, "2026-11-23");
-    expect(selected.map((event) => event.eventId)).toEqual(["e1", "e2", "e3"]);
+    expect(selected.map((event) => event.eventId)).toEqual(["e1", "e3", "e2"]);
     expect(selected[0].formats.map((entry) => entry.raceId)).toEqual(["a", "b", "c"]);
+    // A foreign event with more formats still comes after every French one.
+    const abroadFirst: WeekEvent[] = [
+      { eventId: "u", name: "Oman by UTMB", location: "Oman", abroad: true, formats: [format("u1", "2026-11-26", 154), format("u2", "2026-11-27", 50), format("u3", "2026-11-28", 32)] },
+      { eventId: "f", name: "Trail du Loup Blanc", location: "Creuse (23)", formats: [format("f1", "2026-11-28", 120)] },
+    ];
+    expect(selectWeekEvents(abroadFirst, "2026-11-23").map((event) => event.eventId)).toEqual(["f", "u"]);
   });
 
-  it("groups by day; an event on two days appears under both", () => {
-    const days = groupWeekDays(selectWeekEvents(events, "2026-11-23"));
-    expect(days.map((day) => day.label)).toEqual(["SAM. 28 NOV.", "DIM. 29 NOV."]);
-    expect(days[0].rows.map((row) => row.name)).toEqual(["SaintéLyon", "Chiang Mai by UTMB"]);
-    expect(days[1].rows.map((row) => row.name)).toEqual(["Chiang Mai by UTMB", "Boucles de l'Oison"]);
-    expect(days[0].rows[0].tiles[0]).toEqual({ km: "160 KM", dplus: "D+ 500 M" });
+  it("lists an event once, with its days and every distance on one line", () => {
+    const rows = buildWeekRows(selectWeekEvents(events, "2026-11-23"));
+    expect(rows.map((row) => [row.name, row.days])).toEqual([
+      ["SaintéLyon", "SAM. 28 NOV."],
+      ["Boucles de l'Oison", "DIM. 29 NOV."],
+      ["Chiang Mai by UTMB", "SAM. 28 + DIM. 29 NOV."],
+    ]);
+    expect(rows[0].tiles[0]).toEqual({ km: "160 KM", dplus: "D+ 500 M" });
+    expect(rows[2].tiles.map((tile) => tile.km)).toEqual(["57 KM", "20 KM"]);
+    expect(eventDaysLabel(["2026-12-04", "2026-12-06", "2026-12-05"])).toBe("VEN. 4 → DIM. 6 DÉC.");
+    expect(eventDaysLabel(["2026-11-30", "2026-12-01"])).toBe("LUN. 30 NOV. + MAR. 1 DÉC.");
+  });
+
+  it("shows a distance once and caps the tiles of a row", () => {
+    const loaded: WeekEvent = {
+      eventId: "big", name: "Grand Trail", location: null,
+      formats: [...Array.from({ length: 9 }, (_, index) => format(`g${index}`, "2026-11-28", 100 - index * 10)), format("twin", "2026-11-29", 100)],
+    };
+    const [row] = buildWeekRows(selectWeekEvents([loaded], "2026-11-23"));
+    expect(row.tiles).toHaveLength(ROW_TILES_MAX);
+    expect(row.tiles.filter((tile) => tile.km === "100 KM")).toHaveLength(1);
+    expect(row.moreTiles).toBe(9 - ROW_TILES_MAX);
   });
 
   it("caps the list deterministically and counts the overflow", () => {
-    const many: WeekEvent[] = Array.from({ length: 9 }, (_, index) => ({
-      eventId: `m${index}`, name: `Course ${index}`, location: null, formats: [format(`r${index}`, "2026-11-28", 20 + index)],
-    }));
-    const { days, more } = paginateWeek(selectWeekEvents(many, "2026-11-23"));
-    expect(days.flatMap((day) => day.rows)).toHaveLength(5);
-    expect(more).toBe(4);
+    const { rows, density, more } = paginateWeek(selectWeekEvents(manyEvents(9), "2026-11-23"));
+    expect(rows).toHaveLength(LIST_ROWS_MAX);
+    expect(density).toBe("compact");
+    expect(more).toBe(9 - LIST_ROWS_MAX);
+    // The cover and the list show the same races, in the same order.
+    const snapshot = buildWeekSnapshot(manyEvents(5), "2026-11-23");
+    expect(snapshot?.rows.map((row) => row.name)).toEqual(snapshot?.planks.map((plank) => plank.name));
+    expect(snapshot?.more).toBe(0);
   });
 
-  it("keeps a loaded week inside its height budget, above the footer safe margin", () => {
-    const loaded: WeekEvent[] = Array.from({ length: 9 }, (_, index) => ({
-      eventId: `l${index}`, name: `Grand Trail ${index}`, location: "Haute-Savoie",
-      formats: Array.from({ length: 4 + (index % 6) }, (__, f) => format(`l${index}-${f}`, index % 2 ? "2026-11-29" : "2026-11-28", 10 + f * 15)),
-    }));
-    const { days, more } = paginateWeek(selectWeekEvents(loaded, "2026-11-23"));
-    expect(estimateListHeight(days)).toBeLessThanOrEqual(LIST_HEIGHT_BUDGET);
-    expect(more).toBeGreaterThan(0);
+  it("keeps every density inside the list height, above the footer safe margin", () => {
+    expect([1, 3, 4, 5, 6, 7].map(weekDensity)).toEqual(["tall", "tall", "regular", "regular", "compact", "compact"]);
+    for (let count = 1; count <= LIST_ROWS_MAX; count += 1) {
+      expect(weekListHeight(count, weekDensity(count), 0)).toBeLessThanOrEqual(WEEK_LIST_HEIGHT);
+    }
+    expect(weekListHeight(LIST_ROWS_MAX, "compact", 3)).toBeLessThanOrEqual(WEEK_LIST_HEIGHT);
     expect(WEEK_LIST_BOTTOM_MARGIN).toBeGreaterThanOrEqual(120);
-    // The validated example: two days, five events with 6, 3, 1, 1 and 1 formats fit; a sixth one does not.
-    const sizes = [6, 3, 1, 1, 1, 2];
-    const example: WeekEvent[] = sizes.map((count, index) => ({
-      eventId: `x${index}`, name: `Course ${index}`, location: null,
-      formats: Array.from({ length: count }, (__, f) => format(`x${index}-${f}`, index < 3 ? "2026-11-28" : "2026-11-29", 60 - f * 5 - index)),
-    }));
-    expect(paginateWeek(example).more).toBe(1);
   });
 
   it("builds the cover planks and the week range", () => {
     const snapshot = buildWeekSnapshot(events, "2026-11-23");
     expect(snapshot?.range).toBe("23–29 NOV.");
-    expect(snapshot?.planks[0]).toEqual({ name: "SaintéLyon", cotes: "160 · 80 · 46 KM · RHÔNE", side: "right" });
+    expect(snapshot?.planks[0]).toEqual({ name: "SaintéLyon", cotes: "160 · 80 · 46 KM · RHÔNE", more: 0, side: "right" });
     expect(snapshot?.subtitle).toBe("SEMAINE 48 · 3 COURSES · TOUT SE JOUE LE WEEK-END");
     expect(buildWeekSnapshot([], "2026-11-23")).toBeNull();
     expect(formatWeekRange("2026-11-30", "2026-12-06")).toBe("30 NOV.–6 DÉC.");
     expect(isoWeekNumber("2026-11-23")).toBe(48);
+  });
+
+  it("never lists more distances on a plank than it can hold", () => {
+    const distances = (count: number): WeekEvent => ({
+      eventId: "p", name: "Hivernale", location: "Aveyron (12)",
+      formats: Array.from({ length: count }, (_, index) => format(`p${index}`, "2026-11-28", 70 - index * 8)),
+    });
+    expect(plankCotes(distances(PLANK_DISTANCES_MAX))).toEqual({ cotes: "70 · 62 · 54 · 46 KM", more: 0 });
+    expect(plankCotes(distances(8))).toEqual({ cotes: "70 · 62 · 54 KM", more: 5 });
   });
 });

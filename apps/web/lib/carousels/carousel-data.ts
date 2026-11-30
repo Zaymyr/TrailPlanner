@@ -265,7 +265,14 @@ export const loadWeekEvents = async (supabase: SupabaseServiceConfig, monday: st
     const date = (race.race_date ?? race.edition?.start_date ?? "").slice(0, 10);
     if (!date || !race.distance_km) return;
     const key = race.race_events?.id ?? race.event_id ?? `race:${race.id}`;
-    const event = events.get(key) ?? { eventId: key, name: race.race_events?.name ?? race.name, location: eventLocationLabel(race.race_events), formats: [] };
+    const countryCode = race.race_events?.location_country_code;
+    const event = events.get(key) ?? {
+      eventId: key,
+      name: race.race_events?.name ?? race.name,
+      location: eventLocationLabel(race.race_events),
+      abroad: Boolean(countryCode && countryCode !== "FR"),
+      formats: [],
+    };
     event.formats.push({ raceId: race.id, name: race.name, date, distanceKm: race.distance_km, elevationGainM: race.elevation_gain_m, participationMode: race.participation_mode ?? null });
     events.set(key, event);
   });
@@ -290,7 +297,7 @@ export const buildWeekCarousel = async (supabase: SupabaseServiceConfig, monday:
   const events = await loadWeekEvents(supabase, monday);
   const snapshot = buildWeekSnapshot(events, monday);
   if (!snapshot) throw new CarouselSkip("Aucune course cette semaine.");
-  const listed = snapshot.days.flatMap((day) => day.rows.map((row) => ({ jour: day.label, course: row.name, lieu: row.meta, formats: row.tiles.map((tile) => tile.km) })));
+  const listed = snapshot.rows.map((row) => ({ jour: row.days, course: row.name, lieu: row.meta, formats: row.tiles.map((tile) => tile.km) }));
   return {
     series: "week",
     raceId: null,

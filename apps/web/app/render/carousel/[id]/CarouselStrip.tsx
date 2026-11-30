@@ -5,7 +5,7 @@ import { BAND_TOP, SKY_TOP, SLIDE_HEIGHT, SLIDE_WIDTH, type BandLayout } from ".
 import type { BriefSnapshot } from "../../../../lib/carousels/carousel-brief";
 import type { PlanSnapshot } from "../../../../lib/carousels/carousel-plan";
 import { getSlideCount, type CarouselSnapshot } from "../../../../lib/carousels/carousel-snapshot";
-import { WEEK_LIST_BOTTOM_MARGIN, type WeekSnapshot } from "../../../../lib/carousels/carousel-week";
+import { WEEK_LIST_BOTTOM_MARGIN, WEEK_ROW_GAP, type WeekSnapshot } from "../../../../lib/carousels/carousel-week";
 import { CAROUSEL_CSS } from "./carousel-styles";
 
 /**
@@ -450,7 +450,18 @@ function BriefStrip({ brief }: { brief: BriefSnapshot }) {
 
 // -- La semaine qui vient -----------------------------------------------------------------------
 
+/** Plank name: one line when it fits, otherwise two lines at the smallest size. */
+const plankNameSize = (name: string) => (name.length > 24 ? 26 : name.length > 18 ? 30 : 34);
+
+/** Row sizes of slide 2 for each density; their heights are WEEK_ROW_HEIGHT in carousel-week.ts. */
+const WEEK_ROW_SIZES = {
+  tall: { inner: 12, day: 24, dayPad: "8px 36px 8px 16px", name: 54, km: 24, dp: 15, tile: 58 },
+  regular: { inner: 8, day: 20, dayPad: "6px 30px 6px 14px", name: 42, km: 21, dp: 14, tile: 50 },
+  compact: { inner: 4, day: 16, dayPad: "4px 24px 4px 12px", name: 32, km: 19, dp: 0, tile: 32 },
+} as const;
+
 function WeekStrip({ week }: { week: WeekSnapshot }) {
+  const size = WEEK_ROW_SIZES[week.density];
   return (
     <>
       <Slide index={0} style={{ background: "#ECEAE3" }}>
@@ -475,10 +486,13 @@ function WeekStrip({ week }: { week: WeekSnapshot }) {
           <div
             key={plank.name}
             className={plank.side === "right" ? "plank-r" : "plank-l"}
-            style={{ top: 470 + index * 146, width: 460, ...(plank.side === "right" ? { left: 540 } : { right: 540 }) }}
+            style={{ top: 470 + index * 146, width: 460, ...(plank.side === "right" ? { left: 540 } : { right: 540, textAlign: "right" }) }}
           >
-            <span style={{ fontSize: plank.name.length > 22 ? 26 : plank.name.length > 16 ? 30 : 34, fontWeight: 800, lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{plank.name}</span>
-            <span className="cotes" style={{ fontSize: plank.cotes.length > 22 ? 19 : 24, whiteSpace: "nowrap" }}>{plank.cotes}</span>
+            <span className="pname" style={{ fontSize: plankNameSize(plank.name) }}>{plank.name}</span>
+            <span className="cotes" style={{ fontSize: plank.cotes.length > 20 ? 19 : 24 }}>
+              {plank.cotes}
+              {plank.more > 0 ? <span className="pmore">+{plank.more}</span> : null}
+            </span>
           </div>
         ))}
         <div style={{ position: "absolute", left: 80, right: 80, bottom: 44, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -490,28 +504,30 @@ function WeekStrip({ week }: { week: WeekSnapshot }) {
         </div>
       </Slide>
 
-      <Slide index={1} style={{ background: "#FAF8F2", display: "flex", flexDirection: "column", padding: `72px 80px ${WEEK_LIST_BOTTOM_MARGIN}px`, gap: 8 }}>
-        <div style={{ marginBottom: 10 }}><Head label={week.label} /></div>
-        {week.days.map((day, dayIndex) => (
-          <React.Fragment key={day.label}>
-            <div style={{ marginTop: dayIndex ? 12 : 0 }}><span className="day">{day.label}</span></div>
-            {day.rows.map((row, rowIndex) => (
-              <div key={`${row.name}-${rowIndex}`} className="wrow" style={rowIndex === day.rows.length - 1 ? { borderBottom: "none" } : undefined}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16 }}>
-                  <span className="wname" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{row.name}</span>
-                  {row.meta ? <span className="wmeta" style={{ whiteSpace: "nowrap", flex: "none" }}>{row.meta}</span> : null}
-                </div>
-                <div className="tiles">
-                  {row.tiles.map((tile, tileIndex) => (
-                    <div key={`${tile.km}-${tileIndex}`} className="tile"><span className="km">{tile.km}</span>{tile.dplus ? <span className="dp">{tile.dplus}</span> : null}</div>
-                  ))}
-                </div>
+      <Slide index={1} style={{ background: "#FAF8F2", display: "flex", flexDirection: "column", padding: `72px 80px ${WEEK_LIST_BOTTOM_MARGIN}px`, gap: 24 }}>
+        <Head label={week.label} />
+        <div className="wlist" style={{ gap: WEEK_ROW_GAP[week.density] }}>
+          {week.rows.map((row) => (
+            <div key={row.name} className="erow" style={{ gap: size.inner }}>
+              <div className="etop">
+                <span className="dayp" style={{ fontSize: size.day, padding: size.dayPad }}>{row.days}</span>
+                {row.meta ? <span className="wmeta">{row.meta}</span> : null}
               </div>
-            ))}
-          </React.Fragment>
-        ))}
-        {week.more > 0 ? <span className="mono" style={{ fontSize: 22, fontWeight: 700, color: "#5C6450", marginTop: 10, letterSpacing: ".04em" }}>+ {week.more} {week.more > 1 ? "AUTRES COURSES" : "AUTRE COURSE"} CETTE SEMAINE DANS L’APPLI</span> : null}
-        <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, background: "#E8F0E0", borderRadius: 16, padding: "20px 28px" }}>
+              <span className="wname" style={{ fontSize: size.name }}>{row.name}</span>
+              <div className="tiles">
+                {row.tiles.map((tile) => (
+                  <div key={tile.km} className="tile" style={{ minHeight: size.tile }}>
+                    <span className="km" style={{ fontSize: size.km }}>{tile.km}</span>
+                    {tile.dplus && size.dp ? <span className="dp" style={{ fontSize: size.dp }}>{tile.dplus}</span> : null}
+                  </div>
+                ))}
+                {row.moreTiles > 0 ? <span className="tmore">+{row.moreTiles}</span> : null}
+              </div>
+            </div>
+          ))}
+          {week.more > 0 ? <span className="mono" style={{ fontSize: 22, fontWeight: 700, color: "#5C6450", marginTop: 6, letterSpacing: ".04em" }}>+ {week.more} {week.more > 1 ? "AUTRES COURSES" : "AUTRE COURSE"} CETTE SEMAINE DANS L’APPLI</span> : null}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, background: "#E8F0E0", borderRadius: 16, padding: "20px 28px" }}>
           <span style={{ fontSize: 30, fontWeight: 800, color: "#1F3810", lineHeight: 1.2 }}>Ta course y est&nbsp;? Ton plan de course en 2 minutes, lien en bio.</span>
           <img src={LOGO_GREEN} alt="Pace Yourself" style={{ width: 72, height: 72, objectFit: "contain", flex: "none" }} />
         </div>
