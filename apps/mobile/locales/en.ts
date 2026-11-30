@@ -1316,6 +1316,7 @@ export const en: MobileTranslations = {
       off_path: 'off path',
     },
     offPathNote: 'Off path: no mapped path at this spot.',
+    sectionLabel: 'Terrain: {summary}',
     organizerCorrected: 'Terrain corrected by the organizer.',
     bandLabel: 'Course terrain: {summary}',
   },

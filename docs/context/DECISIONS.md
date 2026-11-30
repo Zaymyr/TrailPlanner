@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — Livret coureur : la météo en bandeau « ciel » des cartes, le terrain dans les tronçons
+
+**Contexte.** Retour du fondateur sur la liste Ravitos : la météo n'était qu'une ligne en bas des cartes ravito, absente sans explication sur certaines cartes (passage hors prévision, par exemple les ravitos déjà passés le jour de la course), et le type de terrain, pourtant calculé, n'apparaissait pas entre deux ravitos.
+
+**Décision.** La météo reste dans les cartes de passage (décision du 2026-11-25) mais devient un bandeau teinté en haut de la carte, selon le ciel de l'heure (pluie, neige, orage, chaleur, soleil, nuit, nuages), avec une légère animation d'ambiance (gouttes, flocons, halo du soleil, étoiles, éclair, vent) figée si « réduire les animations » est activé ; une carte sans prévision garde un bandeau discret « Hors prévision ». Chaque carte tronçon montre le terrain de son propre kilométrage (bande + parts par classe). Le statut (date de disponibilité) passe au-dessus de la liste, les attributions MET Norway et OpenStreetMap restent une fois en dessous.
+
+**Conséquence.** Affichage seul : aucun calcul d'allure ou de nutrition, aucune donnée, API ni migration. Le Livret supporter et le récap du plan gardent la ligne compacte. Voir `docs/01-architecture/mobile-app.md` § Course weather et § Course terrain.
+
 ## 2026-11-30 — Carrousels Instagram : France d'abord, une ligne par course, plus de graphique
 
 **Contexte.** Revue des quatre premiers carrousels publiés automatiquement : « La semaine qui vient » annonçait 5 courses et n'en listait qu'une, deux fois (liste groupée par jour) ; un « by UTMB » à l'étranger passait en tête ; le plan chiffré affichait « D+ 0 M », une ligne « KM 10 → 10,1 · 0 g » et un graphique qui répétait le tableau ; le brief laissait un tiers de diapo vide.

@@ -4,9 +4,13 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Colors } from '../../constants/colors';
+import { courseTerrainSectionShares } from '../../lib/courseTerrain';
+import type { CourseTerrainSegment } from '../../lib/courseTerrainShared';
 import type { CourseWeatherInlineLine } from '../../lib/courseWeather';
+import { useI18n } from '../../lib/i18n';
 import { formatDuration } from '../../lib/planSummary';
-import { CourseWeatherInlineRow } from '../course-weather/CourseWeatherPassage';
+import { CourseTerrainSectionSplit, useCourseTerrainShareText } from '../course-terrain/CourseTerrainSummary';
+import { CourseWeatherSky } from '../course-weather/CourseWeatherSky';
 import type { RacebookAidStation } from '../../lib/racebook';
 import { resolveRacebookFinishStation } from '../../lib/racebookAidStationPresentation';
 import { estimatePersonalSegmentDuration, normalizeSimpleClock } from '../../lib/racebookPlanReflection';
@@ -66,13 +70,31 @@ type RacebookAidStationsSectionProps = {
   officialCutoffDisplayByStationId?: Record<string, string>;
   officialFinishCutoffDisplay?: string | null;
   onEditPersonalPlanStation?: (station: RacebookAidStation) => void;
-  /** Course weather (display-only) per aid station id, at the start and at the finish. */
+  /**
+   * Course weather (display-only) per aid station id, at the start and at the finish, drawn as the
+   * sky band of each card.
+   */
   weather?: {
     timeZone: string;
     byStationId: Record<string, CourseWeatherInlineLine>;
     start?: CourseWeatherInlineLine;
     finish?: CourseWeatherInlineLine;
-    /** Status and MET Norway attribution, once under the list. */
+    /**
+     * True when at least one row has weather: every card then keeps its band, quiet (`emptyLabel`)
+     * when its own passage is outside the forecast, so a missing forecast is never silent.
+     */
+    showBands: boolean;
+    emptyLabel: string;
+    /** Availability date or out-of-range sentence, above the list. */
+    status?: ReactNode;
+    /** Fetch time and MET Norway attribution, once under the list. */
+    note?: ReactNode;
+  } | null;
+  /** Course terrain (display-only) of each tronçon card. */
+  terrain?: {
+    /** Segments on the official distance axis of the list (station km); `null` while not ready. */
+    segments: CourseTerrainSegment[] | null;
+    /** Pending line, or the off-path, organizer and OpenStreetMap notes, once under the list. */
     note?: ReactNode;
   } | null;
 };
@@ -159,6 +181,7 @@ function AidStationCard({
 
   return (
     <View style={styles.aidStationCard}>
+      {weather}
       <Pressable
         accessibilityRole={hasExpandedDetails ? 'button' : undefined}
         accessibilityLabel={[
@@ -259,8 +282,6 @@ function AidStationCard({
         </View>
       ) : null}
 
-      {weather ? <View style={styles.weatherRow}>{weather}</View> : null}
-
       {expanded && hasExpandedDetails ? (
         <View style={styles.aidStationExpandedContent}>
           {station.organizerDetails.maxStopMinutes ? <Text style={styles.noteText}>{locale === 'fr' ? `Temps d’arrêt maximum : ${station.organizerDetails.maxStopMinutes} min` : `Maximum stop: ${station.organizerDetails.maxStopMinutes} min`}</Text> : null}
@@ -304,6 +325,7 @@ function EndpointCard({
 }) {
   return (
     <View style={styles.aidStationCard}>
+      {weather}
       <View accessible accessibilityLabel={[label, formatStationDistance(distanceKm, locale), time ? `${time.label} ${time.value}` : null].filter(Boolean).join(', ')} style={styles.aidStationSummary}>
         <View style={styles.aidStationSummaryMain}>
           <Text numberOfLines={2} style={styles.aidStationName}>{label}</Text>
@@ -329,7 +351,6 @@ function EndpointCard({
         </View>
         <DataText style={styles.aidStationSummaryDistance}>{formatStationDistance(distanceKm, locale)}</DataText>
       </View>
-      {weather ? <View style={styles.weatherRow}>{weather}</View> : null}
     </View>
   );
 }
@@ -356,7 +377,10 @@ function SegmentConnector({
   plannedDurationMinutes,
   plannedDurationLabel,
   locale,
+  terrainSegments = null,
 }: {
+  /** Course terrain on the list's distance axis; the card shows its own km range. */
+  terrainSegments?: CourseTerrainSegment[] | null;
   targetKm: number;
   targetElevationGainM: number | null;
   targetElevationLossM: number | null;
@@ -369,7 +393,11 @@ function SegmentConnector({
   plannedDurationLabel: string;
   locale: 'fr' | 'en';
 }) {
-  const segmentDistance = Math.max(0, targetKm - (previousStation?.km ?? 0));
+  const { t } = useI18n();
+  const terrainShareText = useCourseTerrainShareText();
+  const fromKm = previousStation?.km ?? 0;
+  const segmentDistance = Math.max(0, targetKm - fromKm);
+  const terrainShares = terrainSegments ? courseTerrainSectionShares(terrainSegments, fromKm, targetKm) : [];
   const segmentGain = getSegmentElevation(
     targetElevationGainM,
     previousStation?.organizerDetails.cumulativeElevationGainM,
@@ -391,6 +419,9 @@ function SegmentConnector({
         segmentLoss !== null ? `${elevationLossLabel} ${segmentLoss} m` : null,
         plannedDurationMinutes !== null && plannedDurationMinutes !== undefined
           ? `${plannedDurationLabel} ${formatDuration(plannedDurationMinutes)}`
+          : null,
+        terrainShares.length > 0
+          ? t.courseTerrain.sectionLabel.replace('{summary}', terrainShareText(terrainShares))
           : null,
       ].filter(Boolean).join(', ')}
       style={styles.segmentRow}
@@ -449,6 +480,10 @@ function SegmentConnector({
             </View>
           ) : null}
         </View>
+        {terrainSegments && terrainShares.length > 0 ? (
+          // The ground of the tronçon: what the runner has underfoot between the two cards.
+          <CourseTerrainSectionSplit fromKm={fromKm} legend="swatches" segments={terrainSegments} toKm={targetKm} />
+        ) : null}
       </View>
     </View>
   );
@@ -469,11 +504,16 @@ export function RacebookAidStationsSection({
   officialFinishCutoffDisplay = null,
   onEditPersonalPlanStation,
   weather = null,
+  terrain = null,
 }: RacebookAidStationsSectionProps) {
   const finishStation = resolveRacebookFinishStation(stations);
+  // The sky of a card: its own weather, or the quiet band once the list has a forecast.
   const weatherRow = (line: CourseWeatherInlineLine | undefined) => (
-    weather && line ? <CourseWeatherInlineRow line={line} timeZone={weather.timeZone} /> : null
+    weather?.showBands
+      ? <CourseWeatherSky emptyLabel={weather.emptyLabel} line={line} timeZone={weather.timeZone} />
+      : null
   );
+  const terrainSegments = terrain?.segments ?? null;
   const aidStations = finishStation ? stations.slice(0, -1) : stations;
   const previousStation = aidStations[aidStations.length - 1];
   const finishSegmentLabel = previousStation
@@ -482,6 +522,12 @@ export function RacebookAidStationsSection({
 
   return (
     <View style={styles.aidStationsWrap}>
+      {weather?.status ? (
+        <View style={styles.weatherStatus}>
+          <Ionicons accessible={false} color={Colors.textSecondary} name="partly-sunny-outline" size={16} />
+          <View style={styles.weatherStatusBody}>{weather.status}</View>
+        </View>
+      ) : null}
       <View style={styles.timelineEndpointRow}>
         <View style={styles.timelineEndpointCard}>
           <EndpointCard
@@ -521,6 +567,7 @@ export function RacebookAidStationsSection({
               )}
               locale={locale}
               theme={theme}
+              terrainSegments={terrainSegments}
             />
             <View style={styles.timelineStationRow}>
               <View style={styles.stationRail}>
@@ -571,6 +618,7 @@ export function RacebookAidStationsSection({
         )}
         locale={locale}
         theme={theme}
+        terrainSegments={terrainSegments}
       />
       <View style={styles.timelineEndpointRow}>
         <View style={styles.timelineEndpointCard}>
@@ -606,15 +654,21 @@ export function RacebookAidStationsSection({
           )}
         </View>
       </View>
-      {weather?.note ? <View style={styles.weatherNote}>{weather.note}</View> : null}
+      {weather?.note || terrain?.note ? (
+        <View style={styles.listNotes}>
+          {weather?.note}
+          {terrain?.note}
+        </View>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   timingRows: { gap: 5, paddingHorizontal: 14, paddingBottom: 10 },
-  weatherRow: { paddingHorizontal: 14, paddingBottom: 10 },
-  weatherNote: { paddingTop: 10, paddingHorizontal: 4 },
+  weatherStatus: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, paddingBottom: 10, paddingHorizontal: 4 },
+  weatherStatusBody: { flex: 1, minWidth: 0 },
+  listNotes: { gap: 6, paddingTop: 10, paddingHorizontal: 4 },
   passageSummary: { minHeight: 24, flexDirection: 'row', alignItems: 'center', gap: 5 },
   timingIcon: { width: 14, alignItems: 'center', justifyContent: 'center' },
   passageSummaryLabel: { flex: 1, color: Colors.success, fontSize: 12, lineHeight: 16, fontWeight: '700' },

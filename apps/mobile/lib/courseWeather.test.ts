@@ -7,6 +7,7 @@ import {
   buildCourseWeatherRowPassages,
   buildCourseWeatherRowWindows,
   buildCourseWeatherUrl,
+  courseWeatherAmbience,
   courseWeatherDepartureAt,
   courseWeatherIconName,
   courseWeatherInstantAt,
@@ -343,5 +344,29 @@ describe('missing gusts and probabilities (MET Norway over France)', () => {
       }],
     });
     expect(rows[0]).toMatchObject({ maxWindSpeedKph: 25, maxWindGustKph: null, summary: { maxPrecipitationProbability: null } });
+  });
+});
+
+describe('courseWeatherAmbience', () => {
+  it('picks the worst precipitation before the sky of the hour', () => {
+    expect(courseWeatherAmbience({ icon: 'rainy-outline', alerts: ['storm', 'rain'] }).mood).toBe('storm');
+    expect(courseWeatherAmbience({ icon: 'snow-outline', alerts: ['snow', 'cold'] }).mood).toBe('snow');
+    expect(courseWeatherAmbience({ icon: 'rainy-outline', alerts: [] }).mood).toBe('rain');
+    // A rain alert on a cloudy glyph (>= 1 mm/h without a rain symbol) still rains.
+    expect(courseWeatherAmbience({ icon: 'cloudy-outline', alerts: ['rain'] }).mood).toBe('rain');
+  });
+
+  it('shows heat only on the heat alert, else the day or night sky', () => {
+    expect(courseWeatherAmbience({ icon: 'sunny-outline', alerts: ['heat'] }).mood).toBe('heat');
+    expect(courseWeatherAmbience({ icon: 'sunny-outline', alerts: [] }).mood).toBe('sun');
+    expect(courseWeatherAmbience({ icon: 'partly-sunny-outline', alerts: ['cold'] }).mood).toBe('sun');
+    expect(courseWeatherAmbience({ icon: 'moon-outline', alerts: [] }).mood).toBe('night');
+    expect(courseWeatherAmbience({ icon: 'cloudy-night-outline', alerts: [] }).mood).toBe('night');
+    expect(courseWeatherAmbience({ icon: 'cloud-outline', alerts: [] }).mood).toBe('cloud');
+  });
+
+  it('flags strong wind on top of any mood', () => {
+    expect(courseWeatherAmbience({ icon: 'rainy-outline', alerts: ['wind', 'rain'] })).toEqual({ mood: 'rain', windy: true });
+    expect(courseWeatherAmbience({ icon: 'sunny-outline', alerts: [] }).windy).toBe(false);
   });
 });

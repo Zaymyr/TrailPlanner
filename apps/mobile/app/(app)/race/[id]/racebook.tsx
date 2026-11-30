@@ -83,15 +83,16 @@ import { TapeAlertBanner } from '../../../../components/racebook/TapeAlertBanner
 import { buildMapsSearchUrl } from '../../../../lib/racebookTextLinks';
 import { RacebookStructuredCourseSections } from '../../../../components/racebook/RacebookStructuredCourseSections';
 import { RacebookTabBar } from '../../../../components/racebook/RacebookTabBar';
-import { CourseWeatherPlanNote } from '../../../../components/course-weather/CourseWeatherPassage';
+import { CourseWeatherPlanNote, hasCourseWeatherListStatus } from '../../../../components/course-weather/CourseWeatherPassage';
 import { useCourseWeather } from '../../../../components/course-weather/useCourseWeather';
 import {
   CourseTerrainAttribution,
+  CourseTerrainListNote,
   CourseTerrainPendingNote,
   CourseTerrainSummary,
 } from '../../../../components/course-terrain/CourseTerrainSummary';
 import { useCourseTerrain } from '../../../../components/course-terrain/useCourseTerrain';
-import type { CourseTerrainDisplayState } from '../../../../lib/courseTerrain';
+import { courseTerrainSegmentsOnAxis, type CourseTerrainDisplayState } from '../../../../lib/courseTerrain';
 import {
   buildCourseWeatherRowPassages,
   buildCourseWeatherRowWindows,
@@ -1695,6 +1696,17 @@ export default function RaceRacebookScreen() {
       showEstimatedStart: !departureClock,
     };
   }, [courseWeatherForecast, data, linkedPlan, officialStartTime, personalDepartureClock, personalPlanByStationId, personalPlanReflection.finish]);
+  // Course terrain of the tronçon cards: the aid stations sit on the official km, the segments on
+  // the GPX km, so the terrain is stretched to the official distance (the finish card's km).
+  // Terrain is read from the GPX: like the band of the profile card, it follows the organizer's
+  // « show the elevation profile » choice.
+  const officialDistanceKm = data?.race.distanceKm;
+  const showCourseTerrain = Boolean(data?.race.organizerDetails.gpxDisplay.showElevationProfile);
+  const readyCourseTerrain = courseTerrain.kind === 'ready' ? courseTerrain.terrain : null;
+  const aidStationTerrainSegments = useMemo(
+    () => (readyCourseTerrain ? courseTerrainSegmentsOnAxis(readyCourseTerrain, officialDistanceKm) : null),
+    [officialDistanceKm, readyCourseTerrain],
+  );
   const equipmentNotes = [data?.runnerDetails.equipment.note].filter((value): value is string => Boolean(value));
   const brandTheme = useMemo(
     () => resolveRacebookTheme(sponsorPresentation.branding),
@@ -2718,15 +2730,32 @@ export default function RaceRacebookScreen() {
                       byStationId: aidStationWeather?.byStationId ?? {},
                       start: aidStationWeather?.start,
                       finish: aidStationWeather?.finish,
-                      note: (
+                      showBands: aidStationWeather?.hasWeather ?? false,
+                      emptyLabel: t.courseWeather.outOfForecast,
+                      status: hasCourseWeatherListStatus(courseWeatherDisplay, aidStationWeather?.hasWeather ?? false) ? (
                         <CourseWeatherPlanNote
                           display={courseWeatherDisplay}
                           hasPassageWeather={aidStationWeather?.hasWeather ?? false}
                           outOfRangeMessage={linkedPlan ? undefined : t.courseWeather.fieldOutOfRange}
+                          part="status"
+                          stale={courseWeather.stale}
+                        />
+                      ) : undefined,
+                      note: courseWeatherDisplay.kind === 'forecast' ? (
+                        <CourseWeatherPlanNote
+                          display={courseWeatherDisplay}
+                          hasPassageWeather={aidStationWeather?.hasWeather ?? false}
+                          part="meta"
                           showEstimatedStart={aidStationWeather?.showEstimatedStart ?? true}
                           stale={courseWeather.stale}
                         />
-                      ),
+                      ) : undefined,
+                    }}
+                    terrain={!showCourseTerrain || courseTerrain.kind === 'hidden' ? null : {
+                      segments: aidStationTerrainSegments,
+                      note: courseTerrain.kind === 'ready'
+                        ? <CourseTerrainListNote terrain={courseTerrain.terrain} />
+                        : <CourseTerrainPendingNote />,
                     }}
                     copy={{
                       sectionTitle: t.catalog.racebookSectionAidStations,

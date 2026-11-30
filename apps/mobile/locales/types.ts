@@ -1297,6 +1297,8 @@ export type MobileTranslations = {
     };
     /** Short explanation of the hatched `off_path` class. */
     offPathNote: string;
+    /** Spoken terrain of one section (tronçon card); {summary} = the share line. */
+    sectionLabel: string;
     organizerCorrected: string;
     /** Accessibility label of the band; {summary} = the share line. */
     bandLabel: string;

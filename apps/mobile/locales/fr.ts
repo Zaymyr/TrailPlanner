@@ -1328,6 +1328,7 @@ export const fr: MobileTranslations = {
       off_path: 'hors chemin',
     },
     offPathNote: 'Hors chemin : aucun chemin cartographié à cet endroit.',
+    sectionLabel: 'Terrain : {summary}',
     organizerCorrected: 'Terrain corrigé par l’organisateur.',
     bandLabel: 'Terrain du parcours : {summary}',
   },
