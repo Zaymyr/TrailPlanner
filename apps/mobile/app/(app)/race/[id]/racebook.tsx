@@ -1698,7 +1698,10 @@ export default function RaceRacebookScreen() {
   }, [courseWeatherForecast, data, linkedPlan, officialStartTime, personalDepartureClock, personalPlanByStationId, personalPlanReflection.finish]);
   // Course terrain of the tronçon cards: the aid stations sit on the official km, the segments on
   // the GPX km, so the terrain is stretched to the official distance (the finish card's km).
+  // Terrain is read from the GPX: like the band of the profile card, it follows the organizer's
+  // « show the elevation profile » choice.
   const officialDistanceKm = data?.race.distanceKm;
+  const showCourseTerrain = Boolean(data?.race.organizerDetails.gpxDisplay.showElevationProfile);
   const readyCourseTerrain = courseTerrain.kind === 'ready' ? courseTerrain.terrain : null;
   const aidStationTerrainSegments = useMemo(
     () => (readyCourseTerrain ? courseTerrainSegmentsOnAxis(readyCourseTerrain, officialDistanceKm) : null),
@@ -2748,7 +2751,7 @@ export default function RaceRacebookScreen() {
                         />
                       ) : undefined,
                     }}
-                    terrain={courseTerrain.kind === 'hidden' ? null : {
+                    terrain={!showCourseTerrain || courseTerrain.kind === 'hidden' ? null : {
                       segments: aidStationTerrainSegments,
                       note: courseTerrain.kind === 'ready'
                         ? <CourseTerrainListNote terrain={courseTerrain.terrain} />

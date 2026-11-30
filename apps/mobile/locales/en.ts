@@ -1287,7 +1287,6 @@ export const en: MobileTranslations = {
     estimatedStart: 'Start time not announced: forecast computed for a 7 am start.',
     deviceTimeNote: 'Times shown in your phone’s time zone.',
     passageWindow: 'passages {start}–{end}',
-    passageAt: 'at {time}',
     feelsLike: 'feels like {value}',
     wind: 'wind {value} km/h',
     windGust: 'gusts {value} km/h',

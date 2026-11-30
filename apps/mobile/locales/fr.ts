@@ -1299,7 +1299,6 @@ export const fr: MobileTranslations = {
     estimatedStart: 'Heure de départ non communiquée : prévisions calculées pour un départ à 7 h.',
     deviceTimeNote: 'Heures affichées à l’heure de ton téléphone.',
     passageWindow: 'passages {start}–{end}',
-    passageAt: 'à {time}',
     feelsLike: 'ressenti {value}',
     wind: 'vent {value} km/h',
     windGust: 'rafales {value} km/h',

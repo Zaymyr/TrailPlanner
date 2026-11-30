@@ -41,8 +41,9 @@ export const COURSE_WEATHER_SKY_PALETTES: Record<CourseWeatherMood, CourseWeathe
 
 /**
  * Weather of one course row drawn as the sky of its card: a full-width tinted band at the top of
- * the card (aid station, start, finish of the Livret coureur) with the glyph, the temperature, when
- * it applies (the runner's passage or the field's passage window) and the details. A row without a
+ * the card (aid station, start, finish of the Livret coureur) with the glyph, the temperature, the
+ * field's passage window when there is no runner plan (with a plan it is the weather at the
+ * « Passage prévu » time shown just under the band) and the details. A row without a
  * forecast hour keeps the slot with a quiet `emptyLabel`, so a missing forecast is never silent.
  * The band is tinted by the mood of the hour and carries its ambient animation
  * (`CourseWeatherAmbienceLayer`). Display-only.
@@ -78,8 +79,9 @@ export function CourseWeatherSky({
     temperature = formatCourseWeatherTemperature(line.hour.temperatureC);
     feelsLike = formatCourseWeatherTemperature(line.feelsLikeC);
     detailLine = details(line.hour, feelsLike && feelsLike !== temperature ? feelsLike : null);
-    const at = formatCourseWeatherClock(line.at, timeZone, locale);
-    context = at ? t.courseWeather.passageAt.replace('{time}', at) : null;
+    // No clock here: the card's own « Passage prévu » row, right under the band, is the one
+    // source for the runner's passage time (a second clock could differ by a rounded minute).
+    context = null;
   } else {
     temperature = formatCourseWeatherRange(line.summary.minTemperatureC, line.summary.maxTemperatureC);
     feelsLike = formatCourseWeatherRange(line.minFeelsLikeC, line.maxFeelsLikeC);
@@ -104,7 +106,7 @@ export function CourseWeatherSky({
       <View style={styles.body}>
         <View style={styles.headline}>
           {temperature ? <DataText size="lg" weight="bold">{temperature}</DataText> : null}
-          {context ? <Text numberOfLines={1} size="xs" style={styles.context} tone="secondary">{context}</Text> : null}
+          {context ? <Text size="xs" tone="secondary">{context}</Text> : null}
         </View>
         {detailLine ? <Text size="xs" tone="secondary">{detailLine}</Text> : null}
         <CourseWeatherAlertPills alerts={line.alerts} />
@@ -124,6 +126,6 @@ const styles = StyleSheet.create({
   },
   quiet: { alignItems: 'center', gap: spacing[1.5], paddingVertical: spacing[1.5], backgroundColor: colors.surface.sandLight },
   body: { flex: 1, minWidth: 0, gap: 3 },
-  headline: { flexDirection: 'row', alignItems: 'baseline', gap: spacing[2] },
-  context: { flexShrink: 1 },
+  // Wraps on narrow phones: a long temperature range then sits above its passage window.
+  headline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: spacing[2] },
 });
