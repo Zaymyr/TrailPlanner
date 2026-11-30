@@ -323,3 +323,7 @@ A 2026-11-23 URL Inspection pass found 392 of 830 format URLs never crawled and 
 ## Course weather touch (2026-11-23)
 
 The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../07-design-system/components.md) "Course weather".
+
+## Course terrain on the race page (2026-11-26)
+
+The `/courses/[slug]` page shows a terrain band and legend under the elevation profile, client-fetched from `GET /api/race-terrain` after hydration (ISR and SEO output unchanged). Display-only and free; it carries the « © OpenStreetMap contributors » attribution. See `docs/01-architecture/web-app.md`. On the public page the band and legend render inside the elevation profile card, through the optional `footer` slot of `PublicElevationProfile` (below the km axis, same 50/720 and 20/720 insets); the card is unchanged while terrain is not ready.
