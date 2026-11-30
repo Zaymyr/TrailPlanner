@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — App mobile : chrome plus calme, la navigation se tait, le relief reste aux actions
+
+**Contexte.** Audit de l'app Android en production par le fondateur : le bouton retour en planche crème (62×46 pt, seul sur une ligne d'outils de 56 pt) « prend beaucoup de place en haut de la page dans les livrets, et attire trop l'attention » ; les onglets inactifs en planches de bois nu, les panneaux et bracelets penchés chargent aussi l'écran.
+
+**Décision.** Sur les en-têtes de marque, les contrôles de navigation deviennent discrets : rond de 44 pt translucide dans la couleur « on-primary » de l'en-tête (`IconAction` `quiet` / `quietBack`), retour = chevron + nom de l'événement. Livret coureur et Livret supporter : une seule ligne du haut (retour, liens, urgence) identique déplié et replié, plus de ligne de pied ; participation sur la ligne du départ, logo au bout du titre. En-tête Mon plan : même langage, bracelet d'accès au bout du titre. `TrailTabs` : seul l'onglet actif garde sa planche peinte. Panneaux, planches d'onglet, tickets et bracelets ne penchent plus (le dossard et le tampon gardent leur inclinaison).
+
+**Conséquence.** Aucune donnée, API ni migration modifiée ; l'en-tête déplié du livret perd environ 72 pt avec urgence et participation. Les autres écrans gardent les montres et la lame de retour pour l'instant. Voir `docs/07-design-system/components.md` et `docs/01-architecture/mobile-app.md` § Racebook Identity Presentation.
+
 ## 2026-11-29 — Accueil mixte, page coureurs, récit animé au scroll
 
 **Contexte.** L'audit des pages hero a montré des pages qui disent tout dès le premier écran, sans aucun mouvement au scroll ni signature trail, et une page d'accueil orientée coureur alors que le revenu vient des livrets vendus aux organisateurs.

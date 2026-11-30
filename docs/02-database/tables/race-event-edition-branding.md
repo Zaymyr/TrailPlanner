@@ -54,9 +54,9 @@ The Livret / plan switch now uses the published primary and on-primary colors in
 
 The Courses image placeholder uses application brand colors, not edition branding; chronological cutoff display keeps the application semantic colors.
 
-Lot 10 places the published edition logo in the RaceBook-only footer row after the common metrics (44×36 surface) and keeps the organizer image, primary veil and on-primary text colors. No branding field or fallback changes.
+The published edition logo (44×36 neutral surface) sits at the right end of the RaceBook title row (lot 10 had put it in a footer row after the metrics, removed on 2026-11-30); the hero keeps the organizer image, primary veil and on-primary text colors. No branding field or fallback changes.
 
-The shared Plan/RaceBook header changes layout only: RaceBook still resolves published primary/on-primary colors and keeps its organizer image, logo and additional actions after the common identity/metrics content. No branding field or fallback changes.
+The shared Plan/RaceBook header changes layout only: RaceBook still resolves published primary/on-primary colors and keeps its organizer image, logo (title row) and additional actions (links and emergency call in the top row). No branding field or fallback changes.
 
 La présentation mobile limite la couleur principale publiée à l'en-tête et aux repères d'identité, et la couleur d'accent au tracé et aux repères de ravito. Les cases, liens, sélecteurs et boutons utilisent la palette Pace Yourself. En mode compact, l'image disparaît sous un fond principal uni ; en mode déplié, un voile renforcé protège le contraste. Les liens sociaux sont regroupés dans une feuille ouverte par un unique contrôle de 44 points.
 
@@ -83,7 +83,7 @@ Stores one draft and one published RaceBook identity for a canonical event editi
 - Pace Yourself keeps typography, neutral surfaces, navigation, layout, sponsor placements, the compact unframed partner-row geometry, and semantic danger/warning/info colors.
 - Focused Matériel, Dossard, access, ravito, Services and structured Course components receive the already-resolved theme explicitly; they neither fetch nor resolve draft branding themselves. Accent surfaces and contrast-safe accent foreground/graphic variants identify checklist completion, decorative location/service actions, partner actions, structured course cards, and the ravito chronology rail/segments; cutoff warnings, late-passage disclosure, owner-only personal timing, and other semantic copy retain app-owned meaning.
 - Branding can recolor the linked bib address, but its two-line clamp and complete accessibility label remain app-owned presentation behavior.
-- The published primary identity also colors the scroll-driven hero that replaces the native RaceBook header. Its title/back alignment, persistent 44-point social actions, single-line emergency contact/number row with a 44-point call action and compact icon, long-title clipping, safe-area handling, focus-time expansion reset, and system-status icon style remain app-owned and store no additional branding state. The mounted hero chooses light or dark system icons from the resolver's `onPrimaryColor`; light loading/error surfaces keep the application default.
+- The published primary identity also colors the scroll-driven hero that replaces the native RaceBook header. Its persistent top row (quiet back with the event name, 44-point social action, emergency call as a pill with its number or a danger round, all in the same place expanded and collapsed), long-title clipping, safe-area handling, focus-time expansion reset, and system-status icon style remain app-owned and store no additional branding state. The mounted hero chooses light or dark system icons from the resolver's `onPrimaryColor`; light loading/error surfaces keep the application default.
 
 ## Columns
 
@@ -171,7 +171,7 @@ The RaceBook screen (`apps/mobile/app/(app)/race/[id]/racebook.tsx`) renders its
 
 `RacebookGearSection` presents mandatory gear as a stamped checklist (session-stable stamp rotation, static dotted progress trail, 44-point rows); gear-check storage and partner slots are unchanged.
 
-The RaceBook hero back blade is painted in `onPrimaryColor` with a `primaryColor` chevron, and its round actions are watch `IconAction`s, so their contrast follows the organizer branding pair.
+The RaceBook hero's top-row controls (quiet back chevron + event name, links round, emergency pill) are drawn in `onPrimaryColor` (10 % fill, 38 % ring), so their contrast follows the organizer branding pair; until 2026-11-30 they were an `onPrimaryColor` back blade and watch `IconAction`s.
 
 The RaceBook Course map and profile cards open fullscreen through watch `IconAction`s (labels `racebookMapExpand` / `racebookProfileExpand`) instead of ad-hoc square buttons; behaviour unchanged.
 
@@ -215,6 +215,8 @@ The branding logo control now uses the shared file field and exposes the existin
 
 Branding preview surfaces now use theme tokens in light and dark mode; stored colors, logo, draft state, and publication lifecycle are unchanged.
 
-Branding on the mobile loading states (2026-11-29): the light loading and unavailable RaceBook screens force dark status-bar icons, while a loaded hero still follows the edition theme's `onPrimaryColor`; the back blade now carries a chevron that is dark on light or organizer-coloured blades (`apps/mobile/lib/bladeChevron.ts`). Stored branding is unchanged.
+Branding on the mobile loading states (2026-11-29): the light loading and unavailable RaceBook screens force dark status-bar icons, while a loaded hero still follows the edition theme's `onPrimaryColor`; the back blade (since 2026-11-30 used only outside the RaceBook hero) carries a chevron that is dark on light or organizer-coloured blades (`apps/mobile/lib/bladeChevron.ts`). Stored branding is unchanged.
+
+Calmer hero chrome (2026-11-30, presentation only): the RaceBook / Livret supporter hero drops the back blade and the watch buttons for quiet controls drawn in the resolved `onPrimaryColor` (10 % fill, 38 % ring, icon and text in that colour, so a light organizer theme with dark text keeps its contrast); the emergency call, when shown icon-only, uses the semantic danger colour, never an organizer colour. The published logo moves from the former footer row to the right end of the title row (same 44×36 neutral surface) and relay participation joins the departure line. No branding field, resolver rule or fallback changes.
 
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

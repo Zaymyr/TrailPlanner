@@ -1,7 +1,7 @@
 ---
 title: Mobile offline access (RaceBook, Supporter Guide, plans)
 scope: business-rule
-last_verified: 2026-11-24
+last_verified: 2026-11-30
 # Supporter onboarding (2026-11-18): the onboarding gate reads the new supporter tour status through a tolerant select (device-local fallback while the column is missing); the offline launch route to Plans and the Livret supporter device copy are unchanged.
 # Livret supporter private preview (2026-11-18): the 404 that deletes the Supporter Guide copy is evaluated after the authenticated organizer retry.
 ai_priority: high
@@ -72,6 +72,7 @@ A plan copy stores the raw `race_plans` row, the best elevation profile and only
 ## Gotchas
 
 - The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
+- The calmer hero chrome of 2026-11-30 (emergency call moved into the hero's top row, so the Livret supporter's initial hero estimate no longer adds a footer row for it) is presentation-only: the supporter-guide device copy, its emergency number and the offline banner are unchanged.
 - The Mes courses tab selector now follows the collapsing root header on scroll; this is presentation-only and does not change the offline banner, device copies or offline launch described here.
 - `fetchRaceRacebookData` still returns `null` for both "not published" and "offline"; screens that need the difference use `fetchRaceRacebookDataOutcome`.
 - RaceBook images (logos, sponsor visuals) are not copied: they rely on the platform image cache populated by `Image.prefetch` and may be missing offline. Map tiles need the network.
