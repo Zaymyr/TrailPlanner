@@ -97,7 +97,7 @@ related_tables:
 
 # Add New Mobile Screen
 
-<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order; then the Livret coureur Ravitos conditions cards: weather sky band, tronçon terrain); this doc was not re-verified -->
 
 The Supporter Guide timeline adds `arrival_estimate` entries (official start + estimated winning time, `audience` men/women, multi-day aware) and event-wide `animation` entries (`eventWide`, `endTime`, `animationType`) shown whatever races are followed; Programme gains an Animations tab and the Arrivées tab groups expected first arrivals with the last-runner finish cutoff.
 
@@ -300,9 +300,9 @@ Prefer the shared brief toast for non-destructive feedback, the existing empty s
 
 New mobile screens use the trail objects: `TrailSignButton` to go elsewhere, at most one primary `ActionButton` (enamel plate) per screen, `StatusPill` wristbands for states, `TopoCard` posters for blocks. Components in lists pass a stable `variationKey` (id) so their decorative variation differs per item while staying stable for the session.
 
-Course weather (2026-11-23, lot 1; inline since 2026-11-25): weather displays reuse `components/course-weather/` (`CourseWeatherInlineRow` / `CourseWeatherPassageRow` inside existing passage rows, `CourseWeatherPlanNote` once per list, `useCourseWeather`) built from themed `Text`, `DataText`, `StatusPill` and Ionicons; pass them into the existing row components (`RacebookAidStationsSection`, `RacebookSupporterPointsSection` `weather` props) instead of adding a separate weather card or forking a new weather UI, and keep the MET Norway attribution visible once wherever weather is shown.
+Course weather (2026-11-23, lot 1; inline since 2026-11-25; sky band in the Livret coureur since 2026-11-30): weather displays reuse `components/course-weather/` (`CourseWeatherSky` as the tinted band at the top of a card, `CourseWeatherInlineRow` / `CourseWeatherPassageRow` inside existing passage rows, `CourseWeatherPlanNote` once per list, `useCourseWeather`) built from themed `Text`, `DataText`, `StatusPill` and Ionicons; pass them into the existing row components (`RacebookAidStationsSection`, `RacebookSupporterPointsSection` `weather` props) instead of adding a separate weather card or forking a new weather UI, and keep the MET Norway attribution visible once wherever weather is shown.
 
-Course terrain (2026-11-26, lot 2): terrain displays reuse `components/course-terrain/` (`CourseTerrainBandShapes` inside an existing chart `Svg`, `CourseTerrainBand`, `CourseTerrainSummary`, `CourseTerrainSectionSplit`, `useCourseTerrain`) and the `t.courseTerrain` copy; the contract comes through `lib/courseTerrainShared.ts` (relative re-export, no `@trailplanner/shared` import). `RacebookElevationProfile` takes an optional `terrain` prop, `ProfileMiniChart` exports `PROFILE_MINI_CHART_INSETS` for overlays under it.
+Course terrain (2026-11-26, lot 2): terrain displays reuse `components/course-terrain/` (`CourseTerrainBandShapes` inside an existing chart `Svg`, `CourseTerrainBand`, `CourseTerrainSummary`, `CourseTerrainSectionSplit` with `legend="line"` under a chart or `legend="swatches"` in a list card plus one `CourseTerrainListNote` under that list, `useCourseTerrain`) and the `t.courseTerrain` copy; the contract comes through `lib/courseTerrainShared.ts` (relative re-export, no `@trailplanner/shared` import). `RacebookElevationProfile` takes an optional `terrain` prop, `ProfileMiniChart` exports `PROFILE_MINI_CHART_INSETS` for overlays under it.
 
 The Livret / plan switch (`RaceWorkspaceSwitch`) is now drawn as a pinned bib (active view) over a flipped bib (other view), 70 points high (`RACE_WORKSPACE_SWITCH_HEIGHT`); which view is available or locked is unchanged.
 

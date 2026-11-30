@@ -1259,6 +1259,8 @@ export type MobileTranslations = {
     deviceTimeNote: string;
     /** {start} / {end} = local clocks of the window runners pass a point (no plan, Livret supporter). */
     passageWindow: string;
+    /** {time} = local clock of the runner's planned passage (weather band of a card). */
+    passageAt: string;
     /** {value} = feels-like temperature (with °). */
     feelsLike: string;
     /** {value} = km/h (sustained wind; gusts are often missing). */
@@ -1297,6 +1299,8 @@ export type MobileTranslations = {
     };
     /** Short explanation of the hatched `off_path` class. */
     offPathNote: string;
+    /** Spoken terrain of one section (tronçon card); {summary} = the share line. */
+    sectionLabel: string;
     organizerCorrected: string;
     /** Accessibility label of the band; {summary} = the share line. */
     bandLabel: string;

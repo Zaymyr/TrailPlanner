@@ -97,6 +97,10 @@ export function CourseWeatherInlineRow({
  * Status line under a list of passages (plan recap, Livret coureur aid stations, Livret supporter
  * stops): availability date, out-of-range note, then fetch time and MET Norway attribution, once
  * per list. `showEstimatedStart` is off when the runner's own departure is used.
+ *
+ * `part` splits the note for a list that announces the status above its rows and keeps the
+ * attribution under them (Livret coureur): `status` is the availability date or the out-of-range
+ * sentence (nothing when rows have weather), `meta` the fetch time, notes and attribution.
  */
 export function CourseWeatherPlanNote({
   display,
@@ -104,6 +108,7 @@ export function CourseWeatherPlanNote({
   hasPassageWeather,
   showEstimatedStart = false,
   outOfRangeMessage,
+  part = 'all',
 }: {
   display: CourseWeatherDisplayState;
   stale: boolean;
@@ -111,22 +116,33 @@ export function CourseWeatherPlanNote({
   showEstimatedStart?: boolean;
   /** Shown when no row has weather; the plan wording by default. */
   outOfRangeMessage?: string;
+  part?: 'all' | 'status' | 'meta';
 }) {
   const { locale, t } = useI18n();
   if (display.kind === 'hidden') return null;
   if (display.kind === 'too_early') {
+    if (part === 'meta') return null;
     return (
       <Text size="xs" tone="secondary">
         {`${t.courseWeather.title} · ${t.courseWeather.tooEarly.replace('{date}', formatCourseWeatherDay(display.availableFrom, locale))}`}
       </Text>
     );
   }
+  const outOfRange = !hasPassageWeather && part !== 'meta'
+    ? <Text size="xs" tone="secondary">{outOfRangeMessage ?? t.courseWeather.planOutOfRange}</Text>
+    : null;
+  if (part === 'status') return outOfRange;
   return (
     <View style={styles.note}>
-      {!hasPassageWeather ? <Text size="xs" tone="secondary">{outOfRangeMessage ?? t.courseWeather.planOutOfRange}</Text> : null}
+      {outOfRange}
       <CourseWeatherMeta forecast={display.forecast} showEstimatedStart={showEstimatedStart} stale={stale} />
     </View>
   );
+}
+
+/** True when `CourseWeatherPlanNote` has a `status` part to show above the rows. */
+export function hasCourseWeatherListStatus(display: CourseWeatherDisplayState, hasPassageWeather: boolean): boolean {
+  return display.kind === 'too_early' || (display.kind === 'forecast' && !hasPassageWeather);
 }
 
 const styles = StyleSheet.create({

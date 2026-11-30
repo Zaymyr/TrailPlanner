@@ -128,10 +128,10 @@ Without a runner plan (public race page, Livret coureur without plan, Livret sup
 
 Since 2026-11-25 the mobile app shows weather inside the rows that already carry passage times, not as a separate card (details in `docs/01-architecture/mobile-app.md` § Course weather):
 
-- **Livret coureur** aid-station list (start, each aid station, finish): with a linked plan, the forecast hour at the runner's own passage = `startAt` shifted by the personal departure clock, plus the plan's elapsed minutes; without a plan, the field window above.
+- **Livret coureur** aid-station list (start, each aid station, finish; since 2026-11-30 as a tinted sky band at the top of each card): with a linked plan, the forecast hour at the runner's own passage = `startAt` shifted by the personal departure clock, plus the plan's elapsed minutes; without a plan, the field window above. Once one card has weather, a card whose passage is outside the forecast keeps a quiet « Météo · Hors prévision » band.
 - **Livret supporter** stops: from the first expected arrival to the stop cutoff (organizer race-day clocks converted to instants by anchoring them on `startAt` in the response `timeZone`), the field window filling a missing bound.
-- Rows are matched to forecast points by id (`start`, `finish`, `aid-<order_index>`) when the km agrees within 2 km, else by nearest km within 2 km; thinned or near-endpoint stations therefore borrow the closest point, and a row with no point within 2 km shows nothing.
-- The attribution `Données météo : MET Norway (CC BY 4.0)` and the status messages (too early, stale copy, estimated start, device time) are rendered once per list, under the rows.
+- Rows are matched to forecast points by id (`start`, `finish`, `aid-<order_index>`) when the km agrees within 2 km, else by nearest km within 2 km; thinned or near-endpoint stations therefore borrow the closest point, and a row with no point within 2 km has no weather.
+- The attribution `Données météo : MET Norway (CC BY 4.0)` and the status messages (too early, stale copy, estimated start, device time) are rendered once per list, under the rows; the Livret coureur list shows the availability date or the out-of-range sentence above its cards instead.
 
 ## Gotchas
 
@@ -143,6 +143,7 @@ Since 2026-11-25 the mobile app shows weather inside the rows that already carry
 - Never put a personal address in the User-Agent and never call MET from the client apps: always through this route.
 - Point ids use `order_index` server-side (`row.order_index ?? index`) while the mobile Livret reads `order_index ?? 0`; a null `order_index` can therefore mismatch the id, which the 2 km distance check and the nearest-km fallback absorb.
 - Mobile converts local clocks to instants relative to `startAt`, so a DST change between the start and a passage is ignored (at most one hour, display only).
+- MET only returns hours from now on, and the window is trimmed to them: once a race has started (the demo race is re-dated to today every day), the passages already behind have no forecast hour. The Livret coureur shows « Hors prévision » on those cards; nothing is stored to fill them.
 
 ## Related Docs
 
