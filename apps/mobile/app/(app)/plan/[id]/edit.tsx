@@ -1377,6 +1377,7 @@ export default function EditPlanScreen() {
           targetAidStationId={targetAidStationId}
           isLinkedRace={Boolean(linkedRaceId)}
           catalogRaceId={linkedRaceId}
+          passageSummary={workspaceSummary}
           surface={activeTab === 'settings' ? 'settings' : 'plan'}
           tutorial={{
             scrollRef,

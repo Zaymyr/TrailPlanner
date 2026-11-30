@@ -99,12 +99,24 @@ export function CourseTerrainListNote({ terrain }: { terrain: Pick<CourseTerrain
   );
 }
 
+/** Same notes for a list that only holds the segments (plan Allures view): « Hors chemin » when present, attribution. */
+export function CourseTerrainSegmentsNote({ segments }: { segments: CourseTerrainSegment[] }) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.root}>
+      {segments.some((segment) => segment.class === 'off_path') ? <Text size="xs" tone="secondary">{t.courseTerrain.offPathNote}</Text> : null}
+      <CourseTerrainAttribution />
+    </View>
+  );
+}
+
 /**
  * Terrain of one section. `legend="line"` (plan section, under its mini profile): a band over the
  * section km range (insets of `ProfileMiniChart`), then the class split and the attribution on one
- * line. `legend="swatches"` (Livret coureur tronçon card): a rounded band, then one swatch per
- * class with its share; the attribution and the « Hors chemin » note are left to
- * `CourseTerrainListNote`, once under the list.
+ * line. `legend="swatches"` (Livret coureur tronçon card, plan Allures segment card): a band
+ * (rounded, or on the chart insets when given), then one swatch per class with its share; the
+ * attribution and the « Hors chemin » note are shown once under the list
+ * (`CourseTerrainListNote`, or `CourseTerrainSegmentsNote` when only segments are known).
  */
 export function CourseTerrainSectionSplit({
   segments,
@@ -130,11 +142,14 @@ export function CourseTerrainSectionSplit({
   if (legend === 'swatches') {
     return (
       <View style={styles.section}>
-        <View style={styles.roundedBand}>
+        {/* Under a chart the band keeps the chart's insets (square ends); alone it is a rounded strip. */}
+        <View style={leftInset || rightInset ? undefined : styles.roundedBand}>
           <CourseTerrainBand
             segments={segments}
             fromKm={fromKm}
             toKm={toKm}
+            leftInset={leftInset}
+            rightInset={rightInset}
             accessibilityLabel={t.courseTerrain.bandLabel.replace('{summary}', text)}
           />
         </View>

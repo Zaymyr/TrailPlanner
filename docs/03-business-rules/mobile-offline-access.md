@@ -23,6 +23,7 @@ related_files:
   - apps/mobile/app/(app)/plan/[id]/edit.tsx
   - apps/mobile/app/(app)/plan/followed/[id].tsx
   - apps/mobile/components/plan-workspace/PlanRecapContent.tsx
+  - apps/mobile/components/plan-workspace/usePlanDeparture.ts
   - apps/mobile/components/plans/FollowedPlansList.tsx
   - apps/mobile/lib/courseWeather.ts
   - apps/mobile/components/course-weather/useCourseWeather.ts
@@ -35,7 +36,7 @@ related_tables:
 
 # Mobile offline access
 
-<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order; then the Livret coureur Ravitos conditions cards: weather sky band, tronçon terrain); this doc was not re-verified -->
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order; then the Livret coureur Ravitos conditions cards: weather sky band, tronçon terrain; then the plan conditions cards: passage times and weather sky band in the plan Ravitos cards and recap, terrain in the Allures cards); this doc was not re-verified -->
 
 ## Purpose
 
@@ -55,7 +56,7 @@ Trail races start and run where the network is weak or absent. The mobile app ke
 | `supporter-guide` | race id | `/api/supporter-guide` answers 200 | the request throws or answers 5xx (initial load only) |
 | `plans-list` | user id | `fetchPlansScreenBootstrap` succeeds | the `race_plans` list query fails with a transport error |
 | `plan` | user id + plan id | the plan workspace loads the plan row, and after every successful save | the plan row query fails with a transport error |
-| `plan-race-start` | plan id | the plan summary resolves the race date, official start time, start waves and linked race id | the `race_plans` query of the summary fails with a transport error |
+| `plan-race-start` | plan id | the plan departure (`usePlanDeparture`, shared by the recap and the plan Ravitos cards) resolves the race date, official start time, start waves and linked race id | the `race_plans` query of that hook fails with a transport error |
 | `followed-plans` | user id | `GET /api/plan-share-follows` succeeds | the call throws without HTTP status or with 5xx |
 | `followed-plan` | user id + follow id | the followed plan loads, and after each successful crew-state update | same as above |
 | `course-weather` | race id | `/api/race-weather` answers a forecast or a "too early" status (deleted on a 4xx or an `unavailable` answer other than `provider_error`) | the request fails, answers 5xx or `provider_error`, or the copy is still fresh (before the forecast `expiresAt`) |

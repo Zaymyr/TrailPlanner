@@ -299,6 +299,10 @@ export type MobileTranslations = {
     officialRacebook: string;
     racebookUnavailable: string;
     recap: string;
+    /** Label of the planned passage time in a plan Ravitos card. */
+    plannedPassage: string;
+    /** Label of the runner's own start time in the plan's start card. */
+    plannedDeparture: string;
     settings: string;
     nutrition: string;
     plans: string;

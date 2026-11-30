@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, spacing } from '@pace-yourself/design-system';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import {
   courseWeatherAmbience,
@@ -41,7 +41,7 @@ export const COURSE_WEATHER_SKY_PALETTES: Record<CourseWeatherMood, CourseWeathe
 
 /**
  * Weather of one course row drawn as the sky of its card: a full-width tinted band at the top of
- * the card (aid station, start, finish of the Livret coureur) with the glyph, the temperature, the
+ * the card (aid station, start, finish of the Livret coureur, plan Ravitos and recap cards) with the glyph, the temperature, the
  * field's passage window when there is no runner plan (with a plan it is the weather at the
  * « Passage prévu » time shown just under the band) and the details. A row without a
  * forecast hour keeps the slot with a quiet `emptyLabel`, so a missing forecast is never silent.
@@ -52,17 +52,20 @@ export function CourseWeatherSky({
   line,
   timeZone,
   emptyLabel,
+  style,
 }: {
   line: CourseWeatherInlineLine | undefined;
   timeZone: string;
   emptyLabel: string;
+  /** Outer shape of the band, e.g. top corners for a card that does not clip its children. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { locale, t } = useI18n();
   const details = useCourseWeatherHourDetails();
 
   if (!line) {
     return (
-      <View style={[styles.sky, styles.quiet]} testID="course-weather-sky-empty">
+      <View style={[styles.sky, styles.quiet, style]} testID="course-weather-sky-empty">
         <Ionicons accessible={false} color={colors.text.tertiary} name="cloud-offline-outline" size={15} />
         <Text size="xs" tone="tertiary">{`${t.courseWeather.title} · ${emptyLabel}`}</Text>
       </View>
@@ -100,7 +103,7 @@ export function CourseWeatherSky({
   }
 
   return (
-    <View style={[styles.sky, { backgroundColor: palette.surface }]} testID={`course-weather-sky-${line.kind}`}>
+    <View style={[styles.sky, { backgroundColor: palette.surface }, style]} testID={`course-weather-sky-${line.kind}`}>
       <CourseWeatherAmbienceLayer ambience={ambience} ink={palette.ink} />
       <CourseWeatherGlyph color={palette.ink} name={line.icon} size={24} />
       <View style={styles.body}>

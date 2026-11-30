@@ -11,6 +11,7 @@ import {
   courseWeatherDepartureAt,
   courseWeatherIconName,
   courseWeatherInstantAt,
+  courseWeatherPassageSkyLine,
   matchCourseWeatherPoint,
   courseWeatherRefreshAt,
   fetchCourseWeather,
@@ -344,6 +345,19 @@ describe('missing gusts and probabilities (MET Norway over France)', () => {
       }],
     });
     expect(rows[0]).toMatchObject({ maxWindSpeedKph: 25, maxWindGustKph: null, summary: { maxPrecipitationProbability: null } });
+  });
+});
+
+describe('courseWeatherPassageSkyLine', () => {
+  it('turns a plan passage with a forecast hour into a sky band line', () => {
+    const passageHour = hour('2026-11-29T08:00:00Z', { symbol: 'rain', precipitationMm: 2 });
+    const line = courseWeatherPassageSkyLine({ index: 2, at: '2026-11-29T08:20:00Z', hour: passageHour, icon: 'rainy-outline', feelsLikeC: 5, alerts: ['rain'] });
+    expect(line).toEqual({ kind: 'passage', pointId: 'plan-2', at: '2026-11-29T08:20:00Z', hour: passageHour, icon: 'rainy-outline', feelsLikeC: 5, alerts: ['rain'] });
+  });
+
+  it('leaves the band quiet when the passage is outside the forecast', () => {
+    expect(courseWeatherPassageSkyLine({ index: 1, at: '2026-11-29T08:20:00Z', hour: null, icon: 'cloud-outline', feelsLikeC: null, alerts: [] })).toBeUndefined();
+    expect(courseWeatherPassageSkyLine(undefined)).toBeUndefined();
   });
 });
 
