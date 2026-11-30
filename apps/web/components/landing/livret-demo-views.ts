@@ -15,7 +15,7 @@ export const livretDemoViews: LivretDemoView[] = [
     title: "Le parcours et ses points clés",
     description: "Trace, profil, horaires, barrières et ravitaillements restent réunis dans une vue conçue pour le jour de course.",
     image: "/landing/organisateurs/tst-course-ravitos.jpeg",
-    imageAlt: "Livret coureur TST affichant les horaires, barrières et ravitaillements du parcours Ultra des Cimes",
+    imageAlt: "Livret coureur TST affichant les ravitaillements, passages prévus et barrières horaires du parcours Ultra des Cimes",
   },
   {
     key: "dossards",
@@ -31,7 +31,7 @@ export const livretDemoViews: LivretDemoView[] = [
     title: "Le matériel obligatoire clairement identifié",
     description: "Chaque équipement obligatoire ou conseillé reste facile à vérifier avant de préparer son sac.",
     image: "/landing/organisateurs/tst-materiel.jpeg",
-    imageAlt: "Livret coureur TST affichant la liste du matériel obligatoire et conseillé pour l’Ultra des Cimes",
+    imageAlt: "Livret coureur TST affichant la liste à cocher du matériel obligatoire pour l’Ultra des Cimes",
   },
   {
     key: "acces",
