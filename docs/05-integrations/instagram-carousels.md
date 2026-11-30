@@ -1,7 +1,7 @@
 ---
 title: Automatic Instagram Carousels
 scope: integration
-last_verified: 2026-11-21
+last_verified: 2026-11-30
 ai_priority: medium
 related_files:
   - apps/web/lib/carousels/carousel-format.ts
@@ -65,7 +65,9 @@ Publication time: `reel_automation_settings.publish_time` (18:00 by default).
 
 - Portrait slides of 1080 × 1350 (4:5). Nothing in the top-right corner (Instagram's « 1/3 » counter), no slide number of our own, 80 px side margins (3:4 profile-grid crop).
 - Brand signature: the blaze (olive `#C8D44E` · amber `#F0873A` · forest `#2D5016`, heights 2:1:4) heads every series; wooden sign plates; topo « cotes » in JetBrains Mono with a spaced capital unit; sand/cream grounds. Fonts: Bricolage Grotesque and JetBrains Mono (next/font, self-hosted). Logos: `public/branding/pace-yourself-logo-mark-{green,white}-transparent.png`.
-- Strings and slide text are French; dates are absolute (« 28 NOV. »), never « J−8 ».
+- Strings and slide text are French; dates are absolute (« 28 NOV. »), never « J−8 ». A no-break space precedes « : » and « ? » in titles, so the punctuation never starts a line.
+- A D+ of zero is never printed (plan and brief covers): it reads as missing data.
+- **One stop, one station** (`mergeCloseStations`, `carousel-plan.ts`, applied by `loadCarouselRace`): aid stations closer than 500 m to the previous one (`SAME_STATION_KM`) are merged into it for every series, so the cover count, the section rows, the band plates and the brief agree. The first name and kilometre are kept, services add up, the first known cutoff wins.
 
 ### Le plan chiffré
 
@@ -77,11 +79,13 @@ Drawn as ONE continuous strip of `slideCount × 1080` px, then sliced (`Carousel
   - Level 3 (neither): flat path with kilometre stones every 10 km (5 km under 30 km).
   - A GPX without aid stations stays level 1 (real profile, no plate).
   - Plates: full « KM 17 · Name » when every short name (before « · », « - », « ( », « , ») has 18 characters at most and no two plates or flag labels overlap; otherwise short « KM 58 » plates for all. A short plate that still overlaps goes up one row; with no free row it keeps only its post.
-  - Sky: sampled 25 times along the race from the race clock (start time from the organizer schedule, elapsed time of the middle objective) through the solar elevation (`getSunPosition`, `route-clock.ts`): night `#0E1A06` → twilight blue → dawn orange → day blue. Stars over night stretches, the moon in the first one, the sun at the brightest point. No start time: plain day sky. Coordinates: first GPX point, else `races.start_lat/lng`, else France's centre (colour only).
-- **Slide 1**: « Combien manger sur {course} {km} km ? », cotes (km, D+, ravitos), the big g/h range, « SUIS LE PARCOURS → ».
-- **Slide 2**: objectives as wooden plates (« 12 h »), columns glucides par heure and a dark « glucides au total » column; water and sodium, which the app does not vary with the objective, shown once in a « quel que soit ton objectif » strip under the table (`sharedHydration`; if they ever differ per objective, the eau ml/h and sodium mg/h columns come back); the sentence; grouped bars (g/h light green, total dark green, values on the bars, legend).
-- **Slide 3**: « N g de glucides, tronçon par tronçon. » Sections start → aid stations → finish without station names: « KM a → b », length, grams, cumulative gauge (eaten before light green, this section dark green, against the total) with the cumulative figure.
-  - ≤ 6 sections: tall rows. 7–14: compact one-line rows with cumulative %. More: sections under 5 km merge into the next one (the last into the previous); still more than 14 → a fourth slide « suite » (rows split in two halves).
+  - No plate is cut by the edge between two slides (`placePlate`): a plate that would cross a cut flips to the left of its post (pointing left), or starts right after the cut when its post stands on it. `BandSign.plateX` and `flip` carry the result.
+  - Sky: sampled 25 times along the race from the race clock (start time from the organizer schedule, elapsed time of the middle objective) through the solar elevation (`getSunPosition`, `route-clock.ts`): night `#0E1A06` → twilight blue → dawn orange → day blue. Stars over night stretches, the moon in the first one when it is at least 200 px wide, the sun at the brightest point but always between the two flag labels and at least 56 px from a slide cut (`clampSunX`). No start time: plain day sky. Coordinates: first GPX point, else `races.start_lat/lng`, else France's centre (colour only).
+- **Slide 1**: « {course} {km} km : combien manger ? » (the race name leads, so no « sur Le », « sur L’ », « sur Les »), cotes (km, D+ unless zero, ravitos), the big g/h range, « SUIS LE PARCOURS → ».
+- **Slide 2**: objectives as wooden plates (« 12 h »), columns glucides par heure and a dark « glucides au total » column; water and sodium, which the app does not vary with the objective, shown once in a « quel que soit ton objectif » strip under the table (`sharedHydration`; if they ever differ per objective, the eau ml/h and sodium mg/h columns come back); the sentence. The four blocks share the height above the band. The bar chart was removed on 2026-11-30: it repeated the six figures of the table.
+- **Slide 3**: « N g de glucides, / tronçon par tronçon. » (the title always breaks after the comma), then « Soit X g par heure pendant {objectif}. » with tall rows (`PlanSnapshot.rate`, the middle objective of slide 2). Sections start → aid stations → finish without station names: « KM a → b », length, grams, cumulative gauge (eaten before light green, this section dark green, against the total) with the cumulative figure.
+  - Always: a section under 1 km joins the previous one (the first joins the next, `mergeTinyLegs`), and a section that would get 0 g joins its neighbour (`buildSectionPages`). A single section left is not a breakdown: the rows go « heure par heure ».
+  - ≤ 4 sections: taller rows (up to 180 px). ≤ 6: tall rows. 7–14: compact one-line rows with cumulative %. More: sections under 5 km merge into the next one (the last into the previous); still more than 14 → a fourth slide « suite » (rows split in two halves).
   - No aid station: « heure par heure » rows (blocks of whole hours, at most 12 rows).
 
 ### Le brief
@@ -89,7 +93,10 @@ Drawn as ONE continuous strip of `slideCount × 1080` px, then sliced (`Carousel
 `carousel-brief.ts`. Night palette when the sun is below −6° at the start, otherwise day.
 
 - Slide 1: cover (eyebrow event · date, « {course} : ce qu’il faut savoir. », cotes, cutoff or aid-station count, « GLISSE → »).
-- Slide 2: « Les barrières horaires. » when at least one station has an organizer `cutoffTime` (plus the finish cutoff when given), otherwise « Les ravitos. » with their services (SOLIDE / EAU, EAU SEULEMENT, …). Rows tall up to 5, medium up to 8, compact up to 12; the rest is counted.
+- Slide 2: « Les barrières horaires. » when at least one station has an organizer `cutoffTime` (plus the finish cutoff when given), otherwise « Les ravitos. ». Ticket rows tall up to 5, medium up to 8, compact up to 12; the rest is counted.
+  - « Les ravitos. » up to 5 stations (`BRIEF_TIMELINE_MAX`) is a line from « DÉPART · KM 0 » to « ARRIVÉE · KM x »: the tickets on a dotted trail, and between them the distance to cover (`buildGaps`, computed from the station kilometres). Each gap is as tall as it is long, and the longest one is an amber « LE PLUS LONG TRONÇON » pill. From 6 stations on, the ticket list is kept without the gaps.
+  - The lead gives the count, the distance and the longest stretch: « 3 ravitos sur 66,6 km, solide et eau à chacun. Le plus long tronçon en autonomie : 23,7 km. »
+  - Service chips (SOLIDE / EAU, EAU SEULEMENT, …) are drawn only when they tell stations apart: when every station has both, the lead says it once and the tickets carry no chip.
 - Slide 3: the organizer's livret coureur when the **livret signal** is true, otherwise the plan de course signs. Livret rows only list what the organizer filled in (matériel, dossard, accès, services; « Course » always).
 
 **Livret signal** (`loadCarouselRace`): an active `organizer_edition_entitlements` row of the edition with tier `essential`, `complete` or `signature` (the tiers whose capabilities include `racebook.publish`), **and** `races.racebook_is_live = true` **and** the edition `is_visible`. Only a **paid** livret counts (`isPaidLivretEntitlement` in `carousel-brief.ts`): source `stripe` or `manual_payment`. Admin, complimentary, legacy-admin and system rights do not promote the livret, even though they publish it. A paid livret that is not published yet is not promoted, since runners could not open it.
@@ -98,9 +105,11 @@ Drawn as ONE continuous strip of `slideCount × 1080` px, then sliced (`Carousel
 
 `carousel-week.ts`. Relays (`participation_mode = relay`), duos, teams and walks (`relais|relay|duo|team|équipe|marche|rando|walk|nordique` in the format name) are excluded.
 
-- Priority: more formats first, then the longest format, then the name, then the id (deterministic).
-- Cover: the carrefour signpost, « LA SEMAINE QUI VIENT », the week range (« 23–29 NOV. »), « SEMAINE 48 · N COURSES » (« · TOUT SE JOUE LE WEEK-END » when every format is on Saturday or Sunday), one plank for each of the first 5 events (« 160 · 80 · 46 KM », a single format adds its D+, a short location is appended when it fits).
-- Slide 2: wooden day plates, events indented under each day with a light-green left rule, one two-line tile per format (distance, « D+ x M »). An event on two days appears under both. The race name leads (42 px), formats are secondary (small muted tiles). The footer card « Ta course y est ? » always keeps a 120 px safe margin under it (`WEEK_LIST_BOTTOM_MARGIN`). Overflow: at most 6 events, then the lowest-priority ones are dropped until the list fits `LIST_HEIGHT_BUDGET` (derived from that margin, the footer card and a reserved line, with row heights measured on the rendered slide); the dropped ones are counted (« + N autres courses cette semaine dans l’appli »).
+- Priority: France first (`WeekEvent.abroad`, true when `race_events.location_country_code` is set and is not `FR`; an event without a country code counts as French), then more formats, then the longest format, then the name, then the id (deterministic). The cover and the list use the same order.
+- Cover: the carrefour signpost, « LA SEMAINE QUI VIENT », the week range (« 23–29 NOV. »), « SEMAINE 48 · N COURSES » (« · TOUT SE JOUE LE WEEK-END » when every format is on Saturday or Sunday), one plank for each of the first 5 events. A plank lists every distance up to 4 (« 160 · 80 · 46 KM »); beyond, the three longest and a « +N » pill (`PLANK_DISTANCES_MAX`, `WeekPlank.more`). A single format adds its D+; a short location is appended when every distance is shown and it fits. A name that does not fit one line wraps on two: nothing is cut by the plank tip.
+- Slide 2: **one row per event** (`buildWeekRows`), never one block per day: a wooden plate with its day or days (« SAM. 5 DÉC. », « SAM. 5 + DIM. 6 DÉC. », « VEN. 4 → DIM. 6 DÉC. » from three days on, `eventDaysLabel`), the place on the right, the race name, then one tile per distance on a single line (distance over « D+ x M »). A distance is shown once; at most 7 tiles (`ROW_TILES_MAX`), the rest as « +N ». A long race name is never cut: its size steps down (42 px above 30 characters, 34 px above 40, `weekNameSize`). The slide no longer says which distance starts on which day.
+- Density (`weekDensity`): tall rows up to 3 events, regular up to 5, compact (no D+ line) for 6 and 7. Every row of a density has the same height (`WEEK_ROW_HEIGHT`, measured on the rendered slide), the list is centred in the space between the header and the footer card, and `weekListHeight` never exceeds `WEEK_LIST_HEIGHT`. The footer card « Ta course y est ? » always keeps a 120 px safe margin under it (`WEEK_LIST_BOTTOM_MARGIN`).
+- Overflow: at most 7 events (`LIST_ROWS_MAX`) in priority order; the others are counted (« + N autres courses cette semaine dans l’appli »).
 
 ## Numbers
 
@@ -111,6 +120,7 @@ Nothing new is modelled (`carousel-nutrition.ts`):
 - **Water and sodium per hour**: the onboarding estimate `calculateNutrition` (500 ml, +150 ml above 800 m D+; 400 mg). They do not depend on the objective in the app, so slide 2 shows them once, in the shared strip.
 - **Totals**: carbs/h × objective hours, rounded to 5 g. **Section grams**: middle objective's carbs/h × each section's estimated duration (rescaled to the rounded objective), allocated in 5 g steps by largest remainder so they add up to the total exactly.
 - **Sentence**: true for the figures only: « Plus tu vas vite, plus tu dois manger par heure. » when the faster objective eats more per hour, « Plus tu restes dehors, plus le total grimpe. » when a longer objective eats more in total, « Même rythme par heure : … » when the rates are equal.
+- **Brief gaps**: `station km − previous km` from the start to the finish, one decimal; the longest one is also given to the caption writer (`plusLongTronconSansRavitoKm`).
 - Missing distance, D+, date or a model without a time: the race is skipped (`CarouselSkip`, item `skipped`/`ineligible`), never filled in.
 
 Example, SaintéLyon-like course (80 km, 2 500 m D+, stations at 17, 32, 46, 60, 67 km, no GPX): 10 h / 12 h / 16 h, 75 / 60 / 45 g/h, 650 ml/h, 400 mg/h, totals 750 / 720 / 720 g; middle sections 150, 135, 125, 125, 65, 120 g (= 720). Range « 45–75 », sentence « Plus tu vas vite, plus tu dois manger par heure. » only (the totals do not grow with time).
@@ -139,7 +149,7 @@ Dry run, leases, the 24-hour deadlines, quota wait, error classes, the 5-hashtag
 
 ## Captions
 
-`writeCarouselCaption` (`carousel-writer.ts`): one Claude call per carousel (same model, fallback and structured output as `lib/reel-writer.ts`), lively tone with 2 to 8 emojis, 3 to 5 hashtags (`paceyourself` included), call to action « lien en bio ». Checks, then one low-effort revision, the remaining problems stored as warnings in the content: any number absent from the facts (`findUnprovidedNumbers`), a run of 7 words copied from the slide texts (`findCopiedPhrase`), emoji count, hashtag count, hashtags inside the text. A writer failure retries the step (3 attempts).
+`writeCarouselCaption` (`carousel-writer.ts`): one Claude call per carousel (same model, fallback and structured output as `lib/reel-writer.ts`), lively tone with 2 to 8 emojis, 3 to 5 hashtags (`paceyourself` included), call to action « lien en bio ». Checks, then one low-effort revision, the remaining problems stored as warnings in the content: any number absent from the facts (`findUnprovidedNumbers`), a run of 7 words copied from the slide texts (`findCopiedPhrase` over `collectSlideTexts`, which includes the title and the rate line of the plan's third slide and the lead of the brief), emoji count, hashtag count, hashtags inside the text. A writer failure retries the step (3 attempts).
 
 ## Planning
 
@@ -147,7 +157,7 @@ Dry run, leases, the 24-hour deadlines, quota wait, error classes, the 5-hashtag
 
 - Slots of each **enabled** series on its weekday from today to today + 21 days, one `carousel_automation_items` row per series and day.
 - A slot closer than `lead_days` (3) is skipped « trop tard »; a day already taken by another publication (a locked reel item, a post scheduled outside the carousel slots) is skipped `occupied`; no candidate → `no_candidate`. All three are « semaine sautée » with the reason in the plan.
-- Race choice (plan, brief): in the series window, a live solo format with a distance (and a D+ for the plan, aid stations for the brief). Never an edition already used by a slot of the same series, never an edition with a non-failed post or render of the same series in the 180-day window. Then: races without any reel or carousel yet first, with aid stations, with a GPX, the earliest, the longest, the race id.
+- Race choice (plan, brief): in the series window, a live solo format with a distance (and a D+ for the plan, aid stations for the brief). Never an edition already used by a slot of the same series, never an edition with a non-failed post or render of the same series in the 180-day window. Then, for the plan only, substantial formats first (`isSubstantialPlanFormat`: a D+ above zero and at least 4 hours at the middle reference level, estimated from distance and D+ with the same effort model); it is a preference, not a filter, so a short or flat format is still planned when nothing better is in the window. Then: races without any reel or carousel yet first, with aid stations, with a GPX, the earliest, the longest, the race id.
 - Week: planned when the following Monday-Sunday has at least one listed race.
 - **Max one post a day across reels and carousels**: the reel planner gets `blockedWeekdays` = the weekdays of the enabled series (`plannerOptionsFrom`), plus the days of carousel slots still waiting (`carouselDates`). Carousel posts are never counted as reels (`media_type=eq.reel` in the reel duplicate guard and in `readPublicationMarks`).
 
@@ -186,6 +196,8 @@ All routes use `authorizeVideoAdmin`; the render page routes use the carousel-sc
 - next/font downloads Bricolage Grotesque and JetBrains Mono at build time; the render page waits for weights 500/700/800 before capturing.
 - Start and finish flags are labelled « Départ » / « Arrivée » (the server has no place names for them).
 - A `carousel_render_jobs` row with `auto_draft` is drafted once; deleting the draft does not recreate it (the job stays `done`).
+- The strip reads the current snapshot shape only. A snapshot built by the previous code and rendered after a deployment that changes `WeekSnapshot`, `BriefSnapshot.stations` or `BandSign` fails its render: merge such a change when no slot sits between its `content` and `render` steps.
+- An aid station row that is not a stop (a marshal point entered as a station, for example) is drawn like any other: the brief trusts `race_aid_stations`.
 
 ## Related Docs
 

@@ -5,7 +5,7 @@ import { BAND_TOP, SKY_TOP, SLIDE_HEIGHT, SLIDE_WIDTH, type BandLayout } from ".
 import type { BriefSnapshot } from "../../../../lib/carousels/carousel-brief";
 import type { PlanSnapshot } from "../../../../lib/carousels/carousel-plan";
 import { getSlideCount, type CarouselSnapshot } from "../../../../lib/carousels/carousel-snapshot";
-import { WEEK_LIST_BOTTOM_MARGIN, type WeekSnapshot } from "../../../../lib/carousels/carousel-week";
+import { WEEK_LIST_BOTTOM_MARGIN, WEEK_ROW_GAP, type WeekSnapshot } from "../../../../lib/carousels/carousel-week";
 import { CAROUSEL_CSS } from "./carousel-styles";
 
 /**
@@ -92,9 +92,16 @@ function Band({ band }: { band: BandLayout }) {
           <line x1={sign.x} y1={sign.groundY} x2={sign.x} y2={sign.plate ? sign.top : sign.groundY - 40} stroke="#6E5A3C" strokeWidth="5" />
           {sign.plate ? (
             <>
-              <path d={`M${sign.x - 6} ${sign.top - 34} h${sign.width} l18 17 l-18 17 h-${sign.width} Z`} fill="#E2CFA3" stroke="#B89E6C" strokeWidth="2" />
-              <circle cx={sign.x + 6} cy={sign.top - 17} r="4" fill="#8A7A5A" />
-              <text x={sign.x + 18} y={sign.top - 10} fontFamily="var(--font-jetbrains), monospace" fontSize="19" fontWeight="800" fill="#3B2E17">{sign.label}</text>
+              <path
+                d={sign.flip
+                  ? `M${sign.plateX + 18} ${sign.top - 34} h${sign.width} v34 h-${sign.width} l-18 -17 Z`
+                  : `M${sign.plateX} ${sign.top - 34} h${sign.width} l18 17 l-18 17 h-${sign.width} Z`}
+                fill="#E2CFA3"
+                stroke="#B89E6C"
+                strokeWidth="2"
+              />
+              <circle cx={sign.flip ? sign.plateX + 6 + sign.width : sign.plateX + 12} cy={sign.top - 17} r="4" fill="#8A7A5A" />
+              <text x={sign.flip ? sign.plateX + 28 : sign.plateX + 24} y={sign.top - 10} fontFamily="var(--font-jetbrains), monospace" fontSize="19" fontWeight="800" fill="#3B2E17">{sign.label}</text>
             </>
           ) : null}
         </g>
@@ -108,42 +115,12 @@ function Band({ band }: { band: BandLayout }) {
 
 // -- Le plan chiffré ----------------------------------------------------------------------------
 
-function PlanBars({ plan }: { plan: PlanSnapshot }) {
-  const maxH = Math.max(...plan.objectives.map((objective) => objective.carbsPerHour));
-  const maxT = Math.max(...plan.objectives.map((objective) => objective.totalCarbsG));
-  const bar = (x: number, value: number, max: number, color: string, text: string) => {
-    const height = Math.round((value / max) * 98);
-    return (
-      <g key={`${x}-${text}`}>
-        <rect x={x} y={158 - height} width="64" height={height} rx="6" fill={color} />
-        <text x={x + 32} y={148 - height} textAnchor="middle" fontFamily="var(--font-jetbrains), monospace" fontSize="20" fontWeight="800" fill="#1F3810">{text}</text>
-      </g>
-    );
-  };
-  return (
-    <svg role="img" aria-label={plan.chartLabel} width="884" height="198" viewBox="0 0 884 198">
-      <rect x="0" y="4" width="16" height="16" rx="4" fill="#B5CC9A" />
-      <text x="24" y="18" fontFamily="var(--font-bricolage), sans-serif" fontSize="19" fontWeight="700" fill="#3F4632">par heure</text>
-      <rect x="130" y="4" width="16" height="16" rx="4" fill="#2D5016" />
-      <text x="154" y="18" fontFamily="var(--font-bricolage), sans-serif" fontSize="19" fontWeight="700" fill="#3F4632">au total</text>
-      <line x1="60" y1="158" x2="824" y2="158" stroke="#C9C5B8" strokeWidth="2" />
-      {plan.objectives.map((objective, index) => {
-        const center = 270 + index * 250;
-        return (
-          <g key={objective.label}>
-            {bar(center - 82, objective.carbsPerHour, maxH, "#B5CC9A", `${objective.carbsPerHour} g/h`)}
-            {bar(center + 18, objective.totalCarbsG, maxT, "#2D5016", objective.total)}
-            <text x={center} y="188" textAnchor="middle" fontFamily="var(--font-bricolage), sans-serif" fontSize="21" fontWeight="700" fill="#5C6450">{index ? objective.label : `objectif ${objective.label}`}</text>
-          </g>
-        );
-      })}
-    </svg>
-  );
-}
-
 function PlanRows({ rows, dense }: { rows: PlanSnapshot["pages"][number]; dense: boolean }) {
+  // Up to four sections the rows are taller, so the slide does not end half empty.
+  const xl = !dense && rows.length <= 4;
+  const xlHeight = Math.min(180, Math.floor((560 - (rows.length - 1) * 12) / Math.max(1, rows.length)));
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: dense ? 5 : 10 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: dense ? 5 : xl ? 12 : 10 }}>
       {rows.map((row) => {
         const main = row.hourText ?? row.kmText;
         const second = row.hourText ? row.kmText : row.lengthText;
@@ -156,12 +133,12 @@ function PlanRows({ rows, dense }: { rows: PlanSnapshot["pages"][number]; dense:
             <span className="cumul" style={{ width: 70, textAlign: "right" }}>{row.cumulPct}</span>
           </div>
         ) : (
-          <div key={main} className="srow">
-            <div style={{ display: "flex", flexDirection: "column", gap: 4, width: 320 }}>
-              <span className="mono" style={{ fontSize: 28, fontWeight: 800, letterSpacing: ".04em", color: "#3F4632", whiteSpace: "nowrap" }}>{main}</span>
-              <span className="mono" style={{ fontSize: 18, fontWeight: 700, letterSpacing: ".12em", color: "#8A917E", whiteSpace: "nowrap" }}>{second}</span>
+          <div key={main} className={xl ? "srow xl" : "srow"} style={xl ? { height: xlHeight } : undefined}>
+            <div style={{ display: "flex", flexDirection: "column", gap: xl ? 6 : 4, width: xl ? 340 : 320 }}>
+              <span className="mono" style={{ fontSize: xl ? 30 : 28, fontWeight: 800, letterSpacing: ".04em", color: "#3F4632", whiteSpace: "nowrap" }}>{main}</span>
+              <span className="mono" style={{ fontSize: xl ? 19 : 18, fontWeight: 700, letterSpacing: ".12em", color: "#687058", whiteSpace: "nowrap" }}>{second}</span>
             </div>
-            <span className="grams">{row.grams}</span>
+            <span className="grams" style={xl ? { fontSize: 58, width: 190 } : undefined}>{row.grams}</span>
             <span className="gauge">
               <span className="bar"><i className="done" style={{ width: `${row.donePct}%` }} /><i className="now" style={{ width: `${row.nowPct}%` }} /></span>
               <span className="cumul">{row.cumulText}</span>
@@ -246,7 +223,7 @@ function PlanStrip({ plan }: { plan: PlanSnapshot }) {
           <h1 style={{ margin: 0, fontSize: plan.h1Size, lineHeight: 1.02, fontWeight: 800, letterSpacing: "-0.02em", color: "#1F3810" }}>{plan.h1}</h1>
           <div style={{ display: "flex", gap: 40, alignItems: "baseline" }}>
             <span className="mono" style={{ fontSize: 52, fontWeight: 800, color: "#2D5016" }}>{plan.km}<span className="unit"> KM</span></span>
-            <span className="mono" style={{ fontSize: 52, fontWeight: 800, color: "#2D5016" }}><span className="unit">D+ </span>{plan.dplus}<span className="unit"> M</span></span>
+            {plan.dplus ? <span className="mono" style={{ fontSize: 52, fontWeight: 800, color: "#2D5016" }}><span className="unit">D+ </span>{plan.dplus}<span className="unit"> M</span></span> : null}
             {plan.stationCount > 0 ? <span className="mono" style={{ fontSize: 52, fontWeight: 800, color: "#2D5016" }}>{plan.stationCount}<span className="unit"> {plan.stationCount > 1 ? "RAVITOS" : "RAVITO"}</span></span> : null}
           </div>
         </div>
@@ -257,21 +234,21 @@ function PlanStrip({ plan }: { plan: PlanSnapshot }) {
         <span className="mono" style={{ position: "absolute", right: 80, top: BAND_TOP - 40, fontSize: 24, fontWeight: 800, letterSpacing: ".12em", color: "#2D5016" }}>SUIS LE PARCOURS →</span>
       </Slide>
 
-      <Slide index={1} style={{ padding: "76px 80px 0", display: "flex", flexDirection: "column", gap: 20 }}>
+      <Slide index={1} style={{ padding: "76px 80px 0", height: BAND_TOP - 30, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
         <Head label={plan.label2} />
-        <h2 style={{ margin: 0, fontSize: 64, lineHeight: 1.02, fontWeight: 800, letterSpacing: "-0.02em", color: "#1F3810" }}>Ton objectif change tout.</h2>
+        <h2 style={{ margin: 0, fontSize: 72, lineHeight: 1.02, fontWeight: 800, letterSpacing: "-0.02em", color: "#1F3810" }}>Ton objectif change tout.</h2>
         {hydration ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
             <div className="grid3" style={{ paddingBottom: 2 }}>
               <span className="head">TON OBJECTIF</span>
               <span className="head">GLUCIDES<span className="headunit">PAR HEURE</span></span>
               <span className="head" style={{ color: "#2D5016" }}>GLUCIDES<span className="headunit" style={{ color: "#3F6B1F" }}>AU TOTAL</span></span>
             </div>
             {plan.objectives.map((objective) => (
-              <div key={objective.label} className="grid3 row">
-                <div className="goal"><span className="plate2"><span className="bolt2" /><span className="goaltxt">{objective.label}</span></span></div>
-                <span className="cell" style={{ color: "#2D5016", fontSize: 62 }}>{objective.carbsPerHour}<span className="unit" style={{ color: "#5C6450" }}> G/H</span></span>
-                <span className="total" style={{ fontSize: 50 }}>{objective.total}</span>
+              <div key={objective.label} className="grid3 row" style={{ height: 128 }}>
+                <div className="goal"><span className="plate2"><span className="bolt2" /><span className="goaltxt" style={{ fontSize: 46 }}>{objective.label}</span></span></div>
+                <span className="cell" style={{ color: "#2D5016", fontSize: 74 }}>{objective.carbsPerHour}<span className="unit" style={{ color: "#5C6450" }}> G/H</span></span>
+                <span className="total" style={{ fontSize: 58 }}>{objective.total}</span>
               </div>
             ))}
           </div>
@@ -296,12 +273,9 @@ function PlanStrip({ plan }: { plan: PlanSnapshot }) {
           </div>
         )}
         {hydration ? <HydrationStrip waterMlPerHour={hydration.waterMlPerHour} sodiumMgPerHour={hydration.sodiumMgPerHour} /> : null}
-        <p style={{ margin: 0, fontSize: 28, lineHeight: 1.35, color: "#3F4632" }}>
+        <p style={{ margin: 0, fontSize: 34, lineHeight: 1.3, color: "#3F4632" }}>
           {plan.sentence.map((part, index) => (part.strong ? <strong key={index} style={{ color: "#1F3810" }}>{part.text}</strong> : <span key={index}>{part.text}</span>))}
         </p>
-        <div style={{ marginTop: "auto", marginBottom: H - BAND_TOP + 4, background: "#FFFFFF", border: "2px solid #E5E2D8", borderRadius: 16, padding: "8px 16px 2px" }}>
-          <PlanBars plan={plan} />
-        </div>
       </Slide>
 
       {plan.pages.map((rows, pageIndex) => (
@@ -309,12 +283,17 @@ function PlanStrip({ plan }: { plan: PlanSnapshot }) {
           <Head label={pageIndex ? `${plan.label3} · SUITE` : plan.label3} />
           {pageIndex === 0 ? (
             <h2 style={{ margin: 0, fontSize: dense ? 52 : 58, lineHeight: 1.04, fontWeight: 800, letterSpacing: "-0.02em", color: "#1F3810" }}>
-              {plan.total}&nbsp;g de glucides, {plan.rowsMode === "hours" ? "heure par heure" : "tronçon par tronçon"}.
+              {plan.total}&nbsp;g de glucides,<br />{plan.rowsMode === "hours" ? "heure par heure" : "tronçon par tronçon"}.
             </h2>
+          ) : null}
+          {pageIndex === 0 && !dense ? (
+            <p style={{ margin: 0, fontSize: 28, lineHeight: 1.3, color: "#3F4632" }}>
+              Soit <strong style={{ color: "#1F3810" }}>{plan.rate.carbsPerHour}&nbsp;g par heure</strong> pendant {plan.rate.objective}.
+            </p>
           ) : null}
           <PlanRows rows={rows} dense={dense} />
           {pageIndex === lastPage ? (
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 4 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: dense ? 4 : 14 }}>
               <div className="plate"><span className="bolt" /><span style={{ fontSize: 28, fontWeight: 800 }}>Ton plan exact · lien en bio</span></div>
               <img src={LOGO_GREEN} alt="Pace Yourself" style={{ width: 56, height: 56, objectFit: "contain" }} />
             </div>
@@ -349,6 +328,65 @@ const TICKET_SIZES = {
   medium: { height: 100, gap: 12, name: 30, big: 42, kmSize: 16 },
   compact: { height: 66, gap: 8, name: 24, big: 30, kmSize: 14 },
 } as const;
+
+/** « Les ravitos » as a start-to-finish line: ticket and minimum gap heights by number of stations. */
+const TIMELINE_SIZES = [
+  { upTo: 3, ticket: 104, gap: 56, name: 36, big: 46, chip: 18 },
+  { upTo: 4, ticket: 92, gap: 50, name: 34, big: 42, chip: 16 },
+  { upTo: 5, ticket: 84, gap: 44, name: 30, big: 38, chip: 15 },
+] as const;
+
+/** Start, aid stations and finish on a dotted trail; each gap is as tall as it is long. */
+function BriefTimeline({ stations, accent, soft, mark }: { stations: BriefSnapshot["stations"]; accent: string; soft: string; mark: string }) {
+  const gaps = stations.gaps ?? [];
+  const size = TIMELINE_SIZES.find((entry) => stations.rows.length <= entry.upTo) ?? TIMELINE_SIZES[TIMELINE_SIZES.length - 1];
+  const gap = (index: number) => {
+    const entry = gaps[index];
+    if (!entry) return null;
+    return (
+      <div className="tlstep" style={{ flex: `${Math.max(entry.weight, 0.1)} 1 0`, minHeight: size.gap }}>
+        {entry.longest && gaps.length > 1
+          ? <span className="tlmax">{entry.text}<span style={{ fontSize: 19, letterSpacing: ".12em" }}>LE PLUS LONG TRONÇON</span></span>
+          : <span className="tlgap" style={{ color: soft }}>{entry.text}</span>}
+      </div>
+    );
+  };
+  return (
+    <div className="tl">
+      <div aria-hidden="true" className="tlrail" />
+      <div className="tlstep" style={{ height: 44 }}>
+        <span className="tlnode" style={{ background: "#C8D44E", border: `5px solid ${mark}` }} />
+        <span className="tlmark" style={{ color: accent }}>DÉPART</span><span className="tlsub" style={{ color: soft }}>KM 0</span>
+      </div>
+      {stations.rows.map((row, index) => (
+        <React.Fragment key={`${row.big}-${row.name}`}>
+          {gap(index)}
+          <div className="tlstep">
+            <span className="tlnode" style={{ background: "#F6EBD0", border: "5px solid #B45309" }} />
+            <div className="ticket" style={{ flex: 1, minWidth: 0, height: size.ticket }}>
+              <div className="stub" style={{ width: 170 }}><span style={{ fontSize: 16, fontWeight: 700, letterSpacing: ".2em" }}>{row.kmLabel}</span><span style={{ fontSize: size.big, fontWeight: 800, lineHeight: 1.05, color: "#B45309" }}>{row.big}</span></div>
+              <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, padding: "0 28px", minWidth: 0, flex: 1 }}>
+                <span style={{ fontSize: size.name, fontWeight: 800, lineHeight: 1.1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{row.name}</span>
+                {row.chips.length ? (
+                  <div style={{ display: "flex", gap: 10 }}>
+                    {row.chips.map((chip) => (
+                      <span key={chip.text} className="chip" style={{ background: chip.tone === "ok" ? "#E8F0E0" : "#FEF3C7", color: chip.tone === "ok" ? "#1F3810" : "#7A5A22", fontSize: size.chip, padding: "4px 12px" }}>{chip.text}</span>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </React.Fragment>
+      ))}
+      {gap(stations.rows.length)}
+      <div className="tlstep" style={{ height: 44 }}>
+        <span className="tlnode" style={{ background: mark, border: `5px solid ${mark}` }} />
+        <span className="tlmark" style={{ color: accent }}>ARRIVÉE</span><span className="tlsub" style={{ color: soft }}>KM {stations.finishKm}</span>
+      </div>
+    </div>
+  );
+}
 
 function BriefStrip({ brief }: { brief: BriefSnapshot }) {
   const t = BRIEF_THEMES[brief.palette];
@@ -405,11 +443,12 @@ function BriefStrip({ brief }: { brief: BriefSnapshot }) {
         <Head label={brief.label} color={t.accent} forest="#3F6B1F" />
         <h2 style={{ margin: 0, fontSize: 84, lineHeight: 1.02, fontWeight: 800, letterSpacing: "-0.02em" }}>{brief.stations.title}</h2>
         <p style={{ margin: 0, fontSize: 30, lineHeight: 1.35, color: t.soft }}>{brief.stations.lead}</p>
+        {brief.stations.gaps ? <BriefTimeline stations={brief.stations} accent={t.accent} soft={t.soft} mark={night ? "#C8D44E" : "#2D5016"} /> : (
         <div style={{ display: "flex", flexDirection: "column", gap: size.gap, marginTop: 6 }}>
           {brief.stations.rows.map((row) => (
             <div key={`${row.kmLabel}-${row.name}-${row.big}`} className="ticket" style={{ height: size.height }}>
               <div className="stub"><span style={{ fontSize: size.kmSize, fontWeight: 700, letterSpacing: ".2em" }}>{row.kmLabel}</span><span style={{ fontSize: size.big, fontWeight: 800, color: "#B45309" }}>{row.big}</span></div>
-              <div style={{ display: "flex", flexDirection: brief.stations.density === "compact" ? "row" : "column", alignItems: brief.stations.density === "compact" ? "center" : "flex-start", justifyContent: "center", padding: "0 28px", gap: 12, minWidth: 0, flex: 1 }}>
+              <div style={{ display: "flex", flexDirection: brief.stations.density === "compact" ? "row" : "column", alignItems: brief.stations.density === "compact" ? "center" : "flex-start", justifyContent: brief.stations.density === "compact" ? "flex-start" : "center", padding: "0 28px", gap: 12, minWidth: 0, flex: 1 }}>
                 <span style={{ fontSize: size.name, fontWeight: 800, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{row.name}</span>
                 <div style={{ display: "flex", gap: 10, flex: "none" }}>
                   {row.chips.map((chip) => (
@@ -421,6 +460,7 @@ function BriefStrip({ brief }: { brief: BriefSnapshot }) {
           ))}
           {brief.stations.more > 0 ? <span className="mono" style={{ fontSize: 22, fontWeight: 700, color: t.soft }}>+ {brief.stations.more} AUTRES DANS TON PLAN</span> : null}
         </div>
+        )}
         <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span className="mono" style={{ fontSize: 22, fontWeight: 700, letterSpacing: ".1em", color: t.soft }}>SOURCE : ORGANISATION</span>
           <img src={t.logo} alt="Pace Yourself" style={{ width: 64, height: 64, objectFit: "contain" }} />
@@ -450,7 +490,21 @@ function BriefStrip({ brief }: { brief: BriefSnapshot }) {
 
 // -- La semaine qui vient -----------------------------------------------------------------------
 
+/** Plank name: one line when it fits, otherwise two lines at the smallest size. */
+const plankNameSize = (name: string) => (name.length > 24 ? 26 : name.length > 18 ? 30 : 34);
+
+/** Row sizes of slide 2 for each density; their heights are WEEK_ROW_HEIGHT in carousel-week.ts. */
+const WEEK_ROW_SIZES = {
+  tall: { inner: 12, day: 24, dayPad: "8px 36px 8px 16px", name: 54, km: 24, dp: 15, tile: 58 },
+  regular: { inner: 8, day: 20, dayPad: "6px 30px 6px 14px", name: 42, km: 21, dp: 14, tile: 50 },
+  compact: { inner: 4, day: 16, dayPad: "4px 24px 4px 12px", name: 32, km: 19, dp: 0, tile: 32 },
+} as const;
+
+/** Row name: the density's size, stepped down for a long name so it is never cut. */
+export const weekNameSize = (base: number, name: string) => Math.min(base, name.length > 40 ? 34 : name.length > 30 ? 42 : base);
+
 function WeekStrip({ week }: { week: WeekSnapshot }) {
+  const size = WEEK_ROW_SIZES[week.density];
   return (
     <>
       <Slide index={0} style={{ background: "#ECEAE3" }}>
@@ -475,10 +529,13 @@ function WeekStrip({ week }: { week: WeekSnapshot }) {
           <div
             key={plank.name}
             className={plank.side === "right" ? "plank-r" : "plank-l"}
-            style={{ top: 470 + index * 146, width: 460, ...(plank.side === "right" ? { left: 540 } : { right: 540 }) }}
+            style={{ top: 470 + index * 146, width: 460, ...(plank.side === "right" ? { left: 540 } : { right: 540, textAlign: "right" }) }}
           >
-            <span style={{ fontSize: plank.name.length > 22 ? 26 : plank.name.length > 16 ? 30 : 34, fontWeight: 800, lineHeight: 1.05, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>{plank.name}</span>
-            <span className="cotes" style={{ fontSize: plank.cotes.length > 22 ? 19 : 24, whiteSpace: "nowrap" }}>{plank.cotes}</span>
+            <span className="pname" style={{ fontSize: plankNameSize(plank.name) }}>{plank.name}</span>
+            <span className="cotes" style={{ fontSize: plank.cotes.length > 20 ? 19 : 24 }}>
+              {plank.cotes}
+              {plank.more > 0 ? <span className="pmore">+{plank.more}</span> : null}
+            </span>
           </div>
         ))}
         <div style={{ position: "absolute", left: 80, right: 80, bottom: 44, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -490,28 +547,30 @@ function WeekStrip({ week }: { week: WeekSnapshot }) {
         </div>
       </Slide>
 
-      <Slide index={1} style={{ background: "#FAF8F2", display: "flex", flexDirection: "column", padding: `72px 80px ${WEEK_LIST_BOTTOM_MARGIN}px`, gap: 8 }}>
-        <div style={{ marginBottom: 10 }}><Head label={week.label} /></div>
-        {week.days.map((day, dayIndex) => (
-          <React.Fragment key={day.label}>
-            <div style={{ marginTop: dayIndex ? 12 : 0 }}><span className="day">{day.label}</span></div>
-            {day.rows.map((row, rowIndex) => (
-              <div key={`${row.name}-${rowIndex}`} className="wrow" style={rowIndex === day.rows.length - 1 ? { borderBottom: "none" } : undefined}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16 }}>
-                  <span className="wname" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{row.name}</span>
-                  {row.meta ? <span className="wmeta" style={{ whiteSpace: "nowrap", flex: "none" }}>{row.meta}</span> : null}
-                </div>
-                <div className="tiles">
-                  {row.tiles.map((tile, tileIndex) => (
-                    <div key={`${tile.km}-${tileIndex}`} className="tile"><span className="km">{tile.km}</span>{tile.dplus ? <span className="dp">{tile.dplus}</span> : null}</div>
-                  ))}
-                </div>
+      <Slide index={1} style={{ background: "#FAF8F2", display: "flex", flexDirection: "column", padding: `72px 80px ${WEEK_LIST_BOTTOM_MARGIN}px`, gap: 24 }}>
+        <Head label={week.label} />
+        <div className="wlist" style={{ gap: WEEK_ROW_GAP[week.density] }}>
+          {week.rows.map((row) => (
+            <div key={row.name} className="erow" style={{ gap: size.inner }}>
+              <div className="etop">
+                <span className="dayp" style={{ fontSize: size.day, padding: size.dayPad }}>{row.days}</span>
+                {row.meta ? <span className="wmeta">{row.meta}</span> : null}
               </div>
-            ))}
-          </React.Fragment>
-        ))}
-        {week.more > 0 ? <span className="mono" style={{ fontSize: 22, fontWeight: 700, color: "#5C6450", marginTop: 10, letterSpacing: ".04em" }}>+ {week.more} {week.more > 1 ? "AUTRES COURSES" : "AUTRE COURSE"} CETTE SEMAINE DANS L’APPLI</span> : null}
-        <div style={{ marginTop: "auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, background: "#E8F0E0", borderRadius: 16, padding: "20px 28px" }}>
+              <span className="wname" style={{ fontSize: weekNameSize(size.name, row.name) }}>{row.name}</span>
+              <div className="tiles">
+                {row.tiles.map((tile) => (
+                  <div key={tile.km} className="tile" style={{ minHeight: size.tile }}>
+                    <span className="km" style={{ fontSize: size.km }}>{tile.km}</span>
+                    {tile.dplus && size.dp ? <span className="dp" style={{ fontSize: size.dp }}>{tile.dplus}</span> : null}
+                  </div>
+                ))}
+                {row.moreTiles > 0 ? <span className="tmore">+{row.moreTiles}</span> : null}
+              </div>
+            </div>
+          ))}
+          {week.more > 0 ? <span className="mono" style={{ fontSize: 22, fontWeight: 700, color: "#5C6450", marginTop: 6, letterSpacing: ".04em" }}>+ {week.more} {week.more > 1 ? "AUTRES COURSES" : "AUTRE COURSE"} CETTE SEMAINE DANS L’APPLI</span> : null}
+        </div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, background: "#E8F0E0", borderRadius: 16, padding: "20px 28px" }}>
           <span style={{ fontSize: 30, fontWeight: 800, color: "#1F3810", lineHeight: 1.2 }}>Ta course y est&nbsp;? Ton plan de course en 2 minutes, lien en bio.</span>
           <img src={LOGO_GREEN} alt="Pace Yourself" style={{ width: 72, height: 72, objectFit: "contain", flex: "none" }} />
         </div>

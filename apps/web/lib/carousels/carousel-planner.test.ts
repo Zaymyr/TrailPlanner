@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { planReels, type PlannerFormat } from "../reel-planner";
 import { diffCarouselPlan, isRecomputableCarousel, type CarouselItem } from "./carousel-automation";
-import { carouselWeekdays, pickRace, planCarousels, slotDays, type CarouselFormat, type CarouselPlanOptions } from "./carousel-planner";
+import { carouselWeekdays, isSubstantialPlanFormat, pickRace, planCarousels, slotDays, type CarouselFormat, type CarouselPlanOptions } from "./carousel-planner";
 
 const TODAY = "2026-11-20"; // a Friday
 
@@ -71,6 +71,19 @@ describe("race choice", () => {
     expect(pickRace("plan", "2026-12-01", [format({ elevationGainM: null })], [], new Set())).toBeNull();
     expect(pickRace("brief", "2026-12-03", [format({ raceDate: "2026-12-12", aidStationCount: 0 })], [], new Set())).toBeNull();
     expect(pickRace("plan", "2026-12-01", [format({ name: "Relais des crêtes" })], [], new Set())).toBeNull();
+  });
+
+  it("prefers a plan race with a real D+ and at least four hours, but still takes a short one alone", () => {
+    expect(isSubstantialPlanFormat({ distanceKm: 30.1, elevationGainM: 0 })).toBe(false);
+    expect(isSubstantialPlanFormat({ distanceKm: 18, elevationGainM: 700 })).toBe(false);
+    expect(isSubstantialPlanFormat({ distanceKm: 66, elevationGainM: 2_300 })).toBe(true);
+    // The flat 30 km is earlier and has aid stations and a GPX; the long one still wins.
+    const flat = format({ raceDate: "2026-12-10", distanceKm: 30.1, elevationGainM: 0 });
+    const long = format({ raceDate: "2026-12-12", distanceKm: 66, elevationGainM: 2_300, hasGpx: false, aidStationCount: 0 });
+    expect(pickRace("plan", "2026-11-24", [flat, long], [], new Set())?.format.raceId).toBe(long.raceId);
+    expect(pickRace("plan", "2026-11-24", [flat], [], new Set())?.format.raceId).toBe(flat.raceId);
+    // The brief keeps its own order: the preference is for the plan only.
+    expect(pickRace("brief", "2026-12-01", [flat, long], [], new Set())?.format.raceId).toBe(flat.raceId);
   });
 
   it("prefers a race not covered yet by a reel or a carousel", () => {

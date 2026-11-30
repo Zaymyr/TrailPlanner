@@ -33,13 +33,25 @@ export type BriefInput = {
 export type BriefChip = { text: string; tone: "ok" | "warn" };
 export type BriefRow = { kmLabel: string; big: string; name: string; chips: BriefChip[] };
 export type BriefSign = { title: string; detail: string };
+/** Distance between two points of the course (start, aid stations, finish); `weight` is its length in km. */
+export type BriefGap = { text: string; weight: number; longest: boolean };
 
 export type BriefSnapshot = {
   series: "brief";
   palette: BriefPalette;
   label: string;
   cover: { eyebrow: string; headline: string; km: string; dplus: string | null; third: { value: string; label: string } };
-  stations: { kind: "cutoffs" | "ravitos"; title: string; lead: string; density: "tall" | "medium" | "compact"; rows: BriefRow[]; more: number };
+  stations: {
+    kind: "cutoffs" | "ravitos";
+    title: string;
+    lead: string;
+    density: "tall" | "medium" | "compact";
+    rows: BriefRow[];
+    more: number;
+    /** « Les ravitos » up to BRIEF_TIMELINE_MAX stations: one gap before each row and one to the finish. */
+    gaps: BriefGap[] | null;
+    finishKm: string;
+  };
   closing: { kind: "livret" | "plan"; title: string; lead: string; cta: string; signs: BriefSign[] };
 };
 
@@ -58,6 +70,8 @@ export const isPaidLivretEntitlement = (row: { tier: string; status: string; sou
   row.status === "active" && LIVRET_TIERS.has(row.tier) && PAID_SOURCES.has(row.source);
 
 export const BRIEF_ROWS_MAX = 12;
+/** Up to this many aid stations, « Les ravitos » is a start-to-finish line with the distance between them. */
+export const BRIEF_TIMELINE_MAX = 5;
 
 /** Night palette when the start is at night, otherwise day. */
 export const selectBriefPalette = (nightStart: boolean): BriefPalette => (nightStart ? "night" : "day");
@@ -78,6 +92,14 @@ export const stationChips = (station: Pick<BriefStation, "waterAvailable" | "sol
 const densityOf = (count: number): BriefSnapshot["stations"]["density"] => (count <= 5 ? "tall" : count <= 8 ? "medium" : "compact");
 
 const countWord = (count: number, singular: string, plural: string) => `${count} ${count > 1 ? plural : singular}`;
+
+/** Distances from the start to the first station, between stations, and from the last one to the finish. */
+export const buildGaps = (stationKms: number[], distanceKm: number): BriefGap[] => {
+  const points = [0, ...stationKms, distanceKm];
+  const lengths = points.slice(1).map((km, index) => Math.max(0, km - points[index]));
+  const longest = lengths.indexOf(Math.max(...lengths));
+  return lengths.map((length, index) => ({ text: `${formatKm(length)} KM`, weight: Number(length.toFixed(1)), longest: index === longest }));
+};
 
 /** Slide 2: the cutoffs when the organizer gave them, otherwise « Les ravitos » with their services. */
 export const buildStationsSlide = (input: Pick<BriefInput, "stations" | "finishCutoffTime" | "distanceKm">): BriefSnapshot["stations"] => {
@@ -101,17 +123,26 @@ export const buildStationsSlide = (input: Pick<BriefInput, "stations" | "finishC
       density: densityOf(shown.length),
       rows: shown,
       more: rows.length - shown.length,
+      gaps: null,
+      finishKm: formatKm(input.distanceKm),
     };
   }
-  const rows: BriefRow[] = sorted.map((station) => ({ kmLabel: "KM", big: formatKm(station.km), name: station.name, chips: stationChips(station) }));
+  // Chips only when they tell stations apart: « solide et eau » everywhere is said once, in the lead.
+  const allFull = sorted.every((station) => station.waterAvailable && station.solidAvailable);
+  const rows: BriefRow[] = sorted.map((station) => ({ kmLabel: "KM", big: formatKm(station.km), name: station.name, chips: allFull ? [] : stationChips(station) }));
   const shown = rows.slice(0, BRIEF_ROWS_MAX);
+  const gaps = buildGaps(sorted.map((station) => station.km), input.distanceKm);
+  const longest = gaps.find((gap) => gap.longest);
+  const services = allFull ? (sorted.length > 1 ? ", solide et eau à chacun" : ", avec solide et eau") : "";
   return {
     kind: "ravitos",
     title: "Les ravitos.",
-    lead: `${countWord(sorted.length, "ravito", "ravitos")} sur ${formatKm(input.distanceKm)} km : entre deux, tu es en autonomie. Prévois ce qu’il faut dans le sac.`,
+    lead: `${countWord(sorted.length, "ravito", "ravitos")} sur ${formatKm(input.distanceKm)} km${services}. Le plus long tronçon en autonomie\u00A0: ${longest ? formatKm(longest.weight) : formatKm(input.distanceKm)} km.`,
     density: densityOf(shown.length),
     rows: shown,
     more: rows.length - shown.length,
+    gaps: sorted.length <= BRIEF_TIMELINE_MAX ? gaps : null,
+    finishKm: formatKm(input.distanceKm),
   };
 };
 
@@ -157,9 +188,10 @@ export const buildBriefSnapshot = (input: BriefInput): BriefSnapshot => {
     label: `LE BRIEF · ${input.shortLabel}`,
     cover: {
       eyebrow: `${upper(input.eventName)} · ${formatDayMonth(input.raceDate)}`,
-      headline: `${input.raceTitle} : ce qu’il faut savoir.`,
+      headline: `${input.raceTitle}\u00A0: ce qu’il faut savoir.`,
       km: formatKm(input.distanceKm),
-      dplus: input.elevationGainM !== null ? formatNumber(input.elevationGainM) : null,
+      // A zero D+ reads as missing data: the cover shows none.
+      dplus: input.elevationGainM !== null && input.elevationGainM > 0 ? formatNumber(input.elevationGainM) : null,
       third: stations.kind === "cutoffs"
         ? { value: String(cutoffCount), label: cutoffCount > 1 ? "BARRIÈRES" : "BARRIÈRE" }
         : { value: String(input.stations.length), label: input.stations.length > 1 ? "RAVITOS" : "RAVITO" },

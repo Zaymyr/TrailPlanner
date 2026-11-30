@@ -30,6 +30,9 @@ export const formatDayMonth = (day: string) => {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 };
 
+/** "2026-11-28" → "SAM. 28" */
+export const formatWeekdayDay = (day: string) => `${WEEKDAYS[parseDay(day).getUTCDay()]} ${parseDay(day).getUTCDate()}`;
+
 /** "2026-11-28" → "SAM. 28 NOV." */
 export const formatWeekdayDayMonth = (day: string) => `${WEEKDAYS[parseDay(day).getUTCDay()]} ${formatDayMonth(day)}`;
 

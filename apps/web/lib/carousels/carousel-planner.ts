@@ -1,3 +1,4 @@
+import { estimateCourseTime, REFERENCE_FLAT_PACES } from "../../app/(planner)/race-planner/utils/quick-estimate";
 import { addDays, getEditionKey, getFormatDate, REEL_DUPLICATE_WINDOW_DAYS } from "../reel-planner";
 import { CAROUSEL_SERIES, type CarouselSeries } from "./carousel-snapshot";
 
@@ -94,13 +95,31 @@ export const isCarouselCandidate = (series: "plan" | "brief", format: CarouselFo
   && format.distanceKm > 0
   && (series === "plan" ? format.elevationGainM !== null : format.aidStationCount >= 1);
 
+/** « Le plan chiffré » prefers formats of at least this long at the middle reference level. */
+export const PLAN_MIN_OBJECTIVE_HOURS = 4;
+
+/**
+ * A format with enough to tell in a « plan chiffré »: a real D+ and at least four hours at the middle
+ * reference level (same effort model as the carousel figures, from distance and D+ alone). It is a
+ * preference, not a filter: a shorter or flat format is still picked when nothing better is in the window.
+ */
+export const isSubstantialPlanFormat = (format: Pick<CarouselFormat, "distanceKm" | "elevationGainM">) => {
+  if (format.elevationGainM === null || !(format.elevationGainM > 0)) return false;
+  const estimate = estimateCourseTime(
+    { distanceKm: format.distanceKm, elevationGainM: format.elevationGainM, elevationLossM: null },
+    REFERENCE_FLAT_PACES[1].flatPaceMinPerKm,
+  );
+  return estimate !== null && estimate.totalSeconds >= PLAN_MIN_OBJECTIVE_HOURS * 3_600;
+};
+
 const isRecent = (coverage: CarouselCoverage, formatDate: string) =>
   coverage.createdAt.slice(0, 10) >= addDays(formatDate, -REEL_DUPLICATE_WINDOW_DAYS);
 
 /**
  * Best race for a slot: in the series window, not an edition already used by the series, never an
- * edition with a post of the same series; then prefer races without any reel or carousel yet,
- * with aid stations, with a GPX, the earliest, the longest (ties by race id).
+ * edition with a post of the same series; then, for the plan, prefer substantial formats
+ * (`isSubstantialPlanFormat`); then races without any reel or carousel yet, with aid stations, with
+ * a GPX, the earliest, the longest (ties by race id).
  */
 export const pickRace = (
   series: "plan" | "brief",
@@ -122,10 +141,11 @@ export const pickRace = (
     const raceCoverage = coverage.filter((entry) => entry.raceId === format.raceId && isRecent(entry, date));
     if (raceCoverage.some((entry) => entry.kind === "carousel" && entry.series === series)) seriesCovered.add(editionKey);
     if (raceCoverage.length) anyCovered.add(format.raceId);
-    return [{ format, date, editionKey }];
+    return [{ format, date, editionKey, substantial: series === "plan" && isSubstantialPlanFormat(format) }];
   }).filter((candidate) => !seriesCovered.has(candidate.editionKey));
   candidates.sort((left, right) =>
-    Number(anyCovered.has(left.format.raceId)) - Number(anyCovered.has(right.format.raceId))
+    Number(right.substantial) - Number(left.substantial)
+    || Number(anyCovered.has(left.format.raceId)) - Number(anyCovered.has(right.format.raceId))
     || Number(right.format.aidStationCount > 0) - Number(left.format.aidStationCount > 0)
     || Number(right.format.hasGpx) - Number(left.format.hasGpx)
     || left.date.localeCompare(right.date)
