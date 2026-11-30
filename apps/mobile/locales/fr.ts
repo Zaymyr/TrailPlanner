@@ -202,7 +202,7 @@ export const fr: MobileTranslations = {
     typeStarts: 'Départs',
     typeArrivals: 'Arrivées',
     typeAwards: 'Podiums',
-    iAmFollowing: 'Je suis',
+    iAmFollowing: 'Courses suivies',
     live: 'En direct',
     nowLabel: 'maintenant',
     directions: 'Y aller',
