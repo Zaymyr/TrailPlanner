@@ -374,7 +374,8 @@ export default function SupporterGuideScreen() {
   }, []);
 
   const emergencyUrl = guide?.practical.emergencyPhone ? buildTelephoneUrl(guide.practical.emergencyPhone) : null;
-  const resolvedHeroBodyHeight = heroBodyHeight ?? (emergencyUrl ? RACEBOOK_HERO_BODY_HEIGHT + 44 : RACEBOOK_HERO_BODY_HEIGHT);
+  // The emergency call lives in the hero's top row: it adds no height to the estimate.
+  const resolvedHeroBodyHeight = heroBodyHeight ?? RACEBOOK_HERO_BODY_HEIGHT;
   const heroExpandedHeight = insets.top + resolvedHeroBodyHeight;
 
   // Guided spotlight tour of the real guide zones (onboarding only).

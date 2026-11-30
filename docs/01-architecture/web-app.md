@@ -997,7 +997,7 @@ Organizer material, bib, access, services, sponsors, partner slots, products, an
 - `RootChrome` owns the single public `<main>` landmark and its `#main-content` skip target. Route pages rendered inside it must not add a second `<main>`. `/admin` and `/admin/*` are standalone: `AdminShell` draws the only header, `<main id="admin-main">` and skip link there, so admin pages must not rely on the site header (the « Admin » entries of `header-auth.tsx` / `header-menu.tsx` still point to `/admin`).
 - Admin pages read the token with `useAdminAccessToken()` and render only once `AdminShell` has verified the session; a page component outside the shell (or a test rendering one alone) must provide `AdminAccessProvider`. Desktop navigation keeps account-only destinations, locale, theme and sign-out inside the account menu; unauthenticated organizer links target `/organisateurs`.
 - Browser-wide security headers are emitted from `next.config.mjs`. The CSP starts as `Content-Security-Policy-Report-Only` so Stripe, Supabase, PostHog, Google Analytics and Cloudinary violations can be observed before enforcement.
-- The shared footer uses grouped, 44 px-tall links and the canonical support address. Cookie consent is a full-width bottom bar so it does not cover the central reading column.
+- The shared footer uses grouped, 44 px-tall links laid out in two columns from phone width (brand and support line spanning both) and the canonical support address. Cookie consent is a full-width bottom bar so it does not cover the central reading column.
 
 - Keep the public legal identity synchronized with the current business registration and tax regime. Consumer mediation details must not be invented; add the selected mediator before treating the B2C legal surface as complete.
 - Admin publication management distinguishes operational Admin, payment Stripe, payment by bank transfer, and Offert. Stripe and bank-transfer origins remain derived from valid payment history; the organizer header renders Admin and Offert separately.
@@ -1101,6 +1101,8 @@ Organizer material, bib, access, services, sponsors, partner slots, products, an
 - Treat route-local Organizer cache values as immutable snapshots. Invalidate race data after relevant mutations and clear the complete cache at a user-session boundary so organizer-scoped products or draft course data cannot cross accounts.
 - Keep the Organizer cache bounds when adding cached sidecars. TTL alone does not cap memory for many event/race selections in a long-lived dashboard session.
 - Keep per-format publication controls in the collapsed visibility panel: lightweight state loads with the format list, while the canonical draft comparison and ten-version history load only after the organizer opens the corresponding confirmation or `…` menu.
+
+- Web surfaces show the logo through `components/BrandLogo.tsx` (transparent green mark `public/branding/pace-yourself-logo-mark-green-tight.png` + the wordmark as text) in the root header, the shared plan page and its app gate; the opaque `logo-horizontal-v2.png` (baked-in off-white background) stays for transactional emails and `/links` (`LinksPage.tsx` still uses it, pending the landing scope).
 
 ## Related Docs
 

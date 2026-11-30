@@ -1,7 +1,7 @@
 ---
 title: Design Tokens
 scope: design-system
-last_verified: 2026-11-23
+last_verified: 2026-11-30
 ai_priority: medium
 related_files:
   - packages/design-system/src/tokens/colors.ts
@@ -128,9 +128,12 @@ The trail signature tokens live in the same object:
 - `trailSign`: the 44-point sign plate, its 16-point pointed end, 2-point plank
   depth, 6-point post-side radius, 4-point routed-border inset, 3-point cast
   shadow.
-- `trailVariation`: the bounded ranges of the session-random decoration
-  (sign lean 0.2°–1.45°, dy ±1.5, tip ±3, tone ±5 %; tab plank 0.5°–1°; ticket
-  ±0.9°; bracelet ±0.75°; bib −1°…−0.25° pinned and 0.5°…1.5° flipped; stamp −10°…−4°) and the global `amount` multiplier.
+- `trailVariation`: the bounded ranges of the session-random decoration and
+  the global `amount` multiplier. Since 2026-11-30 (« calmer chrome »)
+  functional controls stand straight: sign lean 0 and dy 0 (tip ±3 and paint
+  tone ±5 % kept), tab plank 0, ticket 0, bracelet 0. Hand-placed objects keep
+  their lean: bib −1°…−0.25° pinned and 0.5°…1.5° flipped, stamp −10°…−4°.
+  `lib/trailSignature.test.ts` asserts the zero ranges.
 - `trailTabs`: the 44-point tab height, 3-point trail track and tab padding.
 
 In the 2:1:4 ratio the amber is the shortest share, so the orange stays a light
@@ -170,6 +173,9 @@ It also exposes CSS-variable theme colors such as `background`, `foreground`, `b
 - Do not hardcode actual PostHog/Supabase/Stripe colors or secrets in design docs.
 - If tokens change, update Tailwind mapping and design docs together.
 - The web body background uses a brand-surface radial gradient over the light background. Do not add new `dark:` utilities or raw `slate-*` / `emerald-*` colors on web pages; use the tokens.
+- Do not give functional controls (signs, tab planks, tickets, wristbands) a
+  lean again through `trailVariation`: a crooked control reads as a rendering
+  defect. Decorative lean belongs to hand-placed objects (bib, stamp).
 - The mobile trail signature is presentation-only: its ridge, blaze, contour, cote and sign tokens must not encode publication, entitlement, follow membership, or nutrition-calculation state.
 
 ## Related Docs

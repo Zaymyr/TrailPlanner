@@ -107,6 +107,8 @@ related_tables:
 
 # Analytics
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
 
 The runner RaceBook no longer shows an « Où encourager » Course sub-tab: supporter points live only in the Livret supporter, and Course sub-tab keys now come from `apps/mobile/lib/racebookCourseTabs.ts` (tested so the tab cannot silently return through a merge). Its « Livret supporter · Partager à mes proches » entry is an interactive `TopoCard` with localized copy. With the sub-tab gone the runner RaceBook no longer emits `supporter_directions_opened` / `supporter_plan_opened`; Supporter Guide interactions are not tracked yet. The catalog event sheet opens the Livret supporter from an interactive `TopoCard` placed before the distance list, and the guide's back action reopens that sheet through the existing `eventId` parameter plus a `sheet` nonce.
@@ -507,6 +509,9 @@ The RaceBook hero no longer draws the course contour lines behind its header (th
 Catalog race cards no longer draw or fetch format elevation profiles; no analytics event changes.
 
 The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites), whose back action returns to the plan.
+
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: only the plan-workspace event paragraphs were re-checked; the rest of this doc was not re-read. -->
+Mon plan polish (2026-11-30): the official-revision notice moved into the plan views' scroll content and still sends `official plan revision acknowledged` (race id only) from the same acknowledgement; the Nutrition push adds a `from=plan` route parameter, and the editor error screen uses `ErrorState`. No event or property is added, removed or renamed.
 
 RaceBook onboarding guide cards now float above the RaceBook tab bar, and the post-tour « Envie d'aller plus loin ? » offer waits until the runner has opened two other tabs; « Créer mon plan » is a trail sign on the same creation path as the Course invite. Data and events are unchanged.
 

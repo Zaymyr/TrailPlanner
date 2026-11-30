@@ -56,6 +56,8 @@ related_tables:
 
 # Runner Monetization
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only web fixes (PR #952); this doc was not re-verified -->
+
 ## Purpose and task packet
 
 Offer a useful free race estimate, then sell editable preparation for one format/edition or all courses. The change spans web, mobile, billing and database authorization. Organizer commercial offers are independent. Existing local UX work must be preserved. Billing activation requires product configuration, sandbox verification and review before production rollout.
@@ -87,7 +89,8 @@ The web course arrival keeps a validated `catalogRaceId` across sign-up, sign-in
 
 The mobile Livret coureur shows the shared `Livret officiel | Mon plan` switch below the collapsing heroes only when the runner owns a plan for the format. Without one, plan creation is offered only by the discreet `RacebookPlanInviteCard` at the end of the Course tab; it routes to the same creation flow and purchase gates. In a locked preview, the real departure and its first following section are clear; remaining real course cards/sections remain scrollable but non-interactive and accessibility-hidden behind the implemented light veil. There is no cutoff or automatic paywall. One full CTA card (title, description and button) remains vertically centered in the usable area below headers/tabs and above the scroll bottom while scrolling, then returns inline at the top; measured geometry is clamped on small screens. Exactly one CTA is visible and accessibility-active. Visible first-sample edit/add/split actions and auto-fill open that same central paywall without mutation. A plan-specific paywall leads with the EUR 9.99 course purchase (provider price is authoritative) and offers EUR 29.99 annual access second; without a plan, annual remains primary.
 
-The locked free Recap relies on the persistent workspace header for total estimated time and average pace instead of repeating them in its body, then offers `Voir le reste des statistiques`. Lower down, a passage preview shows real departure and subsequent public point names/distances but no paid times, with `Voir les temps de passage`. Both CTAs open the central paywall and never write, share, or activate access. Separately authorized historical detailed recap remains available.
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: only this locked-Recap paragraph was re-checked against LockedPlanContent.tsx; the rest of this doc was not re-read. -->
+The locked free Recap relies on the persistent workspace header for total estimated time and average pace instead of repeating them in its body, then offers `Voir le reste des statistiques`. Lower down, a passage preview shows real departure and subsequent public point names/distances but no paid times, with `Voir les temps de passage`. Both CTAs open the central paywall and never write, share, or activate access. Separately authorized historical detailed recap remains available. Since 2026-11-30 a pending official-revision notice is rendered at the top of the locked content (`topNotice`) instead of over it; the locked areas, their CTAs and the preview boundary are unchanged.
 
 The full centered CTA threshold is derived from real viewport/section/inline coordinates and measured pinned-tab bottom. A preview-only minimum height preserves that threshold for short courses, adding any space only after ghost cards; paid layout is unchanged. Geometry is scoped to `planId` so stale measurements cannot affect a later plan.
 

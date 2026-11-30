@@ -36,6 +36,8 @@ export type MobileTranslations = {
     slowHint: string;
     timeoutMessage: string;
     cancelAction: string;
+    errorTitle: string;
+    notFoundMessage: string;
   };
   runnerLaunch: {
     badge: string;
@@ -91,6 +93,12 @@ export type MobileTranslations = {
     browseRaces: string;
     noRace: string;
     noRaceWarning: string;
+    noRaceWarningPlural: string;
+    readinessDraft: string;
+    readinessInProgress: string;
+    readinessReady: string;
+    manageTitle: string;
+    renameAction: string;
     pastRaces: string;
     departureLabel: string;
     departureNotSet: string;
@@ -314,6 +322,10 @@ export type MobileTranslations = {
     beyondCutoff: string;
     accessChecking: string;
     accessError: string;
+    /** Visible label of the Ravitos main action; the full sentence stays its accessibility label. */
+    distributeProducts: string;
+    distributeProductsPremium: string;
+    distributeProductsAccessibility: string;
   };
   autoFillLimits: {
     preview: string;
@@ -1092,6 +1104,9 @@ export type MobileTranslations = {
     noRaceAvailableSub: string;
     noCatalogTitle: string;
     noCatalogSubtitle: string;
+    noMatchTitle: string;
+    noMatchSubtitle: string;
+    noMatchReset: string;
     loadError: string;
   };
   nutrition: {

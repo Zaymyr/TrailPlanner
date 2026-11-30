@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
@@ -50,6 +50,7 @@ import { supabase } from '../../lib/supabase';
 import { DataText } from '../themed/DataText';
 import { MetricTile } from '../themed/MetricTile';
 import { Text } from '../themed/Text';
+import { ActionButton } from '../themed/ActionButton';
 import { Button } from '../themed/Button';
 import { PlanWorkspaceStickyBar } from './PlanWorkspaceStickyBar';
 import { CourseWeatherPassageRow, CourseWeatherPlanNote } from '../course-weather/CourseWeatherPassage';
@@ -60,6 +61,8 @@ type Props = {
   id: string;
   summary: PlanSummary;
   contentTopInset: number;
+  /** Notice rendered at the top of the scroll content (scrolls away with it). */
+  topNotice?: ReactNode;
   stickyTopInset: number;
   stickyRevealOffset: number;
   shareOnMount?: boolean;
@@ -128,7 +131,7 @@ function CheckpointCard({ checkpoint, departureTime, summary, weather }: { check
   );
 }
 
-export function PlanRecapContent({ id, summary, contentTopInset, stickyTopInset, stickyRevealOffset, shareOnMount = false, onShareIntentConsumed, onScroll }: Props) {
+export function PlanRecapContent({ id, summary, contentTopInset, topNotice = null, stickyTopInset, stickyRevealOffset, shareOnMount = false, onShareIntentConsumed, onScroll }: Props) {
   const { locale, t } = useI18n();
   const insets = useSafeAreaInsets();
   const [departureTime, setDepartureTime] = useState(() => new Date());
@@ -141,6 +144,9 @@ export function PlanRecapContent({ id, summary, contentTopInset, stickyTopInset,
   const [pickerMinute, setPickerMinute] = useState('00');
   const [sharing, setSharing] = useState(false);
   const [stickyVisible, setStickyVisible] = useState(false);
+  // The top notice pushes the intro actions down: the sticky copy appears only
+  // once they have actually scrolled under the header.
+  const topNoticeHeightRef = useRef(0);
   const [shareFollowers, setShareFollowers] = useState<{ id: string; displayName: string | null; nickname: string | null }[]>([]);
   const [ownedShareId, setOwnedShareId] = useState<string | null>(null);
   const [shareRevoked, setShareRevoked] = useState(false);
@@ -334,13 +340,18 @@ export function PlanRecapContent({ id, summary, contentTopInset, stickyTopInset,
         contentContainerStyle={[styles.content, { paddingTop: contentTopInset }]}
         keyboardShouldPersistTaps="handled"
         onScroll={(event) => {
-          const visible = event.nativeEvent.contentOffset.y >= stickyRevealOffset;
+          const visible = event.nativeEvent.contentOffset.y >= stickyRevealOffset + (topNotice ? topNoticeHeightRef.current : 0);
           setStickyVisible((current) => current === visible ? current : visible);
           onScroll(event);
         }}
         scrollEventThrottle={16}
         style={styles.screen}
       >
+        {topNotice ? (
+          <View onLayout={(event) => { topNoticeHeightRef.current = event.nativeEvent.layout.height + 16; }}>
+            {topNotice}
+          </View>
+        ) : null}
         <View
           accessibilityElementsHidden={stickyVisible}
           importantForAccessibility={stickyVisible ? 'no-hide-descendants' : 'auto'}
@@ -356,7 +367,7 @@ export function PlanRecapContent({ id, summary, contentTopInset, stickyTopInset,
             {officialDepartureTime ? <Text tone="secondary" size="xs">{locale === 'fr' ? 'Départ officiel' : 'Official start'} {formatClock(officialDepartureTime)}</Text> : null}
             {departureDelta ? <Text tone="brand" size="xs" weight="semibold">{departureDelta}</Text> : null}
           </View>
-          <Text weight="bold">{t.planSummary.changeDepartureTime}</Text>
+          <ActionButton onPress={openPicker} size="sm" variant="outline">{t.planSummary.changeDepartureTime}</ActionButton>
         </TouchableOpacity>
         <View style={styles.section}>
           <Text weight="bold" style={styles.sectionTitle}>{t.planSummary.packList}</Text>

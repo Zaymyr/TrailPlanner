@@ -1,7 +1,7 @@
 ---
 title: Mobile offline access (RaceBook, Supporter Guide, plans)
 scope: business-rule
-last_verified: 2026-11-24
+last_verified: 2026-11-30
 # Supporter onboarding (2026-11-18): the onboarding gate reads the new supporter tour status through a tolerant select (device-local fallback while the column is missing); the offline launch route to Plans and the Livret supporter device copy are unchanged.
 # Livret supporter private preview (2026-11-18): the 404 that deletes the Supporter Guide copy is evaluated after the authenticated organizer retry.
 ai_priority: high
@@ -32,6 +32,8 @@ related_tables:
 ---
 
 # Mobile offline access
+
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
 
 ## Purpose
 
@@ -72,12 +74,15 @@ A plan copy stores the raw `race_plans` row, the best elevation profile and only
 ## Gotchas
 
 - The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
+- The calmer hero chrome of 2026-11-30 (emergency call moved into the hero's top row, so the Livret supporter's initial hero estimate no longer adds a footer row for it) is presentation-only: the supporter-guide device copy, its emergency number and the offline banner are unchanged.
 - The Mes courses tab selector now follows the collapsing root header on scroll; this is presentation-only and does not change the offline banner, device copies or offline launch described here.
+- The calmer Mes courses plan cards of 2026-11-30 (« ⋯ » manage sheet holding recap / share / rename / delete, outline plan action beside the Livret sign, « À compléter » wristband, count-aware « Sans course » subtitle) are presentation-only: `plans.tsx` only passes new localized labels; the plans-list device copy, the offline banner and the offline launch are unchanged.
 - `fetchRaceRacebookData` still returns `null` for both "not published" and "offline"; screens that need the difference use `fetchRaceRacebookDataOutcome`.
 - RaceBook images (logos, sponsor visuals) are not copied: they rely on the platform image cache populated by `Image.prefetch` and may be missing offline. Map tiles need the network.
 - The copy format version is `OFFLINE_CACHE_FORMAT_VERSION`; bump it when a stored shape changes incompatibly — older copies are then ignored, not migrated.
 - `SIGNED_OUT` is the only purge trigger: an anonymous-to-account upgrade keeps the guest copies, but they stay keyed by the guest user id and are never read for the new account.
 - The followed plan screen and the plan workspace keep their existing offline behaviour for writes (error alert / `saveStatus: 'error'`).
+- The Mon plan polish of 2026-11-30 is presentation-only: the official-revision notice moved into the scroll content of the plan views (`topNotice`) and the editor's load failure (timeout or no copy) now renders the themed `ErrorState` (primary Retry, ghost back to plans). The plan device copy, its read-after-transport-failure rule and the offline toast are unchanged.
 
 ## Related Docs
 

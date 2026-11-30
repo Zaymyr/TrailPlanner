@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, type Ref } from 'react';
+import { useCallback, useState, type Ref } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ResolvedRacebookTheme } from '@pace-yourself/design-system';
 import { StatusBar } from 'expo-status-bar';
-import { Animated, Modal, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, Modal, Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 
 import { DataText } from '../themed/DataText';
 import { IconAction } from '../themed/IconAction';
@@ -11,15 +11,24 @@ import { Text } from '../themed/Text';
 import { Colors } from '../../constants/colors';
 import { RacebookBrandLogo } from './RacebookSponsorExperience';
 import {
-  RACE_WORKSPACE_ACTION_TOP_OFFSET,
   RACE_WORKSPACE_COMPACT_BODY_HEIGHT,
   RACE_WORKSPACE_TOOLBAR_HEIGHT,
   RaceWorkspaceCommonBlock,
   RaceWorkspaceCompactIdentity,
+  RaceWorkspaceTopRow,
 } from '../race-workspace/RaceWorkspaceHeaderCommon';
 
-/** Initial expanded height before the content is measured. */
-export const RACEBOOK_HERO_BODY_HEIGHT = 268;
+/**
+ * Initial expanded height before the content is measured: the former 268
+ * estimate minus the eyebrow line (16 + 2 gap) that now labels the back
+ * control. The emergency call sits in the top row, so callers no longer add
+ * a footer row for it.
+ */
+export const RACEBOOK_HERO_BODY_HEIGHT = 250;
+/** Below this width (in text-scaled points) the emergency call is icon-only. */
+const EMERGENCY_PILL_MIN_WIDTH = 400;
+/** Longest phone shown in the emergency pill ("112", "15", "04 50 …" is too long). */
+const EMERGENCY_PILL_MAX_PHONE_LENGTH = 8;
 export const RACEBOOK_HERO_COMPACT_BODY_HEIGHT = RACE_WORKSPACE_COMPACT_BODY_HEIGHT;
 /** Extra travel so the compact hero's shadow also leaves the screen when it hides. */
 const HIDDEN_SHADOW_CLEARANCE = 24;
@@ -69,7 +78,8 @@ type Props = {
     label: string;
     name: string | null;
     phone: string;
-    callLabel: string;
+    /** No longer drawn (the top-row pill shows `label` + `phone`); kept for callers. */
+    callLabel?: string;
     accessibilityLabel: string;
   } | null;
   onBack: () => void;
@@ -78,7 +88,7 @@ type Props = {
   onExpandedBodyHeightChange?: (height: number) => void;
   /** A workspace switch is attached below: it carries the rounded edge and shadow. */
   attachedBelow?: boolean;
-  /** Measurable wrapper of the expanded emergency call action (guided tour highlight). */
+  /** Measurable wrapper of the emergency call action, in the top row in every state (guided tour highlight). */
   emergencyTargetRef?: Ref<View>;
   /** Measurable wrapper of the organizer links action (guided tour highlight). */
   linksTargetRef?: Ref<View>;
@@ -138,8 +148,8 @@ export function RacebookCollapsibleHero({
   metricsOverride,
   hideProgress,
 }: Props) {
-  const [isCompact, setIsCompact] = useState(false);
   const [linksVisible, setLinksVisible] = useState(false);
+  const { width: windowWidth, fontScale } = useWindowDimensions();
   const expandedHeight = topInset + expandedBodyHeight;
   const compactHeight = topInset + RACEBOOK_HERO_COMPACT_BODY_HEIGHT;
   const collapseDistance = expandedHeight - compactHeight;
@@ -177,17 +187,12 @@ export function RacebookCollapsibleHero({
     outputRange: [0, 1],
     extrapolate: 'clamp',
   });
-  // White watch dome: organizer primary when it is dark enough for white text, else ink.
-  const watchIconColor = theme.onPrimaryColor === '#FFFFFF' ? theme.primaryColor : Colors.textPrimary;
-  const compactActionCount = (socialLinks.length > 0 ? 1 : 0) + (isCompact && emergency && onCallEmergency ? 1 : 0);
-
-  useEffect(() => {
-    const listenerId = scrollY.addListener(({ value }) => {
-      const nextCompact = value >= collapseDistance * 0.72;
-      setIsCompact((current) => current === nextCompact ? current : nextCompact);
-    });
-    return () => scrollY.removeListener(listenerId);
-  }, [collapseDistance, scrollY]);
+  const onPrimary = theme.onPrimaryColor;
+  const hasEmergency = Boolean(emergency && onCallEmergency);
+  // The labelled pill only when it fits beside the back label and the links button.
+  const showEmergencyPill = Boolean(emergency)
+    && windowWidth / Math.max(1, fontScale) >= EMERGENCY_PILL_MIN_WIDTH
+    && (emergency?.phone.trim().length ?? Infinity) <= EMERGENCY_PILL_MAX_PHONE_LENGTH;
 
   const handleExpandedLayout = useCallback((event: LayoutChangeEvent) => {
     // The block sits below the toolbar inside its clip, so add the toolbar back.
@@ -215,61 +220,69 @@ export function RacebookCollapsibleHero({
         ) : null}
         {imageUrl ? <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.primaryColor, opacity: HERO_PHOTO_VEIL_OPACITY }]} /> : null}
 
-        {/* Blade in the on-primary color: same contrast pair as the header text. */}
-        <IconAction
-          accessibilityLabel={backLabel}
-          bladeColor={theme.onPrimaryColor}
-          onPress={onBack}
-          style={[styles.backButton, { top: topInset + RACE_WORKSPACE_ACTION_TOP_OFFSET - 1 }]}
-          testID="racebook-back-to-catalog"
-          variant="back"
+        {/*
+          One top row in every state: quiet back (chevron + event name, which
+          cross-fades to the compact identity), organizer links and the
+          emergency call, all in the on-primary colour.
+        */}
+        <RaceWorkspaceTopRow
+          backAccessibilityValue={eventName && eventName !== raceName ? eventName : null}
+          backLabel={backLabel}
+          backTestID="racebook-back-to-catalog"
+          color={onPrimary}
+          compactIdentity={<RaceWorkspaceCompactIdentity title={raceName} courseName={eventName} startLabel={startTimeLabel} startTime={startTimeValue} color={onPrimary} />}
+          compactOpacity={compactOpacity}
+          eyebrow={eventName && eventName !== raceName ? eventName : null}
+          eyebrowOpacity={expandedOpacity}
+          onBack={onBack}
+          topInset={topInset}
+          trailing={socialLinks.length > 0 || hasEmergency ? (
+            <>
+              {socialLinks.length > 0 ? (
+                <View collapsable={false} ref={linksTargetRef}>
+                  <IconAction
+                    accessibilityLabel={linksLabel}
+                    color={onPrimary}
+                    icon={<Ionicons name="link-outline" size={18} color={onPrimary} />}
+                    onPress={() => setLinksVisible(true)}
+                    variant="quiet"
+                  />
+                </View>
+              ) : null}
+              {emergency && onCallEmergency ? (
+                <View collapsable={false} ref={emergencyTargetRef}>
+                  {showEmergencyPill ? (
+                    <IconAction
+                      accessibilityLabel={emergency.accessibilityLabel}
+                      color={onPrimary}
+                      icon={<Ionicons name="call" size={16} color={onPrimary} />}
+                      label={(
+                        <>
+                          <Text numberOfLines={1} style={[styles.emergencyLabel, { color: onPrimary }]}>{emergency.label}</Text>
+                          <DataText numberOfLines={1} style={[styles.emergencyPhone, { color: onPrimary }]}>{emergency.phone}</DataText>
+                        </>
+                      )}
+                      onPress={onCallEmergency}
+                      variant="quiet"
+                    />
+                  ) : (
+                    // Icon only: the danger fill carries the meaning the label no longer gives.
+                    <IconAction
+                      accessibilityLabel={emergency.accessibilityLabel}
+                      color={onPrimary}
+                      icon={<Ionicons name="call" size={17} color={Colors.textOnBrand} />}
+                      onPress={onCallEmergency}
+                      tone="danger"
+                      variant="quiet"
+                    />
+                  )}
+                </View>
+              ) : null}
+            </>
+          ) : null}
         />
 
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.compactContent,
-            {
-              top: topInset,
-              right: 16 + compactActionCount * 52,
-              height: RACEBOOK_HERO_COMPACT_BODY_HEIGHT,
-              opacity: compactOpacity,
-            },
-          ]}
-        >
-          <RaceWorkspaceCompactIdentity title={raceName} courseName={eventName} startLabel={startTimeLabel} startTime={startTimeValue} color={theme.onPrimaryColor} />
-        </Animated.View>
-
-        {socialLinks.length > 0 ? (
-          <View style={[styles.persistentSocialActions, { top: topInset + RACE_WORKSPACE_ACTION_TOP_OFFSET }]}>
-            {isCompact && emergency && onCallEmergency ? (
-              <IconAction
-                accessibilityLabel={emergency.accessibilityLabel}
-                icon={<Ionicons name="call" size={17} color={Colors.textOnBrand} />}
-                onPress={onCallEmergency}
-                tone="danger"
-              />
-            ) : null}
-            <View collapsable={false} ref={linksTargetRef}>
-              <IconAction
-                accessibilityLabel={linksLabel}
-                icon={<Ionicons name="link-outline" size={18} color={watchIconColor} />}
-                onPress={() => setLinksVisible(true)}
-              />
-            </View>
-          </View>
-        ) : isCompact && emergency && onCallEmergency ? (
-          <View style={[styles.persistentSocialActions, { top: topInset + RACE_WORKSPACE_ACTION_TOP_OFFSET }]}>
-            <IconAction
-              accessibilityLabel={emergency.accessibilityLabel}
-              icon={<Ionicons name="call" size={17} color={Colors.textOnBrand} />}
-              onPress={onCallEmergency}
-              tone="danger"
-            />
-          </View>
-        ) : null}
-
-        {/* Clipped below the toolbar so the rising block never slides under the back/link buttons. */}
+        {/* Clipped below the toolbar so the rising block never slides under the top row. */}
         <View pointerEvents="box-none" style={[styles.expandedClip, { top: topInset + RACE_WORKSPACE_TOOLBAR_HEIGHT }]}>
         <Animated.View
           onLayout={handleExpandedLayout}
@@ -277,7 +290,6 @@ export function RacebookCollapsibleHero({
         >
           <RaceWorkspaceCommonBlock
             title={raceName}
-            courseName={eventName}
             dateLabel={dateLabel}
             locationLabel={locationLabel}
             startLabel={startTimeLabel}
@@ -294,44 +306,15 @@ export function RacebookCollapsibleHero({
                 { label: planPaceCaption, value: planPaceLabel ?? '—' },
               ] : []),
             ]}
-            footer={participationLabel || logoUrl || (emergency && onCallEmergency) ? (
-              <View style={styles.footerRow}>
-                {logoUrl ? (
-                  <View style={styles.logoSurface}>
-                    <RacebookBrandLogo uri={logoUrl} style={styles.logo} accessibilityLabel={eventName ?? raceName} />
-                  </View>
-                ) : null}
-                <View style={styles.footerCopy}>
-                  {participationLabel ? (
-                    <>
-                      <Ionicons name={participationIcon} size={16} color={theme.onPrimaryColor} />
-                      <Text numberOfLines={1} style={[styles.footerText, { color: theme.onPrimaryColor }]}>{participationLabel}</Text>
-                    </>
-                  ) : null}
-                  {participationLabel && emergency && onCallEmergency ? (
-                    <Text style={[styles.footerText, { color: theme.onPrimaryColor }]}>·</Text>
-                  ) : null}
-                  {emergency && onCallEmergency ? (
-                    <>
-                      <Ionicons name="medical" size={14} color={theme.onPrimaryColor} />
-                      <Text numberOfLines={1} style={[styles.footerText, styles.footerEmergencyLabel, { color: theme.onPrimaryColor }]}>{emergency.label}</Text>
-                      <DataText numberOfLines={1} style={[styles.emergencyPhone, { color: theme.onPrimaryColor }]}>{emergency.phone}</DataText>
-                    </>
-                  ) : null}
-                </View>
-                {emergency && onCallEmergency ? (
-                  <View collapsable={false} ref={emergencyTargetRef}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={emergency.accessibilityLabel}
-                      onPress={onCallEmergency}
-                      style={({ pressed }) => [styles.emergencyCallButton, pressed && styles.pressed]}
-                    >
-                      <Ionicons name="call" size={16} color={theme.onPrimaryColor} />
-                      <Text style={[styles.emergencyCallLabel, { color: theme.onPrimaryColor }]}>{emergency.callLabel}</Text>
-                    </Pressable>
-                  </View>
-                ) : null}
+            titleAccessory={logoUrl ? (
+              <View style={styles.logoSurface}>
+                <RacebookBrandLogo uri={logoUrl} style={styles.logo} accessibilityLabel={eventName ?? raceName} />
+              </View>
+            ) : null}
+            startAccessory={participationLabel ? (
+              <View style={styles.participation}>
+                <Ionicons name={participationIcon} size={15} color={onPrimary} />
+                <Text numberOfLines={1} style={[styles.participationText, { color: onPrimary }]}>{participationLabel}</Text>
               </View>
             ) : null}
           />
@@ -388,21 +371,15 @@ const styles = StyleSheet.create({
   // Above the hero (20) and the attached Livret/plan switch (29).
   statusStrip: { position: 'absolute', zIndex: 31, top: 0, left: 0, right: 0 },
   heroAttached: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, shadowOpacity: 0, elevation: 0 },
-  backButton: { position: 'absolute', zIndex: 4, left: 10 },
   pressed: { opacity: 0.64 },
-  compactContent: { position: 'absolute', left: 80, flexDirection: 'row', alignItems: 'center', gap: 10 },
   expandedClip: { position: 'absolute', left: 0, right: 0, bottom: 0, overflow: 'hidden' },
   expandedContent: { position: 'absolute', top: 0, left: 0, right: 0, paddingHorizontal: 16, paddingBottom: 16 },
   logoSurface: { width: 44, height: 36, flexShrink: 0, padding: 4, borderRadius: 10, backgroundColor: Colors.surface },
-  footerRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 10 },
-  footerCopy: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  footerText: { flexShrink: 0, fontSize: 13, lineHeight: 18, fontWeight: '700' },
-  footerEmergencyLabel: { flexShrink: 1, minWidth: 0, opacity: 0.86 },
   logo: { width: '100%', height: '100%' },
-  persistentSocialActions: { position: 'absolute', zIndex: 5, right: 16, flexDirection: 'row', gap: 4 },
+  participation: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  participationText: { flexShrink: 1, fontSize: 14, lineHeight: 19, fontWeight: '700' },
+  emergencyLabel: { fontSize: 13, lineHeight: 17, fontWeight: '700' },
   emergencyPhone: { flexShrink: 0, fontSize: 13, lineHeight: 17, fontWeight: '800' },
-  emergencyCallButton: { flexShrink: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, borderRadius: 22, borderWidth: 1, borderColor: 'rgba(255,255,255,0.38)', backgroundColor: 'rgba(255,255,255,0.1)' },
-  emergencyCallLabel: { fontSize: 11, lineHeight: 14, fontWeight: '800' },
   linksBackdrop: { flex: 1, justifyContent: 'flex-end', padding: 16, backgroundColor: 'rgba(26,26,26,0.42)' },
   linksSheet: { gap: 8, padding: 16, borderRadius: 20, backgroundColor: Colors.surface },
   linkRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, borderRadius: 12, backgroundColor: Colors.surfaceSecondary },

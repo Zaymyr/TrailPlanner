@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 import { Colors } from '../../constants/colors';
@@ -14,6 +15,8 @@ type Props = {
   summary: PlanSummary;
   tab: PlanWorkspaceTab;
   contentTopInset: number;
+  /** Notice rendered at the top of the scroll content (scrolls away with it). */
+  topNotice?: ReactNode;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onUnlock: (placement: 'pace' | 'nutrition' | 'recap' | 'settings') => void;
   simulation?: 'real' | 'free' | 'premium';
@@ -84,7 +87,7 @@ function RecapPreview({ summary, locale, onUnlock }: {
   </>;
 }
 
-export function LockedPlanContent({ summary, tab, contentTopInset, onScroll, onUnlock, simulation = 'real' }: Props) {
+export function LockedPlanContent({ summary, tab, contentTopInset, topNotice = null, onScroll, onUnlock, simulation = 'real' }: Props) {
   const { locale } = useI18n();
   const fr = locale === 'fr';
   const action = fr ? 'Débloquer mon plan' : 'Unlock my plan';
@@ -100,6 +103,7 @@ export function LockedPlanContent({ summary, tab, contentTopInset, onScroll, onU
 
   return (
     <ScrollView contentContainerStyle={[styles.content, { paddingTop: contentTopInset }]} onScroll={onScroll} scrollEventThrottle={16} testID="locked-plan-workspace">
+      {topNotice}
       {simulation !== 'real' ? <Text size="sm">{fr ? 'Mode de test' : 'Test mode'} : {simulation}</Text> : null}
       {tab === 'settings' ? <View style={styles.card}>
         <Text weight="bold">{fr ? 'Tes objectifs actuels' : 'Your current targets'}</Text>

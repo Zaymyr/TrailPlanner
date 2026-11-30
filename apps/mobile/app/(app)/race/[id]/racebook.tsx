@@ -498,7 +498,16 @@ function CourseMapCard({
         />
       </View>
       {points.length >= 2 ? (
-        <RacebookLeafletMap points={points} aidStations={aidStations} routeColor={brandTheme.accentGraphicColor} locale={locale} />
+        // Preview only: a map that pans under a one-finger drag blocks the page scroll. A tap opens the full map.
+        <RacebookLeafletMap
+          points={points}
+          aidStations={aidStations}
+          routeColor={brandTheme.accentGraphicColor}
+          locale={locale}
+          interactive={false}
+          onPress={() => setFullscreen(true)}
+          pressAccessibilityLabel={t.catalog.racebookMapExpand}
+        />
       ) : (
         <EmptyState message={emptyMessage} />
       )}
@@ -816,6 +825,8 @@ export default function RaceRacebookScreen() {
         .select('id,name,updated_at,planner_values,elevation_profile,source_revision_at_last_review')
         .eq('race_id', id)
         .eq('user_id', ownerId)
+        .order('updated_at', { ascending: false })
+        .limit(1)
         .maybeSingle();
       if (cancelled) return;
       if (planError) return;
@@ -1676,7 +1687,8 @@ export default function RaceRacebookScreen() {
   const unavailable = !showLoading && (!data || !data.canOpen);
   const loadedRaceId = data?.race.id ?? null;
   const hasEmergencyHeader = Boolean(emergencyContact?.phone && emergencyTelephoneUrl);
-  const initialHeroBodyHeight = hasEmergencyHeader ? RACEBOOK_HERO_BODY_HEIGHT + 44 : RACEBOOK_HERO_BODY_HEIGHT;
+  // The emergency call sits on the hero's top row: no extra footer row to reserve.
+  const initialHeroBodyHeight = RACEBOOK_HERO_BODY_HEIGHT;
   // The hero reports its measured content height; the switch and content offset follow it.
   // Until a measurement exists for this race, an estimate is used.
   const [measuredHeroBodyHeight, setMeasuredHeroBodyHeight] = useState<number | null>(null);

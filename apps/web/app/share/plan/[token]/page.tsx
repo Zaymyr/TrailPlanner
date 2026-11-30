@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import type { CSSProperties, ReactNode } from "react";
 import { z } from "zod";
 
@@ -16,6 +15,7 @@ import { headers } from "next/headers";
 
 import { detectMobileAppPlatform } from "../../../../lib/app-store";
 import { getSupabaseServiceConfig, type SupabaseServiceConfig } from "../../../../lib/supabase";
+import { BrandLogo } from "../../../../components/BrandLogo";
 import { PlanShareAppGate } from "./PlanShareAppGate";
 import { PlanShareCrewTimeline } from "./PlanShareCrewTimeline";
 
@@ -229,15 +229,7 @@ function LightShareShell({ children }: { children: ReactNode }) {
       <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-5 sm:px-6 sm:py-8">
         <header className="flex items-center justify-between">
           <a href="/" aria-label="Pace Yourself" className="inline-flex">
-            <Image
-              src="/branding/logo-horizontal-v2.png"
-              alt="Pace Yourself"
-              width={213}
-              height={50}
-              priority
-              unoptimized
-              className="h-10 w-auto"
-            />
+            <BrandLogo priority unoptimized className="text-2xl" />
           </a>
         </header>
         {children}

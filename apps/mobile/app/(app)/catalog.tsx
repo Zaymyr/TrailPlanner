@@ -81,7 +81,14 @@ import {
   saveRaceFavoriteEventIds,
   syncGuestFavoritesToAccount,
 } from '../../lib/raceFavorites';
-import { flattenCatalogGroups, groupCatalogEventsByMonth, type CatalogListRow } from '../../lib/catalogGrouping';
+import {
+  flattenCatalogGroups,
+  formatCatalogEventDateRange,
+  formatCatalogLocation,
+  getEventDistanceBounds,
+  groupCatalogEventsByMonth,
+  type CatalogListRow,
+} from '../../lib/catalogGrouping';
 import { isDemoRaceEventId } from '../../lib/demoRace';
 import { findUpcomingRace, type UpcomingRaceCandidate } from '../../lib/upcomingRace';
 import { markRacebookTourShownThisSession } from '../../lib/racebookPlanOfferStorage';
@@ -194,11 +201,12 @@ function formatElevation(elevationGainM: number | null, locale: 'fr' | 'en') {
 }
 
 function getEventDistanceRange(races: Race[], locale: 'fr' | 'en') {
-  if (races.length === 0) return null;
+  // Unknown distances (stored as 0) are ignored: no "0–15 km"; no valid distance, no range.
+  const bounds = getEventDistanceBounds(races);
+  if (!bounds) return null;
 
-  const distances = races.map((race) => race.distance_km);
-  const minDistance = Math.min(...distances);
-  const maxDistance = Math.max(...distances);
+  const minDistance = bounds.min;
+  const maxDistance = bounds.max;
 
   if (Math.abs(maxDistance - minDistance) < 0.05) {
     return `${formatDistance(maxDistance, locale)} km`;
@@ -289,9 +297,14 @@ function matchesDateRange(isoDate: string | null | undefined, minDate: string, m
 }
 
 function sortRaces(races: Race[]) {
+  const sortableDistance = (race: Race) =>
+    Number.isFinite(race.distance_km) && race.distance_km > 0 ? race.distance_km : Number.POSITIVE_INFINITY;
   return [...races].sort((left, right) => {
-    if (left.distance_km !== right.distance_km) {
-      return left.distance_km - right.distance_km;
+    // A format without a known distance goes last instead of leading the list.
+    const leftDistance = sortableDistance(left);
+    const rightDistance = sortableDistance(right);
+    if (leftDistance !== rightDistance) {
+      return leftDistance < rightDistance ? -1 : 1;
     }
 
     return left.name.localeCompare(right.name);
@@ -1034,9 +1047,13 @@ export default function CatalogScreen() {
     ],
     [listRows.length],
   );
-  const selectedEventDate = selectedEvent ? formatEventDate(selectedEvent.race_date, locale) : null;
+  // Same label as the card: the span of a multi-day event, else its single date.
+  const selectedEventDate = selectedEvent
+    ? formatCatalogEventDateRange(selectedEvent.races.map((race) => race.race_date), locale)
+      ?? formatEventDate(selectedEvent.race_date, locale)
+    : null;
   const selectedEventMeta = selectedEvent
-    ? [selectedEvent.location, selectedEventDate].filter(Boolean).join(' • ')
+    ? [formatCatalogLocation(selectedEvent.location), selectedEventDate].filter(Boolean).join(' • ')
     : null;
   const selectedEventImage = selectedEvent ? getEventImageUrl(selectedEvent) : null;
   const selectedEventDistanceRange = selectedEvent ? getEventDistanceRange(selectedEvent.races, locale) : null;
@@ -1053,6 +1070,13 @@ export default function CatalogScreen() {
     setDateMinFilter('');
     setDateMaxFilter('');
     setQuickFilter('all');
+  }
+
+  // A search or a filter is active: an empty list means "no match", not "empty catalogue".
+  const hasSearchCriteria = nameFilter.trim().length > 0 || activeFiltersCount > 0;
+  function clearSearchCriteria() {
+    setNameFilter('');
+    resetFilters();
   }
 
   // Stable row callbacks: the memoized catalog rows only re-render when their
@@ -1314,6 +1338,7 @@ export default function CatalogScreen() {
     <>
       <FlatList
         ref={listRef}
+        style={styles.listSurface}
         data={listRows}
         keyExtractor={(item) => item.id}
         contentContainerStyle={listContentStyle}
@@ -1406,11 +1431,15 @@ export default function CatalogScreen() {
                 ? isRacebookSearchReady
                   ? t.onboarding.tours.searchRacebookEmptyBody
                   : t.onboarding.tours.searchRacebookBody
-                : t.catalog.noCatalogSubtitle
+                : hasSearchCriteria
+                  ? t.catalog.noMatchSubtitle
+                  : t.catalog.noCatalogSubtitle
             }
+            actionLabel={!isGuidedLivretMode && hasSearchCriteria ? t.catalog.noMatchReset : undefined}
+            onActionPress={!isGuidedLivretMode && hasSearchCriteria ? clearSearchCriteria : undefined}
             icon={
               <Ionicons
-                name={isGuidedLivretMode ? 'search-outline' : 'map-outline'}
+                name={isGuidedLivretMode || hasSearchCriteria ? 'search-outline' : 'map-outline'}
                 size={32}
                 color={Colors.brandPrimary}
               />
@@ -1421,14 +1450,17 @@ export default function CatalogScreen() {
                 ? isRacebookSearchReady
                   ? t.onboarding.tours.searchRacebookEmptyTitle
                   : t.onboarding.tours.searchRacebookTitle
-                : t.catalog.noCatalogTitle
+                : hasSearchCriteria
+                  ? t.catalog.noMatchTitle
+                  : t.catalog.noCatalogTitle
             }
           />
         }
         initialNumToRender={6}
         maxToRenderPerBatch={4}
         windowSize={9}
-        removeClippedSubviews={Platform.OS === 'android'}
+        // Clipping hides the children of the lone empty-state box on Android: keep it for real lists only.
+        removeClippedSubviews={Platform.OS === 'android' && listRows.length > 0}
         renderItem={({ item: row }) => {
           if (row.kind === 'upcoming') {
             if (!upcomingRace) return null;
@@ -1888,13 +1920,17 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 4,
   },
-  listEmpty: {
+  // The list paints the screen background itself: a short empty state must not reveal the navigator's grey.
+  listSurface: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  // Content-sized: a flex:1 chain here stretched the empty box over several screens.
+  listEmpty: {
+    backgroundColor: Colors.background,
+  },
   emptyState: {
-    flex: 1,
-    paddingVertical: 64,
+    marginTop: 8,
   },
   eventSummaryRow: {
     flexDirection: 'row',

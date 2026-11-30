@@ -67,13 +67,15 @@ function MenuContent({
 
   return (
     <>
+      {/* Quiet round on the forest header: navigation chrome stays calm (same 48pt slot). */}
       <IconAction
         accessibilityLabel={t.rootActionMenu.triggerLabel}
         accessibilityState={{ expanded: open }}
+        color={Colors.textOnBrand}
         icon={<Ionicons color={Colors.textOnBrand} name="help" size={22} />}
         onPress={() => setOpen(true)}
         testID="root-help-menu"
-        tone="onBrand"
+        variant="quiet"
       />
 
       <Modal

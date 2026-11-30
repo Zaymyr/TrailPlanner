@@ -9,7 +9,13 @@ import { TopoContourPattern } from '../themed/TopoContourPattern';
 import { TrailSignButton } from '../themed/TrailSignButton';
 import { HeartMark } from '../themed/trail/HeartMark';
 import { Colors } from '../../constants/colors';
-import { buildEventSeedProfile, isDistanceOnlyLabel } from '../../lib/catalogGrouping';
+import {
+  buildEventSeedProfile,
+  formatCatalogEventDateRange,
+  formatCatalogLocation,
+  getEventDistanceBounds,
+  isDistanceOnlyLabel,
+} from '../../lib/catalogGrouping';
 import { formatDistance, formatDistanceRange } from '../../lib/displayFormat';
 
 export type RaceEventSummaryRace = {
@@ -17,6 +23,8 @@ export type RaceEventSummaryRace = {
   name: string;
   distance_km: number;
   elevation_gain_m: number | null;
+  /** Used to print the span of a multi-day event; optional for callers without dates. */
+  race_date?: string | null;
   thumbnail_url?: string | null;
 };
 
@@ -80,11 +88,11 @@ function formatElevation(elevationGainM: number | null, locale: 'fr' | 'en') {
 }
 
 function getEventDistanceRange(races: RaceEventSummaryRace[], locale: 'fr' | 'en') {
-  if (races.length === 0) return null;
-
-  const distances = races.map((race) => race.distance_km);
-  const minDistance = Math.min(...distances);
-  const maxDistance = Math.max(...distances);
+  // Unknown distances (stored as 0) are left out so they never read as "0–15 km".
+  const bounds = getEventDistanceBounds(races);
+  if (!bounds) return null;
+  const minDistance = bounds.min;
+  const maxDistance = bounds.max;
 
   // Whole kilometres in the list (13–185 km): the exact distances live in the format sheet.
   const min = Math.round(minDistance);
@@ -124,7 +132,10 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
   const eventImageUrl = getEventImageUrl(event);
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const visibleEventImageUrl = eventImageUrl && eventImageUrl !== failedImageUrl ? eventImageUrl : null;
-  const dateStr = formatEventDate(event.race_date, locale);
+  // A multi-day event shows its span, matching the month section it is listed under.
+  const dateStr = formatCatalogEventDateRange(event.races.map((race) => race.race_date), locale)
+    ?? formatEventDate(event.race_date, locale);
+  const locationLabel = formatCatalogLocation(event.location);
   const distanceRange = getEventDistanceRange(event.races, locale);
   const primaryRace = event.races[0] ?? null;
   const formatsLabel =
@@ -193,7 +204,10 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
     >
       <View style={styles.cardBody}>
       {visibleEventImageUrl ? <View style={styles.imageRail}>
-          <Image source={{ uri: visibleEventImageUrl }} style={styles.railImage} resizeMode="cover" resizeMethod="resize" onError={() => setFailedImageUrl(visibleEventImageUrl)} />
+          {/* Posters and logos stay whole (contain) over a blurred, veiled copy, so photos still fill the rail. */}
+          <Image accessible={false} blurRadius={14} source={{ uri: visibleEventImageUrl }} style={styles.railImage} resizeMode="cover" resizeMethod="resize" />
+          <View pointerEvents="none" style={styles.railVeil} />
+          <Image source={{ uri: visibleEventImageUrl }} style={styles.railImage} resizeMode="contain" resizeMethod="resize" onError={() => setFailedImageUrl(visibleEventImageUrl)} />
       </View> : (
         // Events without an image (or with a broken one) keep the same rail so
         // every card in the list shares one layout.
@@ -251,11 +265,11 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
               ) : null}
             </View>
           ) : null}
-          {event.location || dateStr ? (
+          {locationLabel || dateStr ? (
             <View style={styles.metaRow}>
-              {event.location ? <Text numberOfLines={1} style={[styles.meta, styles.location]}>{event.location}</Text> : null}
-              {event.location && dateStr ? <Text style={styles.meta}>•</Text> : null}
-              {dateStr ? <Text numberOfLines={1} style={styles.meta}>{dateStr}</Text> : null}
+              {locationLabel ? <Text numberOfLines={1} style={[styles.meta, styles.location]}>{locationLabel}</Text> : null}
+              {locationLabel && dateStr ? <Text style={styles.meta}>•</Text> : null}
+              {dateStr ? <Text numberOfLines={1} style={[styles.meta, styles.date]}>{dateStr}</Text> : null}
             </View>
           ) : null}
           </View>
@@ -363,6 +377,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 8,
     marginTop: 4,
+    // Breathing room before the location line below the wristband.
+    marginBottom: 6,
   },
   compactRow: {
     alignItems: 'center',
@@ -387,6 +403,10 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  // The date keeps its place: the location is the one that gives way.
+  date: {
+    flexShrink: 0,
+  },
   imageRail: {
     width: 64,
     alignSelf: 'stretch',
@@ -402,6 +422,10 @@ const styles = StyleSheet.create({
   },
   railImage: {
     ...StyleSheet.absoluteFillObject,
+  },
+  railVeil: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(255, 255, 255, 0.4)',
   },
   favoriteButton: {
     marginLeft: 'auto',

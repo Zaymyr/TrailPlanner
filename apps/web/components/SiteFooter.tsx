@@ -21,8 +21,8 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-border pt-6 text-muted-foreground">
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
-        <div>
+      <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-5">
+        <div className="col-span-2 lg:col-span-1">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-foreground">Pace Yourself</p>
           <a className={linkClass} href={`mailto:${supportEmail}`}>{supportEmail}</a>
         </div>

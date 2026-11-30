@@ -204,6 +204,12 @@ export default function PlansScreen() {
         liveLabel={t.plans.live}
         locale={locale}
         noRaceWarningLabel={t.plans.noRaceWarning}
+        noRaceWarningPluralLabel={t.plans.noRaceWarningPlural}
+        manageLabel={t.plans.manageTitle}
+        renameLabel={t.plans.renameAction}
+        draftLabel={t.plans.readinessDraft}
+        inProgressStatusLabel={t.plans.readinessInProgress}
+        readyLabel={t.plans.readinessReady}
         onBrowseRaces={handleBrowseRaces}
         onScroll={(event) => scrollY.setValue(event.nativeEvent.contentOffset.y)}
         onDeletePlan={handleDelete}

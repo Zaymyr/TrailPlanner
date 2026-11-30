@@ -1,12 +1,10 @@
 import { View } from 'react-native';
+import { summarizeCoverage } from '../../lib/aidStationCoverage';
 import { StatusPill } from '../themed/StatusPill';
 import { Text } from '../themed/Text';
 import type { GaugeMetric } from './GaugeArc';
 import type { PlanTarget, SectionSummary, SectionTarget } from './contracts';
-import { getGaugeTolerance } from './metrics';
 import { styles } from './styles';
-
-type CoverageSeverity = 'ok' | 'warning' | 'danger';
 
 type Props = {
   target: PlanTarget;
@@ -24,92 +22,18 @@ function formatSectionTarget(summary: SectionSummary | null): SectionTarget {
   };
 }
 
-function formatCoveragePair(metric: GaugeMetric) {
-  if (metric.key === 'water') {
-    const currentMl = Math.round(metric.current / 100) * 100;
-    const targetMl = Math.round(metric.target / 100) * 100;
-    return `${currentMl} / ${targetMl} ml eau`;
-  }
-
-  return `${Math.round(metric.current)} / ${Math.round(metric.target)} ${metric.unit} ${metric.label.toLowerCase()}`;
-}
-
-function summarizeCoverage(metrics: GaugeMetric[]) {
-  const chips = metrics.map(formatCoveragePair);
-  const deficits = metrics
-    .map((metric) => ({
-      key: metric.key,
-      label: metric.label,
-      unit: metric.unit,
-      ratio: metric.statusRatio ?? metric.ratio,
-      missing: Math.max(0, metric.target - metric.current),
-      tolerance: getGaugeTolerance(metric.key, metric.target),
-    }))
-    .filter((metric) => metric.missing > metric.tolerance);
-
-  const severity: CoverageSeverity = deficits.some((metric) => metric.ratio < 0.82)
-    ? 'danger'
-    : deficits.some((metric) => metric.ratio < 1)
-      ? 'warning'
-      : 'ok';
-  const title =
-    severity === 'ok'
-      ? 'Couvert jusqu’au prochain point utile'
-      : severity === 'warning'
-        ? 'Un peu juste pour tenir la suite'
-        : 'Risque de manque avant recharge';
-  const shortLabel = severity === 'ok' ? 'OK' : severity === 'warning' ? 'À ajuster' : 'Insuffisant';
-
-  if (deficits.length === 0) {
-    return {
-      severity,
-      title,
-      shortLabel,
-      detail: 'Ce que tu emportes ici suffit jusqu’au prochain point où tu peux recharger cette ressource.',
-      action: 'Tu peux repartir comme ça.',
-      chips,
-    };
-  }
-
-  const topDeficit = [...deficits].sort((a, b) => b.missing - a.missing)[0];
-  const deficitChips = deficits.slice(0, 2).map((metric) =>
-    metric.key === 'water'
-      ? `${Math.round(metric.missing / 100) * 100} ml manquants`
-      : `${Math.round(metric.missing)} ${metric.unit} ${metric.label.toLowerCase()} manquants`,
-  );
-
-  let action = 'Ajoute un peu de ravitaillement avant de repartir.';
-  if (topDeficit.key === 'carbs') {
-    action =
-      topDeficit.missing <= 30
-        ? 'Ajoute 1 prise sucrée de plus pour éviter le déficit.'
-        : 'Ajoute au moins 2 prises glucides avant de repartir.';
-  } else if (topDeficit.key === 'water') {
-    action =
-      topDeficit.missing <= 300
-        ? 'Ajoute un petit complément d’eau avant de repartir.'
-        : 'Remplis au moins 500 ml de plus avant de repartir.';
-  } else if (topDeficit.key === 'sodium') {
-    action =
-      topDeficit.missing <= 250
-        ? 'Ajoute un peu de sodium pour sécuriser ce segment.'
-        : 'Ajoute une source de sodium en plus avant de repartir.';
-  }
-
-  const detail =
-    topDeficit.key === 'water'
-      ? `Il manque environ ${Math.round(topDeficit.missing / 100) * 100} ml pour tenir jusqu’au prochain point d’eau.`
-      : `Il manque environ ${Math.round(topDeficit.missing)} ${topDeficit.unit} de ${topDeficit.label.toLowerCase()} pour tenir jusqu’au prochain point solide.`;
-
-  return { severity, title, shortLabel, detail, action, chips: [...chips, ...deficitChips] };
-}
-
+/**
+ * Coverage of an aid station told in words first: the race-control wristband
+ * (OK / À ajuster / Insuffisant, or « À préparer » before any distribution)
+ * next to its title, on the card's own white surface (no tinted frame).
+ */
 export function AidStationCoveragePanel({ target, summary, compact = false, getGaugeMetrics, prepared = true }: Props) {
   if (!prepared) {
+    // « Préparer ma nutrition » above the cards already says how to fill them:
+    // a collapsed card only wears the wristband.
     if (compact) {
       return <View style={styles.coverageCompactRow}>
         <StatusPill label="À préparer" tone="info" />
-        <Text style={styles.coverageCompactTitle}>Répartis tes produits automatiquement</Text>
       </View>;
     }
     return <View style={styles.coveragePanel}>
@@ -121,20 +45,14 @@ export function AidStationCoveragePanel({ target, summary, compact = false, getG
     </View>;
   }
   const coverage = summarizeCoverage(getGaugeMetrics(target, formatSectionTarget(summary)));
-  const toneStyle =
-    coverage.severity === 'ok'
-      ? styles.coveragePanelOk
-      : coverage.severity === 'warning'
-        ? styles.coveragePanelWarning
-        : styles.coveragePanelDanger;
   // Coverage state worn as a race-control wristband (OK / À ajuster / Insuffisant).
   const pillTone = coverage.severity === 'ok' ? 'success' : coverage.severity === 'warning' ? 'warning' : 'danger';
 
   if (compact) {
     return (
-      <View style={[styles.coverageCompactRow, toneStyle]}>
+      <View style={styles.coverageCompactRow}>
         <StatusPill label={coverage.shortLabel} tone={pillTone} />
-        <Text style={styles.coverageCompactTitle} numberOfLines={1}>
+        <Text style={styles.coverageCompactTitle} numberOfLines={2}>
           {coverage.title}
         </Text>
       </View>
@@ -142,7 +60,7 @@ export function AidStationCoveragePanel({ target, summary, compact = false, getG
   }
 
   return (
-    <View style={[styles.coveragePanel, toneStyle]}>
+    <View style={styles.coveragePanel}>
       <View style={styles.coveragePanelHeader}>
         <StatusPill label={coverage.shortLabel} tone={pillTone} />
         <Text style={styles.coveragePanelTitle}>{coverage.title}</Text>

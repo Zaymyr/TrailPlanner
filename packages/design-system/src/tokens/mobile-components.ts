@@ -80,12 +80,16 @@ export const mobileComponents = {
   trailVariation: {
     /** Global multiplier (0 = every element upright and identical, 1 = full). */
     amount: 1,
-    // Halved on 2026-11-15: signs stay hand-set without looking crooked.
-    sign: { tilt: [0.2, 1.45], dy: 1.5, tip: 3, tone: 0.05 },
-    tabPlank: { tilt: [0.5, 1] },
-    ticket: { tilt: 0.9 },
-    bracelet: { tilt: 0.75 },
-    /** Signed ranges: the pinned bib leans left, the flipped one right. */
+    /**
+     * Functional controls stand straight since 2026-11-30 ("calmer chrome"):
+     * signs, tab planks, tickets and wristbands no longer lean or shift. Signs
+     * keep their decorative tip length and paint tone variation.
+     */
+    sign: { tilt: [0, 0], dy: 0, tip: 3, tone: 0.05 },
+    tabPlank: { tilt: [0, 0] },
+    ticket: { tilt: 0 },
+    bracelet: { tilt: 0 },
+    /** Hand-placed objects keep their lean. Signed ranges: the pinned bib leans left, the flipped one right. */
     bib: { active: [-1, -0.25], flipped: [0.5, 1.5] },
     /** Signed range for the checklist stamp rotation. */
     stamp: [-10, -4],

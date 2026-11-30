@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildEventSeedProfile,
+  formatCatalogEventDateRange,
+  formatCatalogLocation,
   flattenCatalogGroups,
+  getEventDistanceBounds,
   formatCatalogMonthLabel,
   groupCatalogEventsByMonth,
   isDistanceOnlyLabel,
 } from './catalogGrouping';
 
 const NOW = new Date(2026, 10, 29, 9);
+const EARLY = new Date(2026, 10, 1, 9);
 const event = (id: string, date: string | null) => ({
   id,
   race_date: date,
@@ -88,5 +92,60 @@ describe('isDistanceOnlyLabel', () => {
     expect(isDistanceOnlyLabel('Trail des Crêtes', 30)).toBe(false);
     expect(isDistanceOnlyLabel('Ultra 80 km', 80)).toBe(false);
     expect(isDistanceOnlyLabel('42 km', 30)).toBe(false);
+  });
+});
+
+describe('getEventDistanceBounds', () => {
+  it('ignores unknown distances stored as 0 or not finite', () => {
+    expect(getEventDistanceBounds([{ distance_km: 0 }, { distance_km: 15 }, { distance_km: 9.5 }])).toEqual({ min: 9.5, max: 15 });
+    expect(getEventDistanceBounds([{ distance_km: Number.NaN }, { distance_km: -3 }, { distance_km: 42 }])).toEqual({ min: 42, max: 42 });
+  });
+
+  it('is null when no distance is usable', () => {
+    expect(getEventDistanceBounds([])).toBeNull();
+    expect(getEventDistanceBounds([{ distance_km: 0 }])).toBeNull();
+  });
+});
+
+describe('formatCatalogLocation', () => {
+  it('drops a trailing France only', () => {
+    expect(formatCatalogLocation('Roquefort-sur-Soulzon, Aveyron, France')).toBe('Roquefort-sur-Soulzon, Aveyron');
+    expect(formatCatalogLocation('Hyères (Var)')).toBe('Hyères (Var)');
+    expect(formatCatalogLocation('France')).toBe('France');
+    expect(formatCatalogLocation('  ')).toBeNull();
+    expect(formatCatalogLocation(null)).toBeNull();
+  });
+});
+
+describe('formatCatalogEventDateRange', () => {
+  const nbsp = (value: string) => value.replace(/ /g, ' ');
+
+  it('prints the span of a multi-day event, in both locales', () => {
+    expect(formatCatalogEventDateRange(['2026-11-28', '2026-12-06', '2026-12-04'], 'fr', EARLY))
+      .toBe(`${nbsp('28 nov.')} – ${nbsp('6 déc. 2026')}`);
+    expect(formatCatalogEventDateRange(['2026-11-28', '2026-12-06'], 'en', EARLY))
+      .toBe(`${nbsp('Nov 28')} – ${nbsp('Dec 6, 2026')}`);
+  });
+
+  it('keeps the month once when the event stays in one month', () => {
+    expect(formatCatalogEventDateRange(['2026-12-04', '2026-12-06'], 'fr', NOW))
+      .toBe(`4 – ${nbsp('6 déc. 2026')}`);
+    expect(formatCatalogEventDateRange(['2026-12-04', '2026-12-06'], 'en', NOW))
+      .toBe(`${nbsp('Dec 4')} – ${nbsp('6, 2026')}`);
+  });
+
+  it('shows both years when the event crosses New Year', () => {
+    expect(formatCatalogEventDateRange(['2026-12-30', '2027-01-02'], 'fr', NOW)).toContain('2026');
+    expect(formatCatalogEventDateRange(['2026-12-30', '2027-01-02'], 'fr', NOW)).toContain('2027');
+  });
+
+  it('is null for a single-day or undated event', () => {
+    expect(formatCatalogEventDateRange(['2026-12-06', '2026-12-06'], 'fr', NOW)).toBeNull();
+    expect(formatCatalogEventDateRange([null, undefined], 'fr', NOW)).toBeNull();
+    expect(formatCatalogEventDateRange([], 'en', NOW)).toBeNull();
+  });
+
+  it('ignores a retained past edition like the month section does', () => {
+    expect(formatCatalogEventDateRange(['2026-11-20', '2026-12-04'], 'fr', NOW)).toBeNull();
   });
 });
