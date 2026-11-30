@@ -79,6 +79,7 @@ A plan copy stores the raw `race_plans` row, the best elevation profile and only
 - The copy format version is `OFFLINE_CACHE_FORMAT_VERSION`; bump it when a stored shape changes incompatibly — older copies are then ignored, not migrated.
 - `SIGNED_OUT` is the only purge trigger: an anonymous-to-account upgrade keeps the guest copies, but they stay keyed by the guest user id and are never read for the new account.
 - The followed plan screen and the plan workspace keep their existing offline behaviour for writes (error alert / `saveStatus: 'error'`).
+- The Mon plan polish of 2026-11-30 is presentation-only: the official-revision notice moved into the scroll content of the plan views (`topNotice`) and the editor's load failure (timeout or no copy) now renders the themed `ErrorState` (primary Retry, ghost back to plans). The plan device copy, its read-after-transport-failure rule and the offline toast are unchanged.
 
 ## Related Docs
 

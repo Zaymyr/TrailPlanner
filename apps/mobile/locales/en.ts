@@ -35,6 +35,8 @@ export const en: MobileTranslations = {
     slowHint: 'A few more switchbacks — we are finishing the preparation of your data.',
     timeoutMessage: 'This plan is taking too long to open. You can retry or return to your plans.',
     cancelAction: 'Back to plans',
+    errorTitle: 'This plan could not be opened',
+    notFoundMessage: 'Plan not found.',
   },
   runnerLaunch: {
     badge: 'PACE YOURSELF 1.0 🎉',
@@ -314,6 +316,9 @@ export const en: MobileTranslations = {
     beyondCutoff: 'beyond the cutoff',
     accessChecking: 'Checking your access…',
     accessError: 'We could not verify access to this plan.',
+    distributeProducts: 'Distribute my products',
+    distributeProductsPremium: 'Premium · Distribute my products',
+    distributeProductsAccessibility: 'Distribute my products automatically',
   },
   autoFillLimits: {
     preview: 'Preview', title: 'Products to distribute', help: 'Set a maximum for products you only have in limited quantities.', close: 'Close',

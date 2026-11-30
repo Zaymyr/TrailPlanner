@@ -36,6 +36,8 @@ export type MobileTranslations = {
     slowHint: string;
     timeoutMessage: string;
     cancelAction: string;
+    errorTitle: string;
+    notFoundMessage: string;
   };
   runnerLaunch: {
     badge: string;
@@ -314,6 +316,10 @@ export type MobileTranslations = {
     beyondCutoff: string;
     accessChecking: string;
     accessError: string;
+    /** Visible label of the Ravitos main action; the full sentence stays its accessibility label. */
+    distributeProducts: string;
+    distributeProductsPremium: string;
+    distributeProductsAccessibility: string;
   };
   autoFillLimits: {
     preview: string;

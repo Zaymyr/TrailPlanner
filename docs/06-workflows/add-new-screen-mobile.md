@@ -318,7 +318,10 @@ The RaceBook hero no longer draws the course contour lines behind its header (th
 
 List cards should not fetch per-row detail (such as GPX-derived profiles) just for decoration; the catalog race card dropped its profile strip for that reason.
 
-The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites), whose back action returns to the plan.
+The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites), whose back action returns to the plan. It pushes `/(app)/nutrition?from=plan` (since 2026-11-30); for that parameter the tabs layout (`app/(app)/_layout.tsx`) hides the root tab bar, which would otherwise show Courses / Mes courses / Profil with nothing selected. Opened from Profil, Nutrition keeps the bar.
+
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: only the plan workspace / Nutrition paragraphs were re-checked; the rest of this doc was not re-read. -->
+Notices that belong to a scrolling screen (such as the plan's official-revision alert, `PlanRevisionNotice`) go in the scroll content (`topNotice` on `PlanForm`, `PlanRecapContent`, `LockedPlanContent`), never as an absolutely positioned overlay with a hard-coded offset. A full-screen failure uses `ErrorState` with `retryVariant="primary"` and a ghost exit (`exitLabel` / `onExit`), and sets `<StatusBar style="dark" />` on the cream background.
 
 Root headers show a quiet round help `IconAction` (`RootScreenActionMenu`, since 2026-11-30) and keep the round watch (`tone="onBrand"`) for the optional trailing action; when no help action is shown, the screen icon is a bare decorative glyph in the same 48-point slot, never a framed button-like square. Floating guide cards must sit above any bottom navigation.
 

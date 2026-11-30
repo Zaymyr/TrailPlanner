@@ -228,7 +228,10 @@ objects" below). `Button` remains a compatibility export of this
 primitive, so existing screens adopt the same sentence-case label and geometry
 without a second implementation. `LoadingState` presents an accessible busy
 indicator and optional localized label. `ErrorState` provides a title,
-description, and optional retry action. `EmptyState` provides a title,
+description, and optional retry action (a secondary ticket by default;
+`retryVariant="primary"` when retrying is the screen's one main action, as in
+the plan editor's full-screen load failure) plus an optional quiet exit
+(`exitLabel` / `onExit`, a ghost action under the retry). `EmptyState` provides a title,
 description, optional illustration, and optional primary action. Screen-level
 callers own all visible strings so they can use the locale files.
 

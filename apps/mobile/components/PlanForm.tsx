@@ -106,6 +106,8 @@ type Props = {
   onMissingFavoriteProducts?: () => void;
   surface?: 'plan' | 'settings';
   contentTopInset?: number;
+  /** Notice rendered at the top of the scroll content (scrolls away with it). */
+  topNotice?: React.ReactNode;
   stickyTopInset?: number;
   stickyRevealOffset?: number;
   showActions?: boolean;
@@ -157,6 +159,7 @@ export default function PlanForm({
   tutorial,
   surface = 'plan',
   contentTopInset = 0,
+  topNotice = null,
   stickyTopInset = 0,
   stickyRevealOffset = Number.POSITIVE_INFINITY,
   showActions = true,
@@ -959,6 +962,7 @@ export default function PlanForm({
         onScrollEndDrag={tutorial?.onScrollSettled}
       >
         <>
+        {topNotice ? <View style={styles.topNotice}>{topNotice}</View> : null}
         {surface === 'settings' ? (
           <TutorialTarget
             onMeasure={handleTutorialTargetMeasure}

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
+import { colors } from '@pace-yourself/design-system';
 import { Colors } from '../../constants/colors';
 import { DataText } from '../themed/DataText';
 import { Text } from '../themed/Text';
@@ -17,12 +18,23 @@ export type GaugeMetric = {
   statusRatio?: number;
 };
 
+export type GaugeLabelTone = 'ok' | 'warning' | 'danger';
+
 type Props = {
   metric: GaugeMetric;
   formatGaugeValue: (metric: GaugeMetric, value: number) => string;
   getGaugeColor: (key: GaugeMetric['key'], ratio: number) => string;
   compact?: boolean;
   animateSignal?: number;
+  /** Nothing distributed yet: draw the track only, without a status colour. */
+  neutral?: boolean;
+  /** Off-target metric: its name is bold in the status text colour (never colour alone). */
+  labelTone?: GaugeLabelTone;
+};
+
+const LABEL_TONE_COLORS: Record<Exclude<GaugeLabelTone, 'ok'>, string> = {
+  warning: colors.trail.amberInk,
+  danger: colors.semantic.danger,
 };
 
 const MAX_VISUAL_RATIO = 1;
@@ -46,6 +58,8 @@ export const GaugeArc = React.memo(function GaugeArc({
   getGaugeColor,
   compact = false,
   animateSignal = 0,
+  neutral = false,
+  labelTone = 'ok',
 }: Props) {
   const [reduceMotionEnabled, setReduceMotionEnabled] = useState(false);
   const size = compact ? 32 : 68;
@@ -64,8 +78,9 @@ export const GaugeArc = React.memo(function GaugeArc({
   const hasMounted = useRef(false);
   const lastAnimateSignal = useRef(animateSignal);
 
-  const fillColor = getGaugeColor(metric.key, safeStatusRatio);
+  const fillColor = neutral ? Colors.textSecondary : getGaugeColor(metric.key, safeStatusRatio);
   const overflowColor = darkenHex(fillColor);
+  const emphasizedLabel = !neutral && labelTone !== 'ok';
 
   useEffect(() => {
     let mounted = true;
@@ -115,7 +130,7 @@ export const GaugeArc = React.memo(function GaugeArc({
   const percentFontSize = displayPct >= 1000 ? 10 : displayPct >= 100 ? 11 : 12;
 
   return (
-    <View style={styles.gaugeCard}>
+    <View style={compact ? styles.gaugeCardCompact : styles.gaugeCard}>
       {!compact && <Text style={styles.gaugeLabel}>{metric.label}</Text>}
       <View
         style={{
@@ -126,7 +141,7 @@ export const GaugeArc = React.memo(function GaugeArc({
         }}
       >
         <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          {!compact && overflowVisualRatio > 0 ? (
+          {!compact && !neutral && overflowVisualRatio > 0 ? (
             <>
               <Circle
                 cx={center}
@@ -161,7 +176,7 @@ export const GaugeArc = React.memo(function GaugeArc({
             fill="none"
             opacity={0.9}
           />
-          <AnimatedCircle
+          {neutral ? null : <AnimatedCircle
             cx={center}
             cy={center}
             r={radius}
@@ -172,7 +187,7 @@ export const GaugeArc = React.memo(function GaugeArc({
             strokeDashoffset={dashOffset as unknown as number}
             strokeLinecap="round"
             transform={`rotate(-90 ${center} ${center})`}
-          />
+          />}
         </Svg>
 
         <View
@@ -207,6 +222,18 @@ export const GaugeArc = React.memo(function GaugeArc({
         </View>
       </View>
 
+      {compact && (
+        <Text
+          style={[
+            styles.gaugeCompactLabel,
+            emphasizedLabel && styles.gaugeCompactLabelEmphasis,
+            emphasizedLabel && { color: LABEL_TONE_COLORS[labelTone as Exclude<GaugeLabelTone, 'ok'>] },
+          ]}
+        >
+          {metric.label}
+        </Text>
+      )}
+
       {!compact && (
         <Text style={styles.gaugeValueCaption}>Emporte / Besoin</Text>
       )}
@@ -222,6 +249,8 @@ export const GaugeArc = React.memo(function GaugeArc({
   return (
     prev.compact === next.compact &&
     prev.animateSignal === next.animateSignal &&
+    prev.neutral === next.neutral &&
+    prev.labelTone === next.labelTone &&
     prev.metric.current === next.metric.current &&
     prev.metric.target === next.metric.target &&
     prev.metric.ratio === next.metric.ratio &&

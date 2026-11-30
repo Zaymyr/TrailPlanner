@@ -35,6 +35,8 @@ export const fr: MobileTranslations = {
     slowHint: 'Encore quelques lacets — nous terminons la préparation de tes données.',
     timeoutMessage: "L'ouverture de ce plan prend trop de temps. Tu peux réessayer ou revenir à tes plans.",
     cancelAction: 'Retour aux plans',
+    errorTitle: 'Impossible d’ouvrir ce plan',
+    notFoundMessage: 'Plan introuvable.',
   },
   runnerLaunch: {
     badge: 'PACE YOURSELF 1.0 🎉',
@@ -314,6 +316,9 @@ export const fr: MobileTranslations = {
     beyondCutoff: 'au-delà de la barrière',
     accessChecking: 'Vérification de ton accès…',
     accessError: 'Impossible de vérifier ton accès à ce plan.',
+    distributeProducts: 'Répartir mes produits',
+    distributeProductsPremium: 'Premium · Répartir mes produits',
+    distributeProductsAccessibility: 'Répartir mes produits automatiquement',
   },
   autoFillLimits: {
     preview: 'Aperçu', title: 'Produits à répartir', help: 'Fixe un maximum pour les produits que tu as en quantité limitée.', close: 'Fermer',

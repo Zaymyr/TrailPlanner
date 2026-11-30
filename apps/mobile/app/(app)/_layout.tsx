@@ -164,6 +164,11 @@ export default function AppLayout() {
         initialRouteName="catalog"
         screenOptions={({ route }) => {
         const isRootTab = ROOT_TAB_ROUTES.has(route.name);
+        // Nutrition pushed from a plan (`from=plan`): none of Courses / Mes
+        // courses / Profil would be selected, so the root bar is hidden and
+        // the screen's back action returns to the plan.
+        const nutritionFromPlan = route.name === 'nutrition'
+          && (route.params as { from?: string } | undefined)?.from === 'plan';
 
         return {
           headerShown: !isRootTab,
@@ -177,7 +182,7 @@ export default function AppLayout() {
             left: 16,
             right: getHeaderTitleRightInset(route.name),
           },
-          tabBarStyle: {
+          tabBarStyle: nutritionFromPlan ? { display: 'none' } : {
             backgroundColor: Colors.background,
             borderTopColor: Colors.border,
             borderTopWidth: 1,
@@ -307,7 +312,9 @@ export default function AppLayout() {
         name="plan/followed/[id]"
         options={{ href: null }}
       />
-      {/* Product catalog: no longer a root tab, reached from Profil and the plan workspace. */}
+      {/* Product catalog: no longer a root tab, reached from Profil and the plan workspace.
+          Pushed from a plan it hides the root bar (see screenOptions). Options
+          must stay a plain object: expo-router only applies `href` then. */}
       <Tabs.Screen
         name="nutrition"
         options={{ href: null, title: nutritionLabel }}

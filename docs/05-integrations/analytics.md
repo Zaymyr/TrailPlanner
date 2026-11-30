@@ -508,6 +508,9 @@ Catalog race cards no longer draw or fetch format elevation profiles; no analyti
 
 The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites), whose back action returns to the plan.
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: only the plan-workspace event paragraphs were re-checked; the rest of this doc was not re-read. -->
+Mon plan polish (2026-11-30): the official-revision notice moved into the plan views' scroll content and still sends `official plan revision acknowledged` (race id only) from the same acknowledgement; the Nutrition push adds a `from=plan` route parameter, and the editor error screen uses `ErrorState`. No event or property is added, removed or renamed.
+
 RaceBook onboarding guide cards now float above the RaceBook tab bar, and the post-tour « Envie d'aller plus loin ? » offer waits until the runner has opened two other tabs; « Créer mon plan » is a trail sign on the same creation path as the Course invite. Data and events are unchanged.
 
 Guided screens never auto-open the keyboard; a guide card's acknowledgement is a secondary ticket when a ground-arrow skip sits beside it, and onboarding copy must match the real layout (RaceBook tabs are at the bottom).

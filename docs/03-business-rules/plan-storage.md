@@ -242,6 +242,8 @@ It:
 - Crew start-time and passage confirmations persist on the share row as `departure_time` and `crew_state`. Resetting the public tracking state should clear only crew confirmations and should not alter `snapshot`. These mutations should stay narrow public-link mutations and never become a general plan editing API.
 - Public crew analytics must never include the raw share token, plan name, or snapshot content. They record only aggregate checkpoint state after a successful public mutation.
 - Keyboard avoidance, safe-area padding, VoiceOver semantics, reduced animation, and gesture arbitration in the mobile planner are presentation concerns. They must not introduce an additional autosave path or change `planner_values`, `elevation_profile`, `plan_aid_stations`, or public recap snapshots.
+<!-- NEEDS REVIEW: 2026-11-30 — finding from the Mon plan audit, not fixed: confirm on the affected plan before changing the Livret. -->
+- The Livret header's `Temps prévu` / `Allure` come from `buildPlanSummary(buildStoredRacePlanFromRow(row))`, i.e. the stored `elevation_profile` only, while the editor (and the warm start the Livret itself stages) uses `pickBestElevationProfile([stored, race profile])`. Without a usable stored profile, section timing falls back to a pro-rata D+ profile (no descents), so the two headers can disagree by hours. When the picked profile differs from the stored one, the editor's dirty snapshot differs from its last-saved snapshot and the debounced autosave writes the picked `elevation_profile` and `updated_at` without a user edit (only when the plan is editable); `planner_values` are untouched. Because `fetchRaceElevationProfile` reads the race's current profile, an organizer GPX change can therefore reach a saved plan's timing on the next editor opening, without the runner's acknowledgement. The Livret (and the Mes courses cards, which also read the stored profile) should build their summary with the same picked profile.
 - Official D− in the mobile workspace header is a current linked-race display value. Keep the profile-derived fallback for legacy/unlinked plans, and do not persist that display lookup into `planner_values` or use it as a second timing source.
 
 ## Lot 8 recap presentation
@@ -271,7 +273,9 @@ Thresholds and section combination are those of the editor gauges (`components/p
 
 Plan cards in Mes courses lead with two `TrailSignButton` signs (Livret coureur, plan action) keyed by plan id; recap, share and delete are watch `IconAction`s, and deleting from the manage sheet uses `ActionButton variant="destructive-outline"`.
 
-The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites), whose back action returns to the plan.
+The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites) with `from=plan`, which hides the root tab bar; its back action returns to the plan.
+
+Mon plan polish (2026-11-30, presentation only): the editor's official-revision alert is the Livret's `PlanRevisionNotice` rendered at the top of each plan view's scroll content; its acknowledgement path (save the draft, then `acknowledge_race_plan_source_revision`) is unchanged. A failed or timed-out editor load renders the themed `ErrorState` with the same Retry and back-to-Plans actions. No write, column or `planner_values` field is added.
 
 ## Related Docs
 
