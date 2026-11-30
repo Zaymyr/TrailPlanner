@@ -6,10 +6,12 @@ import {
   buildSkyStops,
   buildStones,
   buildThirds,
+  clampSunX,
   DAY_SKY,
   isNightStart,
   layoutSigns,
   parisStartUtcMs,
+  placePlate,
   scaleProfile,
   selectBandLevel,
   skyColorAt,
@@ -119,5 +121,37 @@ describe("markers", () => {
   it("labels each slide with its kilometre range and places stones every 5 km under 30 km", () => {
     expect(buildThirds(80, 3)).toEqual(["KM 0 → 27", "KM 27 → 53", "KM 53 → 80"]);
     expect(buildStones(25, 3_240).map((stone) => stone.km)).toEqual([5, 10, 15, 20]);
+  });
+});
+
+describe("slide cuts", () => {
+  const width = 3 * 1080;
+
+  it("never lets the cut between two slides run through a plate", () => {
+    // Entirely inside a slide: right of its post, pointing right.
+    expect(placePlate(500, 100, width)).toEqual({ from: 494, flip: false });
+    // Would cross the cut at 1080: flips to the left of its post.
+    const flipped = placePlate(1010, 108, width);
+    expect(flipped.flip).toBe(true);
+    expect(flipped.from + 108 + 18).toBeLessThanOrEqual(1080);
+    // Post on the cut: the plate starts right after it.
+    expect(placePlate(1079, 100, width)).toEqual({ from: 1084, flip: false });
+    // The last slide ends with the finish flag, not a cut.
+    expect(placePlate(3100, 108, width).flip).toBe(false);
+    const band = buildBand({ slideCount: 3, totalKm: 30.1, elevationGainM: 0, profile: null, stations: [{ km: 8.4, name: "A" }, { km: 10, name: "B" }, { km: 25.7, name: "C" }], startLabel: "Départ", finishLabel: "Arrivée", clock: null });
+    for (const sign of band.signs.filter((entry) => entry.plate)) {
+      const from = sign.plateX;
+      const to = sign.plateX + sign.width + 18;
+      expect(Math.floor(from / 1080)).toBe(Math.floor((to - 1) / 1080));
+    }
+  });
+
+  it("keeps the sun clear of the flag labels and of the cuts", () => {
+    const labels = { start: "Départ", finish: "Arrivée" };
+    // « Arrivée » starts 84 + 7 × 13 px from the right edge; the sun (r = 40) stays left of it.
+    expect(clampSunX(width, width, labels) + 40).toBeLessThan(width - 84 - 7 * 13);
+    expect(clampSunX(0, width, labels) - 40).toBeGreaterThan(82 + 6 * 13);
+    expect(Math.abs(clampSunX(1085, width, labels) - 1080)).toBeGreaterThanOrEqual(56);
+    expect(clampSunX(1500, width, labels)).toBe(1500);
   });
 });

@@ -13,10 +13,10 @@ import {
 import { buildPublicRaceRoutePreview } from "../public-race-detail";
 import { addDays, getEditionKey, getFormatDate } from "../reel-planner";
 import type { SupabaseServiceConfig } from "../supabase";
-import { buildBriefSnapshot, isPaidLivretEntitlement, type BriefSnapshot } from "./carousel-brief";
+import { buildBriefSnapshot, buildGaps, isPaidLivretEntitlement, type BriefSnapshot } from "./carousel-brief";
 import { isNightStart, parisStartUtcMs } from "./carousel-band";
 import { formatKm, upper } from "./carousel-format";
-import { buildPlanSnapshot, titleWithDistance, type CarouselRaceData, type PlanFigures, type PlanSnapshot } from "./carousel-plan";
+import { buildPlanSnapshot, mergeCloseStations, titleWithDistance, type CarouselRaceData, type PlanFigures, type PlanSnapshot } from "./carousel-plan";
 import type { CarouselCoverage, CarouselFormat, CarouselLockedSlot } from "./carousel-planner";
 import type { CarouselSeries } from "./carousel-snapshot";
 import { buildWeekSnapshot, isListedFormat, type WeekEvent, type WeekSnapshot } from "./carousel-week";
@@ -131,7 +131,7 @@ export const loadCarouselRace = async (supabase: SupabaseServiceConfig, raceId: 
     profile: profile?.map((point) => ({ km: point.km, elevationM: point.elevationM })) ?? null,
     lat,
     lon,
-    stations: stations
+    stations: mergeCloseStations(stations
       .filter((station) => station.km > 0 && station.km < (race.distance_km as number))
       .map((station) => ({
         name: station.name,
@@ -139,7 +139,7 @@ export const loadCarouselRace = async (supabase: SupabaseServiceConfig, raceId: 
         waterAvailable: station.water_available ?? true,
         solidAvailable: station.solid_available ?? true,
         cutoffTime: parseOrganizerAidStationDetails(station.organizer_details).cutoffTime ?? null,
-      })),
+      }))),
     finishCutoffTime: runner.schedule.finishCutoffTime ?? null,
     startName: null,
     finishName: null,
@@ -178,7 +178,7 @@ export const buildRaceCarousel = async (supabase: SupabaseServiceConfig, series:
     const facts = planFacts(race, result.figures);
     return {
       series, raceId, title, snapshot: result.snapshot, facts,
-      allowed: [race.raceName, race.eventName, race.raceDate, result.figures.distanceKm, result.figures.elevationGainM, race.distanceKm, race.elevationGainM ?? 0,
+      allowed: [race.raceName, race.eventName, race.raceDate, result.figures.distanceKm, result.figures.elevationGainM ?? "", race.distanceKm, race.elevationGainM ?? 0,
         result.figures.stationCount, ...result.figures.objectives, ...result.figures.perHour, ...result.figures.totals, 3],
     };
   }
@@ -196,6 +196,7 @@ export const buildRaceCarousel = async (supabase: SupabaseServiceConfig, series:
     nightStart: isNightStart(startUtcMs, race.lat, race.lon),
     livret: race.livret,
   });
+  const longestGap = buildGaps(race.stations.map((station) => station.km), race.distanceKm).find((gap) => gap.longest);
   const facts = {
     course: race.raceName,
     evenement: race.eventName,
@@ -205,12 +206,13 @@ export const buildRaceCarousel = async (supabase: SupabaseServiceConfig, series:
     distanceKm: race.distanceKm,
     denivelePositifM: race.elevationGainM,
     ravitos: race.stations.map((station) => ({ nom: station.name, km: station.km, barriereHoraire: station.cutoffTime })),
+    ...(longestGap ? { plusLongTronconSansRavitoKm: longestGap.weight } : {}),
     livretCoureurDisponible: race.livret.available,
   };
   return {
     series, raceId, title, snapshot, facts,
     allowed: [race.raceName, race.eventName, race.raceDate, race.startTime ?? "", race.distanceKm, race.elevationGainM ?? 0, race.stations.length, race.finishCutoffTime ?? "",
-      ...race.stations.flatMap((station) => [station.name, station.km, station.cutoffTime ?? ""])],
+      ...race.stations.flatMap((station) => [station.name, station.km, station.cutoffTime ?? ""]), ...(longestGap ? [longestGap.weight] : [])],
   };
 };
 

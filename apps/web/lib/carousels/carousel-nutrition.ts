@@ -30,6 +30,8 @@ export const TALL_ROWS_MAX = 6;
 export const COMPACT_ROWS_MAX = 14;
 /** Sections shorter than this are merged into the next one when there are too many. */
 export const MERGE_SECTION_UNDER_KM = 5;
+/** A section shorter than this says nothing about eating: it always joins its neighbour. */
+export const MIN_SECTION_KM = 1;
 /** Hour-by-hour rows when the race has no aid station: at most this many blocks. */
 export const HOUR_ROWS_MAX = 12;
 /** Grams are rounded to this step; the sections always add up to the total. */
@@ -123,6 +125,19 @@ export const mergeShortLegs = (legs: Leg[], minKm = MERGE_SECTION_UNDER_KM): Leg
   return merged;
 };
 
+const joinLegs = (first: Leg, second: Leg): Leg => ({ fromKm: first.fromKm, toKm: second.toKm, seconds: first.seconds + second.seconds });
+
+/** A section under MIN_SECTION_KM joins the previous one (the first joins the next), whatever the count. */
+export const mergeTinyLegs = (legs: Leg[], minKm = MIN_SECTION_KM): Leg[] => {
+  const merged: Leg[] = [];
+  for (const leg of legs) {
+    const previous = merged[merged.length - 1];
+    if (previous && (leg.toKm - leg.fromKm < minKm || previous.toKm - previous.fromKm < minKm)) merged[merged.length - 1] = joinLegs(previous, leg);
+    else merged.push(leg);
+  }
+  return merged;
+};
+
 const withCumul = (rows: Array<Omit<PlanRow, "doneBefore" | "cumul">>): PlanRow[] => {
   let cumul = 0;
   return rows.map((row) => {
@@ -162,10 +177,21 @@ export const kmAtSeconds = (timeline: Array<{ km: number; seconds: number }>, se
   return timeline[timeline.length - 1].km;
 };
 
-/** Sections between start, aid stations and finish; density, merge and fourth-slide rules. */
+/**
+ * Sections between start, aid stations and finish; density, merge and fourth-slide rules. Sections
+ * under 1 km and sections without a gram are merged first, so the result may be a single row.
+ */
 export const buildSectionPages = (legs: Leg[], gramsPerHour: number, total: number): { density: PlanNutrition["density"]; pages: PlanRow[][] } => {
-  const usable = legs.length > COMPACT_ROWS_MAX ? mergeShortLegs(legs) : legs;
-  const grams = allocateGrams(usable.map((leg) => (gramsPerHour * leg.seconds) / 3_600), total);
+  let usable = mergeTinyLegs(legs);
+  if (usable.length > COMPACT_ROWS_MAX) usable = mergeShortLegs(usable);
+  const allocate = (list: Leg[]) => allocateGrams(list.map((leg) => (gramsPerHour * leg.seconds) / 3_600), total);
+  let grams = allocate(usable);
+  // A section that gets no gram is not a row: it joins the previous one (the first joins the next).
+  for (let empty = grams.indexOf(0); empty >= 0 && usable.length > 1; empty = grams.indexOf(0)) {
+    const first = Math.max(0, empty - 1);
+    usable = [...usable.slice(0, first), joinLegs(usable[first], usable[first + 1]), ...usable.slice(first + 2)];
+    grams = allocate(usable);
+  }
   const rows = withCumul(usable.map((leg, index) => ({
     fromKm: leg.fromKm,
     toKm: leg.toKm,
@@ -285,9 +311,11 @@ export const computePlanNutrition = (course: QuickEstimateCourse): PlanNutrition
     return leg;
   });
 
-  const hasStations = legs.length > 1;
-  const layout = hasStations
-    ? buildSectionPages(legs, middle.carbsPerHour, middle.totalCarbsG)
+  const sections = legs.length > 1 ? buildSectionPages(legs, middle.carbsPerHour, middle.totalCarbsG) : null;
+  // One section left after the merges is not a breakdown: the rows go hour by hour instead.
+  const hasStations = sections !== null && sections.pages[0].length > 1;
+  const layout = hasStations && sections
+    ? sections
     : buildHourPages(middle.hours, timeline, middle.carbsPerHour, middle.totalCarbsG);
   const perHour = objectives.map((objective) => objective.carbsPerHour);
   const low = Math.min(...perHour);

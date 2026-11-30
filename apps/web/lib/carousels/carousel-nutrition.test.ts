@@ -7,6 +7,7 @@ import {
   buildSentence,
   computePlanNutrition,
   mergeShortLegs,
+  mergeTinyLegs,
   roundObjectiveHours,
   type CarouselObjective,
 } from "./carousel-nutrition";
@@ -72,6 +73,20 @@ describe("sections", () => {
       { fromKm: 0, toKm: 10, seconds: 6_000 },
       { fromKm: 10, toKm: 22, seconds: 7_200 },
     ]);
+  });
+
+  it("never shows a section under 1 km nor a section without a gram", () => {
+    const leg = (fromKm: number, toKm: number) => ({ fromKm, toKm, seconds: (toKm - fromKm) * 420 });
+    // Two aid stations 100 m apart: « KM 10 → 10,1 » joins the previous section.
+    expect(mergeTinyLegs([leg(0, 8.4), leg(8.4, 10), leg(10, 10.1), leg(10.1, 25.7), leg(25.7, 30.1)]).map((entry) => [entry.fromKm, entry.toKm]))
+      .toEqual([[0, 8.4], [8.4, 10.1], [10.1, 25.7], [25.7, 30.1]]);
+    // A station right after the start: the first section joins the next one.
+    expect(mergeTinyLegs([leg(0, 0.6), leg(0.6, 12), leg(12, 20)]).map((entry) => [entry.fromKm, entry.toKm])).toEqual([[0, 12], [12, 20]]);
+    // At 60 g/h, 90 s are 1,5 g: the largest-remainder split gives that section 0 g (55 / 0 / 45),
+    // so it joins the previous one and the total still adds up.
+    const { pages } = buildSectionPages([{ fromKm: 0, toKm: 14, seconds: 3_270 }, { fromKm: 14, toKm: 15.2, seconds: 90 }, { fromKm: 15.2, toKm: 30, seconds: 2_640 }], 60, 100);
+    expect(pages[0].map((row) => [row.fromKm, row.toKm, row.grams])).toEqual([[0, 15.2, 55], [15.2, 30, 45]]);
+    expect(sum(pages[0].map((row) => row.grams))).toBe(100);
   });
 
   it("cumulates the gauge: eaten before, this section, total", () => {

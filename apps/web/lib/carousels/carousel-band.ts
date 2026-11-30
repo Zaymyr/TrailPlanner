@@ -28,6 +28,12 @@ const SIGN_PADDING = 30;
 const SIGN_ARROW = 18;
 const SIGN_GAP = 16;
 const FLAG_CHAR_WIDTH = 13;
+/** A plate keeps this distance from the cut between two slides. */
+const SLIDE_CUT_MARGIN = 4;
+/** The moon is only drawn in a night stretch at least this wide (px). */
+const MOON_MIN_NIGHT_WIDTH = 200;
+/** The sun keeps this distance from the flag labels and from the cut between two slides. */
+const SUN_LABEL_GAP = 56;
 /** A full « KM 17 · Name » plate needs a name at most this long; otherwise every plate is short. */
 export const SIGN_NAME_MAX = 18;
 
@@ -50,7 +56,8 @@ export type BandInput = {
 };
 
 export type SkyStop = { offset: number; color: string };
-export type BandSign = { x: number; groundY: number; top: number; label: string; width: number; plate: boolean };
+/** `plateX`: left edge of the plate; `flip`: the plate points left, its post under its right end. */
+export type BandSign = { x: number; groundY: number; top: number; label: string; width: number; plate: boolean; plateX: number; flip: boolean };
 export type BandFlag = { x: number; y: number; label: string; right: boolean; ink: string };
 
 export type BandLayout = {
@@ -228,12 +235,30 @@ export const buildThirds = (totalKm: number, slideCount: number) =>
 /** Short name of a station for a full plate: the part before « · », « - » or a parenthesis. */
 export const shortStationName = (name: string) => name.split(/\s[·–-]\s|\(|,/)[0].trim();
 
+/** Left end of the finish label: it is right-aligned 48 px left of its flag, 36 px from the edge. */
+const finishLabelStart = (width: number, label: string) => width - 84 - label.length * FLAG_CHAR_WIDTH;
+
 const signWidth = (label: string) => SIGN_PADDING + label.length * SIGN_CHAR_WIDTH;
+
+/**
+ * Where a plate goes so the cut between two slides never runs through it: by default right of its
+ * post (`x`), pointing right. A plate that would cross a cut starts just after it when its post
+ * stands on the cut, otherwise it flips to the left of its post.
+ */
+export const placePlate = (x: number, plateWidth: number, stripWidth: number): { from: number; flip: boolean } => {
+  const total = plateWidth + SIGN_ARROW;
+  const from = x - 6;
+  const cut = (Math.floor(from / SLIDE_WIDTH) + 1) * SLIDE_WIDTH;
+  if (cut >= stripWidth || from + total <= cut - SLIDE_CUT_MARGIN) return { from, flip: false };
+  if (x >= cut - SLIDE_CUT_MARGIN) return { from: cut + SLIDE_CUT_MARGIN, flip: false };
+  return { from: Math.min(x + 6, cut - SLIDE_CUT_MARGIN) - total, flip: true };
+};
 
 /**
  * Plates of the aid stations. Full « KM 17 · Name » plates when every name is short enough and no
  * two plates (nor a flag label) overlap; otherwise short « KM 58 » plates for all. Short plates
- * that still overlap go up one row; a plate with no free row keeps only its post.
+ * that still overlap go up one row; a plate with no free row keeps only its post. No plate crosses
+ * the cut between two slides (`placePlate`).
  */
 export const layoutSigns = (
   stations: BandStation[],
@@ -245,7 +270,7 @@ export const layoutSigns = (
   const sorted = [...stations].filter((station) => station.km > 0 && station.km < totalKm).sort((left, right) => left.km - right.km);
   const xOf = (km: number) => Number(((km / totalKm) * width).toFixed(1));
   const startBlock = { from: 0, to: 82 + flagLabels.start.length * FLAG_CHAR_WIDTH };
-  const finishBlock = { from: width - 48 - flagLabels.finish.length * FLAG_CHAR_WIDTH, to: width };
+  const finishBlock = { from: finishLabelStart(width, flagLabels.finish), to: width };
   const spans = (labels: string[]) => sorted.map((station, index) => ({ from: xOf(station.km) - 6, to: xOf(station.km) + signWidth(labels[index]) + SIGN_ARROW }));
   const overlaps = (boxes: Array<{ from: number; to: number }>) =>
     boxes.some((box, index) => (index > 0 && box.from < boxes[index - 1].to + SIGN_GAP))
@@ -260,7 +285,8 @@ export const layoutSigns = (
     const x = xOf(station.km);
     const groundY = groundYAt(station.km);
     const baseTop = Math.max(groundY - 64, SIGN_MIN_TOP);
-    const box = { from: x - 6, to: x + signWidth(labels[index]) + SIGN_ARROW };
+    const placed = placePlate(x, signWidth(labels[index]), width);
+    const box = { from: placed.from, to: placed.from + signWidth(labels[index]) + SIGN_ARROW };
     const row = rows.findIndex((taken) => taken.every((other) => box.to + SIGN_GAP <= other.from || box.from >= other.to + SIGN_GAP));
     if (row >= 0) rows[row].push(box);
     return {
@@ -270,14 +296,29 @@ export const layoutSigns = (
       label: labels[index],
       width: Number(signWidth(labels[index]).toFixed(1)),
       plate: row >= 0,
+      plateX: Number(placed.from.toFixed(1)),
+      flip: placed.flip,
     };
   });
   return { signs, compact };
 };
 
+/**
+ * The sun stays between the two flag labels, never behind « Départ » or « Arrivée », and never on
+ * the cut between two slides.
+ */
+export const clampSunX = (x: number, width: number, flagLabels: { start: string; finish: string }) => {
+  const min = 82 + flagLabels.start.length * FLAG_CHAR_WIDTH + SUN_LABEL_GAP;
+  const max = finishLabelStart(width, flagLabels.finish) - SUN_LABEL_GAP;
+  const inside = Math.max(min, Math.min(max, x));
+  const cut = Math.round(inside / SLIDE_WIDTH) * SLIDE_WIDTH;
+  if (cut <= 0 || cut >= width || Math.abs(inside - cut) >= SUN_LABEL_GAP) return Math.round(inside);
+  return inside < cut ? cut - SUN_LABEL_GAP : cut + SUN_LABEL_GAP;
+};
+
 /** Stars over the night stretches, the moon in the first one and the sun at the brightest point. */
-const buildCelestial = (sky: BandInput["clock"], totalKm: number, width: number) => {
-  if (!sky) return { stars: [], moon: null, sun: { x: Math.round(width * 0.9), y: 1196, r: 34 } };
+const buildCelestial = (sky: BandInput["clock"], totalKm: number, width: number, flagLabels: { start: string; finish: string }) => {
+  if (!sky) return { stars: [], moon: null, sun: { x: clampSunX(width * 0.9, width, flagLabels), y: 1196, r: 34 } };
   const samples = sampleSunElevations(sky, totalKm);
   const next = seeded(13);
   const stars: Array<{ x: number; y: number; r: number }> = [];
@@ -292,11 +333,12 @@ const buildCelestial = (sky: BandInput["clock"], totalKm: number, width: number)
   if (nightIndex >= 0) {
     let end = nightIndex;
     while (end + 1 < samples.length && samples[end + 1].elevationDeg < -8) end += 1;
-    moon = { x: Math.round((((samples[nightIndex].offset + samples[end].offset) / 2) * width)), y: 1206 };
+    const nightWidth = (samples[end].offset - samples[nightIndex].offset) * width;
+    if (nightWidth >= MOON_MIN_NIGHT_WIDTH) moon = { x: Math.round((((samples[nightIndex].offset + samples[end].offset) / 2) * width)), y: 1206 };
   }
   const brightest = samples.reduce((best, sample) => (sample.elevationDeg > best.elevationDeg ? sample : best));
   const sun = brightest.elevationDeg > -3
-    ? { x: Math.round(Math.min(width - 160, Math.max(160, brightest.offset * width))), y: Math.round(1270 - Math.min(30, Math.max(0, brightest.elevationDeg)) * 2.4), r: 40 }
+    ? { x: clampSunX(brightest.offset * width, width, flagLabels), y: Math.round(1270 - Math.min(30, Math.max(0, brightest.elevationDeg)) * 2.4), r: 40 }
     : null;
   if (moon && sun && Math.abs(moon.x - sun.x) < 200) moon = null;
   return { stars, moon, sun };
@@ -315,7 +357,7 @@ export const buildBand = (input: BandInput): BandLayout => {
   const { signs, compact } = level === 3
     ? { signs: [], compact: false }
     : layoutSigns(input.stations, input.totalKm, width, groundYAt, { start: input.startLabel, finish: input.finishLabel });
-  const celestial = buildCelestial(input.clock, input.totalKm, width);
+  const celestial = buildCelestial(input.clock, input.totalKm, width, { start: input.startLabel, finish: input.finishLabel });
   return {
     level,
     width,

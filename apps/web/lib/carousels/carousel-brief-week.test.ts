@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildBriefSnapshot, buildClosingSlide, buildStationsSlide, formatCutoff, isPaidLivretEntitlement, selectBriefPalette, type BriefInput } from "./carousel-brief";
+import { BRIEF_TIMELINE_MAX, buildBriefSnapshot, buildClosingSlide, buildGaps, buildStationsSlide, formatCutoff, isPaidLivretEntitlement, selectBriefPalette, type BriefInput } from "./carousel-brief";
 import { formatWeekRange, isoWeekNumber } from "./carousel-format";
 import {
   buildWeekRows,
@@ -50,11 +50,34 @@ describe("le brief", () => {
     expect(formatCutoff("7h05")).toBe("07:05");
   });
 
-  it("falls back to « Les ravitos » with their services", () => {
-    const slide = buildStationsSlide(brief({ stations: [station(16.2), station(30.2)] }));
+  it("falls back to « Les ravitos » with the distance between them", () => {
+    const slide = buildStationsSlide(brief({ distanceKm: 66.6, stations: [station(16.2), station(30.2), station(53.9)] }));
     expect(slide.kind).toBe("ravitos");
     expect(slide.rows[0]).toMatchObject({ kmLabel: "KM", big: "16,2" });
-    expect(slide.lead).toContain("2 ravitos sur 80 km");
+    expect(slide.gaps?.map((gap) => gap.text)).toEqual(["16,2 KM", "14 KM", "23,7 KM", "12,7 KM"]);
+    expect(slide.gaps?.map((gap) => gap.longest)).toEqual([false, false, true, false]);
+    expect(slide.finishKm).toBe("66,6");
+    expect(slide.lead).toBe("3 ravitos sur 66,6 km, solide et eau à chacun. Le plus long tronçon en autonomie\u00A0: 23,7 km.");
+    // The cutoffs slide keeps its tickets.
+    expect(buildStationsSlide(brief()).gaps).toBeNull();
+  });
+
+  it("shows service chips only when they tell aid stations apart", () => {
+    const same = buildStationsSlide(brief({ stations: [station(10), station(20)] }));
+    expect(same.rows.every((row) => row.chips.length === 0)).toBe(true);
+    const mixed = buildStationsSlide(brief({ stations: [station(10), station(20, null, true, false)] }));
+    expect(mixed.rows[1].chips).toEqual([{ text: "EAU SEULEMENT", tone: "warn" }]);
+    expect(mixed.rows[0].chips).toEqual([{ text: "SOLIDE", tone: "ok" }, { text: "EAU", tone: "ok" }]);
+    expect(mixed.lead).toBe("2 ravitos sur 80 km. Le plus long tronçon en autonomie\u00A0: 60 km.");
+    expect(buildStationsSlide(brief({ stations: [station(10)] })).lead).toContain("1 ravito sur 80 km, avec solide et eau.");
+  });
+
+  it("keeps the ticket list beyond the timeline capacity", () => {
+    const stations = Array.from({ length: BRIEF_TIMELINE_MAX + 1 }, (_, index) => station(10 * (index + 1)));
+    const slide = buildStationsSlide(brief({ stations }));
+    expect(slide.gaps).toBeNull();
+    expect(slide.density).toBe("medium");
+    expect(buildGaps([10, 20], 30).map((gap) => gap.longest)).toEqual([true, false, false]);
   });
 
   it("counts only a paid livret (Stripe or bank transfer), never an admin or complimentary grant", () => {
@@ -78,6 +101,8 @@ describe("le brief", () => {
     expect(snapshot.cover.eyebrow).toBe("ASICS SAINTÉLYON · 28 NOV.");
     expect(JSON.stringify(snapshot)).not.toMatch(/J\s*[-−]\s*\d/);
     expect(snapshot.cover.third).toEqual({ value: "2", label: "BARRIÈRES" });
+    expect(snapshot.cover.dplus).toMatch(/^2\s500$/);
+    expect(buildBriefSnapshot(brief({ elevationGainM: 0 })).cover.dplus).toBeNull();
   });
 });
 

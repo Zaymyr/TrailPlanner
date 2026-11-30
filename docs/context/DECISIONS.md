@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — Carrousels Instagram : France d'abord, une ligne par course, plus de graphique
+
+**Contexte.** Revue des quatre premiers carrousels publiés automatiquement : « La semaine qui vient » annonçait 5 courses et n'en listait qu'une, deux fois (liste groupée par jour) ; un « by UTMB » à l'étranger passait en tête ; le plan chiffré affichait « D+ 0 M », une ligne « KM 10 → 10,1 · 0 g » et un graphique qui répétait le tableau ; le brief laissait un tiers de diapo vide.
+
+**Décision.** Semaine : courses françaises d'abord, une ligne par course avec ses jours (jusqu'à 7), panneaux limités à 3 distances + « +N ». Plan chiffré : titre « {course} : combien manger ? », graphique retiré, tronçons de moins de 1 km ou à 0 g fusionnés, aucun panneau coupé entre deux diapos, et les formats avec du D+ et au moins 4 h d'objectif médian sont préférés (sans exclure les autres s'il n'y a rien de mieux). Brief : les ravitos sur une ligne départ → arrivée avec la distance entre eux. Deux ravitos à moins de 500 m comptent pour un seul, partout.
+
+**Conséquence.** Aucune migration ni variable ; la forme des instantanés change (`WeekSnapshot`, `BriefSnapshot.stations`, `BandSign`), donc fusion hors d'un rendu en cours. Maquettes et captures sur le canvas « Carrousels Pace Yourself ». Voir [Automatic Instagram Carousels](../05-integrations/instagram-carousels.md).
+
 ## 2026-11-30 — Mes courses : cartes de plan calmes, actions secondaires dans « ⋯ »
 
 **Contexte.** Même audit : chaque carte empilait un bracelet, trois boutons montre en colonne (supprimer en premier) et deux panneaux ; la suppression était la première action vue, et « En construction » se lisait comme « fonctionnalité en travaux ».

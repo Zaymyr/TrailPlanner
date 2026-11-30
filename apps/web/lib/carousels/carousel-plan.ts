@@ -28,6 +28,32 @@ export type CarouselRaceData = {
   livret: { available: boolean; equipment: boolean; bibPickup: boolean; access: boolean; services: boolean };
 };
 
+/** Two aid stations closer than this are one stop for a runner (a village crossed twice, a split tent). */
+export const SAME_STATION_KM = 0.5;
+
+/**
+ * Stations closer than SAME_STATION_KM to the previous kept one are merged into it, for every
+ * series: the cover count, the section rows, the band plates and the brief all see the same list.
+ * The first name and kilometre are kept; services add up and the first known cutoff wins.
+ */
+export const mergeCloseStations = (stations: CarouselRaceData["stations"]): CarouselRaceData["stations"] => {
+  const merged: CarouselRaceData["stations"] = [];
+  for (const station of [...stations].sort((left, right) => left.km - right.km)) {
+    const previous = merged[merged.length - 1];
+    if (previous && station.km - previous.km < SAME_STATION_KM) {
+      merged[merged.length - 1] = {
+        ...previous,
+        waterAvailable: previous.waterAvailable || station.waterAvailable,
+        solidAvailable: previous.solidAvailable || station.solidAvailable,
+        cutoffTime: previous.cutoffTime ?? station.cutoffTime,
+      };
+    } else {
+      merged.push(station);
+    }
+  }
+  return merged;
+};
+
 export type PlanRowView = {
   kmText: string;
   lengthText: string;
@@ -46,14 +72,16 @@ export type PlanSnapshot = {
   h1: string;
   h1Size: number;
   km: string;
-  dplus: string;
+  /** Null when the D+ is unknown or zero: the cover then shows no D+. */
+  dplus: string | null;
   stationCount: number;
   big: string;
   label2: string;
   label3: string;
   objectives: Array<{ label: string; carbsPerHour: number; waterMlPerHour: number; sodiumMgPerHour: number; totalCarbsG: number; total: string }>;
   sentence: SentencePart[];
-  chartLabel: string;
+  /** The middle objective, recalled above the rows of slide 3. */
+  rate: { carbsPerHour: number; objective: string };
   rowsMode: "sections" | "hours";
   density: "tall" | "compact";
   pages: PlanRowView[][];
@@ -64,7 +92,7 @@ export type PlanSnapshot = {
 export type PlanSnapshotResult = { ok: true; snapshot: PlanSnapshot; figures: PlanFigures } | { ok: false; reason: string };
 
 /** The figures the caption writer may quote (and only these). */
-export type PlanFigures = { distanceKm: string; elevationGainM: string; objectives: string[]; perHour: number[]; totals: number[]; middleTotal: number; stationCount: number };
+export type PlanFigures = { distanceKm: string; elevationGainM: string | null; objectives: string[]; perHour: number[]; totals: number[]; middleTotal: number; stationCount: number };
 
 /** The race title with its distance when the name does not say it. */
 export const titleWithDistance = (raceName: string, distanceKm: number) =>
@@ -106,10 +134,11 @@ export const buildPlanSnapshot = (race: CarouselRaceData): PlanSnapshotResult =>
     clock: startUtcMs === null ? null : { startUtcMs, lat: race.lat, lon: race.lon, timeline: figures.timeline },
   });
   const title = titleWithDistance(race.raceName, race.distanceKm);
-  const h1 = `Combien manger sur ${title} ?`;
+  // The race name leads (no « sur Le », « sur L’ », « sur Les »); no-break spaces keep « : » and « ? » on their word.
+  const h1 = `${title}\u00A0: combien manger\u00A0?`;
   const middle = figures.objectives[figures.middleIndex];
   const shortLabel = `${upper(race.shortName)} ${formatKm(race.distanceKm)} KM`;
-  const dplus = race.elevationGainM ?? 0;
+  const dplus = race.elevationGainM !== null && race.elevationGainM > 0 ? formatNumber(race.elevationGainM) : null;
   const objectives = figures.objectives.map((objective) => ({
     label: objective.label,
     carbsPerHour: objective.carbsPerHour,
@@ -125,14 +154,14 @@ export const buildPlanSnapshot = (race: CarouselRaceData): PlanSnapshotResult =>
     h1,
     h1Size: h1SizeFor(h1),
     km: formatKm(race.distanceKm),
-    dplus: formatNumber(dplus),
+    dplus,
     stationCount: race.stations.filter((station) => station.km > 0 && station.km < race.distanceKm).length,
     big: figures.rangeLabel,
     label2: `LE PLAN CHIFFRÉ · ${shortLabel}`,
     label3: `LE PLAN CHIFFRÉ · OBJECTIF ${upper(middle.label)}`,
     objectives,
     sentence: figures.sentence,
-    chartLabel: `Pour ${figures.objectives.map((objective) => objective.label).join(", ")} d’objectif : ${objectives.map((objective) => objective.carbsPerHour).join(", ")} g de glucides par heure, et ${objectives.map((objective) => formatNumber(objective.totalCarbsG)).join(", ")} g au total.`,
+    rate: { carbsPerHour: middle.carbsPerHour, objective: middle.label },
     rowsMode: figures.rowsMode,
     density: figures.density,
     pages: figures.pages.map((page) => page.map((row) => toRowView(row, figures.total))),
