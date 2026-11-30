@@ -196,13 +196,15 @@ The launch-polish audit covers personal-versus-official departure copy, wave sel
 
 ## Mobile presentation
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mes courses calmer cards lot: only the readiness labels and the plan-card actions paragraph were re-checked; the rest of this doc was not re-read. -->
+
 The Google fallback `ActionButton` on login and signup no longer adds its own reduced opacity while loading: the shared disabled (closed-trail) look already signals it. Auth logic is unchanged.
 
 Mobile controls follow the trail-object grammar (`docs/07-design-system/components.md`): one enamel plate (primary action) per screen, closed-trail look for disabled actions, and profile contact buttons now keep a 44-point minimum height.
 
 Forms and headers use the themed trail components: inputs are road-notebook `Field`s (units shown as cotes, searches with `variant="search"`), header and modal icon buttons are `IconAction` watch buttons (`tone="onBrand"` on forest headers) and back buttons are `IconAction variant="back"` sign blades. Parsing, validation and the data written are unchanged.
 
-Plan cards in Mes courses lead with two `TrailSignButton` signs (Livret coureur, plan action) keyed by plan id; recap, share and delete are watch `IconAction`s, and deleting from the manage sheet uses `ActionButton variant="destructive-outline"`.
+Plan cards in Mes courses (calmer layout, 2026-11-30) carry one `TrailSignButton` sign (Livret coureur) followed by the plan action as an `ActionButton variant="outline"` (a single full-width sign when the plan has no Livret) and a flat `IconAction` « ⋯ »; recap or edit, share and rename are outline rows of the manage sheet, and deleting from it uses `ActionButton variant="destructive-outline"`. Selectors: `plan-card-more`, `plan-card-racebook`, `plan-card-primary`, `plan-manage-recap` / `plan-manage-edit`, `plan-manage-share`, `plan-manage-rename`, `plan-manage-delete`.
 
 Profile sections are `Card` posters; language and admin access simulation use `TrailTabs`; account deletion is a `destructive` `ActionButton`; the tutorial hides « Précédent » on its first step instead of showing a disabled button.
 

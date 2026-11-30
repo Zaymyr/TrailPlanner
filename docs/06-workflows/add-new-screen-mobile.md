@@ -103,7 +103,7 @@ Livret supporter programme (2026-11-15): type tabs (Tout, Départs, Arrivées, P
 
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
 
-Mes courses (2026-11-15) uses `TrailTabs` (stretch) for « Mes plans / Je suis assistant » instead of a custom segmented control; the list inset follows the measured tab height, removing the extra gap above the first plan. The plan readiness wristband `inProgress` now reads « En construction » / « Under construction » with the `warning` (amber) tone. Catalog event cards (`RaceEventSummaryCard`, 2026-11-15) stack the format count and the distance range on the left in `Cote` size `xs`, rounded to whole kilometres (13–185 km; exact distances stay in the format sheet), so the fixed-width (172 pt) « Voir les distances » sign always fits on the right.
+Mes courses (2026-11-15) uses `TrailTabs` (stretch) for « Mes plans / Je suis assistant » instead of a custom segmented control; the list inset follows the measured tab height, removing the extra gap above the first plan. The plan readiness wristband `inProgress` keeps the `warning` (amber) tone; it read « En construction » / « Under construction » until 2026-11-30 and now reads « À compléter » / « To complete » (`plans.readinessInProgress`). Catalog event cards (`RaceEventSummaryCard`, 2026-11-15) stack the format count and the distance range on the left in `Cote` size `xs`, rounded to whole kilometres (13–185 km; exact distances stay in the format sheet), so the fixed-width (172 pt) « Voir les distances » sign always fits on the right.
 
 Example of a full-screen secondary route: `app/(app)/courses/supporter-guide/[raceId].tsx` lives in the `(app)` group (public URL unchanged), is registered in `app/(app)/_layout.tsx` with `headerShown: false` and a hidden tab bar, and composes existing RaceBook primitives (`RacebookCollapsibleHero`, `RacebookTabBar`, `TrailTabs`, themed states) instead of a native stack header.
 
@@ -294,6 +294,8 @@ Prefer the shared brief toast for non-destructive feedback, the existing empty s
 
 ## Mobile presentation
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mes courses calmer cards lot: only the Mes courses plan-card paragraph and the readiness wording of the intro notes were re-checked; the rest of this doc was not re-read. -->
+
 New mobile screens use the trail objects: `TrailSignButton` to go elsewhere, at most one primary `ActionButton` (enamel plate) per screen, `StatusPill` wristbands for states, `TopoCard` posters for blocks. Components in lists pass a stable `variationKey` (id) so their decorative variation differs per item while staying stable for the session.
 
 Course weather (2026-11-23, lot 1; inline since 2026-11-25): weather displays reuse `components/course-weather/` (`CourseWeatherInlineRow` / `CourseWeatherPassageRow` inside existing passage rows, `CourseWeatherPlanNote` once per list, `useCourseWeather`) built from themed `Text`, `DataText`, `StatusPill` and Ionicons; pass them into the existing row components (`RacebookAidStationsSection`, `RacebookSupporterPointsSection` `weather` props) instead of adding a separate weather card or forking a new weather UI, and keep the MET Norway attribution visible once wherever weather is shown.
@@ -310,7 +312,7 @@ Section cards are `Card`s with a stable `variationKey`; status badges and counte
 
 New screens use `SheetHeader` for every sheet or modal header and `AccordionSection` for collapsible groups, never hand-rolled handle / title / chevron rows.
 
-In Mes courses, event groups show only the borne header (no trail line), plan cards use the full width, and each card has a right-hand column of watch buttons (delete, a 16-point gap, then recap/edit and share) beside the title, status and insights, with the two full-label signs below.
+In Mes courses, event groups show only the borne header (no trail line) and plan cards use the full width. Since 2026-11-30 (calmer cards) a card has no watch-button column: the name carries a flat `IconAction` « ⋯ » that opens the manage sheet (as does a long press), the wristband, cotes and mini profile share a wrapping row, the data strip spans the card, and the actions are the solid « Livret coureur » sign followed by the plan action as an `outline` `ActionButton` (or that action alone as a full-width sign without a Livret). Recap or edit, share, rename and delete live in the manage sheet with their former guards and accessibility labels. New strings go through `plans.*` locale keys (`noRaceWarningPlural`, `readiness*`, `manageTitle`, `renameAction`).
 
 The RaceBook Course map and profile cards are drawn without the contour corner (`contours={false}`), keeping the course visuals uncluttered.
 

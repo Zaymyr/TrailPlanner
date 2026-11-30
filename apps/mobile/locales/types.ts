@@ -93,6 +93,12 @@ export type MobileTranslations = {
     browseRaces: string;
     noRace: string;
     noRaceWarning: string;
+    noRaceWarningPlural: string;
+    readinessDraft: string;
+    readinessInProgress: string;
+    readinessReady: string;
+    manageTitle: string;
+    renameAction: string;
     pastRaces: string;
     departureLabel: string;
     departureNotSet: string;

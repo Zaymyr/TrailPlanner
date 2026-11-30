@@ -27,7 +27,13 @@ import {
   TICKET_SHADOW,
 } from './trail/ActionPlates';
 
-export type ActionButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'destructive-outline';
+export type ActionButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'outline'
+  | 'ghost'
+  | 'destructive'
+  | 'destructive-outline';
 export type ActionButtonSize = 'sm' | 'md' | 'lg';
 
 export type ActionButtonProps = Omit<PressableProps, 'children' | 'style'> & {
@@ -58,6 +64,8 @@ const BLANK_STUB_WIDTH = 18;
 /** Keeps primary labels clear of the corner rivets. */
 const ENAMEL_MIN_PADDING = spacing[5];
 const DESTRUCTIVE_RADIUS = 12;
+/** Same symmetric 12pt family as the destructive outline. */
+const OUTLINE_RADIUS = 12;
 const CLOSED_TRAIL_RADIUS = 8;
 /** Closed-trail plate rim (mockup #A9A595). */
 const CLOSED_TRAIL_PLATE_BORDER = colors.trail.stone;
@@ -70,6 +78,9 @@ const ENAMEL_TRACKING = 0.08;
  * - secondary: aid-station ticket with a stub, set with a slight hand lean.
  *   The stub shows the `leading` glyph, otherwise a single punched hole
  *   (never a number or other text).
+ * - outline: quiet secondary beside a sign (or a row of a management
+ *   sheet): flat, 12pt radius, 1.5pt brand border, bold brand label on white,
+ *   no relief, never leaning. Never varies.
  * - ghost: label over an amber arrow painted on the ground (soft exit).
  * - destructive: "wrong way" red cross plate, filled. Reserved for the
  *   confirmation step (dialogs, sheets that confirm). Never varies.
@@ -103,7 +114,7 @@ export function ActionButton({
   const [layout, setLayout] = useState({ width: 0, height: 0 });
   const [labelWidth, setLabelWidth] = useState(0);
   const random = useTrailRandom(`action|${variant}|${variationKey ?? ''}|${children}`, {
-    neutral: look === 'closed' || look === 'destructive' || look === 'destructive-outline',
+    neutral: look === 'closed' || look === 'destructive' || look === 'destructive-outline' || look === 'outline',
   });
   const lean = look === 'secondary' ? random.jitter('tilt', mobileComponents.trailVariation.ticket.tilt) : 0;
   const wobble = random.jitter('wobble', 1);
@@ -119,6 +130,7 @@ export function ActionButton({
   const stub = leading ? STUB_WIDTH[size] : BLANK_STUB_WIDTH;
   const textSize = size === 'sm' ? 'sm' : 'base';
   const outlined = look === 'destructive-outline';
+  const brandOutlined = look === 'outline';
   const spinnerColor = raised ? colors.text.inverse : outlined ? colors.semantic.danger : colors.brand.forest;
 
   return (
@@ -215,8 +227,8 @@ export function ActionButton({
                     : look === 'secondary' ? null : leading}
                 <Text
                   size={textSize}
-                  tone={raised ? 'inverse' : 'primary'}
-                  weight={look === 'primary' ? 'bold' : 'semibold'}
+                  tone={raised ? 'inverse' : brandOutlined ? 'brand' : 'primary'}
+                  weight={look === 'primary' || brandOutlined ? 'bold' : 'semibold'}
                   style={[
                     look === 'primary' && styles.enamelLabel,
                     outlined && styles.dangerOutlineLabel,
@@ -340,6 +352,13 @@ const sizeStyles = {
 const lookStyles: Record<Look, ViewStyle> = StyleSheet.create({
   primary: { borderRadius: ENAMEL_RADIUS },
   secondary: {},
+  /** Quiet secondary: flat, no relief; keeps the size's 44pt+ min height. */
+  outline: {
+    borderRadius: OUTLINE_RADIUS,
+    borderWidth: 1.5,
+    borderColor: colors.border.brand,
+    backgroundColor: colors.surface.white,
+  },
   ghost: { paddingVertical: 6, paddingHorizontal: spacing[3] },
   destructive: { borderRadius: DESTRUCTIVE_RADIUS },
   'destructive-outline': {
@@ -360,6 +379,8 @@ const lookStyles: Record<Look, ViewStyle> = StyleSheet.create({
 const pressedStyles: Record<Look, ViewStyle> = StyleSheet.create({
   primary: {},
   secondary: { opacity: 0.9 },
+  /** Tinted, never filled: forest on the brand surface stays readable. */
+  outline: { backgroundColor: colors.brand.surface },
   ghost: { opacity: 0.7 },
   destructive: {},
   /** Tinted, never filled: #C0392B on #FDECEA stays 4.7:1. */

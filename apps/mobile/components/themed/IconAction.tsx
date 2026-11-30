@@ -62,6 +62,12 @@ type Props = BaseProps & (
    * Target at least 44pt; the label slot grows when the pressable is stretched.
    */
   | { variant: 'quietBack'; color?: string; label?: ReactNode }
+  /**
+   * Flat control for white cards (e.g. the plan card "⋯"): no case, ring or
+   * fill at rest, just the icon centred in a 44pt target; pressing tints it
+   * with `color` at 10 % (default forest). Tones are ignored.
+   */
+  | { variant: 'flat'; icon: ReactNode; color?: string }
 );
 
 /**
@@ -69,7 +75,8 @@ type Props = BaseProps & (
  * button (48pt). Tones: neutral (white dome), brand (sage dome), danger (red
  * dome: pass a light icon, e.g. `colors.text.inverse`), onBrand (dark watch
  * with cream bezel for forest headers: pass a light icon). On brand headers
- * the `quiet` / `quietBack` variants keep navigation calm.
+ * the `quiet` / `quietBack` variants keep navigation calm; on white cards the
+ * `flat` variant is the quietest (icon only).
  */
 export function IconAction(allProps: Props) {
   const { accessibilityLabel, tone = 'neutral', variant = 'watch', disabled, style, ...rest } = allProps;
@@ -84,6 +91,28 @@ export function IconAction(allProps: Props) {
   const onBrandBack = isBack && tone === 'onBrand';
   const bladeColor = bladeColorProp ?? (onBrandBack ? colors.surface.cream : undefined);
   const quietColor = quietColorProp ?? colors.text.inverse;
+
+  if (variant === 'flat') {
+    const flatColor = quietColorProp ?? colors.brand.forest;
+    return (
+      <Pressable
+        {...props}
+        accessibilityLabel={accessibilityLabel}
+        accessibilityRole="button"
+        accessibilityState={{ ...props.accessibilityState, disabled: Boolean(disabled) }}
+        disabled={disabled}
+        hitSlop={4}
+        style={({ pressed }) => [
+          styles.flat,
+          pressed && !disabled && { backgroundColor: withAlpha(flatColor, QUIET_FILL_ALPHA) },
+          disabled && styles.disabled,
+          style,
+        ]}
+      >
+        {icon}
+      </Pressable>
+    );
+  }
 
   if (variant === 'quiet' || variant === 'quietBack') {
     const isQuietBack = variant === 'quietBack';
@@ -229,6 +258,13 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
+    justifyContent: 'center',
+  },
+  flat: {
+    width: QUIET_ACTION_SIZE,
+    height: QUIET_ACTION_SIZE,
+    borderRadius: 12,
+    alignItems: 'center',
     justifyContent: 'center',
   },
   quietPressed: { opacity: 0.64 },

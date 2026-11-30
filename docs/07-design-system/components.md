@@ -92,7 +92,7 @@ related_tables: []
 
 # Design Components
 
-`Cote` gains an `xs` size (mono `xs` figure and unit) for dense rows such as catalog cards. Readiness wristbands: draft neutral, « En construction » warning (amber), ready success.
+`Cote` gains an `xs` size (mono `xs` figure and unit) for dense rows such as catalog cards. Readiness wristbands: draft neutral (« Brouillon » / Draft), « À compléter » / « To complete » warning (amber; « En construction » until 2026-11-30, it read as "feature under construction"), ready success (« Prêt » / Ready).
 
 ## Purpose
 
@@ -221,7 +221,7 @@ The route-local Organizer form kit standardizes labelled fields, select/file/swi
 
 The themed mobile folder provides small shared React Native building blocks.
 `ActionButton` is the canonical action primitive with primary, secondary,
-ghost and destructive variants; small/medium/large sizes all preserve at least
+outline, ghost and destructive variants; small/medium/large sizes all preserve at least
 a 44-point target, support leading/trailing content, and expose pressed,
 disabled and loading states (each variant is a trail object, see "Trail
 objects" below). `Button` remains a compatibility export of this
@@ -372,7 +372,14 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   above, cream liner, four rivets, 3-point thickness, uppercase label tracked
   0.08em). Secondary is an aid-station ticket with a stub and dotted
   perforation, straight since 2026-11-30 (`trailVariation.ticket` is 0); its stub shows the `leading` glyph,
-  otherwise a single punched hole — never a number or text. Ghost is an amber arrow painted on the
+  otherwise a single punched hole — never a number or text. `outline`
+  (2026-11-30) is the quiet secondary beside a sign: flat, 12-point radius,
+  1.5-point brand (`border.brand`) border on white, bold brand label, optional
+  `leading` glyph, no relief and never leaning or varying; pressed tints it
+  with the brand surface, loading shows a forest spinner and disabled is the
+  closed trail like every variant. It carries the plan action next to the
+  « Livret coureur » sign on Mes courses plan cards and the action rows of the
+  plan manage sheet (left-aligned by the caller). Ghost is an amber arrow painted on the
   ground under the label (soft exits: Plus tard, Passer, Annuler);
   `arrowDirection="back"` mirrors it for « Précédent ». Destructive
   is the red "wrong way" cross, reserved for confirming a deletion;
@@ -407,6 +414,10 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   followed by an optional `label` slot (truncated by the caller, growing when
   the pressable is stretched), no plank, at least 44 points. `withAlpha`
   (exported from `IconAction.tsx`) builds the alphas from a hex colour.
+  `variant="flat"` (2026-11-30) is the quietest control, for white cards: no
+  case, ring or fill at rest, only the icon centred in a 44-point target with
+  a 12-point radius; pressing tints it with `color` at 10 % (default forest).
+  It draws the « ⋯ » that opens the Mes courses plan manage sheet.
   The quiet variants carry the RaceBook / Livret supporter and plan workspace
   top rows and the root help button (`RootScreenActionMenu`); the watch and
   blade variants stay for the other callers (nutrition back, live training,
@@ -433,9 +444,21 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   state.
 - Trail cards: race cards carry no elevation strip;
   list rows use a 72x26 `CardMiniProfile` beside a `StatusPill`. Mes courses
-  plan cards lead with two signs (Livret coureur solid, plan action soft, keyed
-  by plan id), then watch buttons; their wristband is Brouillon (neutral), En
-  cours (info) or Prêt (success) from `computePlanReadiness`. « Voir les
+  plan cards (calmer layout, 2026-11-30) read: the plan name with a flat
+  `IconAction` « ⋯ » at the right (opens the manage sheet, like a long press);
+  then, wrapping on narrow screens, the wristband, the distance / D+ cotes and
+  the `CardMiniProfile` pushed right; the Temps total / Ravitos / Départ strip
+  at full card width; and the actions: the solid « Livret coureur » sign
+  followed by the plan action (Démarrer, En cours, Mon plan or Récap) as an
+  `outline` `ActionButton`, the two wrapping onto two lines when the card is too
+  narrow, or, for a plan with no Livret, the plan action alone as a full-width
+  solid sign. The former column of watch buttons (delete, recap or edit,
+  share) is gone: those actions live in the manage sheet (`SheetHeader`, then
+  outline rows Récap — or Mon plan when the card's action is already the
+  recap — Partager and Renommer, then, apart, Supprimer in
+  `destructive-outline`). The wristband is Brouillon (neutral), À compléter
+  (warning, amber) or Prêt (success) from `computePlanReadiness`, and the live
+  plan's « Live » (warning). « Voir les
   distances » on race cards is a soft `TrailSignButton`. The favourite
   is a forest `HeartMark` on the title line (filled = favourite, never red) in a 44-point
   pressable. Warning banners such as "Dernière minute" carry an orange/white
@@ -539,6 +562,13 @@ Supporter Guide and followed-plan screens reuse the same `TopoCard`, `ActionButt
 - Labels sharing the `RaceWorkspaceTopRow` back slot must fade on disjoint
   ranges (eyebrow out by 55 % of the collapse, compact identity in from 60 %),
   otherwise the two texts superimpose mid-collapse.
+- Keep a card's secondary control (the Mes courses « ⋯ ») a sibling of the
+  card's own pressable, positioned over it, never a child: the card button is
+  one accessible element and would hide a nested control from TalkBack /
+  VoiceOver and from test ids.
+- Do not reintroduce a second sign or watch-button column on Mes courses plan
+  cards: one sign (Livret coureur) plus one `outline` action, everything else
+  in the manage sheet.
 - Do not make routine success toasts persistent. A longer or unbounded duration is for notices whose action must remain reachable, and the caller must still provide a clear dismissal path or bounded lifecycle.
 
 ## Related Docs

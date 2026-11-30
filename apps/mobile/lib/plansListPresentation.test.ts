@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatDepartureCountdown, isPlanDeparturePast, resolvePlanPrimaryAction, sortPlanSections } from './plansListPresentation';
+import {
+  formatDepartureCountdown,
+  isPlanDeparturePast,
+  resolveNoRaceWarning,
+  resolvePlanPrimaryAction,
+  resolvePlanReadinessLabels,
+  resolvePlanSecondaryAction,
+  sortPlanSections,
+} from './plansListPresentation';
 import type { PlanRow, RaceSection } from '../components/plans/types';
 
 const nowMs = Date.parse('2026-11-01T10:00:00Z');
@@ -87,5 +95,27 @@ describe('plans list presentation', () => {
   it('keeps an active live plan available and edits an undated plan', () => {
     expect(resolvePlanPrimaryAction(plan('active', null), nowMs, 'active')).toBe('start');
     expect(resolvePlanPrimaryAction(plan('undated', null), nowMs, null)).toBe('edit');
+  });
+
+  it('labels an unfinished plan « À compléter » / « To complete », never « En construction »', () => {
+    expect(resolvePlanReadinessLabels('fr')).toEqual({ draft: 'Brouillon', inProgress: 'À compléter', ready: 'Prêt' });
+    expect(resolvePlanReadinessLabels('en')).toEqual({ draft: 'Draft', inProgress: 'To complete', ready: 'Ready' });
+    expect(resolvePlanReadinessLabels('fr', { inProgress: 'Custom', ready: undefined })).toEqual({
+      draft: 'Brouillon',
+      inProgress: 'Custom',
+      ready: 'Prêt',
+    });
+  });
+
+  it('agrees the "no race" subtitle with the number of plans', () => {
+    expect(resolveNoRaceWarning(1, 'one', 'many')).toBe('one');
+    expect(resolveNoRaceWarning(0, 'one', 'many')).toBe('one');
+    expect(resolveNoRaceWarning(2, 'one', 'many')).toBe('many');
+  });
+
+  it('moves the former watch-button action to the sheet: recap, or edit when the card already recaps', () => {
+    expect(resolvePlanSecondaryAction('edit')).toBe('recap');
+    expect(resolvePlanSecondaryAction('start')).toBe('recap');
+    expect(resolvePlanSecondaryAction('recap')).toBe('edit');
   });
 });

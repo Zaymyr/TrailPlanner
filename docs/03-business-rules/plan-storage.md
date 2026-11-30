@@ -263,15 +263,17 @@ An authenticated follower never receives the editable `race_plans` row: it reads
 
 ## Mobile presentation
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mes courses calmer cards lot: only the readiness labels and the plan-card actions paragraph were re-checked; the rest of this doc was not re-read. -->
+
 The RaceBook plan invitation card shows the race start time on its dashed aid-station trail. Plan status in Mes courses (`apps/mobile/lib/planReadiness.ts`, presentation only, nothing stored):
 
 - **Brouillon**: no planned time (race distance plus a stored pace or speed) or no intermediate aid station.
-- **En cours**: planned time and aid stations exist, but at least one section of the plan has a carbohydrate, sodium or water gauge in red (below 88 % of the tolerated minimum) or empty while it has a target.
+- **À compléter** (`inProgress`; « En construction » until 2026-11-30, « En cours » before that): planned time and aid stations exist, but at least one section of the plan has a carbohydrate, sodium or water gauge in red (below 88 % of the tolerated minimum) or empty while it has a target.
 - **Prêt**: planned time, aid stations, and every carbohydrate, sodium and water gauge of every section at least orange.
 
-Thresholds and section combination are those of the editor gauges (`components/plan-form/metrics.ts`, `PlanForm`); a gauge whose target is 0 is not applicable. The list loads the nutrition of the products its plans use in one `products` query; until it answers a complete plan shows « En cours ».
+Thresholds and section combination are those of the editor gauges (`components/plan-form/metrics.ts`, `PlanForm`); a gauge whose target is 0 is not applicable. The list loads the nutrition of the products its plans use in one `products` query; until it answers a complete plan shows « À compléter ».
 
-Plan cards in Mes courses lead with two `TrailSignButton` signs (Livret coureur, plan action) keyed by plan id; recap, share and delete are watch `IconAction`s, and deleting from the manage sheet uses `ActionButton variant="destructive-outline"`.
+Plan cards in Mes courses (calmer layout, 2026-11-30) carry the « Livret coureur » sign followed by the plan action as an `outline` `ActionButton` (or that action alone as a full-width sign without a Livret) and a flat « ⋯ »; recap or edit, share, rename and delete live in the manage sheet (delete as `ActionButton variant="destructive-outline"`, same confirmation).
 
 The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites) with `from=plan`, which hides the root tab bar; its back action returns to the plan.
 

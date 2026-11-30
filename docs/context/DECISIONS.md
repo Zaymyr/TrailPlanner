@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — Mes courses : cartes de plan calmes, actions secondaires dans « ⋯ »
+
+**Contexte.** Même audit : chaque carte empilait un bracelet, trois boutons montre en colonne (supprimer en premier) et deux panneaux ; la suppression était la première action vue, et « En construction » se lisait comme « fonctionnalité en travaux ».
+
+**Décision.** Une carte garde un seul panneau (« Livret coureur ») suivi de l'action du plan en bouton `outline` discret (ou cette action seule en panneau pleine largeur sans livret), et un « ⋯ » plat qui ouvre la feuille de gestion existante (Récap ou Mon plan, Partager, Renommer, puis Supprimer à part). Bracelet « À compléter » ; sous-titre « Sans course » accordé au nombre.
+
+**Conséquence.** Aucune action perdue ni garde modifiée (mêmes handlers, mêmes libellés d'accessibilité, même confirmation de suppression) ; aucune donnée, API ni migration. Voir `docs/01-architecture/mobile-app.md` § Plan list hierarchy.
+
 ## 2026-11-30 — App mobile : chrome plus calme, la navigation se tait, le relief reste aux actions
 
 **Contexte.** Audit de l'app Android en production par le fondateur : le bouton retour en planche crème (62×46 pt, seul sur une ligne d'outils de 56 pt) « prend beaucoup de place en haut de la page dans les livrets, et attire trop l'attention » ; les onglets inactifs en planches de bois nu, les panneaux et bracelets penchés chargent aussi l'écran.
