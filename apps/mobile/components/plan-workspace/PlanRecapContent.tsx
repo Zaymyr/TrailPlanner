@@ -50,6 +50,7 @@ import { supabase } from '../../lib/supabase';
 import { DataText } from '../themed/DataText';
 import { MetricTile } from '../themed/MetricTile';
 import { Text } from '../themed/Text';
+import { ActionButton } from '../themed/ActionButton';
 import { Button } from '../themed/Button';
 import { PlanWorkspaceStickyBar } from './PlanWorkspaceStickyBar';
 import { CourseWeatherPassageRow, CourseWeatherPlanNote } from '../course-weather/CourseWeatherPassage';
@@ -366,7 +367,7 @@ export function PlanRecapContent({ id, summary, contentTopInset, topNotice = nul
             {officialDepartureTime ? <Text tone="secondary" size="xs">{locale === 'fr' ? 'Départ officiel' : 'Official start'} {formatClock(officialDepartureTime)}</Text> : null}
             {departureDelta ? <Text tone="brand" size="xs" weight="semibold">{departureDelta}</Text> : null}
           </View>
-          <Text weight="bold">{t.planSummary.changeDepartureTime}</Text>
+          <ActionButton onPress={openPicker} size="sm" variant="outline">{t.planSummary.changeDepartureTime}</ActionButton>
         </TouchableOpacity>
         <View style={styles.section}>
           <Text weight="bold" style={styles.sectionTitle}>{t.planSummary.packList}</Text>

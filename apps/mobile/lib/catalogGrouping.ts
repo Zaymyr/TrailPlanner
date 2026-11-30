@@ -1,4 +1,4 @@
-import { getCatalogEventNextStartDate } from './catalogVisibility';
+import { getCatalogEventNextStartDate, parseCatalogDate } from './catalogVisibility';
 import type { TrailProfilePoint } from './trailSignature';
 
 type GroupableEvent = {
@@ -101,4 +101,81 @@ export function isDistanceOnlyLabel(label: string, distanceKm: number): boolean 
   const match = /^(\d+(?:[.,]\d+)?)\s*(?:km|k)?$/i.exec(label.trim());
   if (!match) return false;
   return Math.abs(Number(match[1].replace(',', '.')) - distanceKm) < 1;
+}
+
+/**
+ * Smallest and largest usable distance among an event's formats. An unknown
+ * distance is stored as 0 (or NaN) and must never pull a range down to "0–15 km".
+ * Null when no format has a valid distance.
+ */
+export function getEventDistanceBounds(
+  races: { distance_km: number }[],
+): { min: number; max: number } | null {
+  const distances = races
+    .map((race) => race.distance_km)
+    .filter((distance) => Number.isFinite(distance) && distance > 0);
+  if (distances.length === 0) return null;
+  return { min: Math.min(...distances), max: Math.max(...distances) };
+}
+
+/** Event location for display: the trailing ", France" adds nothing in a French catalog. */
+export function formatCatalogLocation(location: string | null | undefined): string | null {
+  const trimmed = location?.trim();
+  if (!trimmed) return null;
+  const stripped = trimmed.replace(/,\s*France\s*$/i, '').trim();
+  return stripped || trimmed;
+}
+
+function dateKey(date: Date) {
+  return date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+/**
+ * "28 nov. – 6 déc. 2026" (fr) / "Nov 28 – Dec 6, 2026" (en) when the event's
+ * formats run on several days, so the card agrees with the month section it sits
+ * under. Null for a single-day (or undated) event: the caller keeps its own
+ * single-date format. Like the section header, it ignores formats before today
+ * when some are still ahead (a retained previous edition).
+ */
+export function formatCatalogEventDateRange(
+  raceDates: (string | null | undefined)[],
+  locale: 'fr' | 'en',
+  now = new Date(),
+): string | null {
+  const parsed = raceDates
+    .map((value) => (value ? parseCatalogDate(value) : null))
+    .filter((date): date is Date => date !== null);
+  if (parsed.length === 0) return null;
+
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const upcoming = parsed.filter((date) => date >= today);
+  const dates = (upcoming.length > 0 ? upcoming : parsed).sort((left, right) => left.getTime() - right.getTime());
+  const start = dates[0];
+  const end = dates[dates.length - 1];
+  if (dateKey(start) === dateKey(end)) return null;
+
+  const tag = localeTag(locale);
+  const monthDay = (date: Date) => new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short' }).format(date);
+  const day = (date: Date) => new Intl.DateTimeFormat(tag, { day: 'numeric' }).format(date);
+  const monthDayYear = (date: Date) =>
+    new Intl.DateTimeFormat(tag, { day: 'numeric', month: 'short', year: 'numeric' }).format(date);
+
+  const sameYear = start.getFullYear() === end.getFullYear();
+  const sameMonth = sameYear && start.getMonth() === end.getMonth();
+
+  let startLabel: string;
+  let endLabel: string;
+  if (!sameYear) {
+    startLabel = monthDayYear(start);
+    endLabel = monthDayYear(end);
+  } else if (sameMonth) {
+    startLabel = locale === 'fr' ? day(start) : monthDay(start);
+    endLabel = locale === 'fr' ? monthDayYear(end) : `${day(end)}, ${end.getFullYear()}`;
+  } else {
+    startLabel = monthDay(start);
+    endLabel = monthDayYear(end);
+  }
+  // Keep each date whole on one line; only the dash may break.
+  return `${startLabel.replace(/ /g, ' ')} – ${endLabel.replace(/ /g, ' ')}`;
 }

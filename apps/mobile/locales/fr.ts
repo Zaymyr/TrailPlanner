@@ -981,7 +981,7 @@ export const fr: MobileTranslations = {
     racebookProfileExpand: 'Agrandir le profil en plein écran',
     racebookProfileFullscreenHint: 'Tourne le téléphone · glisse sur la courbe',
     racebookFullscreenClose: 'Fermer le plein écran',
-    racebookMapHint: 'Touche un point pour ouvrir le ravito',
+    racebookMapHint: "Touche la carte pour l'ouvrir en plein écran",
     racebookMapExpand: 'Agrandir la carte en plein écran',
     racebookMapFullscreenHint: 'Touche un point ravito pour voir le détail',
     racebookProfileExplore: 'Voir le dénivelé',

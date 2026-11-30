@@ -1,6 +1,6 @@
 import { DEFAULT_RACEBOOK_ACCENT_COLOR } from '@pace-yourself/design-system';
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { Colors } from '../../constants/colors';
@@ -15,6 +15,13 @@ type RacebookLeafletMapProps = {
   aidStations?: RacebookAidStation[];
   locale?: 'fr' | 'en';
   fullscreen?: boolean;
+  /**
+   * false: a still preview. The WebView receives no touch (so a vertical drag scrolls the
+   * page instead of panning the map) and `onPress` opens the full map.
+   */
+  interactive?: boolean;
+  onPress?: () => void;
+  pressAccessibilityLabel?: string;
 };
 
 function buildMapHtml(
@@ -22,6 +29,7 @@ function buildMapHtml(
   routeColor: string,
   aidStations: RacebookAidStation[],
   locale: 'fr' | 'en',
+  interactive: boolean,
 ) {
   const routePoints = points.map((point) => [point.lat, point.lng]);
   const routeJson = JSON.stringify(routePoints);
@@ -78,6 +86,7 @@ function buildMapHtml(
         background: #f4f1ea;
       }
 
+      .recenter-button { display: block; width: 30px; height: 30px; line-height: 30px; text-align: center; font-size: 20px; color: #1f2933; background: #ffffff; text-decoration: none; }
       .aid-popup { min-width: 180px; color: #1f2933; }
       .aid-popup__eyebrow { color: #667085; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
       .aid-popup__title { margin-top: 3px; font-size: 15px; font-weight: 800; }
@@ -103,9 +112,16 @@ function buildMapHtml(
       const startPoint = points[0];
       const finishPoint = points[points.length - 1];
 
+      const interactive = ${interactive ? 'true' : 'false'};
       const map = L.map('map', {
-        zoomControl: true,
+        zoomControl: interactive,
         attributionControl: false,
+        dragging: interactive,
+        touchZoom: interactive,
+        doubleClickZoom: interactive,
+        scrollWheelZoom: interactive,
+        boxZoom: interactive,
+        keyboard: interactive,
       });
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -201,6 +217,29 @@ function buildMapHtml(
       });
 
       map.fitBounds(route.getBounds(), { padding: [24, 24] });
+
+      if (interactive) {
+        // Once panned away there was no way back to the route: one tap refits it.
+        const recenter = L.control({ position: 'topleft' });
+        recenter.onAdd = () => {
+          const container = L.DomUtil.create('div', 'leaflet-bar');
+          const button = L.DomUtil.create('a', 'recenter-button', container);
+          const label = locale === 'fr' ? 'Recentrer sur le parcours' : 'Recenter on the route';
+          button.href = '#';
+          button.setAttribute('role', 'button');
+          button.setAttribute('aria-label', label);
+          button.title = label;
+          button.textContent = '\u25CE';
+          L.DomEvent.disableClickPropagation(container);
+          L.DomEvent.on(button, 'click', (event) => {
+            L.DomEvent.preventDefault(event);
+            map.closePopup();
+            map.fitBounds(route.getBounds(), { padding: [24, 24] });
+          });
+          return container;
+        };
+        recenter.addTo(map);
+      }
     </script>
   </body>
 </html>`;
@@ -213,15 +252,19 @@ export function RacebookLeafletMap({
   aidStations = [],
   locale = 'fr',
   fullscreen = false,
+  interactive = true,
+  onPress,
+  pressAccessibilityLabel,
 }: RacebookLeafletMapProps) {
   const safeRouteColor = /^#[0-9A-Fa-f]{6}$/.test(routeColor) ? routeColor : DEFAULT_RACEBOOK_ACCENT_COLOR;
   const source = useMemo(
-    () => ({ html: buildMapHtml(points, safeRouteColor, aidStations, locale) }),
-    [aidStations, locale, points, safeRouteColor],
+    () => ({ html: buildMapHtml(points, safeRouteColor, aidStations, locale, interactive) }),
+    [aidStations, interactive, locale, points, safeRouteColor],
   );
 
   return (
     <View style={[styles.frame, fullscreen && styles.fullscreenFrame, { height }]}>
+      <View pointerEvents={interactive ? 'auto' : 'none'} style={styles.webviewHost}>
       <WebView
         originWhitelist={['*']}
         source={source}
@@ -232,6 +275,16 @@ export function RacebookLeafletMap({
         nestedScrollEnabled
         setSupportMultipleWindows={false}
       />
+      </View>
+      {!interactive && onPress ? (
+        // Invisible tap target over the still preview; the page keeps the vertical drag.
+        <Pressable
+          accessibilityLabel={pressAccessibilityLabel}
+          accessibilityRole="button"
+          onPress={onPress}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
     </View>
   );
 }
@@ -243,6 +296,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.surfaceSecondary,
+  },
+  webviewHost: {
+    flex: 1,
   },
   webview: {
     backgroundColor: Colors.surfaceSecondary,

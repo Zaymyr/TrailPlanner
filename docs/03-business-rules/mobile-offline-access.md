@@ -33,6 +33,8 @@ related_tables:
 
 # Mobile offline access
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 ## Purpose
 
 Trail races start and run where the network is weak or absent. The mobile app keeps, on the device, a copy of the last successfully loaded **Livret coureur** (RaceBook), **Livret supporter** (Supporter Guide), the runner's **plans** and the **followed (supporter) plans**, and shows that copy when the server cannot be reached. Lot 1 covers the "last loaded version" copy; an explicit "download for race day" action and offline queuing of crew actions are not implemented.

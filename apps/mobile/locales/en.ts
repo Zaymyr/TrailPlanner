@@ -980,7 +980,7 @@ export const en: MobileTranslations = {
     racebookProfileExpand: 'Expand profile full screen',
     racebookProfileFullscreenHint: 'Turn your phone · slide on the profile',
     racebookFullscreenClose: 'Close full screen',
-    racebookMapHint: 'Tap a point to open the aid station',
+    racebookMapHint: 'Tap the map to open it full screen',
     racebookMapExpand: 'Expand map full screen',
     racebookMapFullscreenHint: 'Tap an aid-station point for details',
     racebookProfileExplore: 'View the elevation',

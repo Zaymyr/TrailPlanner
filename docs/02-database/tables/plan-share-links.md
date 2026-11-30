@@ -28,6 +28,8 @@ related_tables:
 
 # `plan_share_links`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 ## Purpose
 
 `plan_share_links` stores public crew recap snapshots for saved race plans. The table lets a runner share a web link with their support team without exposing the editable `race_plans` row or a Supabase client session.

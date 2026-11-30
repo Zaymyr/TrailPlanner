@@ -504,7 +504,7 @@ export const NutritionContent = memo(function NutritionContent({
             trailing={
               item.hasVerifiedProduct || item.brandImageUrl ? (
                 <View style={styles.brandHeaderActions}>
-                  {item.hasVerifiedProduct ? <StatusPill label={verifiedLabel} tone="success" /> : null}
+                  {item.hasVerifiedProduct ? <StatusPill label={verifiedLabel} style={styles.verifiedPill} tone="success" /> : null}
                   {item.brandImageUrl ? (
                     <Image source={{ uri: item.brandImageUrl }} style={styles.brandImage} />
                   ) : null}
@@ -814,6 +814,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+  },
+  // The wristband is alignSelf:flex-start by default: without this it rode at the top next to a 40pt thumbnail.
+  verifiedPill: {
+    alignSelf: 'center',
   },
   brandImage: {
     width: 40,
