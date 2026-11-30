@@ -1134,6 +1134,9 @@ export const fr: MobileTranslations = {
     noRaceAvailableSub: 'Crée ta première course avec le bouton ci-dessus.',
     noCatalogTitle: 'Aucune course disponible',
     noCatalogSubtitle: 'Le catalogue sera bientôt enrichi.',
+    noMatchTitle: 'Aucune course trouvée',
+    noMatchSubtitle: 'Aucune course ne correspond à ta recherche. Essaie un autre nom ou retire des filtres.',
+    noMatchReset: 'Effacer la recherche',
     loadError: 'Impossible de charger les courses',
   },
   nutrition: {

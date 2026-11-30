@@ -1072,6 +1072,13 @@ export default function CatalogScreen() {
     setQuickFilter('all');
   }
 
+  // A search or a filter is active: an empty list means "no match", not "empty catalogue".
+  const hasSearchCriteria = nameFilter.trim().length > 0 || activeFiltersCount > 0;
+  function clearSearchCriteria() {
+    setNameFilter('');
+    resetFilters();
+  }
+
   // Stable row callbacks: the memoized catalog rows only re-render when their
   // own data changes, while presses still reach the latest handlers.
   const rowHandlersRef = useRef<{ toggle: (eventId: string) => void; open: (event: EventGroup) => void } | null>(null);
@@ -1331,6 +1338,7 @@ export default function CatalogScreen() {
     <>
       <FlatList
         ref={listRef}
+        style={styles.listSurface}
         data={listRows}
         keyExtractor={(item) => item.id}
         contentContainerStyle={listContentStyle}
@@ -1423,11 +1431,15 @@ export default function CatalogScreen() {
                 ? isRacebookSearchReady
                   ? t.onboarding.tours.searchRacebookEmptyBody
                   : t.onboarding.tours.searchRacebookBody
-                : t.catalog.noCatalogSubtitle
+                : hasSearchCriteria
+                  ? t.catalog.noMatchSubtitle
+                  : t.catalog.noCatalogSubtitle
             }
+            actionLabel={!isGuidedLivretMode && hasSearchCriteria ? t.catalog.noMatchReset : undefined}
+            onActionPress={!isGuidedLivretMode && hasSearchCriteria ? clearSearchCriteria : undefined}
             icon={
               <Ionicons
-                name={isGuidedLivretMode ? 'search-outline' : 'map-outline'}
+                name={isGuidedLivretMode || hasSearchCriteria ? 'search-outline' : 'map-outline'}
                 size={32}
                 color={Colors.brandPrimary}
               />
@@ -1438,7 +1450,9 @@ export default function CatalogScreen() {
                 ? isRacebookSearchReady
                   ? t.onboarding.tours.searchRacebookEmptyTitle
                   : t.onboarding.tours.searchRacebookTitle
-                : t.catalog.noCatalogTitle
+                : hasSearchCriteria
+                  ? t.catalog.noMatchTitle
+                  : t.catalog.noCatalogTitle
             }
           />
         }
@@ -1905,6 +1919,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
     paddingRight: 4,
+  },
+  // The list paints the screen background itself: a short empty state must not reveal the navigator's grey.
+  listSurface: {
+    flex: 1,
+    backgroundColor: Colors.background,
   },
   // Content-sized: a flex:1 chain here stretched the empty box over several screens.
   listEmpty: {

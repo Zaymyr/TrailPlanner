@@ -1104,6 +1104,9 @@ export type MobileTranslations = {
     noRaceAvailableSub: string;
     noCatalogTitle: string;
     noCatalogSubtitle: string;
+    noMatchTitle: string;
+    noMatchSubtitle: string;
+    noMatchReset: string;
     loadError: string;
   };
   nutrition: {

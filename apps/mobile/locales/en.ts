@@ -1133,6 +1133,9 @@ export const en: MobileTranslations = {
     noRaceAvailableSub: 'Create your first race with the button above.',
     noCatalogTitle: 'No races available',
     noCatalogSubtitle: 'The catalog will be enriched soon.',
+    noMatchTitle: 'No race found',
+    noMatchSubtitle: 'No race matches your search. Try another name or remove filters.',
+    noMatchReset: 'Clear search',
     loadError: 'Unable to load races',
   },
   nutrition: {

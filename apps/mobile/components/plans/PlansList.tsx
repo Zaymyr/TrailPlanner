@@ -917,8 +917,8 @@ const styles = StyleSheet.create({
   deleteButton: {
     marginTop: spacing[3],
   },
+  // Content-sized: with flex:1 the list squeezed the box and its action overflowed onto the next section.
   emptyState: {
-    flex: 1,
-    paddingVertical: spacing[16],
+    marginTop: spacing[2],
   },
 });
