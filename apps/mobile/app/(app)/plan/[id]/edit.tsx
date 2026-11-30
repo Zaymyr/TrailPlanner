@@ -21,7 +21,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Text } from '../../../../components/themed/Text';
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { supabase } from '../../../../lib/supabase';
 import PlanForm, { PlanFormValues, Supply, type ElevationPoint } from '../../../../components/PlanForm';
 import type { PlanProduct } from '../../../../components/plan-form/contracts';
@@ -91,6 +90,9 @@ import {
   type OfflineCacheEntry,
 } from '../../../../lib/offlineCacheFormat';
 import { BriefToast } from '../../../../components/themed/BriefToast';
+import { ErrorState } from '../../../../components/themed/ErrorState';
+import { PlanRevisionNotice } from '../../../../components/racebook/RacebookPersonalPlanCard';
+import { StatusBar } from 'expo-status-bar';
 import { synchronizePlanShareIfFollowed } from '../../../../lib/planShareLinks';
 import { formatAveragePace, normalizePlanWorkspaceTab, resolvePlanElevationLoss, type PlanWorkspaceTab } from '../../../../lib/planWorkspace';
 import { formatDistance, formatElevation } from '../../../../lib/displayFormat';
@@ -1094,7 +1096,7 @@ export default function EditPlanScreen() {
         { text: t.common.cancel, style: 'cancel' },
         {
           text: 'Ajouter des favoris',
-          onPress: () => router.push('/(app)/nutrition'),
+          onPress: () => router.push('/(app)/nutrition?from=plan'),
         },
       ],
     );
@@ -1126,8 +1128,7 @@ export default function EditPlanScreen() {
   const maximumRaceLabel = maximumRaceMinutes === null ? null : formatDuration(maximumRaceMinutes);
   const planBeyondCutoff = Boolean(workspaceSummary && maximumRaceMinutes !== null && workspaceSummary.totalDurationMin > maximumRaceMinutes);
   const workspaceSwitchHeight = linkedRaceId ? RACE_WORKSPACE_SWITCH_HEIGHT : 0;
-  const revisionBannerHeight = officialRevisionPending ? 116 : 0;
-  const headerTopInset = insets.top + planHeaderBodyHeight + workspaceSwitchHeight + revisionBannerHeight + 16;
+  const headerTopInset = insets.top + planHeaderBodyHeight + workspaceSwitchHeight + 16;
 
   const acknowledgeOfficialRevision = useCallback(async () => {
     if (!id || !linkedRaceId) return;
@@ -1149,6 +1150,18 @@ export default function EditPlanScreen() {
     setSourceRevisionAtLastReview(revisionToAcknowledge);
     captureAnalyticsEvent('official plan revision acknowledged', { race_id: linkedRaceId });
   }, [id, linkedRaceId, saveLatestDraft, t.common.error, t.profile.saveFailed]);
+
+  // In the scroll flow at the top of every plan view, so it scrolls away
+  // instead of staying pinned over the content.
+  const officialRevisionNotice = officialRevisionPending ? (
+    <PlanRevisionNotice
+      actionLabel={locale === 'fr' ? 'J’ai vérifié mon plan' : 'I reviewed my plan'}
+      message={locale === 'fr'
+        ? 'Les informations officielles ont changé. Vérifie ton plan : aucun choix personnel ne sera modifié automatiquement.'
+        : 'Official race information changed. Review your plan: no personal choice will be changed automatically.'}
+      onAction={() => { void acknowledgeOfficialRevision(); }}
+    />
+  ) : null;
 
   const openLinkedRacebook = useCallback(async () => {
     if (!linkedRaceId) return;
@@ -1193,7 +1206,9 @@ export default function EditPlanScreen() {
   // so favourites added there can be used by the plan on return.
   const handleOpenNutrition = useCallback(async () => {
     await saveLatestDraft(true);
-    router.push('/(app)/nutrition');
+    // `from=plan`: Nutrition hides the root tab bar, whose items would all be
+    // unselected there; its back action returns to this plan.
+    router.push('/(app)/nutrition?from=plan');
   }, [router, saveLatestDraft]);
 
   const handleTabSelect = useCallback(async (nextTab: PlanWorkspaceTab) => {
@@ -1251,15 +1266,21 @@ export default function EditPlanScreen() {
 
   if (error || !initialValues) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
-        <Text style={styles.errorText}>{error ?? 'Plan introuvable.'}</Text>
-        <Pressable accessibilityRole="button" onPress={() => { void loadPlan(); }} style={styles.errorBackButton}>
-          <Text style={styles.errorBackButtonText}>{t.common.retry}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={handleBackToPlans} style={styles.errorBackButton}>
-          <Text style={styles.errorBackButtonText}>{t.planWorkspace.backToPlans}</Text>
-        </Pressable>
+        {/* Cream background, no brand header: dark status-bar icons. */}
+        <StatusBar style="dark" />
+        <ErrorState
+          title={t.planLoading.errorTitle}
+          description={error ?? t.planLoading.notFoundMessage}
+          retryLabel={t.common.retry}
+          onRetry={() => { void loadPlan(); }}
+          retryVariant="primary"
+          exitLabel={t.planWorkspace.backToPlans}
+          onExit={handleBackToPlans}
+          style={styles.errorState}
+          testID="plan-edit-error"
+        />
       </View>
     );
   }
@@ -1268,6 +1289,7 @@ export default function EditPlanScreen() {
     return (
       <View style={styles.center}>
         <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+        <StatusBar style="dark" />
         <Text style={styles.errorText}>{runnerAccessError ? t.planWorkspace.accessError : t.planWorkspace.accessChecking}</Text>
         {runnerAccessError ? <Pressable accessibilityRole="button" onPress={() => { setRunnerAccessError(false); void refreshRunnerAccess(); }} style={styles.errorBackButton}>
           <Text style={styles.errorBackButtonText}>{t.common.retry}</Text>
@@ -1295,6 +1317,7 @@ export default function EditPlanScreen() {
           summary={workspaceSummary}
           tab={activeTab}
           contentTopInset={headerTopInset}
+          topNotice={officialRevisionNotice}
           onScroll={handleWorkspaceScroll}
           onUnlock={(placement) => { setPreviewPaywallPlacement(placement); setPreviewPaywallVisible(true); }}
           simulation={runnerAccessMode}
@@ -1302,6 +1325,7 @@ export default function EditPlanScreen() {
       ) : activeTab === 'recap' && workspaceSummary ? (
         <PlanRecapContent
           contentTopInset={headerTopInset}
+          topNotice={officialRevisionNotice}
           id={id}
           onScroll={handleWorkspaceScroll}
           stickyRevealOffset={planHeaderBodyHeight - PLAN_WORKSPACE_HEADER_COMPACT_BODY_HEIGHT + 16}
@@ -1344,6 +1368,7 @@ export default function EditPlanScreen() {
           productData={planProductData}
           compactBasicsByDefault
           contentTopInset={headerTopInset}
+          topNotice={officialRevisionNotice}
           stickyRevealOffset={planHeaderBodyHeight - PLAN_WORKSPACE_HEADER_COMPACT_BODY_HEIGHT}
           stickyTopInset={insets.top + PLAN_WORKSPACE_HEADER_COMPACT_BODY_HEIGHT + workspaceSwitchHeight}
           onMissingFavoriteProducts={handleMissingFavoriteProducts}
@@ -1401,26 +1426,6 @@ export default function EditPlanScreen() {
           topInset={insets.top}
         />
       ) : null}
-      {officialRevisionPending ? (
-        <View
-          style={[
-            styles.revisionAlert,
-            { top: insets.top + planHeaderBodyHeight + (linkedRaceId ? RACE_WORKSPACE_SWITCH_HEIGHT : 0) + 8 },
-          ]}
-        >
-          <View style={styles.revisionAlertCopy}>
-            <Ionicons color={Colors.warning} name="alert-circle-outline" size={18} />
-            <Text style={styles.revisionAlertText}>
-              {locale === 'fr'
-                ? 'Les informations officielles ont changé. Vérifie ton plan : aucun choix personnel ne sera modifié automatiquement.'
-                : 'Official race information changed. Review your plan: no personal choice will be changed automatically.'}
-            </Text>
-          </View>
-          <Pressable accessibilityRole="button" onPress={() => { void acknowledgeOfficialRevision(); }} style={styles.revisionAlertAction}>
-            <Text style={styles.revisionAlertActionText}>{locale === 'fr' ? 'J’ai vérifié mon plan' : 'I reviewed my plan'}</Text>
-          </Pressable>
-        </View>
-      ) : null}
       <PlanWorkspaceTabBar
         activeTab={activeTab}
         onSelectTab={(nextTab) => { void handleTabSelect(nextTab); }}
@@ -1471,11 +1476,6 @@ export default function EditPlanScreen() {
 }
 
 const styles = StyleSheet.create({
-  revisionAlert: { position: 'absolute', left: 16, right: 16, zIndex: 8, gap: 8, borderWidth: 1, borderColor: Colors.warning, borderRadius: 16, padding: 11, backgroundColor: Colors.warningSurface },
-  revisionAlertCopy: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  revisionAlertText: { flex: 1, color: Colors.textPrimary, fontSize: 12, lineHeight: 17, fontWeight: '600' },
-  revisionAlertAction: { minHeight: 38, alignItems: 'center', justifyContent: 'center', alignSelf: 'flex-end', borderRadius: 19, paddingHorizontal: 13, backgroundColor: Colors.brandPrimary },
-  revisionAlertActionText: { color: Colors.textOnBrand, fontSize: 12, lineHeight: 16, fontWeight: '800' },
   screen: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -1503,6 +1503,9 @@ const styles = StyleSheet.create({
   errorBackButtonText: {
     color: Colors.textOnBrand,
     fontWeight: '700',
+  },
+  errorState: {
+    alignSelf: 'stretch',
   },
   headerBackButton: {
     alignItems: 'center',

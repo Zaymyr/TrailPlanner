@@ -122,8 +122,12 @@ export const ProfileMiniChart = React.memo(function ProfileMiniChart({ points, a
             </LinearGradient>
           </Defs>
 
-          {chart.ticks.map((tick) => {
+          {chart.ticks.map((tick, tickIndex) => {
             const y = chart.yFor(tick);
+            // The lowest label sits just above its gridline so it never stacks
+            // on the distance labels of the x axis; the curve is unchanged.
+            const isLowestTick = tickIndex === chart.ticks.length - 1 && chart.ticks.length > 2;
+            const labelY = isLowestTick ? y - 3 : y + 4;
             return (
               <React.Fragment key={tick}>
                 <Line
@@ -135,8 +139,9 @@ export const ProfileMiniChart = React.memo(function ProfileMiniChart({ points, a
                   strokeDasharray="3 4"
                   strokeWidth={1}
                 />
-                <SvgText x={AXIS_WIDTH - 6} y={y + 4} fill={Colors.textMuted} fontSize="10" textAnchor="end">
-                  {tick} m
+                {/* One string: split children become separate spans and the unit drifted into the plot. */}
+                <SvgText x={AXIS_WIDTH - 6} y={labelY} fill={Colors.textMuted} fontSize="10" textAnchor="end">
+                  {`${tick} m`}
                 </SvgText>
               </React.Fragment>
             );

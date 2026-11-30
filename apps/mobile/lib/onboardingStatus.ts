@@ -21,6 +21,21 @@ export {
   type OnboardingStatuses,
 } from './onboardingStatusCore';
 
+/**
+ * Whether the Profile tab dot should flag unfinished onboarding. A guest has no
+ * profile to fill in yet, so for an anonymous (or not yet resolved) session the
+ * dot is reserved for unread messages.
+ */
+export function shouldShowProfileOnboardingDot({
+  hasPendingOnboarding,
+  isAnonymous,
+}: {
+  hasPendingOnboarding: boolean;
+  isAnonymous: boolean;
+}) {
+  return hasPendingOnboarding && !isAnonymous;
+}
+
 export type OnboardingProgress = {
   kind: OnboardingKind;
   stage: 'setup' | 'catalog' | 'nutrition' | 'plan' | 'racebook' | 'supporter';

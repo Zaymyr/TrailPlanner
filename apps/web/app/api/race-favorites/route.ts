@@ -42,6 +42,23 @@ async function fetchFavoriteEventIds(supabaseUrl: string, supabaseKey: string, t
   return rows.map((row) => row.event_id);
 }
 
+/** Ids among `eventIds` that exist in race_events; unknown ids are ignored instead of failing the whole update. */
+async function fetchKnownEventIds(supabaseUrl: string, supabaseKey: string, token: string, eventIds: string[]) {
+  if (eventIds.length === 0) return new Set<string>();
+
+  const response = await fetch(`${supabaseUrl}/rest/v1/race_events?select=id&id=in.(${eventIds.join(",")})`, {
+    headers: buildHeaders(supabaseKey, token, undefined),
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    throw new Error("Unable to check race events.");
+  }
+
+  const rows = z.array(z.object({ id: z.string().uuid() })).parse(await response.json());
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function GET(request: Request) {
   const supabaseConfig = getSupabaseAnonConfig();
 
@@ -99,10 +116,21 @@ export async function PUT(request: Request) {
   try {
     const existingEventIds = await fetchFavoriteEventIds(supabaseConfig.supabaseUrl, supabaseConfig.supabaseAnonKey, token);
     const existingIds = new Set(existingEventIds);
-    const nextIds = new Set(parsedBody.data.eventIds);
+    const requestedNewIds = [...new Set(parsedBody.data.eventIds)].filter((eventId) => !existingIds.has(eventId));
+    const knownNewIds = await fetchKnownEventIds(
+      supabaseConfig.supabaseUrl,
+      supabaseConfig.supabaseAnonKey,
+      token,
+      requestedNewIds
+    );
+    // An id that matches no race event (deleted since the device favorited it) is skipped, not an error.
+    const persistedEventIds = parsedBody.data.eventIds.filter(
+      (eventId) => existingIds.has(eventId) || knownNewIds.has(eventId)
+    );
+    const nextIds = new Set(persistedEventIds);
 
     const toDelete = existingEventIds.filter((eventId) => !nextIds.has(eventId));
-    const toInsert = parsedBody.data.eventIds.filter((eventId) => !existingIds.has(eventId));
+    const toInsert = requestedNewIds.filter((eventId) => knownNewIds.has(eventId));
 
     if (toDelete.length > 0) {
       const deleteFilter = toDelete.join(",");
@@ -134,7 +162,7 @@ export async function PUT(request: Request) {
       }
     }
 
-    return withSecurityHeaders(NextResponse.json({ eventIds: parsedBody.data.eventIds }));
+    return withSecurityHeaders(NextResponse.json({ eventIds: persistedEventIds }));
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update race favorites.";
     return withSecurityHeaders(NextResponse.json({ message }, { status: 500 }));

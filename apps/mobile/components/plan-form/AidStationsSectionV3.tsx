@@ -22,6 +22,7 @@ import {
 import {
   AidStationIcon,
   colors,
+  mobileComponents,
   radius,
   shadows,
   spacing
@@ -31,6 +32,7 @@ import { ActionButton } from '../themed/ActionButton';
 import { DataText } from '../themed/DataText';
 import { Heading } from '../themed/Heading';
 import { Text, Text as ThemedText } from '../themed/Text';
+import { TrailBlaze, type TrailBlazeTone } from '../themed/TrailBlaze';
 import { TrailTabs } from '../themed/TrailTabs';
 import type { GaugeMetric } from './GaugeArc';
 import { GaugesRow } from './GaugesRow';
@@ -69,6 +71,7 @@ import {
 } from '../../lib/planPreviewBoundary';
 import { useI18n } from '../../lib/i18n';
 import { formatDistance, formatDistanceRange, formatDistanceValue } from '../../lib/displayFormat';
+import { resolveAidStationCardState, type CoverageSeverity } from '../../lib/aidStationCoverage';
 import type { PremiumPaywallPlacement } from '../premium/PremiumUpsellModal';
 
 type Props = {
@@ -136,6 +139,13 @@ type Props = {
 };
 
 export type PlanViewMode = 'stations' | 'sections' | 'profile';
+
+/** Leading-edge blaze of a prepared station card, matching its wristband. */
+const STATION_BLAZE_TONES: Record<CoverageSeverity, TrailBlazeTone> = {
+  ok: 'brand',
+  warning: 'warning',
+  danger: 'danger',
+};
 
 type PreviewUnlockCtaProps = {
   compact?: boolean;
@@ -269,7 +279,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   onPreviewLimitReached,
   tutorial,
 }: Props, ref) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const pendingSyncRef = useRef<null | { mode: PlanViewMode; stationId: string | null }>(null);
   const activeViewTopRef = useRef(0);
   const previewBoundaryLocalRef = useRef<{ top: number; height: number } | null>(null);
@@ -348,6 +358,20 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
           {label}
         </DataText>
       </View>
+    );
+  }
+
+  /** Expand / collapse affordance of a station card (decorative: the card carries the label). */
+  function renderExpandChevron(isExpanded: boolean) {
+    return (
+      <Ionicons
+        accessibilityElementsHidden
+        color={colors.brand.forest}
+        importantForAccessibility="no"
+        name={isExpanded ? 'chevron-up' : 'chevron-down'}
+        size={18}
+        style={styles.chevronIcon}
+      />
     );
   }
 
@@ -594,17 +618,46 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     );
   }
 
-  function getCollapsedTint(metrics: GaugeMetric[]) {
-    const statuses = metrics.map((metric) => getGaugeColor(metric.key, metric.statusRatio ?? metric.ratio));
-    const allGreen = statuses.every((color) => color === '#2D5016');
-    const hasRed = statuses.some((color) => color === '#EF4444');
-    if (allGreen) return styles.stationCardCollapsedGreen;
-    if (hasRed) return styles.stationCardCollapsedRed;
-    return styles.stationCardCollapsedOrange;
+  /**
+   * Station cards stay white: the wristband and title tell the state, this
+   * leading-edge blaze (TopoCard geometry) reinforces it, and each collapsed
+   * ring is named with the off-target name emphasized. Before any
+   * distribution the card stays neutral: no blaze, track-only rings.
+   */
+  function renderStationBlaze(metrics: GaugeMetric[]) {
+    const { status } = resolveAidStationCardState(metrics, hasAnyDistributedProducts);
+    if (status === 'unprepared') return null;
+    return (
+      <TrailBlaze
+        geometry={mobileComponents.topoCard.edgeBlaze}
+        style={planDetailStyles.stationBlaze}
+        tone={STATION_BLAZE_TONES[status]}
+      />
+    );
+  }
+
+  function renderCollapsedCoverage(target: PlanTarget, summary: SectionSummary | null, metrics: GaugeMetric[]) {
+    const cardState = resolveAidStationCardState(metrics, hasAnyDistributedProducts);
+    return (
+      <>
+        {renderCoveragePanel(target, summary, true)}
+        <View style={styles.collapsedGaugeRow}>
+          <GaugesRow
+            metrics={metrics}
+            formatGaugeValue={formatGaugeValue}
+            getGaugeColor={getGaugeColor}
+            compact
+            neutral={cardState.status === 'unprepared'}
+            labelTones={cardState.metricTones}
+          />
+        </View>
+      </>
+    );
   }
 
   function renderStationsView() {
-    const autoFillLabel = locale === 'fr' ? 'Répartir mes produits automatiquement' : 'Distribute my products automatically';
+    // Short visible label so the plate stays on one line; screen readers keep the full sentence.
+    const autoFillLabel = t.planWorkspace.distributeProductsAccessibility;
     const clearElements: ReactElement[] = [
       <View key="nutrition-preparation" style={planDetailStyles.nutritionPreparation}>
         <Heading variant="h3" style={planDetailStyles.nutritionPreparationTitle}>
@@ -648,9 +701,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             textStyle={planDetailStyles.nutritionPreparationButtonText}
             variant={previewMode ? 'secondary' : 'primary'}
           >
-            {previewMode
-              ? (locale === 'fr' ? 'Premium · Répartir mes produits automatiquement' : 'Premium · Distribute my products automatically')
-              : autoFillLabel}
+            {previewMode ? t.planWorkspace.distributeProductsPremium : t.planWorkspace.distributeProducts}
           </ActionButton>
           {isAutoFilling ? (
             <ThemedText
@@ -685,23 +736,22 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
       let card: ReactElement;
 
       if (isDepart) {
-        const collapsedTintStyle = getCollapsedTint(metrics);
         card = (
           <Pressable
             key={stationKey}
-            accessibilityLabel={`${station.name}, ${station.distanceKm} km, ${isExpanded ? 'réduire' : 'développer'}`}
+            accessibilityLabel={`${station.name}, ${formatDistance(station.distanceKm, locale)}, ${isExpanded ? 'réduire' : 'développer'}`}
             accessibilityRole="button"
             onPress={() => toggleStation(stationKey)}
             style={[
               styles.stationCard,
               planDetailStyles.stationCard,
-              index % 2 === 0 ? planDetailStyles.cardWhite : planDetailStyles.cardCream,
-              !isExpanded && collapsedTintStyle,
+              planDetailStyles.cardWhite,
               isFocused && styles.stationCardFocused,
               isFocused && planDetailStyles.stationCardFocused,
             ]}
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
+            {renderStationBlaze(metrics)}
             <View style={styles.stationHeaderRow}>
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" numberOfLines={1} style={planDetailStyles.stationName}>
@@ -709,9 +759,9 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
               </Heading>
               {renderPauseBadge(station.pauseMinutes)}
               <DataText tone="secondary" size="xs" weight="medium" style={planDetailStyles.stationKm}>
-                {station.distanceKm} km
+                {formatDistance(station.distanceKm, locale)}
               </DataText>
-              <Text style={styles.chevron}>{isExpanded ? '^' : 'v'}</Text>
+              {renderExpandChevron(isExpanded)}
             </View>
             {renderServiceChips(station, isDepart, isArrivee)}
             {isExpanded && (
@@ -723,6 +773,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                   formatGaugeValue={formatGaugeValue}
                   getGaugeColor={getGaugeColor}
                   animateSignal={animateSignal}
+                  neutral={!hasAnyDistributedProducts}
                 />
                 <SuppliesList
                   supplies={getSupplies('start')}
@@ -736,19 +787,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                 />
               </>
             )}
-            {!isExpanded && (
-              <>
-                {renderCoveragePanel('start', summary, true)}
-                <View style={styles.collapsedGaugeRow}>
-                  <GaugesRow
-                    metrics={metrics}
-                    formatGaugeValue={formatGaugeValue}
-                    getGaugeColor={getGaugeColor}
-                    compact
-                  />
-                </View>
-              </>
-            )}
+            {!isExpanded && renderCollapsedCoverage('start', summary, metrics)}
           </Pressable>
         );
       } else if (isArrivee) {
@@ -758,7 +797,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             style={[
               styles.stationCard,
               planDetailStyles.stationCard,
-              index % 2 === 0 ? planDetailStyles.cardWhite : planDetailStyles.cardCream,
+              planDetailStyles.cardWhite,
               isFocused && styles.stationCardFocused,
               isFocused && planDetailStyles.stationCardFocused,
             ]}
@@ -771,14 +810,13 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
               </Heading>
               {renderPauseBadge(station.pauseMinutes)}
               <DataText tone="secondary" size="xs" weight="medium" style={planDetailStyles.stationKm}>
-                {station.distanceKm} km
+                {formatDistance(station.distanceKm, locale)}
               </DataText>
             </View>
             {renderServiceChips(station, isDepart, isArrivee)}
           </View>
         );
       } else {
-        const collapsedTintStyle = getCollapsedTint(metrics);
         card = (
           <Pressable
             key={stationKey}
@@ -786,13 +824,13 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             style={[
               styles.stationCard,
               planDetailStyles.stationCard,
-              index % 2 === 0 ? planDetailStyles.cardWhite : planDetailStyles.cardCream,
-              !isExpanded && collapsedTintStyle,
+              planDetailStyles.cardWhite,
               isFocused && styles.stationCardFocused,
               isFocused && planDetailStyles.stationCardFocused,
             ]}
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
+            {renderStationBlaze(metrics)}
             <View style={styles.stationHeaderRow}>
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" style={planDetailStyles.stationName} numberOfLines={1}>
@@ -837,9 +875,9 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                 </View>
               )}
               <DataText tone="secondary" size="xs" weight="medium" style={planDetailStyles.stationKm}>
-                {station.distanceKm} km
+                {formatDistance(station.distanceKm, locale)}
               </DataText>
-              <Text style={styles.chevron}>{isExpanded ? '^' : 'v'}</Text>
+              {renderExpandChevron(isExpanded)}
             </View>
             {renderServiceChips(station, isDepart, isArrivee)}
             {isExpanded && (
@@ -851,6 +889,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                   formatGaugeValue={formatGaugeValue}
                   getGaugeColor={getGaugeColor}
                   animateSignal={animateSignal}
+                  neutral={!hasAnyDistributedProducts}
                 />
                 {station.assistanceAllowed === false ? (
                   <View style={styles.suppliesDisabledBox}>
@@ -872,19 +911,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                 )}
               </>
             )}
-            {!isExpanded && (
-              <>
-                {renderCoveragePanel(index, summary, true)}
-                <View style={styles.collapsedGaugeRow}>
-                  <GaugesRow
-                    metrics={metrics}
-                    formatGaugeValue={formatGaugeValue}
-                    getGaugeColor={getGaugeColor}
-                    compact
-                  />
-                </View>
-              </>
-            )}
+            {!isExpanded && renderCollapsedCoverage(index, summary, metrics)}
           </Pressable>
         );
       }
@@ -1253,6 +1280,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     autoFillLoadingMessage,
     tutorial,
     locale,
+    t,
+    hasAnyDistributedProducts,
   ]);
 
   const sectionsElements = useMemo(() => renderSectionsView(), [
@@ -1464,6 +1493,12 @@ const planDetailStyles = StyleSheet.create({
     elevation: 0,
     boxShadow: shadows.sm,
   } as ViewStyle,
+  // Same slender edge blaze and offset as TopoCard (mobileComponents.topoCard).
+  stationBlaze: {
+    position: 'absolute',
+    left: 0,
+    top: mobileComponents.topoCard.blazeTop,
+  },
   stationCardFocused: {
     borderColor: colors.border.brand,
     boxShadow: shadows.md,

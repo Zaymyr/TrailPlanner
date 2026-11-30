@@ -3,6 +3,7 @@ import { mobileComponents } from '@pace-yourself/design-system';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { selectionHaptic } from '../../lib/haptics';
 import { Text } from '../themed/Text';
 import { BlazeLine } from '../themed/TrailBlaze';
 import { Colors } from '../../constants/colors';
@@ -27,7 +28,10 @@ export function RacebookTabBar<T extends string>({ tabs, activeTab, onPress }: P
               key={tab.key}
               accessibilityRole="tab"
               accessibilityState={{ selected: active }}
-              onPress={() => onPress(tab.key)}
+              onPress={() => {
+                if (!active) void selectionHaptic();
+                onPress(tab.key);
+              }}
               style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]}
             >
               <View style={[styles.iconSurface, active && styles.iconSurfaceActive]}>

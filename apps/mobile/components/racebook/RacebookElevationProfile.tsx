@@ -33,6 +33,8 @@ type Props = {
 // The curve spans the whole chart: elevation labels sit inside the plot,
 // above their grid line, instead of in a reserved axis column.
 const SIDE_PADDING = 12;
+/** Graduation labels start right of the start cursor (dashed line and 7pt marker at the left edge). */
+const LABEL_INSET = 14;
 const LABEL_HEIGHT = 15;
 const TOP_PADDING = 18;
 const BOTTOM_PADDING = 28;
@@ -264,8 +266,8 @@ export function RacebookElevationProfile({
                 const top = Math.max(0, chart.yFor(tick) - LABEL_HEIGHT - 2);
                 return (
                   <G key={`label-${tick}`}>
-                    <Rect x={SIDE_PADDING - 4} y={top} width={label.length * 6 + 8} height={LABEL_HEIGHT} rx={4} fill="#FFFFFF" fillOpacity={0.82} />
-                    <SvgText x={SIDE_PADDING} y={top + 11} fill={Colors.textSecondary} fontFamily={MONO_FONT} fontSize="10" letterSpacing={0.4} textAnchor="start">
+                    <Rect x={SIDE_PADDING + LABEL_INSET - 4} y={top} width={label.length * 6 + 8} height={LABEL_HEIGHT} rx={4} fill="#FFFFFF" fillOpacity={0.82} />
+                    <SvgText x={SIDE_PADDING + LABEL_INSET} y={top + 11} fill={Colors.textSecondary} fontFamily={MONO_FONT} fontSize="10" letterSpacing={0.4} textAnchor="start">
                       {label}
                     </SvgText>
                   </G>

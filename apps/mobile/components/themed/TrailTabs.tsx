@@ -1,5 +1,5 @@
 import { colors, mobileComponents, spacing } from '@pace-yourself/design-system';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -45,18 +45,22 @@ type Leg = { x: number; width: number; height: number };
 const { minHeight, trackHeight, paddingHorizontal } = mobileComponents.trailTabs;
 const { dash, gap } = mobileComponents.timeline;
 const PLANK_INSET = 3;
-/** Unselected planks sit a little lower and smaller than the active one. */
-const FLAT_PLANK_INSET = 6;
+/** Inactive labels keep the same horizontal room as a plank would leave. */
+const LABEL_SIDE_ROOM = 6;
 const PLANK_DEPTH = mobileComponents.trailSign.depth;
+/** Room kept beside the active tab when it is scrolled into view. */
+const SCROLL_MARGIN = 16;
 
 /**
- * In-page tabs drawn as a trail: every label sits on a wooden plank along a
- * dotted path. The active one is a raised, painted plank (the `solid` trail
- * sign wood: grain, knot, routed groove, bevel, thickness, cast shadow, light
- * hand-set lean) with a bold light label. Unselected tabs are flat bare-wood
- * planks (`muted` wood, no shadow) with a semibold secondary label. Selection
- * is carried by label weight, plank finish and relief together (no extra
- * underline: the painted plank already says "active"), never by color alone. Centered by default; `stretch` fills the width.
+ * In-page tabs drawn as a trail: labels sit along a dotted path. Only the
+ * active tab is a raised, painted plank (the `solid` trail sign wood: grain,
+ * knot, routed groove, bevel, thickness, cast shadow; straight unless
+ * `trailVariation.tabPlank` gives it a lean) with a bold light label.
+ * Inactive tabs are plain semibold secondary text with the same 44-point
+ * target (no bare-wood plank: navigation stays quiet). Selection is carried by
+ * label weight and the painted plank together, never by color alone. Centered
+ * by default; `stretch` fills the width. With `scrollable`, the active tab is
+ * scrolled fully into view when it changes or is first laid out.
  */
 export function TrailTabs<T extends string>({
   tabs,
@@ -66,11 +70,31 @@ export function TrailTabs<T extends string>({
   stretch = false,
   style,
 }: Props<T>) {
-  // Planks lean less than signs (they carry the label being read).
   const trailSeed = useTrailSeed();
   const [legs, setLegs] = useState<Partial<Record<T, Leg>>>({});
   const [rowWidth, setRowWidth] = useState(0);
   const [viewportWidth, setViewportWidth] = useState(0);
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollXRef = useRef(0);
+  const hasScrolledRef = useRef(false);
+  const activeLeg = legs[activeKey];
+
+  // Keep the active plank fully visible (e.g. a pre-selected race far right).
+  useEffect(() => {
+    if (!scrollable || !activeLeg || viewportWidth <= 0 || rowWidth <= viewportWidth) return;
+    const left = scrollXRef.current;
+    const right = left + viewportWidth;
+    let target: number | null = null;
+    if (activeLeg.x < left + SCROLL_MARGIN) target = activeLeg.x - SCROLL_MARGIN;
+    else if (activeLeg.x + activeLeg.width > right - SCROLL_MARGIN) target = activeLeg.x + activeLeg.width + SCROLL_MARGIN - viewportWidth;
+    // The first placement (initial selection) jumps; later changes animate.
+    const animated = hasScrolledRef.current;
+    hasScrolledRef.current = true;
+    if (target === null) return;
+    const next = Math.max(0, Math.min(rowWidth - viewportWidth, target));
+    scrollRef.current?.scrollTo({ x: next, animated });
+    scrollXRef.current = next;
+  }, [activeKey, activeLeg, rowWidth, scrollable, viewportWidth]);
   // Scrollable stretch: equal shares of the visible width, growing if needed.
   const minTabWidth = stretch && scrollable && viewportWidth > 0 ? Math.floor(viewportWidth / Math.max(1, tabs.length)) : 0;
   const handleTabLayout = (key: T) => (event: LayoutChangeEvent) => {
@@ -116,22 +140,23 @@ export function TrailTabs<T extends string>({
             style={({ pressed }) => [
               styles.tab,
               stretch && (scrollable ? { flexGrow: 1, minWidth: minTabWidth } : styles.tabStretch),
-              // The active label sits on a slightly hand-set wooden plank (lean
-              // capped by its width so a wide plank stays nearly level).
+              // Token lean (0 since the 2026-11-30 "calmer chrome": functional
+              // controls stand straight), capped by the plank width.
               active && { transform: [{ rotate: `${capLeanForWidth(createTrailRandom(trailSeed.seed, `tab|${tab.label}`, trailSeed.amount).lean('tilt', mobileComponents.trailVariation.tabPlank.tilt), leg?.width ?? 0)}deg` }] },
               pressed && styles.pressed,
             ]}
             testID={tab.testID}
           >
-            {leg ? (
+            {/* Only the active tab gets a plank; inactive tabs are plain text. */}
+            {leg && active ? (
               <SignPlate
-                height={Math.max(0, leg.height - (active ? PLANK_INSET * 2 : FLAT_PLANK_INSET * 2) - PLANK_DEPTH)}
-                raised={active}
+                height={Math.max(0, leg.height - PLANK_INSET * 2 - PLANK_DEPTH)}
+                raised
                 shape="plank"
-                style={active ? styles.plank : styles.flatPlank}
-                variant={active ? 'solid' : 'muted'}
-                variationKey={`tab|${tab.key}|${active ? 'on' : 'off'}`}
-                width={Math.max(0, leg.width - (active ? PLANK_INSET : FLAT_PLANK_INSET) * 2)}
+                style={styles.plank}
+                variant="solid"
+                variationKey={`tab|${tab.key}|on`}
+                width={Math.max(0, leg.width - PLANK_INSET * 2)}
               />
             ) : null}
             <Text
@@ -159,6 +184,11 @@ export function TrailTabs<T extends string>({
         const next = Math.round(event.nativeEvent.layout.width);
         setViewportWidth((current) => (current === next ? current : next));
       }}
+      onScroll={(event) => {
+        scrollXRef.current = event.nativeEvent.contentOffset.x;
+      }}
+      ref={scrollRef}
+      scrollEventThrottle={32}
       showsHorizontalScrollIndicator={false}
       style={style}
     >
@@ -184,12 +214,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing[1.5],
-    // Keeps at least 10 points between the label and the plank edge.
-    paddingHorizontal: Math.max(paddingHorizontal, FLAT_PLANK_INSET + 10),
+    // Keeps at least 10 points between the label and the plank edge (same
+    // width active or not, so selecting a tab never moves the others).
+    paddingHorizontal: Math.max(paddingHorizontal, LABEL_SIDE_ROOM + 10),
   },
   tabStretch: { flex: 1 },
   plank: { top: PLANK_INSET, left: PLANK_INSET },
-  flatPlank: { top: FLAT_PLANK_INSET, left: FLAT_PLANK_INSET },
   // Keeps the label centered on the plank face, above its thickness.
   label: { marginBottom: PLANK_DEPTH },
   pressed: { opacity: 0.7 },

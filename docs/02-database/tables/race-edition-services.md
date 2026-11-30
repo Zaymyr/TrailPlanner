@@ -28,6 +28,8 @@ related_tables:
 
 # `race_edition_services`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 The runner RaceBook no longer shows an « Où encourager » Course sub-tab: supporter points live only in the Livret supporter, and Course sub-tab keys now come from `apps/mobile/lib/racebookCourseTabs.ts` (tested so the tab cannot silently return through a merge). Its « Livret supporter · Partager à mes proches » entry is an interactive `TopoCard` with localized copy. Edition-service reads and visibility are unchanged; the guide's Sur place and Séjour sections render the same rows through `RacebookServicesSection`.
 
 The Supporter Guide groups published `recovery`/`other` rows under On site and `restaurant`/`accommodation` rows under Stay. Empty groups are hidden and the whole source remains subject to the effective `services` module.
@@ -151,3 +153,7 @@ The RaceBook onboarding tour only switches tabs, scrolls and highlights zones; i
 The Organizer shows the historical-content conversion banner only when legacy text exists and keeps structured services in category cards; rows, autosave, and non-destructive conversion remain unchanged.
 
 The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
+
+Livret supporter (2026-11-29): when an edition publishes no stay service and only the affiliate lodging link remains, the « Séjour » tab is not shown and the link closes « Pratique » (`isStayMergedIntoPractical` in `apps/mobile/lib/supporterGuide.ts`). On-site and stay service rows are read as before.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

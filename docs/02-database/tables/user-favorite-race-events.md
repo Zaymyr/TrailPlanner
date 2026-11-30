@@ -25,6 +25,8 @@ related_tables:
 
 # `user_favorite_race_events`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
 
 Catalog event cards (`RaceEventSummaryCard`, 2026-11-15) stack the format count and the distance range on the left in `Cote` size `xs`, rounded to whole kilometres (13–185 km; exact distances stay in the format sheet), so the fixed-width (172 pt) « Voir les distances » sign always fits on the right. Favourite rows are unchanged.
@@ -52,9 +54,9 @@ The Courses card image placeholder does not change the favorite action, its posi
 
 - Event favorite: one runner follows one `race_events` row.
 - Owner row: favorites are readable and mutable only by the owning user.
-- Catalog pinning and retention: mobile uses these rows to pin favorite events above the normal catalog sort (first displayed format date, event date as fallback) and keep a past favorite visible through the fourteenth calendar day after its event date.
+- Catalog order and retention: the mobile catalog no longer pins favorites; it lists events chronologically by their next upcoming format date, grouped by month, and drops an event once all its formats are past, favorite or not (a past favorite stays reachable from "Mes courses"). The favorite rows feed the "Mes courses" list, the favorites quick filter and the upcoming-race banner.
 - Edition rollover is independent from favorite ownership: when a newer visible edition is online, formats from the older edition remain through day 14 after that edition's latest visible format date, then the card retains only the newest dated edition.
-- Catalog feedback: for identified runners, mobile updates a card-local heart state in the same interaction frame with a reduced-motion-aware pulse, then resynchronizes it with the parent/server result while preserving the current list order and viewport. Guest hearts do not flip before the account prompt.
+- Catalog feedback: the heart flips in the same interaction frame with a reduced-motion-aware pulse, then resynchronizes with the parent/server result while preserving the current list order and viewport. A guest has no account row: the heart is stored on the device (`pace.guestFavorites.v1`) and, once the session is no longer anonymous, merged into this table through `PUT /api/race-favorites` (ids already favorited are not duplicated) before the device copy is cleared. Only real event uuids are favoritable: the synthetic « Autres courses » group (`__orphans__`) shows no heart and `lib/raceFavorites.ts` drops any non-uuid id when it reads or writes the device list. `PUT /api/race-favorites` looks the new ids up in `race_events` and ignores the unknown ones (an event deleted since the device favorited it) instead of failing; it answers with the ids actually kept. If the server still refuses the merged list with a permanent 4xx (anything but 401, 408 and 429), the guest sync uploads the ids one by one, drops the rejected ones and clears the device copy, so it cannot retry forever; a 5xx or a transient status keeps the device copy for the next focus.
 - The shared event card preserves favorite behavior when a format has no published D+; it labels the metric as unavailable instead of rendering a false zero.
 - Notification audience: organizer update pushes target users who favorited the event.
 
@@ -189,3 +191,5 @@ Livret-first navigation (2026-11-09): favorites are now also read by mobile `Mes
 Catalog scroll performance (2026-11-09): the Courses list renders memoized `CatalogEventRow` rows (stable callbacks through a handler ref) over a memoized `RaceEventSummaryCard`, tunes FlatList virtualization (`initialNumToRender` 6, `maxToRenderPerBatch` 4, `windowSize` 9, `removeClippedSubviews` on Android), downsamples rail images (`resizeMethod="resize"`) and reads reduce-motion on favorite press instead of subscribing one accessibility listener per card. Presentation only: no query, payload, analytics event or favorite/update-read behavior changes.
 
 Past/upcoming classification of followed events (catalog and `Mes courses`) uses the event end date: the latest of `race_events.race_date` and its formats' `races.race_date` (`getCatalogEventEndDate`).
+
+The upcoming-race banner of the mobile catalog (2026-11-29) reads only these favorites: the user can favorite the race they take part in, whereas a recently viewed race, the demo included, no longer feeds it.

@@ -21,14 +21,17 @@ import { getCurrentRevenueCatProviderHint, syncRevenueCatSubscriptionToServer } 
 import { emitPremiumStatusChange } from '../lib/premiumEvents';
 import { captureAnalyticsEvent } from '../lib/posthog';
 import { WEB_API_BASE_URL } from '../lib/webApi';
+import { isAnonymousSession } from '../lib/appSession';
+import {
+  REVENUECAT_PAYMENT_PENDING_CODE,
+  REVENUECAT_PRODUCT_ALREADY_PURCHASED_CODE,
+  resolveAuthorizationRefusal,
+  type PremiumPurchaseStatus,
+} from '../lib/premiumPurchaseFlow';
 
 type PurchasePlacement = 'feature_gate' | 'profile';
 
-type PurchaseResult =
-  | { status: 'purchased' }
-  | { status: 'unverified' }
-  | { status: 'cancelled' }
-  | { status: 'unavailable' };
+type PurchaseResult = { status: PremiumPurchaseStatus };
 
 type RestoreResult = 'restored' | 'cancelled' | 'unavailable';
 export type CoursePriceStatus = 'loading' | 'available' | 'unavailable';
@@ -262,6 +265,16 @@ export function useRevenueCatBilling() {
       store: getBillingStore(),
     };
 
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    // A guest cannot buy: the server refuses anonymous sessions. Ask for the account first, before any API call.
+    if (isAnonymousSession(session)) {
+      captureAnalyticsEvent('premium checkout account required', { placement });
+      return { status: 'account_required' };
+    }
+
     captureAnalyticsEvent('premium checkout started', {
       ...baseAnalyticsProperties,
       package_id: state.currentPackage?.identifier,
@@ -276,11 +289,8 @@ export function useRevenueCatBilling() {
       return { status: 'unavailable' };
     }
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
     const user = session?.user;
-    if (!user) {
+    if (!session || !user) {
       captureAnalyticsEvent('premium checkout unavailable', {
         ...baseAnalyticsProperties,
         reason: 'missing_user',
@@ -336,6 +346,11 @@ export function useRevenueCatBilling() {
         && authorizationPayload.productId === selectedPackage.product.identifier
         && selectedPackage.product.currencyCode?.toUpperCase() === 'EUR'
         && Math.abs(selectedPackage.product.price - 29.99) < 0.001;
+      if (resolveAuthorizationRefusal({ status: authorization?.status, isAnonymous: isAnonymousSession(session) }) === 'account_required') {
+        setState((current) => ({ ...current, isPurchasing: false }));
+        captureAnalyticsEvent('premium checkout account required', { placement });
+        return { status: 'account_required' };
+      }
       if (!configuredAnnual) {
         setState((current) => ({ ...current, isPurchasing: false }));
         captureAnalyticsEvent('premium checkout unavailable', { ...baseAnalyticsProperties, reason: 'purchase_not_authorized' });
@@ -404,6 +419,18 @@ export function useRevenueCatBilling() {
       if (isRevenueCatPurchaseCancelled(error)) {
         captureAnalyticsEvent('premium checkout cancelled', baseAnalyticsProperties);
         return { status: 'cancelled' };
+      }
+
+      const purchaseErrorCode = String((error as { code?: unknown } | null)?.code ?? '');
+      if (purchaseErrorCode === REVENUECAT_PAYMENT_PENDING_CODE) {
+        captureAnalyticsEvent('premium checkout pending', baseAnalyticsProperties);
+        return { status: 'pending' };
+      }
+
+      if (purchaseErrorCode === REVENUECAT_PRODUCT_ALREADY_PURCHASED_CODE) {
+        captureAnalyticsEvent('premium checkout already active', baseAnalyticsProperties);
+        await restore().catch(() => 'unavailable');
+        return { status: 'already_active' };
       }
 
       if (isRevenueCatPurchaseUnavailable(error)) {

@@ -36,6 +36,8 @@ related_tables:
 
 # Affiliate Partner Links
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 The runner RaceBook no longer shows an « Où encourager » Course sub-tab: supporter points live only in the Livret supporter, and Course sub-tab keys now come from `apps/mobile/lib/racebookCourseTabs.ts` (tested so the tab cannot silently return through a merge). Its « Livret supporter · Partager à mes proches » entry is an interactive `TopoCard` with localized copy. The Supporter Guide Séjour section renders the edition `lodging` slot through the same `RacebookServicesSection` partner card (Booking.com affiliate, organizer partner or hidden).
 
 The Supporter Guide Stay section reuses the published lodging slot semantics. V1 identifies the default Booking.com slot but does not expose a raw destination URL; partner destinations remain behind the existing counted redirect boundary.
@@ -173,3 +175,7 @@ Locale verification (2026-11-23): the `apps/web/locales/fr.ts` / `en.ts` change 
 ## Admin audit journal (lot 7)
 
 `app/api/admin/partner-links/route.ts` now exports its write handler through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`partner.links`) to the admin action journal ([`admin_audit_log`](../02-database/tables/admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+Display only (2026-11-29): the Material affiliate card is shown below the checklist, never as the first block, and disappears once every item is ticked; a lodging-only "Séjour" tab of the Livret supporter is merged at the end of "Pratique". Redirects, counted clicks, slots and impressions are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

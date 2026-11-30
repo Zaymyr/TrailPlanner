@@ -99,6 +99,7 @@ The organizer partner report (`/api/organizer/editions/:id/sponsor-report`) read
 ## Mobile presentation
 
 `RacebookGearSection` presents mandatory gear as a stamped checklist (session-stable stamp rotation, static dotted progress trail, 44-point rows); gear-check storage and partner slots are unchanged.
+Display only (2026-11-29): the equipment partner card in the Material tab disappears once the runner has ticked every item and never comes first when the organizer published no list; slots, impressions and redirects are unchanged.
 
 ## Related Docs
 
@@ -107,3 +108,5 @@ The organizer partner report (`/api/organizer/editions/:id/sponsor-report`) read
 - [Affiliate partner links](../../05-integrations/affiliate-partner-links.md)
 - [Organizer commercial offers](../../03-business-rules/organizer-commercial-offers.md)
 - [RLS checklist](../../04-auth-and-security/rls-checklist.md)
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

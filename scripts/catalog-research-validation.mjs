@@ -1,5 +1,7 @@
 import { RESEARCH_SCHEMA_VERSION, FIELD_COLUMNS, REQUIRED_FIELDS, jsonValue, numericValue,
-  normalizeText, parseResearchDate, datesInText, targetEdition, classifySourceUrl, isUnsafeResearchUrl, normalizeAidStations, verifiedValue } from "./catalog-research-contract.mjs";
+  normalizeText, parseResearchDate, datesInText, targetEdition, classifySourceUrl, isUnsafeResearchUrl, normalizeAidStations, verifiedValue,
+  RUNNER_TEXT_FIELDS, findRunnerTextViolations } from "./catalog-research-contract.mjs";
+export { RUNNER_TEXT_FIELDS, RUNNER_TEXT_FORBIDDEN_PATTERNS, findRunnerTextViolations } from "./catalog-research-contract.mjs";
 import { canonicalClaimValue, resolveClaimLedger, stableClaimOrder } from "./catalog-research-claim-ledger.mjs";
 
 const NUMERIC_FIELDS = new Set(["distance_km", "elevation_gain_m", "elevation_loss_m", "altitude_min_m", "altitude_max_m", "latitude", "longitude"]);
@@ -143,6 +145,9 @@ const normalizedClaim = claim => {
 export const validateClaimForRow = (input, row) => {
   const claim = normalizedClaim(input);
   if (!(claim.field in FIELD_COLUMNS) || claim.value === null || claim.value === undefined || claim.value === "") return "invalid_value";
+  // Runner-facing text never carries provenance, doubt or meta-commentary: such a claim is rejected and
+  // the field stays empty (the Livret hides empty sections) instead of saying what is unknown.
+  if (RUNNER_TEXT_FIELDS.has(claim.field) && findRunnerTextViolations(claim.value).length) return "runner_text_meta";
   if (isUnsafeResearchUrl(claim.source_url)) return "unsafe_source";
   if (sourceIsHistoricalArchive(claim.source_url,row)) return "historical_evidence";
   if (FORMAT_FIELDS.has(claim.field) && !evidenceIdentifiesFormat(claim.evidence, row) && !eventWide(claim.field, claim.evidence)) return "format_context_missing";

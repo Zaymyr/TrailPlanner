@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 
 import { Colors } from '../../constants/colors';
+import { lightHaptic } from '../../lib/haptics';
 import { getRacebookGearItemKey, type RacebookGearGroupKey } from '../../lib/racebookGearChecklist';
 import { Card } from '../themed/Card';
 import { DataText } from '../themed/DataText';
@@ -42,6 +43,8 @@ export type RacebookGearSectionProps = {
   checkedItemKeys: ReadonlySet<string>;
   pendingItemKeys: ReadonlySet<string>;
   onToggleItem: (itemKey: string, checked: boolean) => void;
+  /** Called once when the runner ticks the last remaining item (never on load). */
+  onChecklistCompleted?: (total: number) => void;
   decathlonLink?: { isAffiliate: boolean } | null;
   /** Logo of an organizer partner replacing the default affiliate card. */
   decathlonLogoUrl?: string | null;
@@ -135,19 +138,28 @@ function GearRow({
         .filter(Boolean)
         .join(', ')}
       disabled={pending}
-      onPress={() => onToggle(itemKey, !checked)}
-      style={({ pressed }) => [styles.gearRow, pending ? styles.gearRowPending : null, pressed ? styles.gearRowPressed : null]}
+      onPress={() => {
+        void lightHaptic();
+        onToggle(itemKey, !checked);
+      }}
+      style={({ pressed }) => [styles.gearRow, pressed ? styles.gearRowPressed : null]}
     >
       <StampMark checked={checked} variationKey={itemKey} />
       <Text numberOfLines={2} style={[styles.gearLabel, checked ? styles.gearLabelChecked : null]}>
         {item.label}
       </Text>
       <WeatherIcons copy={copy} item={item} />
-      {checked ? (
-        <DataText accessible={false} size="xs" weight="semibold" style={styles.stampedLabel}>
-          {copy.checkedLabel.toLocaleUpperCase()}
-        </DataText>
-      ) : null}
+      {/* Always rendered: its width is reserved so a row never changes height when ticked. */}
+      <DataText
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        numberOfLines={1}
+        size="xs"
+        weight="semibold"
+        style={[styles.stampedLabel, checked ? null : styles.stampedLabelHidden]}
+      >
+        {copy.checkedLabel.toLocaleUpperCase()}
+      </DataText>
     </Pressable>
   );
 }
@@ -203,6 +215,7 @@ export function RacebookGearSection({
   checkedItemKeys = EMPTY_ITEM_KEYS,
   pendingItemKeys = EMPTY_ITEM_KEYS,
   onToggleItem = NOOP_TOGGLE,
+  onChecklistCompleted,
   decathlonLink = null,
   decathlonLogoUrl = null,
   onOpenDecathlonLink = NOOP_TOGGLE,
@@ -220,7 +233,17 @@ export function RacebookGearSection({
   // "{checked}/{total} prêts" -> big mono count, then the rest as a spaced caption.
   const [progressBefore, progressAfter = ''] = copy.progressLabel.split('{checked}');
 
-  if (!hasItems && notes.length === 0 && !decathlonLink) {
+  const showDecathlon = Boolean(decathlonLink) && !checklistComplete;
+  const showEmptyMessage = !hasItems && notes.length === 0;
+
+  const handleToggle = (itemKey: string, checked: boolean) => {
+    onToggleItem(itemKey, checked);
+    if (checked && !checklistComplete && !checkedItemKeys.has(itemKey) && checkedCount + 1 === totalItems) {
+      onChecklistCompleted?.(totalItems);
+    }
+  };
+
+  if (showEmptyMessage && !decathlonLink) {
     return (
       <Card style={styles.emptyCard}>
         <Text style={styles.emptyText}>{copy.emptyMessage}</Text>
@@ -250,11 +273,27 @@ export function RacebookGearSection({
           <GearProgressTrail checked={checkedCount} total={totalItems} />
         </View>
       ) : null}
-      <GearGroup checkedItemKeys={checkedItemKeys} copy={copy} groupKey="required" items={requiredItems} onToggleItem={onToggleItem} pendingItemKeys={pendingItemKeys} title={copy.requiredTitle} />
-      <GearGroup checkedItemKeys={checkedItemKeys} copy={copy} groupKey="recommended" items={recommendedItems} onToggleItem={onToggleItem} pendingItemKeys={pendingItemKeys} title={copy.recommendedTitle} />
-      <GearGroup checkedItemKeys={checkedItemKeys} copy={copy} groupKey="weather" items={weatherItems} onToggleItem={onToggleItem} pendingItemKeys={pendingItemKeys} title={copy.weatherTitle} />
+      <GearGroup checkedItemKeys={checkedItemKeys} copy={copy} groupKey="required" items={requiredItems} onToggleItem={handleToggle} pendingItemKeys={pendingItemKeys} title={copy.requiredTitle} />
+      <GearGroup checkedItemKeys={checkedItemKeys} copy={copy} groupKey="recommended" items={recommendedItems} onToggleItem={handleToggle} pendingItemKeys={pendingItemKeys} title={copy.recommendedTitle} />
+      <GearGroup checkedItemKeys={checkedItemKeys} copy={copy} groupKey="weather" items={weatherItems} onToggleItem={handleToggle} pendingItemKeys={pendingItemKeys} title={copy.weatherTitle} />
 
-      {decathlonLink ? (
+      {showEmptyMessage ? <Text style={styles.emptyText}>{copy.emptyMessage}</Text> : null}
+
+      {notes.length > 0 ? (
+        <View style={styles.noteBlock}>
+          <Ionicons color={Colors.textSecondary} name="information-circle-outline" size={18} />
+          <View style={styles.noteContent}>
+            {notes.map((note, index) => (
+              <Text key={`${note}-${index}`} style={styles.noteText}>
+                {note}
+              </Text>
+            ))}
+          </View>
+        </View>
+      ) : null}
+
+      {/* Affiliate card always last: the organizer's own instructions come first. */}
+      {showDecathlon && decathlonLink ? (
         <>
           <Pressable
             accessibilityLabel={`${copy.decathlonAction} - ${copy.decathlonTitle}`}
@@ -280,19 +319,6 @@ export function RacebookGearSection({
           </Pressable>
           {decathlonLink.isAffiliate ? <Text style={styles.disclosure}>{copy.affiliateDisclosure}</Text> : null}
         </>
-      ) : null}
-
-      {notes.length > 0 ? (
-        <View style={styles.noteBlock}>
-          <Ionicons color={Colors.textSecondary} name="information-circle-outline" size={18} />
-          <View style={styles.noteContent}>
-            {notes.map((note, index) => (
-              <Text key={`${note}-${index}`} style={styles.noteText}>
-                {note}
-              </Text>
-            ))}
-          </View>
-        </View>
       ) : null}
     </Card>
   );
@@ -337,10 +363,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   gearRowPressed: { opacity: 0.72 },
-  gearRowPending: { opacity: 0.6 },
   gearLabel: { flex: 1, color: Colors.textPrimary, fontSize: 16, fontWeight: '600', lineHeight: 21 },
-  gearLabelChecked: { color: Colors.textSecondary },
-  stampedLabel: { color: Colors.brandPrimary, fontSize: 10, letterSpacing: 1.4 },
+  // Ticked items keep full contrast: grey reads as disabled.
+  gearLabelChecked: { color: Colors.textPrimary },
+  stampedLabel: { color: Colors.brandPrimary, fontSize: 10, letterSpacing: 1.4, flexShrink: 0 },
+  stampedLabelHidden: { opacity: 0 },
   weatherIcons: { flexDirection: 'row', gap: 4 },
   weatherIcon: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center', borderRadius: 13 },
   coldIcon: { backgroundColor: '#E7F3FA' },

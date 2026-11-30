@@ -154,6 +154,8 @@ related_tables:
 
 # Schema Overview
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
 
 Catalog event cards (`RaceEventSummaryCard`, 2026-11-15) stack the format count and the distance range on the left in `Cote` size `xs`, rounded to whole kilometres (13–185 km; exact distances stay in the format sheet), so the fixed-width (172 pt) « Voir les distances » sign always fits on the right. No schema change.
@@ -429,7 +431,8 @@ erDiagram
 - Hiding the repeated multi-format helper sentence and decorative flag, placing the compact Courses action on the same line as the format-count and distance pills, filling the left rail with the race image, and moving the heart into the trailing header action are presentation-only options on the shared summary card; onboarding may still show the guidance. The in-memory favorites and distance quick filters beside the advanced filter action likewise add no table, field, or catalog query.
 - Event favorites, announcement history, and read state remain separate: `user_favorite_race_events` defines audience membership, `race_event_updates` stores messages and optional format scope, and `race_event_update_reads` stores per-user visibility state. Organizer-confirmed announcement deletion removes the history row and cascades its receipts without changing favorites or previous push-delivery logs.
 - Organizer follower totals are computed by the Data API with an exact aggregate count and a one-row response range; the dashboard route must not download cross-user favorite rows to count them in application memory.
-- The mobile heart pulse starts optimistically, while `race favorite updated` happens only after the favorite API confirms the persisted id; neither behavior adds table fields or relationships. The list preserves its order and viewport until its next load or refresh. Guest heart taps open the account prompt before persistence and therefore do not alter `user_favorite_race_events`.
+- `PUT /api/race-favorites` ignores event ids that match no `race_events` row, and the mobile catalog shows no heart for synthetic groups such as `__orphans__`; neither adds table fields or relationships.
+- The mobile heart pulse starts optimistically, while `race favorite updated` happens only after the favorite API confirms the persisted id; neither behavior adds table fields or relationships. The list preserves its order and viewport until its next load or refresh. Guest heart taps are stored on the device (`pace.guestFavorites.v1`) and only reach `user_favorite_race_events` when synced after account creation (merged with existing favorites, duplicates ignored).
 - `products.created_by` is ownership only. Official/shared catalog status is explicit in `products.is_official`; do not reintroduce `created_by is null` heuristics in new code.
 - Organizer access to claimed public races is stored in `race_event_organizers`, not `races.created_by`.
 - Yearly organizer dates belong to `race_event_editions`. Use `races.edition_id` for the event-year membership and `edition_group_id` / `series_name` to group the same format across years.
@@ -498,3 +501,5 @@ Livret-first navigation (2026-11-09): the catalog ordering (upcoming before past
 Catalog scroll performance (2026-11-09): the Courses list renders memoized `CatalogEventRow` rows (stable callbacks through a handler ref) over a memoized `RaceEventSummaryCard`, tunes FlatList virtualization (`initialNumToRender` 6, `maxToRenderPerBatch` 4, `windowSize` 9, `removeClippedSubviews` on Android), downsamples rail images (`resizeMethod="resize"`) and reads reduce-motion on favorite press instead of subscribing one accessibility listener per card. Presentation only: no query, payload, analytics event or favorite/update-read behavior changes.
 
 Catalog end date (2026-11-14): mobile Courses and `Mes courses` treat an event as past only after its last format day — the latest of `race_events.race_date` and its `races.race_date` (`getCatalogEventEndDate`). No schema change.
+
+Catalog banner and plan wall return (2026-11-29): the upcoming-race banner of `catalog.tsx` is built from favorite events only, and the guest plan wall opened from an event sheet returns to the catalog with that sheet reopened (`eventId` and `sheet` route params); no query, table or write changes.

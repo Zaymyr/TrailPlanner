@@ -50,6 +50,8 @@ related_tables:
 
 # race_event_edition_sponsors
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 The runner RaceBook no longer shows an « Où encourager » Course sub-tab: supporter points live only in the Livret supporter, and Course sub-tab keys now come from `apps/mobile/lib/racebookCourseTabs.ts` (tested so the tab cannot silently return through a merge). Its « Livret supporter · Partager à mes proches » entry is an interactive `TopoCard` with localized copy. Sponsor rows, placements and counters are unchanged.
 
 Supporter Guide v1 does not add a sponsor placement. It reuses only the already-published lodging partner slot, preserving the effective `sponsors` gate and counted-redirect privacy boundary.
@@ -231,3 +233,7 @@ RaceBook polish (2026-11-09): the runner hero keeps the format/event thumbnail b
 Sponsor active/loading/banner settings now share the Organizer switch-row presentation; sponsor limits, rows, counters, and persistence are unchanged.
 
 Sponsor creation is now collapsed until requested and the edition count is visible; the ten-sponsor/loading limits, rows, ordering, counters, and API behavior are unchanged.
+
+Material partner placement (2026-11-29): the equipment partner card sits below the Material checklist, never as its first block, and is hidden once every item is ticked; sponsor rows, normalization and impression counting are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

@@ -15,12 +15,12 @@ import {
   View
 } from 'react-native';
 import { Text } from '../../components/themed/Text';
+import { useScrollToTop } from '@react-navigation/native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { mobileComponents } from '@pace-yourself/design-system';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OnboardingGuideCard } from '../../components/onboarding/OnboardingGuideCard';
-import { useGuestAccountPrompt } from '../../hooks/useGuestAccountPrompt';
 import { useQuickReturnHeader } from '../../hooks/useQuickReturnHeader';
 import { RaceEventSummaryCard } from '../../components/race/RaceEventSummaryCard';
 import {
@@ -37,6 +37,7 @@ import {
 import { EmptyState } from '../../components/themed/EmptyState';
 import { ErrorState } from '../../components/themed/ErrorState';
 import { BriefToast } from '../../components/themed/BriefToast';
+import { Button } from '../../components/themed/Button';
 import { ChoiceChip } from '../../components/themed/ChoiceChip';
 import { TopoCard } from '../../components/themed/TopoCard';
 import { Cote } from '../../components/themed/Cote';
@@ -50,7 +51,8 @@ import { isAnonymousSession } from '../../lib/appSession';
 import {
   filterCatalogRacesByEditionRetention,
   getCatalogEventEndDate,
-  isCatalogEventVisible,
+  getCatalogEventNextStartDate,
+  isCatalogEventListed,
   sortCatalogEvents,
 } from '../../lib/catalogVisibility';
 import { useI18n } from '../../lib/i18n';
@@ -71,7 +73,25 @@ import { saveOnboardingProgress, skipOnboardingKind } from '../../lib/onboarding
 import { WEB_API_BASE_URL } from '../../lib/webApi';
 import { readOrganizerStartTime } from '../../lib/planDeparture';
 import { formatDistanceValue } from '../../lib/displayFormat';
-import { fetchRaceFavoriteEventIds } from '../../lib/raceFavorites';
+import {
+  consumeGuestFavoriteHint,
+  fetchRaceFavoriteEventIds,
+  isFavoritableEventId,
+  saveGuestFavoriteEventIds,
+  saveRaceFavoriteEventIds,
+  syncGuestFavoritesToAccount,
+} from '../../lib/raceFavorites';
+import {
+  flattenCatalogGroups,
+  formatCatalogEventDateRange,
+  formatCatalogLocation,
+  getEventDistanceBounds,
+  groupCatalogEventsByMonth,
+  type CatalogListRow,
+} from '../../lib/catalogGrouping';
+import { isDemoRaceEventId } from '../../lib/demoRace';
+import { findUpcomingRace, type UpcomingRaceCandidate } from '../../lib/upcomingRace';
+import { markRacebookTourShownThisSession } from '../../lib/racebookPlanOfferStorage';
 
 type Race = {
   id: string;
@@ -110,6 +130,8 @@ type RaceEventUpdate = {
   message: string;
   created_at: string;
 };
+
+type CatalogRow = CatalogListRow<EventGroup> | { kind: 'upcoming'; id: string };
 
 type RaceEventUpdateRef = Pick<RaceEventUpdate, 'id' | 'event_id'>;
 
@@ -179,11 +201,12 @@ function formatElevation(elevationGainM: number | null, locale: 'fr' | 'en') {
 }
 
 function getEventDistanceRange(races: Race[], locale: 'fr' | 'en') {
-  if (races.length === 0) return null;
+  // Unknown distances (stored as 0) are ignored: no "0–15 km"; no valid distance, no range.
+  const bounds = getEventDistanceBounds(races);
+  if (!bounds) return null;
 
-  const distances = races.map((race) => race.distance_km);
-  const minDistance = Math.min(...distances);
-  const maxDistance = Math.max(...distances);
+  const minDistance = bounds.min;
+  const maxDistance = bounds.max;
 
   if (Math.abs(maxDistance - minDistance) < 0.05) {
     return `${formatDistance(maxDistance, locale)} km`;
@@ -274,17 +297,23 @@ function matchesDateRange(isoDate: string | null | undefined, minDate: string, m
 }
 
 function sortRaces(races: Race[]) {
+  const sortableDistance = (race: Race) =>
+    Number.isFinite(race.distance_km) && race.distance_km > 0 ? race.distance_km : Number.POSITIVE_INFINITY;
   return [...races].sort((left, right) => {
-    if (left.distance_km !== right.distance_km) {
-      return left.distance_km - right.distance_km;
+    // A format without a known distance goes last instead of leading the list.
+    const leftDistance = sortableDistance(left);
+    const rightDistance = sortableDistance(right);
+    if (leftDistance !== rightDistance) {
+      return leftDistance < rightDistance ? -1 : 1;
     }
 
     return left.name.localeCompare(right.name);
   });
 }
 
-function sortEvents(events: EventGroup[], favoriteEventIds: string[] = []) {
-  return sortCatalogEvents(events, favoriteEventIds);
+/** Chronological, no favorite pinning: the month headers must follow the order shown. */
+function sortEvents(events: EventGroup[]) {
+  return sortCatalogEvents(events);
 }
 
 /**
@@ -326,31 +355,6 @@ function formatUpdateDate(value: string, locale: 'fr' | 'en') {
     day: 'numeric',
     month: 'short',
   });
-}
-
-async function saveRaceFavoriteEventIds(eventIds: string[]) {
-  const { data } = await supabase.auth.getSession();
-  const accessToken = data.session?.access_token;
-
-  if (!accessToken) {
-    throw new Error('Missing Supabase session.');
-  }
-
-  const response = await fetch(`${WEB_API_BASE_URL}/api/race-favorites`, {
-    method: 'PUT',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ eventIds }),
-  });
-
-  const payload = (await response.json().catch(() => null)) as { eventIds?: unknown; message?: string } | null;
-  if (!response.ok || !Array.isArray(payload?.eventIds)) {
-    throw new Error(payload?.message ?? 'Unable to update race favorites.');
-  }
-
-  return payload.eventIds.filter((value): value is string => typeof value === 'string');
 }
 
 async function fetchRaceEventUpdates(eventId: string) {
@@ -432,6 +436,11 @@ export default function CatalogScreen() {
   // Guided Livret onboarding: the runner picks a race for its Livret coureur, a
   // supporter picks their runner's race for its Livret supporter. Same list.
   const isGuidedLivretMode = onboardingMode === 'racebook' || onboardingMode === 'supporter';
+  // One overlay per session: once the guided catalog card was shown, the
+  // Livret « Envie d'aller plus loin ? » offer stays away until the next session.
+  useEffect(() => {
+    if (onboardingMode) markRacebookTourShownThisSession();
+  }, [onboardingMode]);
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
   // Quick return: the header and the sticky search card leave together while the
@@ -461,11 +470,9 @@ export default function CatalogScreen() {
       topInset={insets.top}
     />
   );
-  const promptGuestAccount = useGuestAccountPrompt();
   const [eventGroups, setEventGroups] = useState<EventGroup[]>([]);
   const [favoriteEventIds, setFavoriteEventIds] = useState<string[]>([]);
-  const [favoriteSortIds, setFavoriteSortIds] = useState<string[]>([]);
-  const [canFavoriteEvents, setCanFavoriteEvents] = useState(false);
+  const [isAccountSession, setIsAccountSession] = useState(false);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [organizerEventIds, setOrganizerEventIds] = useState<Set<string>>(() => new Set());
   const [readUpdateIds, setReadUpdateIds] = useState<Set<string>>(() => new Set());
@@ -622,12 +629,13 @@ export default function CatalogScreen() {
 
     if (onboardingMode === 'plan') {
       await saveOnboardingProgress({ kind: 'plan', stage: 'nutrition', selectedRaceId: catalogRaceId });
+      router.setParams({ onboarding: undefined });
       router.replace('/(app)/nutrition?onboarding=plan');
       return;
     }
     router.push({
       pathname: '/(app)/plan/new',
-      params: { catalogRaceId },
+      params: catalogEvent?.id ? { catalogRaceId, catalogEventId: catalogEvent.id } : { catalogRaceId },
     });
   }
 
@@ -683,6 +691,8 @@ export default function CatalogScreen() {
       stage: 'supporter',
       selectedRaceId: race.id,
     }).then(() => {
+      // The coach-mark must not come back with the guided catalog when the reader returns.
+      router.setParams({ onboarding: undefined });
       router.push({
         pathname: '/(app)/courses/supporter-guide/[raceId]',
         params: { raceId: race.id, onboarding: 'supporter', returnTo: 'catalog', eventId: event.id },
@@ -707,6 +717,8 @@ export default function CatalogScreen() {
       stage: 'racebook',
       selectedRaceId: race.id,
     }).then(() => {
+      // The coach-mark must not come back with the guided catalog when the reader returns.
+      router.setParams({ onboarding: undefined });
       router.push({
         pathname: '/(app)/race/[id]/racebook',
         params: { id: race.id, onboarding: 'racebook' },
@@ -717,6 +729,7 @@ export default function CatalogScreen() {
   async function handleSkipGuidedCatalog() {
     if (!onboardingMode) return;
     await skipOnboardingKind(onboardingMode, 'catalog');
+    router.setParams({ onboarding: undefined });
     router.replace('/(app)/catalog');
   }
 
@@ -728,7 +741,9 @@ export default function CatalogScreen() {
         const { data: sessionData } = await supabase.auth.getSession();
         const userId = sessionData?.session?.user?.id ?? null;
         const canUseFavorites = Boolean(sessionData?.session && !isAnonymousSession(sessionData.session));
-        setCanFavoriteEvents(canUseFavorites);
+        setIsAccountSession(canUseFavorites);
+        // A guest who just created an account: move the device favorites over before reading them.
+        await syncGuestFavoritesToAccount();
 
         const organizerMembershipsResult = userId
           ? await supabase
@@ -763,7 +778,8 @@ export default function CatalogScreen() {
             .select('id, name, distance_km, elevation_gain_m, race_date, is_live, racebook_is_live, racebook_preview_is_visible, participation_mode, has_aid_stations, gpx_storage_path, thumbnail_url')
             .eq('is_live', true)
             .is('event_id', null),
-          canUseFavorites ? fetchRaceFavoriteEventIds() : Promise.resolve([] as string[]),
+          // Account list for an identified runner, the favorites kept on the device for a guest.
+          fetchRaceFavoriteEventIds(),
           canUseFavorites && userId ? fetchReadRaceEventUpdateIds(userId) : Promise.resolve([] as string[]),
           canUseFavorites ? fetchRaceEventUpdateRefs() : Promise.resolve([] as RaceEventUpdateRef[]),
           managedEventIds.length > 0
@@ -809,7 +825,6 @@ export default function CatalogScreen() {
             mapEventGroups(eventsResult.data ?? []),
             mapEventGroups(organizerEventsResult.data ?? []),
           ),
-          favoriteIds
         );
         const orphans = sortRaces((orphansResult.data ?? []) as Race[]);
 
@@ -829,7 +844,6 @@ export default function CatalogScreen() {
 
         setEventGroups(groups);
         setFavoriteEventIds(favoriteIds);
-        setFavoriteSortIds(favoriteIds);
         setCurrentUserId(canUseFavorites ? userId : null);
         setOrganizerEventIds(new Set(managedEventIds));
         setReadUpdateIds(new Set(readUpdateIdsResult));
@@ -856,14 +870,29 @@ export default function CatalogScreen() {
     return fetchEvents();
   }, [t.catalog.otherRaces, t.common.error]);
 
+  // Back on the tab after creating an account: move the device favorites over and reload.
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    void syncGuestFavoritesToAccount().then((count) => {
+      if (active && count > 0) fetchEvents();
+    });
+    return () => {
+      active = false;
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []));
+
+  // Re-evaluated when the calendar day changes so a race that ended yesterday leaves the list.
+  const todayKey = new Date().toDateString();
   const filteredEventGroups = useMemo(() => {
+    const now = new Date();
     const normalizedName = nameFilter.trim().toLowerCase();
 
     return sortEvents(
       eventGroups
         .filter(
         (event) =>
-          isCatalogEventVisible(getCatalogEventEndDate(event), favoriteEventIds.includes(event.id)) &&
+          isCatalogEventListed(getCatalogEventEndDate(event), now) &&
           matchesDateRange(event.race_date, dateMinFilter, dateMaxFilter) &&
           (quickFilter !== 'favorites' || favoriteEventIds.includes(event.id)),
         )
@@ -891,10 +920,9 @@ export default function CatalogScreen() {
 
           return { ...event, races };
         })
-        .filter((event) => event.races.length > 0),
-      favoriteSortIds
+        .filter((event) => event.races.length > 0)
     );
-  }, [dateMaxFilter, dateMinFilter, distanceMaxFilter, distanceMinFilter, eventGroups, favoriteEventIds, favoriteSortIds, nameFilter, quickFilter]);
+  }, [dateMaxFilter, dateMinFilter, distanceMaxFilter, distanceMinFilter, eventGroups, favoriteEventIds, nameFilter, quickFilter, todayKey]);
 
   const racebookOnboardingEventGroups = useMemo(
     () => getRacebookOnboardingResults<Race, EventGroup>(
@@ -923,6 +951,53 @@ export default function CatalogScreen() {
   const visibleEventGroups = isGuidedLivretMode
     ? racebookOnboardingEventGroups
     : organizerDemoEventGroups;
+  // Every live event, past ones included: deep links and "Mes courses" still open the
+  // sheet of a finished race that the main list no longer shows (D10).
+  const openableEventGroups = useMemo(
+    () => getOrganizerDemoResults<Race, EventGroup>(
+      eventGroups,
+      (race) => race.racebook_preview_is_visible !== false,
+    ),
+    [eventGroups],
+  );
+  const upcomingRace = useMemo(() => {
+    if (onboardingMode) return null;
+    const favorites: UpcomingRaceCandidate[] = openableEventGroups
+      .filter((event) => favoriteEventIds.includes(event.id))
+      .map((event) => ({
+        source: 'favorite',
+        eventId: event.id,
+        name: event.name,
+        date: getCatalogEventNextStartDate(event),
+      }));
+    // Favorites only: the runner can favorite the race they take part in, whereas a
+    // merely viewed race (the demo, a browsed event) says nothing about their plans.
+    return findUpcomingRace(favorites);
+  }, [favoriteEventIds, onboardingMode, openableEventGroups, todayKey]);
+  const listRows = useMemo<CatalogRow[]>(() => {
+    const rows: CatalogRow[] = isGuidedLivretMode
+      ? visibleEventGroups.map((event) => ({ kind: 'event', id: event.id, event }))
+      : flattenCatalogGroups(groupCatalogEventsByMonth(visibleEventGroups, locale));
+    return upcomingRace ? [{ kind: 'upcoming', id: '__upcoming__' }, ...rows] : rows;
+  }, [isGuidedLivretMode, locale, upcomingRace, visibleEventGroups]);
+  const listRef = useRef<FlatList<CatalogRow>>(null);
+  // Tapping the already active Races tab scrolls back to the top.
+  useScrollToTop(listRef);
+
+  function handleOpenUpcomingRace() {
+    if (!upcomingRace) return;
+    const { candidate } = upcomingRace;
+    const event = candidate.eventId
+      ? openableEventGroups.find((item) => item.id === candidate.eventId) ?? null
+      : null;
+    const raceId = event?.races.find((race) => isRaceRacebookAvailable(event, race))?.id;
+    if (raceId) {
+      void prefetchRacebookSponsors(raceId);
+      router.push({ pathname: '/(app)/race/[id]/racebook', params: { id: raceId } });
+      return;
+    }
+    if (event) setSelectedEvent(event);
+  }
   const isRacebookSearchReady = isRacebookOnboardingSearchReady(nameFilter);
   const racebookOnboardingSelectionMethod = isRacebookSearchReady ? 'search' : 'browse';
 
@@ -968,13 +1043,17 @@ export default function CatalogScreen() {
         paddingBottom: 120,
         paddingTop: ROOT_HEADER_EXPANDED_BODY_HEIGHT - ROOT_HEADER_COMPACT_BODY_HEIGHT + 16,
       },
-      visibleEventGroups.length === 0 && styles.listEmpty,
+      listRows.length === 0 && styles.listEmpty,
     ],
-    [visibleEventGroups.length],
+    [listRows.length],
   );
-  const selectedEventDate = selectedEvent ? formatEventDate(selectedEvent.race_date, locale) : null;
+  // Same label as the card: the span of a multi-day event, else its single date.
+  const selectedEventDate = selectedEvent
+    ? formatCatalogEventDateRange(selectedEvent.races.map((race) => race.race_date), locale)
+      ?? formatEventDate(selectedEvent.race_date, locale)
+    : null;
   const selectedEventMeta = selectedEvent
-    ? [selectedEvent.location, selectedEventDate].filter(Boolean).join(' • ')
+    ? [formatCatalogLocation(selectedEvent.location), selectedEventDate].filter(Boolean).join(' • ')
     : null;
   const selectedEventImage = selectedEvent ? getEventImageUrl(selectedEvent) : null;
   const selectedEventDistanceRange = selectedEvent ? getEventDistanceRange(selectedEvent.races, locale) : null;
@@ -991,6 +1070,13 @@ export default function CatalogScreen() {
     setDateMinFilter('');
     setDateMaxFilter('');
     setQuickFilter('all');
+  }
+
+  // A search or a filter is active: an empty list means "no match", not "empty catalogue".
+  const hasSearchCriteria = nameFilter.trim().length > 0 || activeFiltersCount > 0;
+  function clearSearchCriteria() {
+    setNameFilter('');
+    resetFilters();
   }
 
   // Stable row callbacks: the memoized catalog rows only re-render when their
@@ -1027,39 +1113,38 @@ export default function CatalogScreen() {
   });
 
   async function handleToggleFavorite(eventId: string) {
-    if (!canFavoriteEvents) {
-      promptGuestAccount({
-        source: 'race_favorite',
-        title: t.catalog.favoriteAccountTitle,
-        message: t.catalog.favoriteAccountMessage,
-      });
-      return;
-    }
-
     const previousFavoriteIds = favoriteEventIds;
     const wasFavorite = favoriteEventIds.includes(eventId);
     const nextFavoriteIds = wasFavorite
       ? favoriteEventIds.filter((currentId) => currentId !== eventId)
       : [eventId, ...favoriteEventIds];
+    const storage = isAccountSession ? 'account' : 'local';
 
     setFavoriteEventIds(nextFavoriteIds);
     void lightHaptic();
 
     try {
-      const savedFavoriteIds = await saveRaceFavoriteEventIds(nextFavoriteIds);
+      // A guest keeps favorites on the device (synced to the account later); no account wall.
+      const savedFavoriteIds = isAccountSession
+        ? await saveRaceFavoriteEventIds(nextFavoriteIds)
+        : await saveGuestFavoriteEventIds(nextFavoriteIds);
       setFavoriteEventIds(savedFavoriteIds);
 
       const isNowFavorite = savedFavoriteIds.includes(eventId);
       if (isNowFavorite !== wasFavorite) {
+        const showGuestHint = storage === 'local' && isNowFavorite && (await consumeGuestFavoriteHint());
         setToast({
-          message: locale === 'fr'
-            ? (isNowFavorite ? 'Course ajoutée aux favoris' : 'Course retirée des favoris')
-            : (isNowFavorite ? 'Race added to favorites' : 'Race removed from favorites'),
+          message: showGuestHint
+            ? t.catalog.guestFavoriteSaved
+            : locale === 'fr'
+              ? (isNowFavorite ? 'Course ajoutée aux favoris' : 'Course retirée des favoris')
+              : (isNowFavorite ? 'Race added to favorites' : 'Race removed from favorites'),
         });
         captureAnalyticsEvent('race favorite updated', {
           event_id: eventId,
           action: isNowFavorite ? 'added' : 'removed',
           favorite_count: savedFavoriteIds.length,
+          storage,
         });
       }
 
@@ -1099,24 +1184,24 @@ export default function CatalogScreen() {
       return;
     }
 
-    const matchingEvent = organizerDemoEventGroups.find((event) => event.id === selectedEventIdParam) ?? null;
+    const matchingEvent = openableEventGroups.find((event) => event.id === selectedEventIdParam) ?? null;
     if (!matchingEvent) {
       return;
     }
 
     openingEventFromParamRef.current = openingKey;
     setSelectedEvent(matchingEvent);
-  }, [organizerDemoEventGroups, selectedEventIdParam, sheetNonceParam]);
+  }, [openableEventGroups, selectedEventIdParam, sheetNonceParam]);
 
   useEffect(() => {
     if (!selectedRaceSlugParam || openingEventFromParamRef.current === `slug:${selectedRaceSlugParam}`) return;
-    const matchingEvent = organizerDemoEventGroups.find((event) =>
+    const matchingEvent = openableEventGroups.find((event) =>
       event.races.some((race) => race.slug === selectedRaceSlugParam),
     );
     if (!matchingEvent) return;
     openingEventFromParamRef.current = `slug:${selectedRaceSlugParam}`;
     setSelectedEvent(matchingEvent);
-  }, [organizerDemoEventGroups, selectedRaceSlugParam]);
+  }, [openableEventGroups, selectedRaceSlugParam]);
 
   useEffect(() => {
     if (!selectedEvent || !selectedUpdateIdParam) return;
@@ -1129,13 +1214,15 @@ export default function CatalogScreen() {
   useEffect(() => {
     if (!selectedEvent) return;
 
-    const refreshedEvent = organizerDemoEventGroups.find((event) => event.id === selectedEvent.id) ?? null;
+    const refreshedEvent = organizerDemoEventGroups.find((event) => event.id === selectedEvent.id)
+      ?? openableEventGroups.find((event) => event.id === selectedEvent.id)
+      ?? null;
     if (!refreshedEvent) {
       setSelectedEvent(null);
       return;
     }
     if (refreshedEvent !== selectedEvent) setSelectedEvent(refreshedEvent);
-  }, [organizerDemoEventGroups, selectedEvent]);
+  }, [openableEventGroups, organizerDemoEventGroups, selectedEvent]);
 
   const visibleSelectedEventUpdates = useMemo(() => {
     const visible = updatesExpanded
@@ -1250,7 +1337,9 @@ export default function CatalogScreen() {
   return (
     <>
       <FlatList
-        data={visibleEventGroups}
+        ref={listRef}
+        style={styles.listSurface}
+        data={listRows}
         keyExtractor={(item) => item.id}
         contentContainerStyle={listContentStyle}
         onScroll={quickReturn.onScroll}
@@ -1258,7 +1347,7 @@ export default function CatalogScreen() {
         stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl
-            progressViewOffset={insets.top + ROOT_HEADER_EXPANDED_BODY_HEIGHT}
+            progressViewOffset={Math.max(insets.top + ROOT_HEADER_EXPANDED_BODY_HEIGHT, stickyHeaderHeight + 8)}
             refreshing={refreshing}
             onRefresh={() => {
               setRefreshing(true);
@@ -1303,7 +1392,7 @@ export default function CatalogScreen() {
                   </TouchableOpacity>
                 ) : null}
               />
-              {!isGuidedLivretMode ? <View style={styles.filterActionsRow}>
+              <View style={styles.filterActionsRow}>
                 <MilestoneCompassButton
                   accessibilityLabel={activeFiltersCount > 0
                     ? `${t.catalog.filters} (${activeFiltersCount})`
@@ -1330,7 +1419,7 @@ export default function CatalogScreen() {
                     );
                   })}
                 </ScrollView>
-              </View> : null}
+              </View>
             </View>
 
           </Animated.View>
@@ -1342,11 +1431,15 @@ export default function CatalogScreen() {
                 ? isRacebookSearchReady
                   ? t.onboarding.tours.searchRacebookEmptyBody
                   : t.onboarding.tours.searchRacebookBody
-                : t.catalog.noCatalogSubtitle
+                : hasSearchCriteria
+                  ? t.catalog.noMatchSubtitle
+                  : t.catalog.noCatalogSubtitle
             }
+            actionLabel={!isGuidedLivretMode && hasSearchCriteria ? t.catalog.noMatchReset : undefined}
+            onActionPress={!isGuidedLivretMode && hasSearchCriteria ? clearSearchCriteria : undefined}
             icon={
               <Ionicons
-                name={isGuidedLivretMode ? 'search-outline' : 'map-outline'}
+                name={isGuidedLivretMode || hasSearchCriteria ? 'search-outline' : 'map-outline'}
                 size={32}
                 color={Colors.brandPrimary}
               />
@@ -1357,17 +1450,47 @@ export default function CatalogScreen() {
                 ? isRacebookSearchReady
                   ? t.onboarding.tours.searchRacebookEmptyTitle
                   : t.onboarding.tours.searchRacebookTitle
-                : t.catalog.noCatalogTitle
+                : hasSearchCriteria
+                  ? t.catalog.noMatchTitle
+                  : t.catalog.noCatalogTitle
             }
           />
         }
         initialNumToRender={6}
         maxToRenderPerBatch={4}
         windowSize={9}
-        removeClippedSubviews={Platform.OS === 'android'}
-        renderItem={({ item: event }) => (
+        // Clipping hides the children of the lone empty-state box on Android: keep it for real lists only.
+        removeClippedSubviews={Platform.OS === 'android' && listRows.length > 0}
+        renderItem={({ item: row }) => {
+          if (row.kind === 'upcoming') {
+            if (!upcomingRace) return null;
+            const { daysUntil, candidate } = upcomingRace;
+            const title = daysUntil === 0
+              ? t.catalog.upcomingRaceToday
+              : daysUntil === 1
+                ? t.catalog.upcomingRaceTomorrow
+                : t.catalog.upcomingRaceInDays.replace('{days}', String(daysUntil));
+            return (
+              <TopoCard surface="cream" style={styles.upcomingCard} testID="catalog-upcoming-race">
+                <View style={styles.upcomingCopy}>
+                  <Text style={styles.upcomingTitle}>{title}</Text>
+                  <Text numberOfLines={2} style={styles.upcomingName}>{candidate.name}</Text>
+                </View>
+                <Button onPress={handleOpenUpcomingRace}>{t.catalog.openRacebook}</Button>
+              </TopoCard>
+            );
+          }
+          if (row.kind === 'month') {
+            return (
+              <Text accessibilityRole="header" style={styles.monthHeader}>{row.label}</Text>
+            );
+          }
+          const event = row.event;
+          return (
           <CatalogEventRow
             event={event}
+            variant="catalog"
+            demoBadgeLabel={isDemoRaceEventId(event.id) ? t.catalog.demoBadge : null}
             locale={locale}
             viewFormatsLabel={t.catalog.viewFormats}
             singleFormatLabel={t.catalog.singleFormatLabel}
@@ -1377,7 +1500,7 @@ export default function CatalogScreen() {
             favoriteLabel={locale === 'fr' ? 'Ajouter cette course aux favoris' : 'Add this race to favorites'}
             unfavoriteLabel={locale === 'fr' ? 'Retirer cette course des favoris' : 'Remove this race from favorites'}
             isFavorite={favoriteEventIds.includes(event.id)}
-            allowOptimisticFavoriteToggle={canFavoriteEvents}
+            allowOptimisticFavoriteToggle
             hasNewUpdate={eventsWithUnreadUpdates.has(event.id)}
             racebookAvailableLabel={
               event.races.some((race) => isRaceRacebookAvailable(event, race))
@@ -1387,7 +1510,8 @@ export default function CatalogScreen() {
             onToggleFavoriteEvent={handleRowToggleFavorite}
             onOpenEvent={handleRowOpenFormats}
           />
-        )}
+          );
+        }}
         ListFooterComponent={<View style={styles.listFooterSpacing} />}
       />
 
@@ -1464,6 +1588,9 @@ export default function CatalogScreen() {
               subtitle={selectedEventMeta}
               title={selectedEvent?.name ?? ''}
               trailing={selectedEvent ? (
+                <View style={styles.sheetTrailing}>
+                  {isDemoRaceEventId(selectedEvent.id) ? <StatusPill label={t.catalog.demoBadge} tone="neutral" /> : null}
+                {isFavoritableEventId(selectedEvent.id) ? (
                 <IconAction
                   accessibilityLabel={favoriteEventIds.includes(selectedEvent.id)
                     ? (locale === 'fr' ? 'Retirer cette course des favoris' : 'Remove this race from favorites')
@@ -1475,6 +1602,8 @@ export default function CatalogScreen() {
                   }}
                   tone="brand"
                 />
+                ) : null}
+                </View>
               ) : null}
             />
 
@@ -1686,7 +1815,14 @@ type CatalogEventRowProps = Omit<ComponentProps<typeof RaceEventSummaryCard<Race
 const CatalogEventRow = memo(function CatalogEventRow({ event, onToggleFavoriteEvent, onOpenEvent, ...cardProps }: CatalogEventRowProps) {
   const handleToggle = useCallback(() => onToggleFavoriteEvent(event.id), [event.id, onToggleFavoriteEvent]);
   const handleOpen = useCallback(() => onOpenEvent(event), [event, onOpenEvent]);
-  return <RaceEventSummaryCard {...cardProps} event={event} onToggleFavorite={handleToggle} onOpenFormats={handleOpen} />;
+  return (
+    <RaceEventSummaryCard
+      {...cardProps}
+      event={event}
+      onToggleFavorite={isFavoritableEventId(event.id) ? handleToggle : undefined}
+      onOpenFormats={handleOpen}
+    />
+  );
 });
 
 const styles = StyleSheet.create({
@@ -1711,6 +1847,34 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 16,
     zIndex: 2,
+  },
+  sheetTrailing: {
+    alignItems: "center",
+    flexDirection: "row",
+    gap: 8,
+  },
+  monthHeader: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    marginTop: 4,
+    textTransform: "uppercase",
+  },
+  upcomingCard: {
+    gap: 12,
+  },
+  upcomingCopy: {
+    gap: 2,
+  },
+  upcomingTitle: {
+    color: Colors.brandPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  upcomingName: {
+    color: Colors.textPrimary,
+    fontSize: 14,
   },
   listFooterSpacing: {
     height: 8,
@@ -1756,13 +1920,17 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingRight: 4,
   },
-  listEmpty: {
+  // The list paints the screen background itself: a short empty state must not reveal the navigator's grey.
+  listSurface: {
     flex: 1,
     backgroundColor: Colors.background,
   },
+  // Content-sized: a flex:1 chain here stretched the empty box over several screens.
+  listEmpty: {
+    backgroundColor: Colors.background,
+  },
   emptyState: {
-    flex: 1,
-    paddingVertical: 64,
+    marginTop: 8,
   },
   eventSummaryRow: {
     flexDirection: 'row',

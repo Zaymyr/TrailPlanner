@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { ActionButton } from '../themed/ActionButton';
 import { Card } from '../themed/Card';
 import { StatusPill } from '../themed/StatusPill';
@@ -22,6 +22,12 @@ type PremiumInfoCard = {
 type ProfilePremiumSectionProps = {
   badges: PremiumBadge[];
   billingActionBusy?: boolean;
+  /** Why the store price is not shown (price is never invented). */
+  purchaseNotice?: string | null;
+  /** Single-race offer line, shown only when the store returned its price. */
+  courseHint?: string | null;
+  /** Auto-renewal disclosure shown next to the price. */
+  renewalDisclosure?: string | null;
   canManageSubscription?: boolean;
   infoCards: PremiumInfoCard[];
   isPurchasing?: boolean;
@@ -46,11 +52,6 @@ type ProfilePremiumSectionProps = {
   subscriptionLabel: string;
   termsOfUseLabel?: string;
   upgradeLabel: string;
-  /**
-   * The upgrade action is the screen's enamel plate unless another action
-   * (e.g. guest account creation) already holds it.
-   */
-  upgradeVariant?: 'primary' | 'secondary';
 };
 
 const BADGE_TONES = {
@@ -62,6 +63,9 @@ const BADGE_TONES = {
 function ProfilePremiumSectionComponent({
   badges,
   billingActionBusy = false,
+  purchaseNotice,
+  courseHint,
+  renewalDisclosure,
   canManageSubscription = false,
   infoCards,
   isPurchasing = false,
@@ -86,7 +90,6 @@ function ProfilePremiumSectionComponent({
   subscriptionLabel,
   termsOfUseLabel,
   upgradeLabel,
-  upgradeVariant = 'primary',
 }: ProfilePremiumSectionProps) {
   const showOfferDetails = showUpgradeAction && Boolean(offerTitle || offerDuration || offerPrice);
   const showLegalButtons =
@@ -137,24 +140,44 @@ function ProfilePremiumSectionComponent({
           fullWidth
           isLoading={isPurchasing}
           onPress={onUpgrade}
-          variant={upgradeVariant}
+          variant="primary"
         >
           {upgradeLabel}
         </ActionButton>
       ) : null}
 
+      {showUpgradeAction && courseHint ? <Text style={styles.courseHint}>{courseHint}</Text> : null}
+      {showUpgradeAction && purchaseNotice ? (
+        <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.purchaseNotice}>
+          {purchaseNotice}
+        </Text>
+      ) : null}
+      {showUpgradeAction && renewalDisclosure ? (
+        <Text style={styles.renewalDisclosure}>{renewalDisclosure}</Text>
+      ) : null}
+
       {showLegalButtons ? (
         <View style={styles.legalButtonsRow}>
           {privacyPolicyLabel && onOpenPrivacyPolicy ? (
-            <ActionButton disabled={billingActionBusy} onPress={onOpenPrivacyPolicy} size="sm" variant="ghost">
-              {privacyPolicyLabel}
-            </ActionButton>
+            <Pressable
+              accessibilityRole="link"
+              disabled={billingActionBusy}
+              hitSlop={8}
+              onPress={onOpenPrivacyPolicy}
+            >
+              <Text style={styles.legalLink}>{privacyPolicyLabel}</Text>
+            </Pressable>
           ) : null}
 
           {termsOfUseLabel && onOpenTermsOfUse ? (
-            <ActionButton disabled={billingActionBusy} onPress={onOpenTermsOfUse} size="sm" variant="ghost">
-              {termsOfUseLabel}
-            </ActionButton>
+            <Pressable
+              accessibilityRole="link"
+              disabled={billingActionBusy}
+              hitSlop={8}
+              onPress={onOpenTermsOfUse}
+            >
+              <Text style={styles.legalLink}>{termsOfUseLabel}</Text>
+            </Pressable>
           ) : null}
         </View>
       ) : null}
@@ -276,11 +299,34 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
+  courseHint: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: 'center',
+  },
+  purchaseNotice: {
+    color: Colors.danger,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  renewalDisclosure: {
+    color: Colors.textMuted,
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
+  },
   legalButtonsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    gap: 10,
+    columnGap: 16,
+    rowGap: 6,
+  },
+  legalLink: {
+    color: Colors.textMuted,
+    fontSize: 12,
+    textDecorationLine: 'underline',
   },
   restoreButton: {
     alignSelf: 'center',

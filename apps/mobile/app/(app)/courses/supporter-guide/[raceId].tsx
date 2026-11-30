@@ -47,6 +47,7 @@ import {
   formatGuideDay,
   groupGuideTimelineByDay,
   hasFollowContent,
+  isStayMergedIntoPractical,
   isStopClosed,
   localIsoDay,
   resolveDayLiveState,
@@ -74,6 +75,8 @@ import { readOfflineCache, removeOfflineCache, writeOfflineCache } from '../../.
 import { formatOfflineSavedAt, isServerUnavailableStatus } from '../../../../lib/offlineCacheFormat';
 import { TapeAlertBanner } from '../../../../components/racebook/TapeAlertBanner';
 import { OnboardingGuideCard } from '../../../../components/onboarding/OnboardingGuideCard';
+import { markRacebookTourShownThisSession } from '../../../../lib/racebookPlanOfferStorage';
+import { recordRecentRace } from '../../../../lib/recentRaces';
 import { SpotlightTutorial } from '../../../../components/help/SpotlightTutorial';
 import { useQuickReturnHeader } from '../../../../hooks/useQuickReturnHeader';
 import { useRacebookOnboardingTour } from '../../../../hooks/useRacebookOnboardingTour';
@@ -82,6 +85,7 @@ import { completeOnboarding, skipOnboardingKind } from '../../../../lib/onboardi
 import { fitRacebookTourHighlight, resolveRacebookTourScrollOffset } from '../../../../lib/racebookOnboardingTour';
 import {
   buildSupporterGuideTourSteps,
+  resolveSupporterTourStepCopy,
   type SupporterTourStepKey,
   type SupporterTourStepSpec,
 } from '../../../../lib/supporterGuideOnboardingTour';
@@ -197,6 +201,25 @@ export default function SupporterGuideScreen() {
   useEffect(() => {
     void load('initial');
   }, [load]);
+
+  // A guide displayed this session keeps the runner plan offer away.
+  useEffect(() => {
+    if (onboarding === 'supporter') markRacebookTourShownThisSession();
+  }, [onboarding]);
+
+  // A guide opened successfully is remembered for "Consultées récemment".
+  const recordedRaceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (state !== 'ready' || !guide || !raceId || recordedRaceIdRef.current === raceId) return;
+    recordedRaceIdRef.current = raceId;
+    const format = guide.formats.find((item) => item.raceId === raceId) ?? guide.formats[0];
+    void recordRecentRace({
+      raceId,
+      eventId: guide.edition.eventId,
+      name: format?.name ?? guide.edition.name,
+      raceDate: format?.date ?? guide.edition.startDate ?? undefined,
+    }).catch(() => undefined);
+  }, [guide, raceId, state]);
 
   // Live clock for the race-day mode (minute precision is enough).
   useEffect(() => {
@@ -351,7 +374,8 @@ export default function SupporterGuideScreen() {
   }, []);
 
   const emergencyUrl = guide?.practical.emergencyPhone ? buildTelephoneUrl(guide.practical.emergencyPhone) : null;
-  const resolvedHeroBodyHeight = heroBodyHeight ?? (emergencyUrl ? RACEBOOK_HERO_BODY_HEIGHT + 44 : RACEBOOK_HERO_BODY_HEIGHT);
+  // The emergency call lives in the hero's top row: it adds no height to the estimate.
+  const resolvedHeroBodyHeight = heroBodyHeight ?? RACEBOOK_HERO_BODY_HEIGHT;
   const heroExpandedHeight = insets.top + resolvedHeroBodyHeight;
 
   // Guided spotlight tour of the real guide zones (onboarding only).
@@ -424,6 +448,7 @@ export default function SupporterGuideScreen() {
   tourViewportHeightRef.current = tour.viewport.height || viewportHeight;
 
   const tourCopy = t.onboarding.supporterTour;
+  const guideStepsCopy = t.onboarding.guideSteps;
   const tutorialSteps = useMemo<TutorialStep<SupporterTourStepKey>[]>(() => tourSteps.map((step) => {
     const stepCopy: Record<SupporterTourStepKey, { title: string; body: string }> = {
       tabBar: { title: tourCopy.tabBarTitle, body: tourCopy.tabBarBody },
@@ -438,11 +463,11 @@ export default function SupporterGuideScreen() {
     return {
       screenKey: 'supporter-guide',
       targetKey: step.key,
-      ...stepCopy[step.key],
+      ...(resolveSupporterTourStepCopy(step.key, guideStepsCopy) ?? stepCopy[step.key]),
       centered: step.target === null,
       highlightPadding: step.target === 'tabBar' ? 4 : 8,
     };
-  }), [tourCopy, tourSteps]);
+  }), [guideStepsCopy, tourCopy, tourSteps]);
 
   const finishSupporterOnboarding = useCallback(async (completed: boolean) => {
     if (onboardingBusy) return;
@@ -524,6 +549,8 @@ export default function SupporterGuideScreen() {
       other: t.catalog.racebookServiceOther,
     },
   };
+  const stayMergedIntoPractical = isStayMergedIntoPractical(guide);
+  const practicalHasOwnContent = guide.practical.access.length > 0 || guide.practical.thirdPartyBibPickup.length > 0;
   const lodgingLinks = guide.lodgingPartner?.clickUrl
     ? [{ partnerKey: 'booking' as const, url: guide.lodgingPartner.clickUrl, isAffiliate: guide.lodgingPartner.mode === 'affiliate' }]
     : [];
@@ -773,8 +800,8 @@ export default function SupporterGuideScreen() {
 
         {activeSection === 'practical' ? (
           <>
-            {raceTabs}
-            {currentFormat ? (
+            {practicalHasOwnContent ? raceTabs : null}
+            {practicalHasOwnContent && currentFormat ? (
               <>
                 <RacebookAccessSection
                   presentation={buildGuideAccessPresentation(
@@ -820,9 +847,20 @@ export default function SupporterGuideScreen() {
                     </TopoCard>
                   ))}
               </>
-            ) : (
+            ) : practicalHasOwnContent ? (
               <EmptyState title={copy.emptyPractical} />
-            )}
+            ) : null}
+            {stayMergedIntoPractical ? (
+              // A "Séjour" tab holding only the affiliate link lives here instead.
+              <RacebookServicesSection
+                services={[]}
+                partnerLinks={lodgingLinks}
+                partnerLogoUrls={guide.lodgingPartner?.mode === 'partner' && guide.lodgingPartner.logoUrl ? { booking: guide.lodgingPartner.logoUrl } : undefined}
+                copy={servicesCopy}
+                onOpenUrl={(url) => openUrl(url)}
+                onOpenPartnerLink={(link) => openUrl(link.url)}
+              />
+            ) : null}
           </>
         ) : null}
         </View>

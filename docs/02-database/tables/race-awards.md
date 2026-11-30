@@ -28,6 +28,8 @@ related_tables:
 
 # `race_awards`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 The runner RaceBook no longer shows an « Où encourager » Course sub-tab: supporter points live only in the Livret supporter, and Course sub-tab keys now come from `apps/mobile/lib/racebookCourseTabs.ts` (tested so the tab cannot silently return through a merge). Its « Livret supporter · Partager à mes proches » entry is an interactive `TopoCard` with localized copy. Award rows, ordering and visibility are unchanged; the Supporter Guide programme still reads published awards only.
 
 Published awards are also rendered in the Supporter Guide Programme timeline. They remain format-scoped, require the effective `awards` module, and are never read from draft rows by the public guide.
@@ -139,3 +141,7 @@ The RaceBook onboarding tour only switches tabs, scrolls and highlights zones; i
 The services-only conversion-banner presentation change shares the structured editor file but does not change award rows or autosave.
 
 The Livret quick-return header (`apps/mobile/hooks/useQuickReturnHeader.ts`) is presentation-only: the compact hero and Livret/plan switch hide and reappear on scroll, and nothing about the data, publication, partner, offline or analytics contracts described here changes.
+
+Course sub-tabs (2026-11-29): the runner RaceBook offers the awards sub-tab only when that content is published (`resolveRacebookCourseTabKeys`), and the sub-tab bar itself appears only when at least two Course sub-tabs have content (`shouldShowRacebookCourseTabBar`), so a format whose only Course content is its awards shows it without a bar. Rows, reads and publication rules are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

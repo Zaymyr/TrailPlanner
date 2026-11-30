@@ -88,6 +88,8 @@ related_tables:
 
 # `races`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Supporter Guide programme data (2026-11-15): race `organizer_details.schedule` accepts optional `estimatedWinnerMen` / `estimatedWinnerWomen` durations (`H:MM`, hours may exceed 23); event `organizer_details.programme` holds up to 60 programme items (`id`, `type` animation/concert/kids_race/briefing/village/other, `title`, `date`, `startTime`, `endTime`, `location`, `description`). Both are additive JSON validated by `apps/web/lib/organizer-dashboard-details.ts`, so organizer saves preserve them; no column or migration. No organizer form edits them yet (TODO: organizer schedule card and programme editor).
 
 The runner RaceBook no longer shows an « Où encourager » Course sub-tab: supporter points live only in the Livret supporter, and Course sub-tab keys now come from `apps/mobile/lib/racebookCourseTabs.ts` (tested so the tab cannot silently return through a merge). Its « Livret supporter · Partager à mes proches » entry is an interactive `TopoCard` with localized copy. No `races` column or read changes.
@@ -339,3 +341,7 @@ Switch-row presentation preserves the existing race and organizer-details boolea
 ## Retiring a duplicate format (2026-11-23)
 
 Undated legacy formats that duplicate a dated format are unpublished, not deleted, when a runner plan may reference them: set `is_public = false` and `is_live = false`. `sync_race_web_catalog_visibility` only clears `web_catalog_is_live` when `is_public` is false (with `is_live` alone it keeps the previous value), and `enforce_race_catalog_completeness` turns any updated row without `race_date` into a draft. Add the retired URL to `catalogSlugRedirects` in `apps/web/next.config.mjs`. First case: migration `20261123210000` for the Marathon du Mont-Blanc 90K and 42K legacy formats (the 42K keeps one runner plan; plan access also goes through the live parent event).
+
+Mobile display (2026-11-29): `races.elevation_loss_m` is `numeric not null default 0`, so a format whose descent was never entered reads 0. The Livret coureur hero shows a dash instead of "0 m" when the descent is 0 and the elevation gain is positive (`apps/mobile/lib/racebookElevation.ts`); the stored value is not corrected.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

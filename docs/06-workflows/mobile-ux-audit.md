@@ -70,13 +70,14 @@ The repository skill `$mobile-ux-ui-auditor` turns this workflow into a dedicate
 
 9. On iOS, open a representative modal with VoiceOver: focus must remain inside the sheet, its title must be announced as a header, and each icon-only close action must announce its purpose with a 44-point target or equivalent hit slop.
    With an intentionally older production build and a compatible OTA marker, also confirm the native-build update toast clears the tab bar and safe area, announces its message politely, remains available long enough to act, and opens the configured TestFlight/App Store destination. Current, newer, development, and Android builds must not show it.
-10. Open a saved plan and confirm the contextual bottom bar replaces the global shell bar. Scroll Mon plan through each tab and verify there is one vertical scroll, no horizontal paging, and the tabs plus auto-fill/add actions remain below the compact header. In Récap, verify hourly targets and Share occupy that same pinned position without duplicate VoiceOver focus.
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: steps 10 and 16 were extended; the rest of the checklist was not re-verified. -->
+10. Open a saved plan and confirm the contextual bottom bar replaces the global shell bar. With an official revision pending, the amber notice must sit at the top of each plan view and scroll away with the content (never pinned over it). Scroll Mon plan through each tab and verify there is one vertical scroll, no horizontal paging, and the tabs plus auto-fill/add actions remain below the compact header. In Récap, verify hourly targets and Share occupy that same pinned position without duplicate VoiceOver focus.
 11. For a linked plan, confirm official distance, elevation, station identity and services are read-only while pause and section pace remain editable. Repeat on a “Sans course” plan and confirm full course/station editing remains available.
 12. Exercise auto-fill with all favorites selected, one excluded product, an unlimited selected product and a capped selected product. Confirm preview is unavailable with no selection and shortage copy names carbohydrates and sodium.
 13. Open a previously verified plan offline and confirm cached access is reused. Open a never-verified plan with the access API unavailable and confirm the retry state appears instead of the paywall. Deploy compatible web routes before publishing any dependent OTA.
 14. For each root tab, capture the 76-point expanded and 60-point compact header. Confirm the 16-point action gutters, fixed title left edge, stable lower corners and header accessibility role at normal and 130% text size.
 15. Return from a plan detail to Mes courses/My races and confirm the visual header state matches the real list offset. In the plan editor, confirm matching back/help controls and visible first content on a 6.1-inch viewport.
-16. Compare first-level content edges across Courses, Mes courses/My races, Profile and the pushed Nutrition screen; cards, section titles and selectors must use the same 16-point gutter. Confirm sticky Courses search is fully opaque.
+16. Compare first-level content edges across Courses, Mes courses/My races, Profile and the pushed Nutrition screen; cards, section titles and selectors must use the same 16-point gutter. Confirm sticky Courses search is fully opaque. Opened from the plan's « Nutrition » tab, Nutrition must show no root tab bar (the layout hides it for `from=plan`) and its back action must return to the plan; opened from Profil it keeps the bar.
 17. Compare filter chips, segmented selectors, profile inputs, modal closes and primary/secondary buttons across the same journey. Verify event locations truncate before the protected date and sans/mono typography follows the documented value rule.
     For the trail signature, verify auth screens and root headers keep their
     faint contour pattern with symmetric lower corners; legacy shared cards
@@ -106,7 +107,7 @@ The repository skill `$mobile-ux-ui-auditor` turns this workflow into a dedicate
     does not replay when returning to the editor. At 130% text, labels must wrap
     or shrink without obscuring actions; pills remain limited to statuses and
     selections.
-18. In Profile, inspect the four-sub-tab trail-tab scroller at normal and enlarged text sizes. Create both pending-onboarding and unread-notification conditions and confirm that the bottom Profile icon shows one red dot whose screen-reader label announces both. Open Notifications, verify its own unread dot, loading/error/empty/list states, pagination and retry, then confirm a card becomes read only after opening it and the bulk action clears remaining unread dots. Open a push href targeting `/(app)/profile?tab=notifications&notificationId=<uuid>` and confirm the owner-visible card expands and becomes read even when it was outside the first page.
+18. In Profile, inspect the four-sub-tab trail-tab scroller at normal and enlarged text sizes. Create both pending-onboarding and unread-notification conditions and confirm that the bottom Profile icon shows one red dot whose screen-reader label announces both. Open Notifications, verify its own unread dot, loading/error/empty/list states, pagination and retry, then confirm a card becomes read only after opening it and the bulk action clears remaining unread dots. Open a push href targeting `/(app)/profile?tab=notifications&notificationId=<uuid>` and confirm the owner-visible card expands and becomes read even when it was outside the first page. For a guest (anonymous) session, confirm the Profile icon never shows the onboarding condition: only unread messages light it.
 
 ## Visual Review Rubric
 
@@ -180,6 +181,8 @@ Android production candidates additionally require an internal-track smoke test 
 - Screen recordings may slightly affect emulator timing; the workflow uses one retry, but repeated flakes should be fixed rather than hidden with more retries.
 - `number-pad` and `decimal-pad` have no native return key on iOS. Every such field must stay connected to the shared numeric keyboard accessory; a form-level close button is not an equivalent keyboard-dismiss path.
 - The login screen must remain scrollable with the keyboard visible and with enlarged Dynamic Type. A static centered form can hide the password, sign-in, or account-creation actions on compact iPhones.
+- Login and signup open with a compact header (back blade, brand line, heading) instead of the former brand hero, put Google before the e-mail form and label every field above its input. Check on a 360 x 740 dp Android screen that the e-mail and password fields are visible without scrolling. The `auth-login-email`, `auth-login-password` and `auth-login-submit` ids are unchanged; the back blades are `auth-login-back` and `auth-signup-back`.
+- The guest account sheet (`guest-account-sheet`, actions `guest-account-sheet-create`, `-sign-in`, `-later`) replaces the system alert on plan creation. From both a course sheet and the RaceBook « Créer mon plan » card, « Plus tard » and Android back must return to the screen that opened `plan/new`.
 - Changing Expo `userInterfaceStyle` is native configuration. Validate the new status-bar contrast in a matching iOS binary; an OTA cannot retrofit the appearance setting to an older runtime.
 - R8 minification and resource shrinking apply only to Android release variants. Do not treat a development-client pass as release-optimization evidence, and never use a mapping file from a different AAB to decode a stack trace.
 - Expo Doctor reports the deliberate Metro isolation and the separate React 18 web / React 19 mobile installs as monorepo warnings. Investigate new duplicate native-module warnings, but do not remove the mobile-first resolver without revalidating that Metro still resolves React 19 for React Native 0.81.
@@ -193,13 +196,15 @@ The launch-polish audit covers personal-versus-official departure copy, wave sel
 
 ## Mobile presentation
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mes courses calmer cards lot: only the readiness labels and the plan-card actions paragraph were re-checked; the rest of this doc was not re-read. -->
+
 The Google fallback `ActionButton` on login and signup no longer adds its own reduced opacity while loading: the shared disabled (closed-trail) look already signals it. Auth logic is unchanged.
 
 Mobile controls follow the trail-object grammar (`docs/07-design-system/components.md`): one enamel plate (primary action) per screen, closed-trail look for disabled actions, and profile contact buttons now keep a 44-point minimum height.
 
 Forms and headers use the themed trail components: inputs are road-notebook `Field`s (units shown as cotes, searches with `variant="search"`), header and modal icon buttons are `IconAction` watch buttons (`tone="onBrand"` on forest headers) and back buttons are `IconAction variant="back"` sign blades. Parsing, validation and the data written are unchanged.
 
-Plan cards in Mes courses lead with two `TrailSignButton` signs (Livret coureur, plan action) keyed by plan id; recap, share and delete are watch `IconAction`s, and deleting from the manage sheet uses `ActionButton variant="destructive-outline"`.
+Plan cards in Mes courses (calmer layout, 2026-11-30) carry one `TrailSignButton` sign (Livret coureur) followed by the plan action as an `ActionButton variant="outline"` (a single full-width sign when the plan has no Livret) and a flat `IconAction` « ⋯ »; recap or edit, share and rename are outline rows of the manage sheet, and deleting from it uses `ActionButton variant="destructive-outline"`. Selectors: `plan-card-more`, `plan-card-racebook`, `plan-card-primary`, `plan-manage-recap` / `plan-manage-edit`, `plan-manage-share`, `plan-manage-rename`, `plan-manage-delete`.
 
 Profile sections are `Card` posters; language and admin access simulation use `TrailTabs`; account deletion is a `destructive` `ActionButton`; the tutorial hides « Précédent » on its first step instead of showing a disabled button.
 
@@ -216,3 +221,5 @@ Notifications contact and delete: check that the "Nous écrire" card shows in th
 Feedback survey: open a `feedback_survey` message (from its push and from the inbox), check the "Questionnaire" label, that sending without the yes/no answer shows the inline error, that "Oui" leads to the optional review step (the button opens the store page, "Plus tard" closes it) and "Non" leads straight to the thank-you, that reopening the message shows the thank-you instead of the form, and that the text fields stay usable with the keyboard open, at normal and enlarged text sizes in French and English.
 
 Bottom tabs: only Courses, Mes courses and Profil may appear. Open a followed shared plan and go back, then check that no extra tab (such as `plan/followed/[id]`) shows in the bar, in French and English.
+
+Phone review of PR #950 (2026-11-29): the Material tab shows the organizer's notes before the affiliate card (always last) and the plan offer is hidden during the « Sac prêt ! » celebration; the Terms of Use label carries « (EULA) » on iOS only (`resolveTermsOfUseLabel`); the Livret supporter share message names the event then the format in brackets when it adds something (`resolveShareRaceLabel`); the sign-up and sign-in fields use example placeholders (`auth.firstNamePlaceholder`, `auth.emailPlaceholder`).

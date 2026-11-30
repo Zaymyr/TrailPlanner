@@ -4,6 +4,38 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — Mes courses : cartes de plan calmes, actions secondaires dans « ⋯ »
+
+**Contexte.** Même audit : chaque carte empilait un bracelet, trois boutons montre en colonne (supprimer en premier) et deux panneaux ; la suppression était la première action vue, et « En construction » se lisait comme « fonctionnalité en travaux ».
+
+**Décision.** Une carte garde un seul panneau (« Livret coureur ») suivi de l'action du plan en bouton `outline` discret (ou cette action seule en panneau pleine largeur sans livret), et un « ⋯ » plat qui ouvre la feuille de gestion existante (Récap ou Mon plan, Partager, Renommer, puis Supprimer à part). Bracelet « À compléter » ; sous-titre « Sans course » accordé au nombre.
+
+**Conséquence.** Aucune action perdue ni garde modifiée (mêmes handlers, mêmes libellés d'accessibilité, même confirmation de suppression) ; aucune donnée, API ni migration. Voir `docs/01-architecture/mobile-app.md` § Plan list hierarchy.
+
+## 2026-11-30 — App mobile : chrome plus calme, la navigation se tait, le relief reste aux actions
+
+**Contexte.** Audit de l'app Android en production par le fondateur : le bouton retour en planche crème (62×46 pt, seul sur une ligne d'outils de 56 pt) « prend beaucoup de place en haut de la page dans les livrets, et attire trop l'attention » ; les onglets inactifs en planches de bois nu, les panneaux et bracelets penchés chargent aussi l'écran.
+
+**Décision.** Sur les en-têtes de marque, les contrôles de navigation deviennent discrets : rond de 44 pt translucide dans la couleur « on-primary » de l'en-tête (`IconAction` `quiet` / `quietBack`), retour = chevron + nom de l'événement. Livret coureur et Livret supporter : une seule ligne du haut (retour, liens, urgence) identique déplié et replié, plus de ligne de pied ; participation sur la ligne du départ, logo au bout du titre. En-tête Mon plan : même langage, bracelet d'accès au bout du titre. `TrailTabs` : seul l'onglet actif garde sa planche peinte. Panneaux, planches d'onglet, tickets et bracelets ne penchent plus (le dossard et le tampon gardent leur inclinaison).
+
+**Conséquence.** Aucune donnée, API ni migration modifiée ; l'en-tête déplié du livret perd environ 72 pt avec urgence et participation. Les autres écrans gardent les montres et la lame de retour pour l'instant. Voir `docs/07-design-system/components.md` et `docs/01-architecture/mobile-app.md` § Racebook Identity Presentation.
+
+## 2026-11-29 — Accueil mixte, page coureurs, récit animé au scroll
+
+**Contexte.** L'audit des pages hero a montré des pages qui disent tout dès le premier écran, sans aucun mouvement au scroll ni signature trail, et une page d'accueil orientée coureur alors que le revenu vient des livrets vendus aux organisateurs.
+
+**Décision.** L'accueil devient mixte : une promesse commune, puis deux portes, « Je suis coureur » vers la nouvelle page `/coureurs` et « Je suis organisateur » vers `/organisateurs`. Ces trois pages racontent le produit au scroll (scènes épinglées, téléphone fixe qui suit le texte, profil de course qui se dessine, compteurs) avec un kit maison sans dépendance (`apps/web/components/motion/`). La police système reste en place : Bricolage Grotesque et JetBrains Mono restent limitées au planificateur et à l'admin.
+
+**Conséquence.** `/coureurs` est une nouvelle URL indexable, ajoutée au sitemap ; le « Comment ça marche » et la FAQ coureur y ont déménagé, la section « Démo : un plan 50K » de l'accueil est supprimée. Tout le contenu reste lisible sans JavaScript et avec les animations réduites. Aucun changement d'API, de schéma ni d'événement analytics. Voir `docs/01-architecture/web-app.md` § Landing scroll narrative.
+
+## 2026-11-29 — Livrets : texte coureur sans source ni doute, GPX publié en cache borné
+
+**Contexte.** L'audit UX de l'app : des livrets publiés affichaient du méta-commentaire de recherche (« identifié dans les sources consultées », « à reconfirmer pour 2026 », « annoncé par l'organisateur / Miles Republic ») et la démo Trail TST montrait « Tracé partiel : 13,9 km sur 18,4 km » et un retrait des dossards le « Dim. 26 sept. » pour une course du 29/11. Le texte venait des données de catalogue saisies à la main en septembre–octobre (migrations et SQL directs, forme `catalogSource` ; pour un événement, une saisie organisateur n'est pas exclue), pas du pipeline de recherche ; le tracé venait d'un `fetch` `force-cache` sans limite dans `/api/racebook-gpx` alors que l'objet Storage avait été remplacé sur place le 23/11.
+
+**Décision.** Les champs affichés au coureur sont rédigés à la 2e personne, au présent, sans source ni doute ; la provenance reste dans les preuves. Le pipeline de recherche rejette ces formulations (`runner_text_meta`) et laisse le champ vide. Les livrets existants sont corrigés par le brouillon puis une republication, après relecture du mainteneur (propositions dans `tmp/app-ux-audit/livrets-rewrite.md`), jamais par un `UPDATE` des instantanés. La lecture Storage du GPX publié (`/api/racebook-gpx`, `/api/onboarding/race-profile`) est revalidée toutes les heures. Le rafraîchissement de la démo déplace aussi les créneaux de retrait des dossards.
+
+**Conséquence.** Aucune migration. Une vérification équivalente au moment de la publication (`racebook-publication-checks.ts`) reste à faire. Voir [BeTrail Organizer Email Scraping](../05-integrations/betrail-organizer-email-scraping.md) et [Public Race Discovery](../03-business-rules/public-race-discovery.md#trail-tst-demo-and-catalogue-data-quality-2026-11-22).
+
 ## 2026-11-26 — Terrain du parcours depuis OpenStreetMap : affichage seul, hors chemin honnête, corrections organisateur
 
 **Contexte.** Les coureurs veulent savoir où le parcours est sur route, piste, sentier ou technique. L’étude sur 11 GPX réels de production montre un bon appariement OSM (≥ 94 % sur 9 courses, deux 100 miles compris), mais 35 à 40 % de hors-chemin réel sur L’Estran et Pons (plage, champs) et des instances Overpass publiques qui expirent sur les ultras.
@@ -11,6 +43,7 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 **Décision.** Terrain calculé côté serveur depuis OSM (Overpass) pour chaque GPX et stocké dans `race_course_terrain` : classes route / piste / sentier / technique / hors chemin ; `technique` = `sac_scale` ≥ T3, surface rocheuse (rock, scree…), `trail_visibility` mauvaise ou choix organisateur, jamais la pente GPX ; hors chemin = aucune voie cartographiée à moins de 30 m, jamais deviné. Les corrections de l’organisateur gagnent sur OSM. Calcul par une tâche pg_cron toutes les 10 min, reprenable morceau par morceau (bbox de 3,5 km, 240 s par passage). Attribution « © OpenStreetMap contributors » (ODbL). Affichage seul : aucun effet sur allure ni nutrition tant que ce n’est pas calibré sur plusieurs courses.
 
 **Conséquence.** Migration `20261126090000_course_terrain.sql` au merge (table, déclencheur sur le GPX, rattrapage de toutes les courses avec GPX, tâche `course-terrain`). Routes `/api/race-terrain` (public) et `/api/organizer/races/[id]/terrain` (corrections : même droit que l’import GPX du format, pas lié à la section Ravitos). File d’attente : courses visibles des coureurs d’abord, puis les plus proches à venir, puis passées ou sans date, brouillons en dernier. Voir `docs/03-business-rules/course-terrain.md`.
+
 
 ## 2026-11-25 — Météo intégrée aux ravitos, à l'heure de passage
 
@@ -80,7 +113,7 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Contexte.** L'audit de conversion du planificateur web : l'aperçu gratuit montrait d'abord les étapes de réglage, perdait les ravitos du catalogue et le D+ réel (valeur par défaut de 2200 m), proposait trois boutons d'enregistrement, et la modale premium vendait seulement l'abonnement avec un prix de repli faux (« 7,99 $/mois »). La démo Trail TST avait des GPX de 13 points (≈ 24 km pour la course de 42 km).
 
-**Décision.** Le visiteur voit d'abord le résultat : frise du plan avec départ et 1er ravito déjà remplis (remplissage automatique une seule fois à l'ouverture), réglages repliés après, une seule action « Garder mon plan ». L'aperçu lit les ravitos et le D+ du catalogue. La modale premium met « Débloquer cette course » (prix course) en premier quand un plan est ouvert, l'annuel en second ; prix de repli « 9,99 € la course ou 29,99 €/an ». L'état vide devient une landing (`PlannerLanding`). GPX de démo régénérés (script) ; l'envoi en production attend le go du mainteneur.
+**Décision.** Le visiteur voit d'abord le résultat : frise du plan avec départ et 1er ravito déjà remplis (remplissage automatique une seule fois à l'ouverture), réglages repliés après, une seule action « Garder mon plan ». L'aperçu lit les ravitos et le D+ du catalogue. La modale premium met « Débloquer cette course » (prix course) en premier quand un plan est ouvert, l'annuel en second ; prix de repli « 9,99 € la course ou 29,99 €/an ». L'état vide devient une landing (`PlannerLanding`). GPX de démo régénérés (script) et envoyés en production le 23/11 avec le go du mainteneur : six lignes `races` mises à jour (voir [Public Race Discovery](../03-business-rules/public-race-discovery.md#trail-tst-demo-and-catalogue-data-quality-2026-11-22)). *Correction du 29/11 : l'entrée disait « attend le go » ; le Livret coureur servait encore l'ancien tracé à cause d'un cache, voir l'entrée du 29/11.*
 
 **Conséquence.** Aucune migration ni changement de droits ; la route publique des ravitos du catalogue renvoie aussi `solid_available` et `assistance_allowed`. Les produits organisateurs restent réservés aux comptes. Les événements analytics checkout portent l'offre réellement choisie. Voir `docs/03-business-rules/runner-monetization.md` et `plan-storage.md`.
 

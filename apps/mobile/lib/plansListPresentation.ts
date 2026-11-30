@@ -10,6 +10,38 @@ export type DepartureCountdownCopy = {
 
 export type PlanPrimaryAction = 'edit' | 'start' | 'recap';
 
+export type PlanReadinessKey = 'draft' | 'inProgress' | 'ready';
+
+/**
+ * Wristband labels of the plan readiness. `inProgress` reads « À compléter »
+ * (the former « En construction » read as "feature under construction").
+ * Explicit labels (locale files) win over the built-in defaults.
+ */
+export function resolvePlanReadinessLabels(
+  locale: 'fr' | 'en',
+  overrides: Partial<Record<PlanReadinessKey, string | undefined>> = {},
+): Record<PlanReadinessKey, string> {
+  return {
+    draft: overrides.draft ?? (locale === 'fr' ? 'Brouillon' : 'Draft'),
+    inProgress: overrides.inProgress ?? (locale === 'fr' ? 'À compléter' : 'To complete'),
+    ready: overrides.ready ?? (locale === 'fr' ? 'Prêt' : 'Ready'),
+  };
+}
+
+/** "Sans course" group subtitle, agreeing with the number of plans it holds. */
+export function resolveNoRaceWarning(count: number, singular: string, plural: string): string {
+  return count > 1 ? plural : singular;
+}
+
+/**
+ * The second plan action that used to sit in the card's watch-button column
+ * and now opens from the manage sheet: the recap, or the editor when the
+ * card's own primary action is already the recap.
+ */
+export function resolvePlanSecondaryAction(primaryAction: PlanPrimaryAction): 'recap' | 'edit' {
+  return primaryAction === 'recap' ? 'edit' : 'recap';
+}
+
 function departureMs(plan: PlanRow) {
   const value = plan.departureAt ? new Date(plan.departureAt).getTime() : Number.NaN;
   return Number.isFinite(value) ? value : null;

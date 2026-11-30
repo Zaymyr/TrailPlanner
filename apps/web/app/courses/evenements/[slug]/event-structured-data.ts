@@ -8,8 +8,12 @@ export const buildEventEditionDescription = (edition: PublicRaceEventEdition) =>
     .map((format) => format.distanceKm)
     .filter((value): value is number => value !== null)
     .sort((left, right) => left - right);
+  const shortest = distances[0];
+  const longest = distances.at(-1);
   const distanceSummary = distances.length
-    ? ` de ${distances[0].toLocaleString("fr-FR")} à ${distances.at(-1)?.toLocaleString("fr-FR")} km`
+    ? shortest === longest
+      ? ` de ${shortest.toLocaleString("fr-FR")} km`
+      : ` de ${shortest.toLocaleString("fr-FR")} à ${longest?.toLocaleString("fr-FR")} km`
     : "";
   return `${edition.eventName} ${edition.editionYear} propose ${formatCount} format${formatCount > 1 ? "s" : ""}${distanceSummary}. Consultez les dates, parcours, dénivelés et ravitaillements publiés.`;
 };

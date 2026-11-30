@@ -1,11 +1,12 @@
 ---
 title: Design Components
 scope: design-system
-last_verified: 2026-11-26
+last_verified: 2026-11-30
 # Organizer headers (2026-11-13): `SectionHeader` receives a section-specific icon, supports two-line titles, and no longer supplies a generic arrow fallback.
 ai_priority: medium
 related_files:
   - apps/web/components/ui/button.tsx
+  - apps/web/components/BrandLogo.tsx
   - apps/web/components/ui/card.tsx
   - apps/web/components/ui/input.tsx
   - apps/web/components/ui/dialog.tsx
@@ -43,6 +44,7 @@ related_files:
   - apps/mobile/components/themed/ChoiceChip.tsx
   - apps/mobile/components/themed/Field.tsx
   - apps/mobile/components/themed/IconAction.tsx
+  - apps/mobile/lib/bladeChevron.ts
   - apps/mobile/components/themed/MetricTile.tsx
   - apps/mobile/components/themed/SectionHeading.tsx
   - apps/mobile/components/themed/StatusPill.tsx
@@ -93,7 +95,7 @@ related_tables: []
 
 # Design Components
 
-`Cote` gains an `xs` size (mono `xs` figure and unit) for dense rows such as catalog cards. Readiness wristbands: draft neutral, « En construction » warning (amber), ready success.
+`Cote` gains an `xs` size (mono `xs` figure and unit) for dense rows such as catalog cards. Readiness wristbands: draft neutral (« Brouillon » / Draft), « À compléter » / « To complete » warning (amber; « En construction » until 2026-11-30, it read as "feature under construction"), ready success (« Prêt » / Ready).
 
 ## Purpose
 
@@ -122,6 +124,8 @@ Current files include:
 - `SectionHeader.tsx`
 - `TimeSeriesLineChart.tsx`
 - admin console primitives (2026-11-22): `StatusBadge.tsx`, `Switch.tsx`, `Select.tsx`, `Drawer.tsx`, `EmptyState.tsx`, `KpiTile.tsx` (+ `kpi-delta.ts`), `Toast.tsx`, `CommandPalette.tsx` (+ `command-palette-filter.ts`), and the shared `focus-trap.ts` helper (see « Admin console primitives » below)
+
+`apps/web/components/BrandLogo.tsx` (2026-11-30) is the web logo lockup (transparent mark + text wordmark); use it instead of the opaque `logo-horizontal-v2.png`, which is kept for emails.
 
 The `cn` helper in `apps/web/components/utils.ts` filters falsey class values and joins strings.
 
@@ -226,14 +230,17 @@ Route-local pieces under `apps/web/app/organizer/_components/dashboard/course-te
 
 The themed mobile folder provides small shared React Native building blocks.
 `ActionButton` is the canonical action primitive with primary, secondary,
-ghost and destructive variants; small/medium/large sizes all preserve at least
+outline, ghost and destructive variants; small/medium/large sizes all preserve at least
 a 44-point target, support leading/trailing content, and expose pressed,
 disabled and loading states (each variant is a trail object, see "Trail
 objects" below). `Button` remains a compatibility export of this
 primitive, so existing screens adopt the same sentence-case label and geometry
 without a second implementation. `LoadingState` presents an accessible busy
 indicator and optional localized label. `ErrorState` provides a title,
-description, and optional retry action. `EmptyState` provides a title,
+description, and optional retry action (a secondary ticket by default;
+`retryVariant="primary"` when retrying is the screen's one main action, as in
+the plan editor's full-screen load failure) plus an optional quiet exit
+(`exitLabel` / `onExit`, a ghost action under the retry). `EmptyState` provides a title,
 description, optional illustration, and optional primary action. Screen-level
 callers own all visible strings so they can use the locale files.
 
@@ -258,27 +265,33 @@ color, so it survives organizer RaceBook colors:
   container; in the tab bars the line is always laid out and hidden when
   inactive so labels never shift). `TrailTabs` no longer draw it: their painted
   plank marks the active tab.
-- `TrailTabs` draws in-page tabs as a trail: every label sits on a wooden
-  plank along a dotted path. The active tab is a raised plank painted in the
-  `solid` sign wood (grain, small knot, routed groove, top bevel, thickness,
-  cast shadow, slight hand-set lean) with a bold inverse label; there is no extra underline,
-  the painted plank already marks the active tab. Unselected
-  tabs are flat bare-wood planks (`SignPlate raised={false}`, muted wood, no
-  shadow) with a semibold secondary label, so selection never relies on colour
-  alone. Tabs are centered by default; `stretch` shares the full width, and
-  with `scrollable` each tab is at least 1/n of the visible width (RaceBook ›
-  Course). Tabs keep at least 10 points between the label and the plank
-  edge. Targets are 44 points with tab roles and selected state.
+- `TrailTabs` draws in-page tabs as a trail: labels sit along a dotted path.
+  Only the active tab is a raised plank painted in the `solid` sign wood
+  (grain, small knot, routed groove, top bevel, thickness, cast shadow;
+  straight since 2026-11-30) with a bold inverse label; there is no extra
+  underline, the painted plank already marks the active tab. Inactive tabs
+  are plain semibold secondary text with no plank (the former bare-wood
+  planks were dropped on 2026-11-30 so navigation stays quiet), so selection
+  is carried by label weight and the painted plank, never by colour alone.
+  Tabs are centered by default; `stretch` shares the full width, and with
+  `scrollable` each tab is at least 1/n of the visible width (RaceBook ›
+  Course, Livret supporter race and programme selectors) and the active tab
+  is scrolled fully into view when it changes or is first laid out (a
+  pre-selected race far right is no longer clipped). Every tab keeps the same
+  side padding, at least 10 points between the label and the plank edge, so
+  selecting a tab never moves the others. Targets are 44 points with tab roles
+  and selected state.
 - `TrailSignButton` is the "go somewhere" action drawn as a trail direction
   sign by `SignPlate`: a 44-point plank with a soft cast shadow, a 2-point
   visible thickness, a face lit from above (gradient from a lighter tone to the
   plate color), a routed border parallel to its edge, two fixing bolts on the
   post side, faint grain and a pointed 16-point end towards the destination.
-  Each sign leans 0.2° to 1.45° either way (halved on 2026-11-15 so signs never look crooked) (capped by its measured width with
-  `capLeanForWidth` so the tip drifts at most 4.5 points) and sits up to 1.5 points higher or
-  lower, drawn from the session seed and its label (plus an optional
-  `variationKey`, e.g. the race id); a disabled sign stays upright. Pressing
-  straightens it slightly. The plate is painted wood: per-sign tip length
+  Signs stand straight and level since 2026-11-30 (« calmer chrome »: the
+  `trailVariation.sign` lean and vertical offset are 0; the lean code path,
+  capped by the measured width with `capLeanForWidth`, stays for the token).
+  Variation is drawn from the session seed and the label (plus an optional
+  `variationKey`, e.g. the race id); a disabled sign never varies. Pressing
+  pushes it 1 point into its post. The plate is painted wood: per-sign tip length
   (16 ± 3) and paint tone (±5 %), slightly jittered edges with chipped
   shoulders, a soft layered shadow, grain fibres and a knot, worn paint near
   the edges and tip, a top bevel, a routed groove and two ringed bolts, all
@@ -317,7 +330,7 @@ color, so it survives organizer RaceBook colors:
 - `TopoContourPattern` draws the brand contour lines, or, when given a usable
   `profile`, nested iso-lines derived from that course's real elevation profile
   so each race carries its own fingerprint.
-- `SummitCelebration` is the one-off reward when a plan is created: the course
+- `SummitCelebration` is the one-off reward when a plan is created or when the runner ticks the last item of a RaceBook Material checklist (once per race and per session; `profile` is optional, the signature ridge is the fallback): the course
   ridge draws itself, a flag carrying the blaze is planted on the summit, a
   success haptic plays and the title is announced to assistive technologies.
   It dismisses on tap or by itself and stays static under reduced motion.
@@ -367,8 +380,15 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
 - `ActionButton` primary is an enamelled riveted plate (forest enamel lit from
   above, cream liner, four rivets, 3-point thickness, uppercase label tracked
   0.08em). Secondary is an aid-station ticket with a stub and dotted
-  perforation, leaning ±0.9° per label; its stub shows the `leading` glyph,
-  otherwise a single punched hole — never a number or text. Ghost is an amber arrow painted on the
+  perforation, straight since 2026-11-30 (`trailVariation.ticket` is 0); its stub shows the `leading` glyph,
+  otherwise a single punched hole — never a number or text. `outline`
+  (2026-11-30) is the quiet secondary beside a sign: flat, 12-point radius,
+  1.5-point brand (`border.brand`) border on white, bold brand label, optional
+  `leading` glyph, no relief and never leaning or varying; pressed tints it
+  with the brand surface, loading shows a forest spinner and disabled is the
+  closed trail like every variant. It carries the plan action next to the
+  « Livret coureur » sign on Mes courses plan cards and the action rows of the
+  plan manage sheet (left-aligned by the caller). Ghost is an amber arrow painted on the
   ground under the label (soft exits: Plus tard, Passer, Annuler);
   `arrowDirection="back"` mirrors it for « Précédent ». Destructive
   is the red "wrong way" cross, reserved for confirming a deletion;
@@ -385,20 +405,42 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   the button in neutral, brand or danger tones, always with an
   `accessibilityLabel`. `tone="onBrand"` (forest-dark case, cream bezel,
   forest-light dome) is for forest headers. `variant="back"` draws a small sign
-  blade pointing left with no glyph (the pointed plank is the arrow; an
-  explicit `icon` is still honoured), drawn as a small painted plank (rounded post end,
+  blade pointing left with a chevron on the plank (`lib/bladeChevron.ts`:
+  white on dark blades, dark on light or organizer blades; an explicit `icon`
+  replaces it), drawn as a small painted plank (rounded post end,
   thickness, cast shadow, routed groove, two bolts; cream with
   `tone="onBrand"`, or `bladeColor` for organizer headers, the relief
-  being dark overlays so any colour keeps its hue). Root header actions are 48-point watch
-  buttons. Screens never use a raw `TextInput` or pressable icon: they use
-  `Field` (units split from labels by `splitLabelUnit`) and `IconAction`.
+  being dark overlays so any colour keeps its hue).
+  Brand and organizer headers use the quiet treatment (2026-11-30, « calmer
+  chrome »: navigation goes quiet, relief is kept for actions).
+  `variant="quiet"` is a 44-point round drawn in the 48-point watch box (so
+  header slots and offsets do not move): fill = `color` at 10 % alpha, 1-point
+  ring = `color` at 38 %, icon in `color`, where `color` is the header's
+  on-primary colour (organizer themes may be light with dark text; default
+  `colors.text.inverse`); with a `label` it becomes a 44-point pill (icon +
+  label), and `tone="danger"` fills it with the danger colour (pass a light
+  icon). `variant="quietBack"` is the header back: a chevron in `color`
+  followed by an optional `label` slot (truncated by the caller, growing when
+  the pressable is stretched), no plank, at least 44 points. `withAlpha`
+  (exported from `IconAction.tsx`) builds the alphas from a hex colour.
+  `variant="flat"` (2026-11-30) is the quietest control, for white cards: no
+  case, ring or fill at rest, only the icon centred in a 44-point target with
+  a 12-point radius; pressing tints it with `color` at 10 % (default forest).
+  It draws the « ⋯ » that opens the Mes courses plan manage sheet.
+  The quiet variants carry the RaceBook / Livret supporter and plan workspace
+  top rows and the root help button (`RootScreenActionMenu`); the watch and
+  blade variants stay for the other callers (nutrition back, live training,
+  onboarding RaceBook intro, plan creation back, account screens, the
+  Nutrition create action, content buttons). Screens never use a raw
+  `TextInput` or pressable icon: they use `Field` (units split from labels by
+  `splitLabelUnit`) and `IconAction`.
 - `ChoiceChip` is a kilometre milestone: 18-point rounded top, 11-point painted
   cap (forest when active, grey when idle, amber with `tone="climb"`), figure in
   JetBrains Mono and unit in spaced capitals split from the label;
   `kind="favorite"` paints a heart. `MilestoneCompassButton` opens all filters.
 - `StatusPill` is a control wristband (24 points, coloured tab with a dotted
-  tear line, mono capitals, danger tab in tape stripes) leaning ±0.75°; it is
-  never pressable.
+  tear line, mono capitals, danger tab in tape stripes), straight since
+  2026-11-30 (`trailVariation.bracelet` is 0); it is never pressable.
 - `Field` is a road notebook: cardboard label tab, faint IGN grid, unit as a
   cote (`unit`), green tab plus `TrailBlaze` on focus, closed-trail tape strip
   on error, and `variant="search"` with a compass ring. State is never carried
@@ -411,9 +453,21 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   state.
 - Trail cards: race cards carry no elevation strip;
   list rows use a 72x26 `CardMiniProfile` beside a `StatusPill`. Mes courses
-  plan cards lead with two signs (Livret coureur solid, plan action soft, keyed
-  by plan id), then watch buttons; their wristband is Brouillon (neutral), En
-  cours (info) or Prêt (success) from `computePlanReadiness`. « Voir les
+  plan cards (calmer layout, 2026-11-30) read: the plan name with a flat
+  `IconAction` « ⋯ » at the right (opens the manage sheet, like a long press);
+  then, wrapping on narrow screens, the wristband, the distance / D+ cotes and
+  the `CardMiniProfile` pushed right; the Temps total / Ravitos / Départ strip
+  at full card width; and the actions: the solid « Livret coureur » sign
+  followed by the plan action (Démarrer, En cours, Mon plan or Récap) as an
+  `outline` `ActionButton`, the two wrapping onto two lines when the card is too
+  narrow, or, for a plan with no Livret, the plan action alone as a full-width
+  solid sign. The former column of watch buttons (delete, recap or edit,
+  share) is gone: those actions live in the manage sheet (`SheetHeader`, then
+  outline rows Récap — or Mon plan when the card's action is already the
+  recap — Partager and Renommer, then, apart, Supprimer in
+  `destructive-outline`). The wristband is Brouillon (neutral), À compléter
+  (warning, amber) or Prêt (success) from `computePlanReadiness`, and the live
+  plan's « Live » (warning). « Voir les
   distances » on race cards is a soft `TrailSignButton`. The favourite
   is a forest `HeartMark` on the title line (filled = favourite, never red) in a 44-point
   pressable. Warning banners such as "Dernière minute" carry an orange/white
@@ -431,14 +485,26 @@ respects the native top inset, and progressively
 contracts from a 76-point body to a 60-point sticky body. Both states keep one
 horizontal row: a 44-point leading target at the 16-point gutter, a title whose
 left edge does not move during collapse, and an optional matching trailing target.
+The leading help button (`RootScreenActionMenu`) is a quiet `IconAction`
+round in the same 48-point slot; the optional trailing action (Nutrition
+create) keeps the `onBrand` watch.
 The large title shrinks to fit one line, both lower corners share the same
-radius, icon actions use the 12-point control radius, and scrolling content begins
-below the expanded height. An optional `hideProgress` value from
+radius, and scrolling content begins below the expanded height. An optional `hideProgress` value from
 `useQuickReturnHeader` slides the compact bar fully off screen on long lists and
 fades in a brand strip over the status bar; screens without it keep the sticky
 compact bar. `RacebookCollapsibleHero` and `RaceWorkspaceSwitch` take the same
 optional `hideProgress`; the hero's strip uses the organizer primary and sits
 above the switch so both can slide under it.
+
+`RaceWorkspaceTopRow` (in `race-workspace/RaceWorkspaceHeaderCommon.tsx`) is
+the persistent top row of `RacebookCollapsibleHero` and `PlanWorkspaceHeader`,
+in the same place expanded and collapsed: a stretched `quietBack` whose label
+is the event name in the eyebrow style (cross-fading to the compact identity
+once collapsed, never overlapping it) and the trailing actions (quiet rounds,
+the emergency pill or the plan save status). The shared expanded block no
+longer repeats the event name and exposes `titleAccessory` (right end of the
+title row; `titleAccessoryWraps` lets it wrap under the title) and
+`startAccessory` (on the departure line, wrapping on narrow screens).
 
 Shared React Native geometry comes from `mobileComponents`. Filter chips use the
 same selected/unselected structure across Courses and Nutrition; Profile, RaceBook Course
@@ -498,6 +564,20 @@ Supporter Guide and followed-plan screens reuse the same `TopoCard`, `ActionButt
   curve, a blaze flag on the summit carrying the summit elevation as a cote (it
   replaces the redundant highest graduation label), mono map-style graduations
   and cote metric tiles. Never smooth or reshape the measured curve for style.
+- On organizer-coloured headers pass the theme's `onPrimaryColor` as the quiet
+  `IconAction` `color`: organizer themes can be light with dark text, so a
+  hard-coded white ring or icon disappears. Do not reintroduce the cream back
+  blade or watch buttons in the RaceBook / plan top rows.
+- Labels sharing the `RaceWorkspaceTopRow` back slot must fade on disjoint
+  ranges (eyebrow out by 55 % of the collapse, compact identity in from 60 %),
+  otherwise the two texts superimpose mid-collapse.
+- Keep a card's secondary control (the Mes courses « ⋯ ») a sibling of the
+  card's own pressable, positioned over it, never a child: the card button is
+  one accessible element and would hide a nested control from TalkBack /
+  VoiceOver and from test ids.
+- Do not reintroduce a second sign or watch-button column on Mes courses plan
+  cards: one sign (Livret coureur) plus one `outline` action, everything else
+  in the manage sheet.
 - Do not make routine success toasts persistent. A longer or unbounded duration is for notices whose action must remain reachable, and the caller must still provide a clear dismissal path or bounded lifecycle.
 
 ## Related Docs

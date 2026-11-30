@@ -120,6 +120,8 @@ related_tables:
 
 # `race_events`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Supporter Guide programme data (2026-11-15): race `organizer_details.schedule` accepts optional `estimatedWinnerMen` / `estimatedWinnerWomen` durations (`H:MM`, hours may exceed 23); event `organizer_details.programme` holds up to 60 programme items (`id`, `type` animation/concert/kids_race/briefing/village/other, `title`, `date`, `startTime`, `endTime`, `location`, `description`). Both are additive JSON validated by `apps/web/lib/organizer-dashboard-details.ts`, so organizer saves preserve them; no column or migration. No organizer form edits them yet (TODO: organizer schedule card and programme editor).
 
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
@@ -217,7 +219,7 @@ Current code expects `races.event_id` to reference `race_events.id`, but the vis
 
 Event-scoped child tables added later include:
 
-- `user_favorite_race_events.event_id`
+- `user_favorite_race_events.event_id` (`PUT /api/race-favorites` checks new ids against `race_events` first and ignores unknown ones instead of failing on this foreign key)
 - `race_event_updates.event_id`
 - `race_event_update_reads` reaches the event through its parent update
 
@@ -275,7 +277,7 @@ Organizer portal writes also go through web service routes after checking `race_
 - Mobile RaceBook uses event defaults only through the immutable server publication contract in `apps/mobile/lib/racebook.ts`. The server enforces visibility and organizer membership; an organizer may read the last publication of a private format but never draft event JSON. Without a first publication, the RaceBook is unavailable. An emergency phone is published as a conditional `tel:` action together with the official website and social links.
 - Mobile RaceBook product analytics attach the stable public `race_events.id` and `races.id` to successful open and engagement events so internal reporting can compare formats and same-format return visits. These client events add no table, RLS policy, organizer-visible counter, or new public database field.
 - Organizer event PNG uploads pass through the service route, which validates the raster payload, converts it to a maximum-1024 px WebP, writes a versioned object with `cacheControl: max-age=31536000` metadata to public `race-images`, then patches `thumbnail_url`; organizers should not write directly to Storage from client code.
-- Mobile catalog groups event races and also displays standalone races with no event. Its nested event relation is explicitly inner-filtered to live formats, so hidden editions do not leak rows and events with no visible format do not render empty cards. Current, future, and undated events remain visible by default; an event in the runner's favorite snapshot is also retained through the fourteenth calendar day after `race_date`, then removed on day 15. After a confirmed favorite mutation, mobile emits `race favorite updated`; the optimistic heart pulse preserves the current order and viewport, and the new pinning order takes effect on the next catalog load or refresh.
+- Mobile catalog groups event races and also displays standalone races with no event. Its nested event relation is explicitly inner-filtered to live formats, so hidden editions do not leak rows and events with no visible format do not render empty cards. Current, future, and undated events remain visible by default; an event whose formats are all before today leaves the main list (D10) even when favorited; it stays reachable from "Mes courses". The 14-day edition retention of past formats next to a newer edition is unchanged, and events are ordered by their next upcoming format date. After a confirmed favorite mutation, mobile emits `race favorite updated`; the optimistic heart pulse preserves the current order and viewport, and the chronological order is reapplied on the next catalog load or refresh.
 - If that nested relation contains several preview-visible `edition_id` values, mobile keeps an older edition through the fourteenth local calendar day after its latest visible format date, then retains only the newest dated edition from day 15. Rows without a stable edition or parseable date are preserved, and this filter never mutates the event, edition, or format visibility flags.
 - Web catalog grouping is edition-aware: one event-edition card contains its currently filtered formats, legacy rows without an edition fall back to an event-only group, standalone race rows remain independent, and every format retains its canonical detail link.
 - Guided Plan and RaceBook onboarding reuse the ordinary mobile catalog route and its `RaceEventSummaryCard`. RaceBook guidance requires a two-character in-memory search, keeps only child formats that pass the ordinary runner `canShowRacebook` gate, and removes plan creation from that sheet; it adds no database assumption or visibility exception.
@@ -509,3 +511,5 @@ Event slugs are immutable (`assign_race_event_slug`), so merging two rows that d
 The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
 
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`; on the public page the band sits inside the elevation profile card (`PublicElevationProfile` `footer` slot).
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

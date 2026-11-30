@@ -28,6 +28,10 @@ related_tables:
 
 # `plan_share_links`
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only web fixes (PR #952); this doc was not re-verified -->
+
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 ## Purpose
 
 `plan_share_links` stores public crew recap snapshots for saved race plans. The table lets a runner share a web link with their support team without exposing the editable `race_plans` row or a Supabase client session.
@@ -113,6 +117,8 @@ Summary:
 ## Gotchas
 
 - Course weather (2026-11-23, lot 1): the plan recap (`components/plan-workspace/PlanRecapContent.tsx`) also shows the forecast at each planned passage of a plan linked to a catalog race (`components/course-weather/`, display-only, from the runner's departure). The stored plan, its share snapshot and every calculation are unchanged; the `plan-race-start` device copy now also keeps the linked `raceId`.
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: only the recap presentation gotchas were re-checked; columns, RLS and invariants were not re-read. -->
+- Mon plan polish (2026-11-30): `PlanRecapContent` accepts a `topNotice` (the official-revision notice) at the top of its scroll content and delays its sticky action bar by that notice's measured height. Recap share synchronization and the snapshot are unchanged.
 - A free runner preview must not create or refresh a detailed crew share snapshot. The share route verifies the owned plan's `canViewDetails` access before materializing private pacing/nutrition data.
 
 - Service role bypasses RLS, so `/api/plan-shares` must verify the bearer token and parent plan ownership before inserting.

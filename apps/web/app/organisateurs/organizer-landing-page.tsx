@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState, type SVGProps } from "react";
+import type { CSSProperties, SVGProps } from "react";
 import type { Route } from "next";
 
 import { trackGoogleAnalyticsEvent } from "../../lib/google-analytics";
@@ -10,8 +10,15 @@ import type { OrganizerAttribution } from "../../lib/organizer-acquisition";
 import { ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL } from "../../lib/app-store";
 import { ORGANIZER_TIER_PRICE_EUR } from "../../lib/organizer-modules";
 import type { OrganizerSocialProof } from "../../lib/organizer-social-proof";
+import { livretDemoViews } from "../../components/landing/livret-demo-views";
+import { PhoneStory } from "../../components/landing/PhoneStory";
 import { formatProofCount as formatCount, ProofLogo } from "../../components/landing/ProofLogo";
 import { RaceBookPhoneMockup } from "../../components/landing/RaceBookPhoneMockup";
+import { SupporterPreviewCard } from "../../components/landing/SupporterPreviewCard";
+import { Kicker, RidgeDivider, TopoBackdrop } from "../../components/landing/TrailMarks";
+import { CountUp } from "../../components/motion/CountUp";
+import { Reveal } from "../../components/motion/Reveal";
+import { ScrollScene } from "../../components/motion/ScrollScene";
 import { OrganizerDemoRequestForm } from "./organizer-demo-request-form";
 
 type OrganizerLandingPageProps = {
@@ -20,53 +27,9 @@ type OrganizerLandingPageProps = {
   socialProofs: OrganizerSocialProof[];
 };
 
-type DemoKey = "course" | "dossards" | "materiel" | "acces";
-
 const PLAY_STORE_URL = ANDROID_APP_STORE_URL;
 const APP_STORE_URL = PUBLIC_IOS_APP_STORE_URL;
 const formatPriceEur = (value: number) => `${value} €`;
-
-const demoViews: Array<{
-  key: DemoKey;
-  label: string;
-  title: string;
-  description: string;
-  image: string;
-  imageAlt: string;
-}> = [
-  {
-    key: "course",
-    label: "Parcours & ravitos",
-    title: "Le parcours et ses points clés",
-    description: "Trace, profil, horaires, barrières et ravitaillements restent réunis dans une vue conçue pour le jour de course.",
-    image: "/landing/organisateurs/tst-course-ravitos.jpeg",
-    imageAlt: "Livret coureur TST affichant les horaires, barrières et ravitaillements du parcours Ultra des Cimes",
-  },
-  {
-    key: "dossards",
-    label: "Dossards & horaires",
-    title: "Les informations à retrouver avant le départ",
-    description: "Adresses, créneaux de retrait, documents et horaires sont accessibles sans rechercher un ancien email ou un PDF.",
-    image: "/landing/organisateurs/tst-dossards.jpeg",
-    imageAlt: "Livret coureur TST affichant les lieux, horaires et documents nécessaires au retrait du dossard",
-  },
-  {
-    key: "materiel",
-    label: "Matériel",
-    title: "Le matériel obligatoire clairement identifié",
-    description: "Chaque équipement obligatoire ou conseillé reste facile à vérifier avant de préparer son sac.",
-    image: "/landing/organisateurs/tst-materiel.jpeg",
-    imageAlt: "Livret coureur TST affichant la liste du matériel obligatoire et conseillé pour l’Ultra des Cimes",
-  },
-  {
-    key: "acces",
-    label: "Accès & navettes",
-    title: "Les accès et transports réunis au même endroit",
-    description: "Départ, arrivée, parkings, navettes et restrictions sont consultables directement depuis le Livret coureur.",
-    image: "/landing/organisateurs/tst-acces.jpeg",
-    imageAlt: "Livret coureur TST affichant les lieux de départ et d’arrivée, parkings, navettes et restrictions d’accès",
-  },
-];
 
 const livretProducts = [
   {
@@ -98,7 +61,15 @@ const runnerInformation = [
   "Consignes importantes",
 ];
 
-const scatteredSources = ["Site internet", "Règlement PDF", "Réseaux sociaux", "Emails", "Roadbook", "Messages de dernière minute"];
+/** Scattered sources and where each one starts around the booklet in the convergence scene. */
+const scatteredSources = [
+  { label: "Site internet", x: "max(-30vw, -430px)", y: "-17svh", r: "-7deg" },
+  { label: "Règlement PDF", x: "2vw", y: "-24svh", r: "4deg" },
+  { label: "Réseaux sociaux", x: "min(30vw, 430px)", y: "-15svh", r: "8deg" },
+  { label: "Emails", x: "max(-31vw, -450px)", y: "13svh", r: "6deg" },
+  { label: "Roadbook", x: "-3vw", y: "24svh", r: "-5deg" },
+  { label: "Messages de dernière minute", x: "min(28vw, 420px)", y: "15svh", r: "-6deg" },
+] as const;
 
 const setupSteps = [
   { number: "01", title: "Créez votre événement", description: "Renseignez son nom, ses dates, son lieu et ses différents formats." },
@@ -122,6 +93,13 @@ const tstDiscoverySteps = [
     title: "Ouvrez son Livret coureur",
     description: "Choisissez l’un des trois formats, puis appuyez sur « Livret coureur » pour parcourir toutes les informations.",
   },
+] as const;
+
+/** Illustrative notifications: examples of what an organizer can send, not real messages. */
+const notificationExamples = [
+  { topic: "Horaire", message: "Le départ du 42 km est avancé à 7 h 30." },
+  { topic: "Parking", message: "Le parking P1 est complet, suivez le fléchage vers P2." },
+  { topic: "Matériel", message: "La veste imperméable devient obligatoire ce dimanche." },
 ] as const;
 
 const organizerOffers = [
@@ -163,9 +141,9 @@ const CheckIcon = (props: SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+const enterDelay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
+
 export function OrganizerLandingPage({ attribution, creationHref, socialProofs }: OrganizerLandingPageProps) {
-  const [activeDemo, setActiveDemo] = useState<DemoKey>("course");
-  const selectedDemo = demoViews.find((view) => view.key === activeDemo) ?? demoViews[0];
   const featuredProof = socialProofs[0] ?? null;
 
   const trackCta = (kind: "primary" | "secondary", placement: "hero" | "demo" | "final" | "pricing", destination: string) => {
@@ -178,11 +156,11 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
     });
   };
 
-  const primaryCta = (placement: "hero" | "demo" | "final" | "pricing", label: string, className = "") => (
+  const primaryCta = (placement: "hero" | "demo" | "final" | "pricing", label: string, className = "", tone: "brand" | "inverse" = "brand") => (
     <Link
       href={creationHref as Route}
       onClick={() => trackCta("primary", placement, "/organizers")}
-      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-brand px-5 py-3 text-center text-sm font-semibold text-brand-foreground shadow-lg shadow-[rgba(45,80,22,0.18)] transition hover:-translate-y-px hover:bg-brand-light focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:bg-emerald-400 dark:text-slate-950 dark:hover:bg-emerald-300 ${className}`}
+      className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-5 py-3 text-center text-sm font-semibold transition hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${tone === "inverse" ? "bg-pace-accent-olive text-pace-brand-forestDark hover:bg-card" : "bg-brand text-brand-foreground shadow-lg shadow-[rgba(45,80,22,0.18)] hover:bg-brand-light"} ${className}`}
     >
       {label}
       <ArrowIcon className="h-4 w-4" />
@@ -202,7 +180,7 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
           rel="noreferrer"
           onClick={() => trackCta("secondary", placement, store.url)}
           aria-label={`${label} sur ${store.name}`}
-          className="inline-flex min-h-12 items-center justify-center rounded-lg border border-border bg-card px-5 py-3 text-center text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:border-emerald-300 dark:hover:text-emerald-100"
+          className="inline-flex min-h-12 items-center justify-center rounded-lg border border-border bg-card px-5 py-3 text-center text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           Télécharger sur {store.name}
         </a>
@@ -214,7 +192,7 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
     <a
       href="#exemple-tst"
       onClick={() => trackCta("secondary", "hero", "#exemple-tst")}
-      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-border bg-card/90 px-5 py-3 text-center text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:hover:border-emerald-300 dark:hover:text-emerald-100"
+      className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-border bg-card/90 px-5 py-3 text-center text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       Voir la démo du Livret
       <ArrowIcon className="h-4 w-4 rotate-90" />
@@ -222,108 +200,217 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
   );
 
   return (
-    <div className="space-y-10 pb-10 sm:space-y-14 sm:pb-14 lg:space-y-16 lg:pb-16">
-      <section className="relative overflow-hidden rounded-3xl border border-brand-border bg-gradient-to-br from-brand-surface via-card to-muted p-5 shadow-[0_28px_80px_rgba(45,80,22,0.14)] sm:p-7 lg:p-8 xl:p-10 dark:border-emerald-400/25 dark:from-emerald-400/10 dark:via-card dark:to-card">
-        <div className="absolute -left-24 -top-32 h-80 w-80 rounded-full bg-card/80 blur-3xl dark:bg-emerald-300/5" aria-hidden />
-        <div className="absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-brand/10 blur-3xl dark:bg-emerald-300/10" aria-hidden />
-        <div className="relative grid items-start gap-8 md:grid-cols-[minmax(0,1.15fr)_minmax(240px,0.75fr)] md:gap-7 lg:grid-cols-[minmax(0,1.08fr)_minmax(240px,0.72fr)] lg:gap-9 xl:gap-12">
-          <div className="space-y-5 lg:space-y-6">
-            <p className="inline-flex rounded-full border border-brand-border bg-card/85 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-brand shadow-sm dark:border-emerald-400/30 dark:bg-emerald-950/50 dark:text-emerald-100">
-              Livret coureur + Livret supporter
+    <div className="-mx-4 space-y-16 overflow-x-clip px-4 pb-10 sm:-mx-6 sm:space-y-24 sm:px-6 sm:pb-14 lg:space-y-28 lg:pb-16">
+      {/* 1. Hero: one promise, one action, the phone. Everything else is told further down the page. */}
+      <ScrollScene
+        as="section"
+        range="view"
+        className="relative overflow-hidden rounded-3xl border border-brand-border bg-gradient-to-br from-brand-surface via-card to-muted shadow-[0_28px_80px_rgba(45,80,22,0.14)]"
+      >
+        <TopoBackdrop className="pm-parallax pointer-events-none absolute inset-0 h-[120%] w-full" />
+        <div className="relative grid items-center gap-8 p-5 sm:p-8 lg:min-h-[min(78svh,760px)] lg:grid-cols-[minmax(0,1.15fr)_minmax(250px,0.7fr)] lg:gap-12 lg:p-12 xl:p-16">
+          <div className="space-y-5 lg:space-y-7">
+            <Kicker className="pm-enter">Livret coureur + Livret supporter</Kicker>
+            <h1
+              className="pm-enter max-w-3xl text-[2.1rem] font-semibold leading-[1.04] tracking-[-0.035em] text-foreground sm:text-5xl lg:text-[clamp(2.9rem,4.5vw,4.4rem)]"
+              style={enterDelay(80)}
+            >
+              Une seule source d’information pour vos coureurs et leurs proches.
+            </h1>
+            <p className="pm-enter max-w-xl text-base leading-7 text-muted-foreground sm:text-xl sm:leading-8" style={enterDelay(160)}>
+              Publiez vos informations une fois : vos coureurs ont leur Livret coureur, leurs familles et amis le Livret supporter pour suivre la course.
             </p>
-            <div className="space-y-4">
-              <h1 className="max-w-3xl text-[2rem] font-semibold leading-[1.06] tracking-[-0.035em] text-foreground sm:text-[2.25rem] lg:text-[clamp(2.1rem,3.2vw,2.75rem)]">
-                Une seule source d’information pour vos coureurs et leurs proches.
-              </h1>
-              <p className="max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-                Publiez vos informations une fois : vos coureurs ont leur Livret coureur, leurs familles et amis le Livret supporter pour suivre la course.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row md:flex-col md:items-start lg:flex-row">
+            <div className="pm-enter flex flex-col gap-3 sm:flex-row" style={enterDelay(240)}>
               {primaryCta("hero", "Créer mon Livret coureur")}
               {demoCta()}
             </div>
-            <a href="#demande-demo" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline dark:text-emerald-200">
+            <a
+              href="#demande-demo"
+              className="pm-enter inline-flex min-h-11 items-center text-sm font-semibold text-brand underline-offset-4 hover:underline"
+              style={enterDelay(300)}
+            >
               Besoin d’en parler ? Demander une démo
             </a>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-foreground/80" aria-label="Avantages de l’offre">
-              {[`Les deux livrets dès ${formatPriceEur(ORGANIZER_TIER_PRICE_EUR.essential)} HT par édition`, "Tous vos formats inclus", "Présence au catalogue gratuite"].map((benefit) => (
-                <li key={benefit} className="flex items-center gap-2">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-brand-foreground dark:bg-emerald-400 dark:text-slate-950">
-                    <CheckIcon className="h-3 w-3" />
-                  </span>
-                  {benefit}
-                </li>
-              ))}
-            </ul>
-            {featuredProof ? (
-              <a
-                href="#preuve-sociale"
-                className="flex max-w-2xl items-center gap-4 rounded-2xl border border-brand-border bg-card/95 p-3 pr-4 shadow-sm transition hover:border-brand hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-emerald-400/25 dark:bg-card/80"
-              >
-                <ProofLogo proof={featuredProof} className="h-12 w-12 sm:h-14 sm:w-14" />
-                <span className="min-w-0 space-y-1">
-                  <span className="block text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-brand dark:text-emerald-200">
-                    Ils l’ont utilisé · {featuredProof.eventName}
-                  </span>
-                  {featuredProof.quoteText ? (
-                    <span className="line-clamp-3 text-sm font-medium leading-5 text-foreground sm:line-clamp-2">« {featuredProof.quoteText} »</span>
-                  ) : null}
-                  <span className="block text-xs text-muted-foreground">
-                    {formatCount(featuredProof.uniqueReaders)} lecteurs uniques estimés · {formatCount(featuredProof.totalOpens)} ouvertures
-                  </span>
-                </span>
-              </a>
-            ) : null}
-            <ul className="grid grid-cols-2 gap-2 sm:gap-3" aria-label="Les deux livrets inclus">
-              {livretProducts.map((product) => (
-                <li
-                  key={product.key}
-                  className="rounded-2xl border border-brand-border bg-card/90 p-3 shadow-sm sm:p-4 dark:border-emerald-400/25 dark:bg-card/80"
-                >
-                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{product.eyebrow}</p>
-                  <h2 className="mt-1 text-base font-semibold leading-tight text-foreground sm:text-lg">
-                    <Link href={product.href as Route} className="underline-offset-4 hover:text-brand hover:underline">{product.name}</Link>
-                  </h2>
-                  <ul className="mt-2 hidden space-y-1.5 text-sm text-foreground/85 sm:block">
-                    {product.features.map((feature) => (
-                      <li key={feature} className="flex gap-2">
-                        <CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand dark:text-emerald-300" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="mt-2 text-xs font-semibold leading-snug text-brand sm:mt-3 dark:text-emerald-200">{product.access}</p>
-                </li>
-              ))}
-            </ul>
-            {featuredProof ? null : (
-              <p className="text-sm text-muted-foreground">Vos informations existent déjà. Pace Yourself les rend simplement plus faciles à retrouver.</p>
-            )}
           </div>
 
-          <RaceBookPhoneMockup
-            showSupporterCard
-            className="mx-auto mb-6 w-full max-w-[260px] sm:max-w-[280px] md:mt-1 md:max-w-[260px] md:justify-self-end lg:max-w-[clamp(240px,calc(40svh-56px),290px)]"
-          />
+          <div className="pm-enter" style={enterDelay(260)}>
+            <RaceBookPhoneMockup
+              showSupporterCard
+              className="mx-auto mb-6 w-full max-w-[230px] sm:max-w-[270px] lg:max-w-[clamp(240px,calc(44svh-40px),300px)] lg:justify-self-end"
+            />
+          </div>
+        </div>
+
+        <div className="relative flex flex-col gap-4 border-t border-brand-border/70 bg-card/60 px-5 py-4 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:px-12 xl:px-16">
+          <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-foreground/85" aria-label="Avantages de l’offre">
+            {[`Les deux livrets dès ${formatPriceEur(ORGANIZER_TIER_PRICE_EUR.essential)} HT par édition`, "Tous vos formats inclus", "Présence au catalogue gratuite"].map((benefit) => (
+              <li key={benefit} className="flex items-center gap-2">
+                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand text-brand-foreground">
+                  <CheckIcon className="h-3 w-3" />
+                </span>
+                {benefit}
+              </li>
+            ))}
+          </ul>
+          {featuredProof ? (
+            <a
+              href="#preuve-sociale"
+              className="flex items-center gap-3 rounded-xl text-sm text-foreground transition hover:text-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              <ProofLogo proof={featuredProof} className="h-10 w-10" />
+              <span>
+                <span className="block font-semibold">Ils l’ont utilisé · {featuredProof.eventName}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {formatCount(featuredProof.uniqueReaders)} lecteurs uniques estimés · {formatCount(featuredProof.totalOpens)} ouvertures
+                </span>
+              </span>
+            </a>
+          ) : (
+            <p className="text-sm text-muted-foreground">Vos informations existent déjà. Pace Yourself les rend simplement plus faciles à retrouver.</p>
+          )}
+        </div>
+      </ScrollScene>
+
+      {/* 2. The problem and the answer in one pinned scene: scattered sources converge into the booklet. */}
+      <ScrollScene as="section" className="pm-pin pm-converge" style={{ "--pin-h": "260svh" } as CSSProperties} aria-labelledby="converge-title">
+        <div className="pm-pin-inner rounded-3xl bg-pace-brand-forestDark text-pace-text-inverse">
+          <div className="mx-auto flex min-h-full w-full max-w-6xl flex-col items-center justify-center gap-4 px-5 pb-[4.5rem] pt-6 text-center sm:gap-8 sm:pb-12 sm:pt-12">
+            <Kicker tone="inverse" className="[@media(max-height:700px)_and_(max-width:639px)]:hidden">Plus simple à retrouver</Kicker>
+            <div className="pm-converge-titles space-y-3">
+              <h2 id="converge-title" className="pm-converge-before text-[1.7rem] font-semibold leading-tight tracking-tight sm:text-5xl">
+                Aujourd’hui, l’essentiel est dispersé entre vos supports.
+              </h2>
+              <p className="pm-converge-after text-[1.7rem] font-semibold leading-tight tracking-tight text-pace-accent-olive sm:text-5xl">
+                Avec le Livret, vos coureurs le trouvent au même endroit.
+              </p>
+            </div>
+            <div className="pm-converge-stage w-full flex-1 space-y-6">
+              <ul className="pm-converge-chips flex flex-wrap justify-center gap-2" aria-label="Supports où l’information est dispersée">
+                {scatteredSources.map((source) => (
+                  <li
+                    key={source.label}
+                    className="pm-chip w-max max-w-[38vw] rounded-xl bg-pace-surface-cream px-4 py-3 text-center text-sm font-medium leading-5 text-pace-text-primary shadow-lg sm:max-w-none sm:whitespace-nowrap"
+                    style={{ "--x": source.x, "--y": source.y, "--r": source.r } as CSSProperties}
+                  >
+                    {source.label}
+                  </li>
+                ))}
+              </ul>
+              <div className="pm-converge-core mx-auto w-full max-w-md rounded-3xl bg-card p-5 text-left text-foreground shadow-2xl sm:max-w-xl sm:p-8">
+                <p className="text-sm font-semibold text-brand sm:text-base">Le Livret coureur de votre course</p>
+                <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm sm:gap-x-8 sm:gap-y-3.5 sm:text-base" style={{ "--count": runnerInformation.length } as CSSProperties}>
+                  {runnerInformation.map((item, index) => (
+                    <li key={item} className="pm-core-item flex items-start gap-2 leading-5" style={{ "--i": index } as CSSProperties}>
+                      <span className="mt-0.5 flex h-4 w-4 flex-none items-center justify-center rounded-full bg-brand text-brand-foreground">
+                        <CheckIcon className="h-2.5 w-2.5" />
+                      </span>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+            <p className="pm-converge-note max-w-2xl text-xs leading-5 text-pace-text-inverse/75 sm:text-sm sm:leading-6">
+              Pace Yourself ne remplace pas votre site, vos emails ou vos réseaux sociaux. Il rassemble les informations essentielles dans un format mobile pratique pour les coureurs.
+            </p>
+          </div>
+        </div>
+      </ScrollScene>
+
+      {/* 3. The two booklets published from the same information. */}
+      <section aria-labelledby="livrets-title" className="space-y-8">
+        <Reveal className="max-w-3xl space-y-4">
+          <Kicker>Publié une fois, lu des deux côtés</Kicker>
+          <h2 id="livrets-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
+            Deux livrets, à partir des mêmes informations
+          </h2>
+        </Reveal>
+        <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+          <Reveal as="article" variant="left" className="flex flex-col rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-9">
+            <p className="text-sm font-semibold text-muted-foreground">{livretProducts[0].eyebrow}</p>
+            <h3 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+              <Link href={livretProducts[0].href as Route} className="underline-offset-4 hover:text-brand hover:underline">{livretProducts[0].name}</Link>
+            </h3>
+            <div className="mt-5 grid flex-1 gap-5 sm:grid-cols-[1fr_0.9fr] sm:items-start">
+              <ul className="space-y-3 text-base text-foreground/90">
+                {livretProducts[0].features.map((feature) => (
+                  <li key={feature} className="flex gap-3">
+                    <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-brand" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <div className="relative mx-auto aspect-[9/11] w-full max-w-[190px] overflow-hidden rounded-2xl border-4 border-foreground bg-background">
+                <Image src={livretDemoViews[0].image} alt={livretDemoViews[0].imageAlt} fill sizes="190px" className="object-cover object-top" />
+              </div>
+            </div>
+            <p className="mt-6 text-sm font-semibold text-brand">{livretProducts[0].access}</p>
+          </Reveal>
+          <Reveal as="article" variant="right" delay={120} className="flex flex-col rounded-3xl bg-brand p-6 text-brand-foreground shadow-[0_24px_70px_rgba(45,80,22,0.22)] sm:p-9">
+            <p className="text-sm font-semibold text-brand-foreground/75">{livretProducts[1].eyebrow}</p>
+            <h3 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
+              <Link href={livretProducts[1].href as Route} className="underline-offset-4 hover:underline">{livretProducts[1].name}</Link>
+            </h3>
+            <div className="mt-5 grid flex-1 gap-5 sm:grid-cols-[1fr_0.9fr] sm:items-start">
+              <ul className="space-y-3 text-base text-brand-foreground/95">
+                {livretProducts[1].features.map((feature) => (
+                  <li key={feature} className="flex gap-3">
+                    <CheckIcon className="mt-1 h-4 w-4 shrink-0 text-pace-accent-olive" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <SupporterPreviewCard className="shadow-none" />
+            </div>
+            <p className="mt-6 text-sm font-semibold text-pace-accent-olive">{livretProducts[1].access}</p>
+          </Reveal>
         </div>
       </section>
 
+      <RidgeDivider />
+
+      {/* 4. Real demo: the phone stays pinned and follows the chapter being read. */}
+      <section id="exemple-tst" aria-labelledby="demo-title" className="scroll-mt-6 space-y-10">
+        <Reveal className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl space-y-4">
+            <Kicker>Exemple complet · TST</Kicker>
+            <h2 id="demo-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">Voyez concrètement ce que peuvent retrouver vos coureurs</h2>
+            <p className="text-base leading-7 text-muted-foreground sm:text-lg">Découvrez les informations réellement publiées dans le Livret coureur de notre course de démonstration.</p>
+          </div>
+        </Reveal>
+
+        <PhoneStory views={livretDemoViews} />
+
+        <div className="rounded-3xl border border-border bg-card p-5 shadow-[0_18px_45px_rgba(45,80,22,0.08)] sm:p-9">
+          <Reveal className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <h3 className="text-2xl font-semibold tracking-tight text-foreground">Ouvrez-le vous-même dans l’app</h3>
+            {appCta("demo", "Télécharger l’app")}
+          </Reveal>
+          <ol className="mt-6 grid gap-3 sm:gap-4 md:grid-cols-3">
+            {tstDiscoverySteps.map((step, index) => (
+              <Reveal as="li" key={step.number} delay={index * 110} className="rounded-2xl border border-border bg-muted/40 p-4 sm:p-5">
+                <span className="font-mono text-sm font-semibold text-brand">{step.number}</span>
+                <h4 className="mt-3 text-lg font-semibold text-foreground">{step.title}</h4>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{step.description}</p>
+              </Reveal>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 5. Measured proof: the figures count up when they come into view. */}
       {socialProofs.length > 0 ? (
-        <section id="preuve-sociale" aria-labelledby="social-proof-title" className="scroll-mt-6 space-y-6">
-          <div className="max-w-3xl space-y-3">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Ils l’ont utilisé en course</p>
-            <h2 id="social-proof-title" className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+        <section id="preuve-sociale" aria-labelledby="social-proof-title" className="scroll-mt-6 space-y-8">
+          <Reveal className="max-w-3xl space-y-4">
+            <Kicker>Ils l’ont utilisé en course</Kicker>
+            <h2 id="social-proof-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
               Ce qu’en disent les organisateurs
             </h2>
-          </div>
+          </Reveal>
           <div className="space-y-5">
-            {socialProofs.map((proof, index) => (
-              <article
-                key={proof.id}
-                className={`grid gap-6 rounded-3xl border bg-card p-5 sm:p-8 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-10 ${index === 0 ? "border-brand-border shadow-[0_24px_70px_rgba(45,80,22,0.14)] dark:border-emerald-400/25" : "border-border shadow-sm"}`}
-              >
-                <figure className="space-y-5">
+            {socialProofs.map((proof) => (
+              <Reveal as="article" key={proof.id} className="grid overflow-hidden rounded-3xl border border-border bg-card shadow-[0_24px_70px_rgba(45,80,22,0.12)] lg:grid-cols-[minmax(0,1fr)_300px]">
+                <figure className="space-y-6 p-6 sm:p-10">
                   <div className="flex items-center gap-4">
                     <ProofLogo proof={proof} className="h-16 w-16 sm:h-20 sm:w-20" />
                     <div className="min-w-0">
@@ -335,7 +422,7 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
                   </div>
                   {proof.quoteText ? (
                     <>
-                      <blockquote className="relative border-l-4 border-brand pl-5 text-xl font-medium leading-relaxed text-foreground sm:text-2xl dark:border-emerald-300">
+                      <blockquote className="border-l-4 border-brand pl-5 text-xl font-medium leading-relaxed text-foreground sm:text-3xl sm:leading-snug">
                         <p>« {proof.quoteText} »</p>
                       </blockquote>
                       {proof.quoteAuthorName || proof.quoteAuthorRole ? (
@@ -348,200 +435,158 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
                     </>
                   ) : null}
                 </figure>
-                <div className="space-y-3 self-end border-t border-border pt-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-                  <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Usage mesuré</p>
-                  <dl className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+                <div className="flex flex-col justify-center gap-5 bg-brand p-6 text-brand-foreground sm:p-10">
+                  <p className="text-sm font-semibold text-pace-accent-olive">Usage mesuré</p>
+                  <dl className="grid grid-cols-2 gap-5 lg:grid-cols-1">
                     <div className="flex flex-col">
-                      <dt className="order-2 text-xs leading-5 text-muted-foreground">lecteurs uniques estimés</dt>
-                      <dd className="order-1 text-2xl font-semibold tracking-tight text-brand dark:text-emerald-200">{formatCount(proof.uniqueReaders)}</dd>
+                      <dt className="order-2 mt-1 text-sm leading-5 text-brand-foreground/75">lecteurs uniques estimés</dt>
+                      <dd className="order-1 text-4xl font-semibold tracking-tight sm:text-5xl"><CountUp value={proof.uniqueReaders} format={formatCount} /></dd>
                     </div>
                     <div className="flex flex-col">
-                      <dt className="order-2 text-xs leading-5 text-muted-foreground">ouvertures du Livret</dt>
-                      <dd className="order-1 text-2xl font-semibold tracking-tight text-foreground">{formatCount(proof.totalOpens)}</dd>
+                      <dt className="order-2 mt-1 text-sm leading-5 text-brand-foreground/75">ouvertures du Livret</dt>
+                      <dd className="order-1 text-4xl font-semibold tracking-tight sm:text-5xl"><CountUp value={proof.totalOpens} format={formatCount} /></dd>
                     </div>
                   </dl>
-                  <p className="text-[0.68rem] leading-4 text-muted-foreground">Statistiques agrégées, hors comptes internes et de test.</p>
+                  <p className="text-xs leading-5 text-brand-foreground/65">Statistiques agrégées, hors comptes internes et de test.</p>
                 </div>
-              </article>
+              </Reveal>
             ))}
           </div>
         </section>
       ) : null}
 
-      <section aria-labelledby="runner-result-title" className="space-y-7">
-        <div className="max-w-3xl space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Côté coureur</p>
-          <h2 id="runner-result-title" className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Toutes les informations utiles avant le départ, au même endroit</h2>
-          <p className="text-base leading-7 text-muted-foreground">Un Livret coureur simple à parcourir sur téléphone, quand une question se pose à la maison, sur la route ou au village départ.</p>
-        </div>
-        <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          {runnerInformation.map((item) => (
-            <li key={item} className="flex items-center gap-2 rounded-xl border border-border bg-card p-3 text-xs font-medium text-foreground shadow-sm sm:gap-3 sm:p-4 sm:text-sm">
-              <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-brand-surface text-brand sm:h-7 sm:w-7 dark:bg-emerald-400/10 dark:text-emerald-200"><CheckIcon className="h-4 w-4" /></span>
-              {item}
-            </li>
+      {/* 6. Setup: three steps along a trail rail that fills as the section crosses the screen. */}
+      <section aria-labelledby="setup-title" className="space-y-10">
+        <Reveal className="max-w-3xl space-y-4">
+          <Kicker>Une mise en place légère</Kicker>
+          <h2 id="setup-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">Vous avez déjà les informations. Il ne reste qu’à les rendre faciles à consulter.</h2>
+        </Reveal>
+        <ScrollScene range="view" className="relative">
+          <span aria-hidden="true" className="absolute left-0 right-0 top-[19px] hidden border-t-2 border-dotted border-brand-border md:block" />
+          <span aria-hidden="true" className="pm-rail-fill absolute left-0 right-0 top-[19px] hidden h-[2px] bg-brand md:block" />
+          <ol className="relative grid gap-8 md:grid-cols-3 md:gap-6">
+            {setupSteps.map((step, index) => (
+              <Reveal as="li" key={step.number} delay={index * 140} className="flex gap-4 md:block">
+                <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full border-2 border-brand bg-background font-mono text-sm font-semibold text-brand">
+                  {step.number}
+                </span>
+                <div className="md:mt-6 md:pr-6">
+                  <h3 className="text-xl font-semibold text-foreground sm:text-2xl">{step.title}</h3>
+                  <p className="mt-2 text-base leading-7 text-muted-foreground">{step.description}</p>
+                </div>
+              </Reveal>
+            ))}
+          </ol>
+        </ScrollScene>
+      </section>
+
+      {/* 7. Updates: example notifications slide in one after the other. */}
+      <section className="grid gap-8 rounded-3xl border border-brand-border bg-brand-surface p-6 sm:p-10 lg:grid-cols-[1fr_0.9fr] lg:items-center lg:gap-14 lg:p-14">
+        <Reveal className="space-y-4">
+          <Kicker>Informations importantes</Kicker>
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">Prévenez vos coureurs lorsqu’une information change</h2>
+          <p className="text-base leading-7 text-muted-foreground sm:text-lg">Modification de parcours, horaire, parking ou dernière consigne : l’organisation peut publier une information ciblée sans alourdir le Livret coureur.</p>
+          <div className="flex flex-wrap gap-2 pt-1 text-xs font-medium text-foreground">
+            {["Horaire", "Parcours", "Matériel", "Parking", "Navette", "Consigne"].map((item) => <span key={item} className="rounded-full border border-brand-border bg-card px-3 py-1.5">{item}</span>)}
+          </div>
+        </Reveal>
+        <ul className="space-y-3" aria-label="Exemples de notifications envoyées aux coureurs">
+          {notificationExamples.map((notification, index) => (
+            <Reveal
+              as="li"
+              key={notification.topic}
+              variant="right"
+              delay={index * 180}
+              className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-[0_14px_34px_rgba(45,80,22,0.10)]"
+            >
+              <span aria-hidden="true" className="mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-xl bg-brand text-brand-foreground">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15L6 16Zm4 4h4" />
+                </svg>
+              </span>
+              <span className="min-w-0">
+                <span className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span className="font-semibold text-brand">{notification.topic}</span>
+                  <span>Exemple</span>
+                </span>
+                <span className="mt-1 block text-sm font-medium leading-5 text-foreground">{notification.message}</span>
+              </span>
+            </Reveal>
           ))}
         </ul>
       </section>
 
-      <section className="grid gap-7 rounded-3xl border border-border bg-muted/60 p-6 sm:p-9 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
-        <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Plus simple à retrouver</p>
-          <h2 className="text-3xl font-semibold tracking-tight text-foreground">L’essentiel ne devrait pas se perdre entre vos différents supports</h2>
-          <p className="leading-7 text-muted-foreground">Pace Yourself ne remplace pas votre site, vos emails ou vos réseaux sociaux. Il rassemble les informations essentielles dans un format mobile pratique pour les coureurs.</p>
-        </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {scatteredSources.map((source) => <div key={source} className="rounded-xl border border-border bg-card px-4 py-5 text-center text-sm font-medium text-muted-foreground shadow-sm">{source}</div>)}
-        </div>
-      </section>
-
-      <section aria-labelledby="setup-title" className="space-y-7">
-        <div className="max-w-3xl space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Une mise en place légère</p>
-          <h2 id="setup-title" className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Vous avez déjà les informations. Il ne reste qu’à les rendre faciles à consulter.</h2>
-        </div>
-        <ol className="grid gap-3 sm:gap-4 md:grid-cols-3">
-          {setupSteps.map((step) => (
-            <li key={step.number} className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6">
-              <span className="font-mono text-sm font-semibold text-brand dark:text-emerald-200">{step.number}</span>
-              <h3 className="mt-5 text-xl font-semibold text-foreground">{step.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{step.description}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section id="exemple-tst" aria-labelledby="demo-title" className="scroll-mt-6 space-y-7 rounded-3xl border border-border bg-card p-5 shadow-[0_18px_45px_rgba(45,80,22,0.08)] sm:p-9">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-3xl space-y-3">
-            <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Exemple complet · TST</p>
-            <h2 id="demo-title" className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Voyez concrètement ce que peuvent retrouver vos coureurs</h2>
-            <p className="leading-7 text-muted-foreground">Découvrez les informations réellement publiées dans le Livret coureur de notre course de démonstration.</p>
-          </div>
-          {appCta("demo", "Télécharger l’app")}
-        </div>
-
-        <ol className="grid gap-3 sm:gap-4 md:grid-cols-3">
-          {tstDiscoverySteps.map((step) => (
-            <li key={step.number} className="rounded-2xl border border-border bg-muted/40 p-4 sm:p-5">
-              <span className="font-mono text-sm font-semibold text-brand dark:text-emerald-200">{step.number}</span>
-              <h3 className="mt-3 text-lg font-semibold text-foreground">{step.title}</h3>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">{step.description}</p>
-            </li>
-          ))}
-        </ol>
-
-        <div className="snap-x snap-mandatory overflow-x-auto" role="tablist" aria-label="Vues du Livret coureur TST">
-          <div className="flex min-w-max gap-2 border-b border-border pb-2">
-            {demoViews.map((view) => (
-              <button
-                key={view.key}
-                type="button"
-                role="tab"
-                aria-selected={activeDemo === view.key}
-                aria-controls={`demo-panel-${view.key}`}
-                id={`demo-tab-${view.key}`}
-                onClick={() => setActiveDemo(view.key)}
-                className={`snap-start rounded-lg px-4 py-2.5 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${activeDemo === view.key ? "bg-brand text-brand-foreground dark:bg-emerald-400 dark:text-slate-950" : "bg-muted text-muted-foreground hover:bg-brand-surface hover:text-brand"}`}
-              >
-                {view.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div id={`demo-panel-${selectedDemo.key}`} role="tabpanel" aria-labelledby={`demo-tab-${selectedDemo.key}`} className="grid gap-7 lg:grid-cols-[0.75fr_1.25fr] lg:items-center">
-          <div className="space-y-3">
-            <h3 className="text-2xl font-semibold text-foreground">{selectedDemo.title}</h3>
-            <p className="leading-7 text-muted-foreground">{selectedDemo.description}</p>
-          </div>
-          <div className="mx-auto w-fit max-w-full overflow-hidden rounded-[1.5rem] border-[6px] border-foreground bg-background shadow-xl dark:border-emerald-950">
-            <Image
-              src={selectedDemo.image}
-              alt={selectedDemo.imageAlt}
-              width={712}
-              height={1600}
-              sizes="(min-width: 640px) 280px, 62vw"
-              className="h-auto max-h-[min(58vh,620px)] w-auto max-w-full object-contain"
-            />
-          </div>
-        </div>
-      </section>
-
-      <section className="flex flex-col gap-5 rounded-3xl border border-brand-border bg-brand-surface p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between dark:border-emerald-400/30 dark:bg-emerald-400/10">
-        <div className="max-w-3xl space-y-2">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Informations importantes</p>
-          <h2 className="text-2xl font-semibold text-foreground">Prévenez vos coureurs lorsqu’une information change</h2>
-          <p className="leading-7 text-muted-foreground">Modification de parcours, horaire, parking ou dernière consigne : l’organisation peut publier une information ciblée sans alourdir le Livret coureur.</p>
-        </div>
-        <div className="grid flex-none grid-cols-2 gap-2 text-xs font-medium text-foreground sm:grid-cols-3 lg:max-w-sm">
-          {["Horaire", "Parcours", "Matériel", "Parking", "Navette", "Consigne"].map((item) => <span key={item} className="rounded-full border border-brand-border bg-card px-3 py-2 text-center dark:border-emerald-400/30">{item}</span>)}
-        </div>
-      </section>
-
-      <section aria-labelledby="offers-title" className="space-y-7">
-        <div className="max-w-3xl space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Une offre adaptée à chaque course</p>
-          <h2 id="offers-title" className="text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">Activez seulement les sections dont vous avez besoin</h2>
-          <p className="leading-7 text-muted-foreground">Prix HT par édition, sans abonnement, quel que soit le nombre de formats ou de participants. La présence au catalogue reste gratuite.</p>
-        </div>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {organizerOffers.map((offer) => (
-            <article
+      {/* 8. Offers. */}
+      <section aria-labelledby="offers-title" className="space-y-8">
+        <Reveal className="max-w-3xl space-y-4">
+          <Kicker>Une offre adaptée à chaque course</Kicker>
+          <h2 id="offers-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">Activez seulement les sections dont vous avez besoin</h2>
+          <p className="text-base leading-7 text-muted-foreground sm:text-lg">Prix HT par édition, sans abonnement, quel que soit le nombre de formats ou de participants. La présence au catalogue reste gratuite.</p>
+        </Reveal>
+        <div className="grid gap-4 lg:grid-cols-3 lg:items-stretch">
+          {organizerOffers.map((offer, index) => (
+            <Reveal
+              as="article"
               key={offer.name}
-              className={`flex flex-col rounded-2xl border bg-card p-6 shadow-sm ${offer.recommended ? "border-brand shadow-[0_18px_45px_rgba(45,80,22,0.14)] dark:border-emerald-300" : "border-border"}`}
+              delay={index * 120}
+              className={`flex flex-col rounded-3xl border bg-card p-6 shadow-sm sm:p-8 ${offer.recommended ? "border-brand shadow-[0_24px_60px_rgba(45,80,22,0.16)] lg:-my-3 lg:py-11" : "border-border"}`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-brand dark:text-emerald-200">{offer.name}</p>
+                <p className="text-base font-semibold text-brand">{offer.name}</p>
                 {offer.recommended ? (
-                  <span className="rounded-full bg-brand px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-wide text-brand-foreground dark:bg-emerald-400 dark:text-slate-950">Recommandé</span>
+                  <span className="rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">Recommandé</span>
                 ) : null}
               </div>
-              <p className="mt-2 text-3xl font-semibold text-foreground">{offer.price} <span className="text-sm font-normal text-muted-foreground">HT / édition</span></p>
+              <p className="mt-3 text-4xl font-semibold tracking-tight text-foreground">{offer.price} <span className="text-sm font-normal tracking-normal text-muted-foreground">HT / édition</span></p>
               <p className="mt-2 text-sm text-muted-foreground">{offer.description}</p>
-              <ul className="mt-5 flex-1 space-y-2 text-sm text-foreground">
+              <ul className="mt-6 flex-1 space-y-2.5 text-sm text-foreground">
                 {offer.features.map((feature) => <li key={feature} className="flex gap-2"><CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand" />{feature}</li>)}
               </ul>
-              <div className="mt-6 flex">
+              <div className="mt-7 flex">
                 {offer.cta.kind === "create" ? (
                   primaryCta("pricing", offer.cta.label, "w-full")
                 ) : (
                   <a
                     href="#demande-demo"
                     onClick={() => trackCta("secondary", "pricing", "#demande-demo")}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-brand-border bg-card px-5 py-3 text-center text-sm font-semibold text-brand transition hover:bg-brand-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-emerald-300/60 dark:text-emerald-100"
+                    className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-brand-border bg-card px-5 py-3 text-center text-sm font-semibold text-brand transition hover:bg-brand-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     {offer.cta.label}
                   </a>
                 )}
               </div>
-            </article>
+            </Reveal>
           ))}
         </div>
       </section>
 
-      <section id="demande-demo" aria-labelledby="demo-request-title" className="scroll-mt-6 grid gap-6 rounded-3xl border border-brand-border bg-brand-surface p-5 sm:p-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center dark:border-emerald-400/30 dark:bg-emerald-400/10">
-        <div className="space-y-3">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand dark:text-emerald-200">Démo personnalisée</p>
-          <h2 id="demo-request-title" className="text-3xl font-semibold tracking-tight text-foreground">Voyez le Livret appliqué à votre course</h2>
-          <p className="leading-7 text-muted-foreground">Laissez votre e-mail et le lien de votre course : nous vous montrons ce que vos coureurs verraient, avec vos informations, et répondons à vos questions.</p>
-        </div>
-        <OrganizerDemoRequestForm attribution={attribution} />
+      {/* 9. Personal demo request. */}
+      <section id="demande-demo" aria-labelledby="demo-request-title" className="scroll-mt-6 grid gap-6 rounded-3xl border border-brand-border bg-brand-surface p-5 sm:p-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-12 lg:p-14">
+        <Reveal variant="left" className="space-y-4">
+          <Kicker>Démo personnalisée</Kicker>
+          <h2 id="demo-request-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl">Voyez le Livret appliqué à votre course</h2>
+          <p className="text-base leading-7 text-muted-foreground sm:text-lg">Laissez votre e-mail et le lien de votre course : nous vous montrons ce que vos coureurs verraient, avec vos informations, et répondons à vos questions.</p>
+        </Reveal>
+        <Reveal variant="right" delay={120}>
+          <OrganizerDemoRequestForm attribution={attribution} />
+        </Reveal>
       </section>
 
-      <section className="rounded-3xl bg-foreground px-5 py-10 text-center text-background sm:px-10 sm:py-14 dark:bg-emerald-950 dark:text-emerald-50">
-        <div className="mx-auto max-w-3xl space-y-5">
-          <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Vos Livrets coureur et supporter peuvent être prêts en quelques minutes</h2>
-          <p className="text-base leading-7 text-background/75 dark:text-emerald-100/80">Commencez avec les informations que vous possédez déjà, puis complétez votre événement à votre rythme.</p>
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
-            {primaryCta("final", "Créer le Livret coureur de mon événement")}
+      {/* 10. Final call. */}
+      <Reveal as="section" variant="scale" className="relative overflow-hidden rounded-3xl bg-pace-brand-forestDark px-5 py-14 text-center text-pace-text-inverse sm:px-10 sm:py-20">
+        <TopoBackdrop tone="inverse" className="pointer-events-none absolute inset-0 h-full w-full" />
+        <div className="relative mx-auto max-w-3xl space-y-6">
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">Vos Livrets coureur et supporter peuvent être prêts en quelques minutes</h2>
+          <p className="text-base leading-7 text-pace-text-inverse/75 sm:text-lg">Commencez avec les informations que vous possédez déjà, puis complétez votre événement à votre rythme.</p>
+          <div className="flex flex-col items-stretch justify-center gap-3 lg:-mx-24 lg:flex-row lg:items-center">
+            {primaryCta("final", "Créer le Livret coureur de mon événement", "", "inverse")}
             {appCta("final")}
           </div>
-          <a href="#demande-demo" className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-background underline underline-offset-4 dark:text-emerald-50">
+          <a href="#demande-demo" className="inline-flex min-h-11 items-center justify-center text-sm font-semibold text-pace-text-inverse underline underline-offset-4">
             Ou demander une démo
           </a>
         </div>
-      </section>
+      </Reveal>
     </div>
   );
 }

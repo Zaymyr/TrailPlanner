@@ -62,6 +62,10 @@ related_tables:
 
 # Plan Storage
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only web fixes (PR #952); this doc was not re-verified -->
+
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Saved catalog plans are grouped by the top-level `race_id` returned by the plans API. The web mapper keeps a defensive legacy fallback to `planner_values.catalogRaceId`; it must not classify a valid catalog-linked plan as “Sans course”.
 
 The plan unlock badge is derived from the access response at runtime; nothing is added to `planner_values` or the saved plan row.
@@ -161,7 +165,7 @@ The mobile Plan onboarding now uses the ordinary Courses and Nutrition screens, 
 
 
 
-When a guest reaches the one-plan limit, mobile opens the shared account prompt with separate account-creation and existing-account sign-in actions. The prompt runs before another insert and therefore does not create a duplicate or inaccessible `race_plans` row.
+A guest never creates a mobile plan: `plan/new` opens the shared account sheet (separate account-creation and existing-account sign-in actions) before any insert, so no guest-owned or inaccessible `race_plans` row is created. It stores only a device-local `plan` intent (`pace.authIntent.v1`, race id and timestamp, 24 hours) that brings the new account back to `plan/new` for that race; `plan/new` clears it on arrival with an identified session, and leaving the sheet without an account clears it too.
 
 When the in-app recap opens, mobile sends the regenerated recap snapshot to `apps/web/app/api/plan-shares/route.ts`; an explicit share reuses the same synchronization result. The web API verifies the Supabase bearer token, checks ownership of the parent `race_plans` row, stores the snapshot in `plan_share_links`, and returns a public `/share/plan/[token]` URL for the crew. New shares use a stable server-derived token. Later recap refreshes update the existing snapshot and return the same URL, so previously distributed links immediately resolve to the latest regenerated values instead of becoming stale or requiring redirects. The mobile synchronizer deduplicates an in-flight or already completed request for an unchanged recap and retries after failure. The public snapshot includes each checkpoint's assistance state so the crew can see where it may be present. Recap UIs should emphasize assistance checkpoints and visually mute no-assistance checkpoints; no-assistance checkpoints should not render a "to give" product block. This public snapshot remains separate from editable plan state and changes only when the authenticated recap is opened/refreshed or deliberately shared.
 
@@ -243,6 +247,8 @@ It:
 - Crew start-time and passage confirmations persist on the share row as `departure_time` and `crew_state`. Resetting the public tracking state should clear only crew confirmations and should not alter `snapshot`. These mutations should stay narrow public-link mutations and never become a general plan editing API.
 - Public crew analytics must never include the raw share token, plan name, or snapshot content. They record only aggregate checkpoint state after a successful public mutation.
 - Keyboard avoidance, safe-area padding, VoiceOver semantics, reduced animation, and gesture arbitration in the mobile planner are presentation concerns. They must not introduce an additional autosave path or change `planner_values`, `elevation_profile`, `plan_aid_stations`, or public recap snapshots.
+<!-- NEEDS REVIEW: 2026-11-30 — finding from the Mon plan audit, not fixed: confirm on the affected plan before changing the Livret. -->
+- The Livret header's `Temps prévu` / `Allure` come from `buildPlanSummary(buildStoredRacePlanFromRow(row))`, i.e. the stored `elevation_profile` only, while the editor (and the warm start the Livret itself stages) uses `pickBestElevationProfile([stored, race profile])`. Without a usable stored profile, section timing falls back to a pro-rata D+ profile (no descents), so the two headers can disagree by hours. When the picked profile differs from the stored one, the editor's dirty snapshot differs from its last-saved snapshot and the debounced autosave writes the picked `elevation_profile` and `updated_at` without a user edit (only when the plan is editable); `planner_values` are untouched. Because `fetchRaceElevationProfile` reads the race's current profile, an organizer GPX change can therefore reach a saved plan's timing on the next editor opening, without the runner's acknowledgement. The Livret (and the Mes courses cards, which also read the stored profile) should build their summary with the same picked profile.
 - Official D− in the mobile workspace header is a current linked-race display value. Keep the profile-derived fallback for legacy/unlinked plans, and do not persist that display lookup into `planner_values` or use it as a second timing source.
 
 ## Lot 8 recap presentation
@@ -262,17 +268,21 @@ An authenticated follower never receives the editable `race_plans` row: it reads
 
 ## Mobile presentation
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mes courses calmer cards lot: only the readiness labels and the plan-card actions paragraph were re-checked; the rest of this doc was not re-read. -->
+
 The RaceBook plan invitation card shows the race start time on its dashed aid-station trail. Plan status in Mes courses (`apps/mobile/lib/planReadiness.ts`, presentation only, nothing stored):
 
 - **Brouillon**: no planned time (race distance plus a stored pace or speed) or no intermediate aid station.
-- **En cours**: planned time and aid stations exist, but at least one section of the plan has a carbohydrate, sodium or water gauge in red (below 88 % of the tolerated minimum) or empty while it has a target.
+- **À compléter** (`inProgress`; « En construction » until 2026-11-30, « En cours » before that): planned time and aid stations exist, but at least one section of the plan has a carbohydrate, sodium or water gauge in red (below 88 % of the tolerated minimum) or empty while it has a target.
 - **Prêt**: planned time, aid stations, and every carbohydrate, sodium and water gauge of every section at least orange.
 
-Thresholds and section combination are those of the editor gauges (`components/plan-form/metrics.ts`, `PlanForm`); a gauge whose target is 0 is not applicable. The list loads the nutrition of the products its plans use in one `products` query; until it answers a complete plan shows « En cours ».
+Thresholds and section combination are those of the editor gauges (`components/plan-form/metrics.ts`, `PlanForm`); a gauge whose target is 0 is not applicable. The list loads the nutrition of the products its plans use in one `products` query; until it answers a complete plan shows « À compléter ».
 
-Plan cards in Mes courses lead with two `TrailSignButton` signs (Livret coureur, plan action) keyed by plan id; recap, share and delete are watch `IconAction`s, and deleting from the manage sheet uses `ActionButton variant="destructive-outline"`.
+Plan cards in Mes courses (calmer layout, 2026-11-30) carry the « Livret coureur » sign followed by the plan action as an `outline` `ActionButton` (or that action alone as a full-width sign without a Livret) and a flat « ⋯ »; recap or edit, share, rename and delete live in the manage sheet (delete as `ActionButton variant="destructive-outline"`, same confirmation).
 
-The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites), whose back action returns to the plan.
+The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan, Récap and Paramètres. It is a shortcut, not a workspace view: it saves the current draft and pushes the existing Nutrition screen (product favourites) with `from=plan`, which hides the root tab bar; its back action returns to the plan.
+
+Mon plan polish (2026-11-30, presentation only): the editor's official-revision alert is the Livret's `PlanRevisionNotice` rendered at the top of each plan view's scroll content; its acknowledgement path (save the draft, then `acknowledge_race_plan_source_revision`) is unchanged. A failed or timed-out editor load renders the themed `ErrorState` with the same Retry and back-to-Plans actions. No write, column or `planner_values` field is added.
 
 ## Related Docs
 
@@ -290,3 +300,5 @@ The web planner now restores `?planId=` on mount and updates it with `router.rep
 ## Plan creation analytics (2026-11-22)
 
 `plan created` and `plan saved` now carry `source_race` (the plan's catalog race id) through `trackPlanPersisted`. Storage, payload and save semantics are unchanged. Web runner funnel analytics (2026-11-22): see [analytics.md](../05-integrations/analytics.md#web-runner-funnel-2026-11-22).
+
+Plan creation route (2026-11-29): `plan/new` accepts an optional `catalogEventId` param only to know which catalog event sheet to reopen when a guest leaves the account wall; it is not stored and does not change how plans are created or saved.

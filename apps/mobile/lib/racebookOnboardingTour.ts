@@ -1,3 +1,4 @@
+import type { MobileTranslations } from '../locales/types';
 import type { SpotlightRect } from './helpTutorial';
 
 export type RacebookTourTabKey = 'gear' | 'bib' | 'course' | 'access' | 'services';
@@ -43,58 +44,63 @@ export type RacebookTourStepSpec = {
 };
 
 export type RacebookTourInput = {
+  /** Kept for call-site compatibility: the three-step guide no longer points at the banner. */
   hasLastMinuteMessage: boolean;
   /** Header action worth pointing at: emergency call first, else organizer links. */
   headerTarget: 'emergency' | 'links' | null;
   tabs: RacebookTourTabKey[];
+  /** Kept for call-site compatibility: the three-step guide no longer opens the course views. */
   courseTabs: RacebookTourCourseTabKey[];
 };
 
+export type RacebookGuideStepsCopy = MobileTranslations['onboarding']['guideSteps'];
+
 /**
- * Builds the guided RaceBook tour from what this RaceBook actually shows:
- * missing zones (no last-minute banner, no header action, single course view)
- * are skipped. Tabs follow the tab-bar order.
+ * Copy of a guide step (`onboarding.guideSteps.runner*`), or null for a key the
+ * three-step guide never emits (the caller keeps its fallback text).
+ */
+export function resolveRacebookTourStepCopy(
+  key: RacebookTourStepKey,
+  copy: RacebookGuideStepsCopy,
+): { title: string; body: string } | null {
+  switch (key) {
+    case 'tabBar':
+      return { title: copy.runnerInfoTitle, body: copy.runnerInfoBody };
+    case 'gear':
+      return { title: copy.runnerGearTitle, body: copy.runnerGearBody };
+    case 'emergency':
+      return { title: copy.runnerEmergencyTitle, body: copy.runnerEmergencyBody };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Builds the three-step RaceBook guide from what this RaceBook actually shows:
+ * the tab bar (what the tabs hold), the gear tab, then the emergency call.
+ * Steps whose zone is missing (no gear tab, no organizer number) are skipped;
+ * a RaceBook with none of them still gets a centered wrap-up so the guide can
+ * be finished. Nothing repeats the onboarding screen.
  */
 export function buildRacebookTourSteps({
-  hasLastMinuteMessage,
   headerTarget,
   tabs,
-  courseTabs,
 }: RacebookTourInput): RacebookTourStepSpec[] {
   const steps: RacebookTourStepSpec[] = [];
   const firstTab = tabs[0] ?? null;
 
-  if (hasLastMinuteMessage) {
-    steps.push({ key: 'lastMinute', target: 'lastMinute', tab: firstTab, courseTab: null, scroll: 'lastMinute' });
-  }
-
   if (tabs.length > 0) {
     steps.push({ key: 'tabBar', target: 'tabBar', tab: firstTab, courseTab: null, scroll: 'top' });
   }
-
-  for (const tab of tabs) {
-    if (tab !== 'course') {
-      steps.push({ key: tab, target: 'tabContent', tab, courseTab: null, scroll: 'content' });
-      continue;
-    }
-
-    steps.push({ key: 'course', target: 'tabContent', tab, courseTab: 'route', scroll: 'content' });
-    if (courseTabs.length > 1) {
-      steps.push({
-        key: 'courseTabs',
-        target: 'courseTabs',
-        tab,
-        courseTab: courseTabs.includes('aid-stations') ? 'aid-stations' : courseTabs[1] ?? 'route',
-        scroll: 'content',
-      });
-    }
+  if (tabs.includes('gear')) {
+    steps.push({ key: 'gear', target: 'tabContent', tab: 'gear', courseTab: null, scroll: 'content' });
   }
-
-  if (headerTarget) {
-    steps.push({ key: headerTarget, target: headerTarget, tab: null, courseTab: null, scroll: 'top' });
+  if (headerTarget === 'emergency') {
+    steps.push({ key: 'emergency', target: 'emergency', tab: null, courseTab: null, scroll: 'top' });
   }
-
-  steps.push({ key: 'wrapUp', target: null, tab: null, courseTab: null, scroll: 'top' });
+  if (steps.length === 0) {
+    steps.push({ key: 'wrapUp', target: null, tab: null, courseTab: null, scroll: 'top' });
+  }
   return steps;
 }
 

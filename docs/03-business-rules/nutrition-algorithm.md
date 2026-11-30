@@ -49,6 +49,8 @@ related_files:
   - apps/mobile/components/nutrition/ProductDetailModal.tsx
   - apps/mobile/components/plan-form/AidStationsSectionV3.tsx
   - apps/mobile/components/plan-form/AidStationCoveragePanel.tsx
+  - apps/mobile/lib/aidStationCoverage.ts
+  - apps/mobile/lib/aidStationCoverage.test.ts
   - apps/mobile/components/plan-form/AidStationProfileSegmentCard.tsx
   - apps/mobile/components/plan-form/aidStationPresentationHelpers.ts
   - apps/mobile/components/plan-form/carryover.ts
@@ -93,6 +95,8 @@ related_tables:
 ---
 
 # Nutrition Algorithm
+
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
 
 Anonymous course entry (2026-11-16): in runner mode, `RacePlannerPageContent` renders the account-free `QuickRaceEstimate` for an anonymous visitor with a pending catalog race instead of the account screen. It creates no plan and reads no aid-station products, supplies or nutrition allocation; those flows start unchanged after authentication.
 
@@ -221,7 +225,7 @@ Mobile implementation:
 
 - `apps/mobile/components/plan-form/carryover.ts` simulates whole-unit inventory and nutrition balance for gauges.
 - `apps/mobile/components/plan-form/usePlanSupplies.ts` uses the same carryover rule when auto-filling supplies.
-- `apps/mobile/components/plan-form/AidStationCoveragePanel.tsx` presents the existing cumulative gauge result and deficit guidance; it receives computed metrics and does not introduce a second allocation path.
+- `apps/mobile/components/plan-form/AidStationCoveragePanel.tsx` presents the existing cumulative gauge result and deficit guidance; it receives computed metrics and does not introduce a second allocation path. Its wording and severity (`summarizeCoverage`: a metric is a deficit when it misses more than `getGaugeTolerance`; « Insuffisant » below a tolerant ratio of 0.82, « À ajuster » otherwise) live in `apps/mobile/lib/aidStationCoverage.ts`, which also gives each metric's tone and the collapsed card state (`resolveAidStationCardState`, `unprepared` until any product is distributed). They read the gauge metrics only.
 - `apps/mobile/components/plan-form/AidStationProfileSegmentCard.tsx` and `aidStationPresentationHelpers.ts` isolate pace/profile presentation and formatting from the Ravitos/Chronologie/Allures view switcher. They receive already computed section data and must not introduce nutrition or hydration allocation logic.
 - The locked mobile workspace shows the real departure station and first following section clearly. Later real nutrition/course cards remain visible while non-interactive and accessibility-hidden under Android's native radius-1.5 blur or iOS light-veil/opacity fallback; scrolling has no allocation or persistence effect. Visible sample edit/add/split actions and auto-fill route to the central paywall without mutating supplies. Pace, nutrition and auto-fill actions pass only a bounded presentation placement so paywall copy can be contextual; this value never enters nutrition calculation or persistence. During scroll, the full CTA card retains its title, description and button while centered; the inline slot remains invisible, non-interactive and accessibility-hidden, so there is exactly one actionable CTA and no scroll jump.
 - The locked free recap does not expose aggregate carbohydrate/water estimates or product allocations. It must not invent product quantities or mutate nutrition data.
@@ -358,7 +362,7 @@ Fuel types are defined by the `public.fuel_type` enum and app types:
 - Nutrition filter chips now reuse the shared mobile filter geometry, brand rows vertically center their text block, missing brand images use an initial, and text-bearing product counts use the sans font. None of these presentation choices changes grouping, favorites, nutrients or allocation.
 
 - Guided Plan onboarding uses the ordinary Nutrition favorites surface before standard plan creation. It does not introduce a second product-allocation algorithm or require a favorite before continuing.
-- The guest account prompt shown at the plan-count limit runs before plan creation and does not alter nutrition defaults, catalog hydration, or allocation behavior.
+- The guest account sheet shown before any guest plan creation runs before plan seeding (a guest `plan/new` stops once the race name is loaded, without reading profile defaults, elevation or aid stations) and does not alter nutrition defaults, catalog hydration, or allocation behavior.
 
 - Official organizer ravito-product overlays are available only when the source edition is Pro. A downgrade removes the live overlay without rewriting the runner's stored plan snapshot.
 
@@ -448,6 +452,9 @@ The plan workspace bottom bar has a fourth « Nutrition » tab next to Mon plan,
 
 In the plan Ravitos view, auto-fill is the primary `ActionButton` (a secondary ticket with a lock in preview mode, where « Débloquer mon plan » holds the plate), and coverage states (À préparer / OK / À ajuster / Insuffisant) use `StatusPill` (info / success / warning / danger); computations are unchanged.
 
+<!-- NEEDS REVIEW: 2026-11-30 — Mon plan polish lot: only the mobile Ravitos presentation paragraphs and the coverage-panel bullet were re-checked; the allocation sections were not re-read. -->
+Mon plan polish (2026-11-30, presentation only): Ravitos cards keep the white card surface; the former gauge-coloured card tint (`getCollapsedTint`) and the tinted coverage frames are gone. State is told by the wristband and coverage title, reinforced by a leading-edge blaze (brand / warning / danger). While nothing is distributed (`prepared` false) a card shows only « À préparer » (no per-card « Répartis tes produits automatiquement », the « Préparer ma nutrition » block says it once) and its rings are neutral tracks. Collapsed rings carry their metric name; when prepared, an off-target metric (same deficit rule as the wristband) has its name bold in the status text colour. The plate's visible label is « Répartir mes produits » / « Premium · Répartir mes produits » with the full sentence as accessibility label. Targets, tolerances, gauge ratios and auto-fill are unchanged.
+
 ## Related Docs
 
 - [Products Table](../02-database/tables/products.md)
@@ -482,3 +489,5 @@ The race planner mounts `CoursePlanWeather` (display-only forecast weather at ea
 ## Course terrain is display-only (2026-11-26)
 
 The terrain band shown under the planner elevation profile (`CourseProfileSection` slot) never feeds pacing or nutrition; nothing in this algorithm reads it.
+
+Plan creation route (2026-11-29): `plan/new` accepts an optional `catalogEventId` param only to know which catalog event sheet to reopen when a guest leaves the account wall; it is not stored and does not change how plans are created or saved.

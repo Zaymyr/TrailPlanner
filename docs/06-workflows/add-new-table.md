@@ -75,6 +75,8 @@ related_tables:
 
 # Add New Table
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 For immutable service-only financial records, follow the `organizer_invoices` pattern: revoke client privileges, keep RLS enabled without client policies, index every foreign key, serialize legal numbering transactionally, reject deletion, and allow only narrowly defined settlement/replacement transitions. Giftable organizer features are availability metadata rather than products: keep them non-monetized, reject monetary gift lines on insert, and calculate invoice totals from the pack only.
 
 `user_notifications` is the owner-readable, server-authored example: clients receive explicit safe-column reads and `read_at`-only updates under owner RLS, while message creation and external delivery metadata stay service-only. Its race-request review RPC is invoker-security, service-role-only and commits the status plus inbox row atomically.
@@ -235,3 +237,9 @@ Catalog end date (2026-11-14): no table added; the schema overview only records 
 `admin_audit_log` (2026-11-23, admin console lot 7) follows the same append-only journal pattern with a few additions worth copying: `before` / `after` `jsonb` columns bounded by a `pg_column_size` check, slug checks on the machine-readable columns (`action`, `target_type`), no foreign key on the actor so the journal outlives the account, an index per read path (time, actor + time, target + time, action + time), a 365-day purge function scheduled in the same migration, and a writer that sanitizes what it stores (secrets, message content and full e-mail addresses never reach the table). `supabase/tests/admin_audit_log_checks.sql` checks the grants (no `update`), the checks, the indexes, the purge window and the job. See [admin_audit_log](../02-database/tables/admin-audit-log.md).
 
 `race_course_terrain` (2026-11-26, course terrain) is the service-only derived-data example keyed by its parent: `race_id` primary key cascading from `races`, RLS on without policy, privileges revoked from `public`, `anon`, `authenticated` and `service_role` before granting `service_role` select / insert / update / delete, jsonb shape checks, and a `SECURITY DEFINER` trigger on the parent (execute revoked from client roles) that queues the row when the source GPX changes, plus an idempotent backfill. Its pg_cron schedule ships in the same migration through the existing `configure_daily_web_cron` helper, so no secret is involved. No `supabase/tests` script yet. See [race_course_terrain](../02-database/tables/race-course-terrain.md).
+
+Device-only state is not a table: guest favorites (`pace.guestFavorites.v1`, 2026-11-29) live in AsyncStorage and reach the existing `user_favorite_race_events` only when synced once the session is no longer anonymous (new account or sign-in to an existing one), so `schema-overview.md` documents them as a write path rather than a new entity.
+
+A route that inserts rows referencing another table by ids taken from a client-held list (for example `PUT /api/race-favorites`) should check the ids exist first and ignore unknown ones, instead of failing the whole write on the foreign key.
+
+Schema overview note (2026-11-29): the catalog banner and guest plan wall changes of the phone review add no table, column or policy, so no new-table checklist step applies to them.

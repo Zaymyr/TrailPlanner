@@ -44,8 +44,23 @@ import {
 } from '../../lib/planReadiness';
 import { supabase } from '../../lib/supabase';
 import { estimateDuration, getPlanCardTitle } from './plansHelpers';
-import { formatDepartureCountdown, resolvePlanPrimaryAction, type DepartureCountdownCopy, type PlanPrimaryAction } from '../../lib/plansListPresentation';
+import {
+  formatDepartureCountdown,
+  resolveNoRaceWarning,
+  resolvePlanPrimaryAction,
+  resolvePlanReadinessLabels,
+  resolvePlanSecondaryAction,
+  type DepartureCountdownCopy,
+  type PlanPrimaryAction,
+} from '../../lib/plansListPresentation';
 import type { PlanRow, RaceSection } from './types';
+
+/**
+ * Every plan of this list is accessible today (the list applies no free-tier
+ * lock). Card and manage sheet read this one value so a locked plan would keep
+ * exactly the same guarded paths (`isAccessible ? action : onLockedPress`).
+ */
+const PLAN_LIST_ACCESSIBLE = true;
 
 type PlansListProps = {
   contentTopInset?: number;
@@ -59,6 +74,11 @@ type PlansListProps = {
   refreshing: boolean;
   sharingPlanId: string | null;
   noRaceWarningLabel: string;
+  /** "Sans course" subtitle when the group holds several plans. */
+  noRaceWarningPluralLabel: string;
+  /** "⋯" accessibility label (« <label> — <plan name> ») and fallback sheet title. */
+  manageLabel: string;
+  renameLabel: string;
   liveLabel: string;
   inProgressLabel: string;
   startButtonLabel: string;
@@ -158,6 +178,9 @@ export const PlansList = memo(function PlansList({
   refreshing,
   sharingPlanId,
   noRaceWarningLabel,
+  noRaceWarningPluralLabel,
+  manageLabel,
+  renameLabel,
   liveLabel,
   inProgressLabel,
   startButtonLabel,
@@ -187,15 +210,26 @@ export const PlansList = memo(function PlansList({
   draftLabel,
   inProgressStatusLabel,
 }: PlansListProps) {
-  const readinessLabels: Record<PlanReadiness, string> = {
-    draft: draftLabel ?? (locale === 'fr' ? 'Brouillon' : 'Draft'),
-    inProgress: inProgressStatusLabel ?? (locale === 'fr' ? 'En construction' : 'Under construction'),
-    ready: readyLabel ?? (locale === 'fr' ? 'Prêt' : 'Ready'),
-  };
+  const readinessLabels: Record<PlanReadiness, string> = resolvePlanReadinessLabels(locale, {
+    draft: draftLabel,
+    inProgress: inProgressStatusLabel,
+    ready: readyLabel,
+  });
   const productMap = usePlanListProductMap(sections);
-  const [managedPlan, setManagedPlan] = useState<PlanRow | null>(null);
+  const [managedPlan, setManagedPlan] = useState<ManagedPlan | null>(null);
+  const [manageSheetVisible, setManageSheetVisible] = useState(false);
+  const [manageMode, setManageMode] = useState<'menu' | 'rename'>('menu');
   const [managedPlanName, setManagedPlanName] = useState('');
   const [renamingPlan, setRenamingPlan] = useState(false);
+  /** Same handlers for the card and its manage sheet (one source per action). */
+  const planActions = (planId: string, isActivePlan: boolean) => ({
+    onDelete: () => onDeletePlan(planId),
+    onLockedPress: () => onOpenEditPlan(planId),
+    onOpenMain: () => (isActivePlan ? onOpenRacePlan(planId) : onOpenEditPlan(planId)),
+    onOpenSummary: () => onOpenSummary(planId),
+    onShare: () => onSharePlan(planId),
+    onStart: () => onOpenRacePlan(planId),
+  });
   const [nowMs, setNowMs] = useState(Date.now());
   useEffect(() => {
     if (sections.every((section) => section.data.length === 0)) return undefined;
@@ -208,17 +242,39 @@ export const PlansList = memo(function PlansList({
     const timer = setInterval(() => setNowMs(Date.now()), hasDepartureWithinAnHour ? 1_000 : 60_000);
     return () => clearInterval(timer);
   }, [nowMs, sections]);
+  // The managed plan outlives `manageSheetVisible` so the sheet keeps its
+  // content while it slides out.
   const closeManagePlan = () => {
-    if (!renamingPlan) setManagedPlan(null);
+    if (!renamingPlan) setManageSheetVisible(false);
+  };
+  /** Closes the sheet, then runs a card action (navigation, share, delete). */
+  const closeManagePlanThen = (action: () => void) => {
+    setManageSheetVisible(false);
+    action();
   };
 
   const submitPlanName = async () => {
     if (!managedPlan || !managedPlanName.trim() || renamingPlan) return;
     setRenamingPlan(true);
-    const renamed = await onRenamePlan(managedPlan.id, managedPlanName.trim());
+    const renamed = await onRenamePlan(managedPlan.plan.id, managedPlanName.trim());
     setRenamingPlan(false);
-    if (renamed) setManagedPlan(null);
+    if (renamed) setManageSheetVisible(false);
   };
+
+  // Sheet guards are derived exactly like the card's (same handlers, same
+  // primary-action resolution, same accessibility value).
+  const managedPlanSheet = managedPlan
+    ? {
+      plan: managedPlan.plan,
+      isAccessible: PLAN_LIST_ACCESSIBLE,
+      isSharing: sharingPlanId === managedPlan.plan.id,
+      actions: planActions(managedPlan.plan.id, activePlanId === managedPlan.plan.id),
+      secondaryAction: resolvePlanSecondaryAction(resolvePlanPrimaryAction(managedPlan.plan, nowMs, activePlanId)),
+      lockIcon: <Ionicons color={colors.accent.amber} name="lock-closed" size={18} />,
+    }
+    : null;
+  const managedPlanDistanceKm = managedPlan?.plan.planner_values?.raceDistanceKm;
+  const managedPlanDistance = managedPlanDistanceKm != null ? formatDistance(managedPlanDistanceKm, locale) : null;
 
   return (
     <View style={styles.screen}>
@@ -248,6 +304,8 @@ export const PlansList = memo(function PlansList({
           const isActivePlan = activePlanId === item.id;
           const planEventName = section.pastEventNames?.[item.id] ?? section.eventName;
           const startsPastEvent = section.pastEventStartIds?.includes(item.id) === true;
+          const displayName = getPlanCardTitle(item, planEventName, locale);
+          const actions = planActions(item.id, isActivePlan);
 
           // Only the borne header marks the event: cards keep the full width (no trail line).
           return (
@@ -258,29 +316,30 @@ export const PlansList = memo(function PlansList({
                 </Heading>
               ) : null}
               <PlanCard
-                displayName={getPlanCardTitle(item, planEventName, locale)}
+                displayName={displayName}
                 departureCountdownCopy={departureCountdownCopy}
                 departureLabel={departureLabel}
                 duration={duration}
                 editButtonLabel={editButtonLabel}
                 inProgressLabel={inProgressLabel}
-                isAccessible
+                isAccessible={PLAN_LIST_ACCESSIBLE}
                 isActivePlan={isActivePlan}
                 isSharing={sharingPlanId === item.id}
                 item={item}
                 liveLabel={liveLabel}
                 locale={locale}
+                manageLabel={manageLabel}
                 nowMs={nowMs}
-                onDelete={() => onDeletePlan(item.id)}
-                onLockedPress={() => onOpenEditPlan(item.id)}
+                onLockedPress={actions.onLockedPress}
                 onManage={() => {
-                  setManagedPlan(item);
+                  setManagedPlan({ plan: item, displayName, eventName: planEventName });
                   setManagedPlanName(item.name);
+                  setManageMode('menu');
+                  setManageSheetVisible(true);
                 }}
-                onOpenMain={() => (isActivePlan ? onOpenRacePlan(item.id) : onOpenEditPlan(item.id))}
-                onOpenSummary={() => onOpenSummary(item.id)}
-                onShare={() => onSharePlan(item.id)}
-                onStart={() => onOpenRacePlan(item.id)}
+                onOpenMain={actions.onOpenMain}
+                onOpenSummary={actions.onOpenSummary}
+                onStart={actions.onStart}
                 onOpenRacebook={
                   onOpenRacebook && racebookButtonLabel && item.race_id && item.races?.race_events
                     ? () => onOpenRacebook(item.race_id!)
@@ -291,7 +350,6 @@ export const PlansList = memo(function PlansList({
                 productMap={productMap}
                 readinessLabels={readinessLabels}
                 recapButtonLabel={recapButtonLabel}
-                shareButtonLabel={shareButtonLabel}
                 startButtonLabel={startButtonLabel}
               />
             </View>
@@ -307,7 +365,9 @@ export const PlansList = memo(function PlansList({
               expanded={!isCollapsed}
               onToggle={() => onToggleSection(key)}
               style={styles.sectionHeader}
-              subtitle={section.sectionKey === '__orphan__' ? noRaceWarningLabel : null}
+              subtitle={section.sectionKey === '__orphan__'
+                ? resolveNoRaceWarning(section.data.length, noRaceWarningLabel, noRaceWarningPluralLabel)
+                : null}
               title={section.eventName}
             />
           );
@@ -331,7 +391,7 @@ export const PlansList = memo(function PlansList({
         animationType="slide"
         onRequestClose={closeManagePlan}
         transparent
-        visible={managedPlan !== null}
+        visible={manageSheetVisible && managedPlan !== null}
       >
         <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -343,49 +403,121 @@ export const PlansList = memo(function PlansList({
               closeDisabled={renamingPlan}
               closeLabel={locale === 'fr' ? 'Fermer' : 'Close'}
               onClose={closeManagePlan}
-              title={locale === 'fr' ? 'G\u00e9rer le plan' : 'Manage plan'}
+              subtitle={managedPlan ? [managedPlan.eventName, managedPlanDistance].filter(Boolean).join(' \u00b7 ') : null}
+              title={managedPlan?.displayName ?? manageLabel}
             />
-            <Field
-              autoCapitalize="sentences"
-              autoFocus
-              containerStyle={styles.nameField}
-              editable={!renamingPlan}
-              label={locale === 'fr' ? 'Nom du plan' : 'Plan name'}
-              maxLength={120}
-              onChangeText={setManagedPlanName}
-              onSubmitEditing={() => void submitPlanName()}
-              placeholder={locale === 'fr' ? 'Nom du plan' : 'Plan name'}
-              returnKeyType="done"
-              selectTextOnFocus
-              value={managedPlanName}
-            />
-            <Button
-              disabled={!managedPlanName.trim() || renamingPlan}
-              fullWidth
-              onPress={() => void submitPlanName()}
-              style={styles.saveButton}
-            >
-              {renamingPlan ? savingLabel : saveButtonLabel}
-            </Button>
-            <ActionButton
-              disabled={renamingPlan}
-              fullWidth
-              onPress={() => {
-                const planId = managedPlan?.id;
-                setManagedPlan(null);
-                if (planId) onDeletePlan(planId);
-              }}
-              style={styles.deleteButton}
-              variant="destructive-outline"
-            >
-              {deleteButtonLabel}
-            </ActionButton>
+            {managedPlanSheet && manageMode === 'menu' ? (
+              // Menu first; rename reveals the name field (focused only then).
+              // Former watch-button actions, then rename; delete stays apart.
+              <View style={styles.manageActions}>
+                {managedPlanSheet.secondaryAction === 'recap' ? (
+                  <ActionButton
+                    accessibilityLabel={`${recapButtonLabel} \u2014 ${managedPlanSheet.plan.name}`}
+                    fullWidth
+                    leading={managedPlanSheet.isAccessible
+                      ? <Ionicons color={colors.brand.forest} name="document-text-outline" size={18} />
+                      : managedPlanSheet.lockIcon}
+                    onPress={() => closeManagePlanThen(managedPlanSheet.isAccessible
+                      ? managedPlanSheet.actions.onOpenSummary
+                      : managedPlanSheet.actions.onLockedPress)}
+                    style={styles.manageRow}
+                    testID="plan-manage-recap"
+                    variant="outline"
+                  >
+                    {recapButtonLabel}
+                  </ActionButton>
+                ) : (
+                  <ActionButton
+                    accessibilityLabel={`${editButtonLabel} \u2014 ${managedPlanSheet.plan.name}`}
+                    fullWidth
+                    leading={managedPlanSheet.isAccessible
+                      ? <Ionicons color={colors.brand.forest} name="create-outline" size={18} />
+                      : managedPlanSheet.lockIcon}
+                    onPress={() => closeManagePlanThen(managedPlanSheet.isAccessible
+                      ? managedPlanSheet.actions.onOpenMain
+                      : managedPlanSheet.actions.onLockedPress)}
+                    style={styles.manageRow}
+                    testID="plan-manage-edit"
+                    variant="outline"
+                  >
+                    {editButtonLabel}
+                  </ActionButton>
+                )}
+                <ActionButton
+                  accessibilityLabel={`${shareButtonLabel} \u2014 ${managedPlanSheet.plan.name}`}
+                  fullWidth
+                  isLoading={managedPlanSheet.isSharing}
+                  leading={<Ionicons color={colors.brand.forest} name="share-social-outline" size={18} />}
+                  onPress={() => closeManagePlanThen(managedPlanSheet.isAccessible
+                    ? managedPlanSheet.actions.onShare
+                    : managedPlanSheet.actions.onLockedPress)}
+                  style={styles.manageRow}
+                  testID="plan-manage-share"
+                  variant="outline"
+                >
+                  {shareButtonLabel}
+                </ActionButton>
+                <ActionButton
+                  accessibilityLabel={`${renameLabel} \u2014 ${managedPlanSheet.plan.name}`}
+                  fullWidth
+                  leading={<Ionicons color={colors.brand.forest} name="pencil-outline" size={18} />}
+                  onPress={() => setManageMode('rename')}
+                  style={styles.manageRow}
+                  testID="plan-manage-rename"
+                  variant="outline"
+                >
+                  {renameLabel}
+                </ActionButton>
+                <ActionButton
+                  accessibilityLabel={`${locale === 'fr' ? 'Supprimer le plan' : 'Delete plan'} \u2014 ${managedPlanSheet.plan.name}`}
+                  fullWidth
+                  onPress={() => closeManagePlanThen(managedPlanSheet.actions.onDelete)}
+                  style={[styles.manageRow, styles.deleteButton]}
+                  testID="plan-manage-delete"
+                  variant="destructive-outline"
+                >
+                  {deleteButtonLabel}
+                </ActionButton>
+              </View>
+            ) : manageMode === 'rename' ? (
+              <>
+                <Field
+                  autoCapitalize="sentences"
+                  autoFocus
+                  containerStyle={styles.nameField}
+                  editable={!renamingPlan}
+                  label={locale === 'fr' ? 'Nom du plan' : 'Plan name'}
+                  maxLength={120}
+                  onChangeText={setManagedPlanName}
+                  onSubmitEditing={() => void submitPlanName()}
+                  placeholder={locale === 'fr' ? 'Nom du plan' : 'Plan name'}
+                  returnKeyType="done"
+                  selectTextOnFocus
+                  value={managedPlanName}
+                />
+                <Button
+                  disabled={!managedPlanName.trim() || renamingPlan}
+                  fullWidth
+                  onPress={() => void submitPlanName()}
+                  style={styles.saveButton}
+                >
+                  {renamingPlan ? savingLabel : saveButtonLabel}
+                </Button>
+              </>
+            ) : null}
           </View>
         </KeyboardAvoidingView>
       </Modal>
     </View>
   );
 });
+
+/** The plan the manage sheet acts on, captured when it opens. */
+type ManagedPlan = {
+  plan: PlanRow;
+  displayName: string;
+  eventName: string;
+};
 
 type PlanCardProps = {
   item: PlanRow;
@@ -396,6 +528,7 @@ type PlanCardProps = {
   locale: 'fr' | 'en';
   isAccessible: boolean;
   isActivePlan: boolean;
+  /** A share started from the sheet is running: the "⋯" shows the hourglass. */
   isSharing: boolean;
   primaryAction: PlanPrimaryAction;
   nowMs: number;
@@ -403,13 +536,11 @@ type PlanCardProps = {
   startButtonLabel: string;
   editButtonLabel: string;
   recapButtonLabel: string;
-  shareButtonLabel: string;
   inProgressLabel: string;
+  manageLabel: string;
   onManage: () => void;
-  onDelete: () => void;
   onOpenMain: () => void;
   onOpenSummary: () => void;
-  onShare: () => void;
   onStart: () => void;
   onLockedPress: () => void;
   onOpenRacebook?: () => void;
@@ -418,6 +549,13 @@ type PlanCardProps = {
   readinessLabels: Record<PlanReadiness, string>;
 };
 
+/**
+ * Calm plan card: name with a flat "⋯" (manage sheet: recap or edit, share,
+ * rename, delete), then wristband + cotes + mini profile, the data strip at
+ * full width, and the actions: the solid Livret coureur sign followed by the
+ * plan action as a quiet outline button, or the plan action alone as a
+ * full-width sign when the plan has no Livret.
+ */
 function PlanCard({
   item,
   displayName,
@@ -434,13 +572,11 @@ function PlanCard({
   startButtonLabel,
   editButtonLabel,
   recapButtonLabel,
-  shareButtonLabel,
   inProgressLabel,
+  manageLabel,
   onManage,
-  onDelete,
   onOpenMain,
   onOpenSummary,
-  onShare,
   onStart,
   onLockedPress,
   onOpenRacebook,
@@ -448,7 +584,7 @@ function PlanCard({
   productMap,
   readinessLabels,
 }: PlanCardProps) {
-  // Catalog formats lead with their RaceBook; the plan action becomes secondary.
+  // Catalog formats lead with their RaceBook sign; the plan action then becomes a quiet outline button.
   const leadsWithRacebook = Boolean(onOpenRacebook && racebookButtonLabel);
   const aidStationCount = getIntermediateAidStationCount(item.planner_values?.aidStations);
   const countdown = formatDepartureCountdown(item.departureAt, nowMs, departureCountdownCopy);
@@ -471,6 +607,8 @@ function PlanCard({
     : primaryAction === 'edit'
       ? onOpenMain
       : onOpenSummary;
+  const primaryAccessibilityLabel = `${primaryLabel} — ${item.name}`;
+  const primaryOnPress = isAccessible ? handlePrimaryPress : onLockedPress;
 
   return (
     <Card padded={false} surface="white" style={[styles.card, isActivePlan && styles.cardActive]} variationKey={String(item.id)}>
@@ -485,8 +623,8 @@ function PlanCard({
           ]}
           accessibilityHint={
             locale === 'fr'
-              ? 'Touchez deux fois pour ouvrir. Maintenez pour modifier le nom ou supprimer.'
-              : 'Double tap to open. Long press to edit the name or delete.'
+              ? 'Touchez deux fois pour ouvrir. Maintenez pour afficher les actions du plan.'
+              : 'Double tap to open. Long press to show the plan actions.'
           }
           accessibilityLabel={`${item.name}, ${statusLabel}`}
           accessibilityRole="button"
@@ -508,15 +646,15 @@ function PlanCard({
           style={styles.cardMainButton}
         >
           <View style={styles.cardContent}>
-            <View style={styles.planTitleRow}>
-              <Heading variant="h2" numberOfLines={2} style={styles.planName}>
-                {displayName}
-              </Heading>
+            {/* Row 1: the name; the "⋯" sits over its right end (sibling, own a11y element). */}
+            <Heading variant="h2" numberOfLines={2} style={styles.planName}>
+              {displayName}
+            </Heading>
+            {/* Row 2 (wraps): wristband, cotes, mini profile pushed right. */}
+            <View style={styles.meta}>
               {isActivePlan
                 ? <StatusPill label={liveLabel} tone="warning" />
                 : <StatusPill label={statusLabel} tone={READINESS_TONE[readiness]} />}
-            </View>
-            <View style={styles.meta}>
               {item.planner_values?.raceDistanceKm != null ? (
                 <Cote size="sm" tone="secondary" value={formatDistance(item.planner_values.raceDistanceKm, locale)} />
               ) : null}
@@ -535,6 +673,7 @@ function PlanCard({
                 <CardMiniProfile profile={courseProfile} style={styles.miniProfile} variant={ready ? 'ready' : 'draft'} />
               ) : null}
             </View>
+            {/* Row 3: data strip at full card width. */}
             <View style={styles.planInsights}>
               <View style={[styles.planInsight, styles.planInsightDuration]}>
                 <Text tone="secondary" size="xs" weight="semibold">
@@ -559,85 +698,54 @@ function PlanCard({
             </View>
           </View>
         </TouchableOpacity>
-        {/*
-          Watch-button column right of the content: delete on top, a 16pt gap
-          against mis-taps, then recap (or edit) and share 8pt apart. Two
-          full-label signs plus two 48pt buttons do not fit one row on a
-          360pt phone, so the signs keep the full width below.
-        */}
-        <View style={styles.cardActionColumn}>
-          <IconAction
-            accessibilityLabel={`${locale === 'fr' ? 'Supprimer le plan' : 'Delete plan'} — ${item.name}`}
-            icon={<Ionicons color={colors.semantic.danger} name="trash-outline" size={18} />}
-            onPress={onDelete}
-          />
-          <View style={styles.cardActionGroup}>
-            {primaryAction !== 'recap' ? (
-              <IconAction
-                accessibilityLabel={`${recapButtonLabel} — ${item.name}`}
-                icon={
-                  <Ionicons
-                    color={isAccessible ? colors.brand.forest : colors.accent.amber}
-                    name={isAccessible ? 'document-text-outline' : 'lock-closed'}
-                    size={18}
-                  />
-                }
-                onPress={isAccessible ? onOpenSummary : onLockedPress}
-              />
-            ) : (
-              <IconAction
-                accessibilityLabel={`${editButtonLabel} — ${item.name}`}
-                icon={
-                  <Ionicons
-                    color={isAccessible ? colors.brand.forest : colors.accent.amber}
-                    name={isAccessible ? 'create-outline' : 'lock-closed'}
-                    size={18}
-                  />
-                }
-                onPress={isAccessible ? onOpenMain : onLockedPress}
-              />
-            )}
-            <IconAction
-              accessibilityLabel={`${shareButtonLabel} — ${item.name}`}
-              accessibilityState={{ busy: isSharing }}
-              disabled={isSharing}
-              icon={
-                <Ionicons
-                  color={colors.brand.forest}
-                  name={isSharing ? 'hourglass-outline' : 'share-social-outline'}
-                  size={18}
-                />
-              }
-              onPress={isAccessible ? onShare : onLockedPress}
-            />
-          </View>
-        </View>
+        <IconAction
+          accessibilityLabel={`${manageLabel} — ${item.name}`}
+          accessibilityState={{ busy: isSharing }}
+          icon={<Ionicons color={colors.brand.forest} name={isSharing ? 'hourglass-outline' : 'ellipsis-horizontal'} size={22} />}
+          onPress={onManage}
+          style={styles.moreAction}
+          testID="plan-card-more"
+          variant="flat"
+        />
       </View>
 
-      {/* Signs lead elsewhere (RaceBook, plan) and share the full card width. */}
-      <View style={styles.cardSigns}>
+      {/* Row 4: the Livret sign goes elsewhere; the plan action stays a quiet button beside it. */}
+      <View style={styles.cardActions}>
         {leadsWithRacebook ? (
+          <>
+            <TrailSignButton
+              accessibilityLabel={`${racebookButtonLabel} — ${item.name}`}
+              label={racebookButtonLabel ?? ''}
+              onPress={onOpenRacebook}
+              style={styles.cardRacebookSign}
+              testID="plan-card-racebook"
+              variant="solid"
+              variationKey={`${planKey}|racebook`}
+            />
+            <ActionButton
+              accessibilityLabel={primaryAccessibilityLabel}
+              leading={isAccessible ? undefined : <Ionicons color={colors.accent.amber} name="lock-closed" size={15} />}
+              onPress={primaryOnPress}
+              style={styles.cardPrimaryOutline}
+              testID="plan-card-primary"
+              variant="outline"
+            >
+              {primaryLabel}
+            </ActionButton>
+          </>
+        ) : (
           <TrailSignButton
-            accessibilityLabel={`${racebookButtonLabel} — ${item.name}`}
+            accessibilityLabel={primaryAccessibilityLabel}
             fullWidth
-            label={racebookButtonLabel ?? ''}
-            onPress={onOpenRacebook}
+            icon={isAccessible ? undefined : <Ionicons color={colors.accent.amber} name="lock-closed" size={15} />}
+            label={primaryLabel}
+            onPress={primaryOnPress}
             style={styles.cardSign}
-            testID="plan-card-racebook"
+            testID="plan-card-primary"
             variant="solid"
-            variationKey={`${planKey}|racebook`}
+            variationKey={`${planKey}|plan`}
           />
-        ) : null}
-        <TrailSignButton
-          accessibilityLabel={`${primaryLabel} — ${item.name}`}
-          fullWidth
-          icon={isAccessible ? undefined : <Ionicons color={colors.accent.amber} name="lock-closed" size={15} />}
-          label={primaryLabel}
-          onPress={isAccessible ? handlePrimaryPress : onLockedPress}
-          style={styles.cardSign}
-          variant={leadsWithRacebook ? 'soft' : 'solid'}
-          variationKey={`${planKey}|plan`}
-        />
+        )}
       </View>
     </Card>
   );
@@ -689,39 +797,35 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
   },
-  /** 48pt delete / recap / share watch buttons stacked on the right edge. */
-  cardActionColumn: {
-    alignItems: 'center',
-    paddingRight: spacing[1],
-    paddingTop: spacing[1],
-  },
-  cardActionGroup: {
-    marginTop: spacing[4],
-    gap: spacing[2],
+  /** Flat 44pt "⋯" over the right end of the name row (never inside the card button). */
+  moreAction: {
+    position: 'absolute',
+    top: spacing[1],
+    right: spacing[1],
   },
   cardContent: {
     flex: 1,
     justifyContent: 'center',
+    gap: spacing[3],
     paddingLeft: spacing[4],
-    paddingRight: spacing[2],
-    paddingVertical: spacing[3],
+    paddingRight: spacing[4],
+    paddingTop: spacing[3],
+    paddingBottom: spacing[3],
   },
-  planTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    marginBottom: spacing[2],
-  },
+  /** Leaves room for the 44pt "⋯" on the right. */
   planName: {
-    flex: 1,
     fontSize: 17,
     lineHeight: 21,
+    minHeight: 36,
+    paddingRight: 40,
+    paddingTop: spacing[2],
   },
   meta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: spacing[2],
+    columnGap: spacing[3],
+    rowGap: spacing[2],
   },
   metaInline: {
     flexDirection: 'row',
@@ -733,7 +837,6 @@ const styles = StyleSheet.create({
   },
   planInsights: {
     flexDirection: 'row',
-    marginTop: spacing[3],
     borderRadius: radius.lg,
     backgroundColor: colors.surface.cream,
     overflow: 'hidden',
@@ -756,15 +859,27 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1,
     borderLeftColor: colors.border.subtle,
   },
-  cardSigns: {
+  /** Sign + outline share a row and wrap onto two lines when the card is too narrow. */
+  cardActions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing[2],
     paddingHorizontal: spacing[3],
-    paddingTop: spacing[1],
     paddingBottom: spacing[3],
   },
-  /** Two full-label signs share the row (~163pt each on a 390pt phone). */
+  /** Natural width: the full « Livret coureur » label is never truncated. */
+  cardRacebookSign: {
+    alignSelf: 'center',
+    flexShrink: 0,
+  },
+  /** Quiet plan action: takes the rest of the row, full width once wrapped. */
+  cardPrimaryOutline: {
+    flexGrow: 1,
+    flexBasis: 110,
+    minWidth: 110,
+  },
+  /** Plan with no Livret: its single sign spans the card. */
   cardSign: {
     flex: 1,
     minWidth: 0,
@@ -785,6 +900,14 @@ const styles = StyleSheet.create({
     paddingTop: spacing[2],
     paddingBottom: spacing[8],
   },
+  manageActions: {
+    gap: spacing[2],
+    marginTop: spacing[4],
+  },
+  /** Sheet rows read as a list: icon and label from the left edge. */
+  manageRow: {
+    justifyContent: 'flex-start',
+  },
   nameField: {
     marginTop: spacing[5],
   },
@@ -794,8 +917,8 @@ const styles = StyleSheet.create({
   deleteButton: {
     marginTop: spacing[3],
   },
+  // Content-sized: with flex:1 the list squeezed the box and its action overflowed onto the next section.
   emptyState: {
-    flex: 1,
-    paddingVertical: spacing[16],
+    marginTop: spacing[2],
   },
 });

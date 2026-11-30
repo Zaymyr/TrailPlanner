@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { mobileComponents } from '@pace-yourself/design-system';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -17,12 +17,12 @@ import {
 import { Colors } from '../../constants/colors';
 import { useRevenueCatBilling } from '../../hooks/useRevenueCatBilling';
 import { useI18n } from '../../lib/i18n';
+import { resolvePurchaseOutcome, resolveTermsOfUseLabel, resolveTermsOfUseUrl } from '../../lib/premiumPurchaseFlow';
 import { captureAnalyticsEvent } from '../../lib/posthog';
 import { supabase } from '../../lib/supabase';
 import { WEB_API_BASE_URL } from '../../lib/webApi';
 import { Text } from '../themed/Text';
-
-const APPLE_STANDARD_EULA_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+import { usePremiumAccountPrompt } from './usePremiumAccountPrompt';
 
 export type PremiumPaywallPlacement =
   | 'feature_gate'
@@ -60,6 +60,8 @@ function PremiumUpsellModalContent({
   const billing = useRevenueCatBilling();
   const reportedCourseFailure = useRef<string | null>(null);
   const isCourseOffer = Boolean(planId);
+  const [purchaseNotice, setPurchaseNotice] = useState<string | null>(null);
+  const promptAccountForPremium = usePremiumAccountPrompt('feature_gate');
 
   useEffect(() => {
     let cancelled = false;
@@ -121,7 +123,7 @@ function PremiumUpsellModalContent({
   const upgradeLabel = annualPrice
     ? t.profile.premiumAnnualCta.replace('{price}', annualPrice)
     : t.profile.premiumAnnualFallbackCta;
-  const offerTitle = billing.currentPackage?.product.title?.trim() || t.profile.subscriptionOfferTitle;
+  const offerTitle = t.profile.premiumBlockTitle;
   const offerPrice = annualPrice
     ? t.profile.subscriptionPriceAnnual.replace('{price}', annualPrice)
     : t.profile.purchaseUnavailable;
@@ -158,16 +160,27 @@ function PremiumUpsellModalContent({
   }
 
   async function handleUpgrade() {
+    setPurchaseNotice(null);
     if (billing.isAvailable) {
       try {
         const result = await billing.purchase('feature_gate');
-        if (result.status === 'purchased') {
+        const outcome = resolvePurchaseOutcome(result.status);
+        if (outcome === 'success') {
           onClose();
-          Alert.alert(t.common.ok, t.profile.purchaseSuccess);
-        } else if (result.status === 'unverified') {
+          Alert.alert(
+            t.common.ok,
+            result.status === 'already_active' ? t.profile.purchaseAlreadyActive : t.profile.purchaseSuccess,
+          );
+        } else if (outcome === 'verification_failed') {
           Alert.alert(t.common.error, t.profile.purchaseFailed);
-        } else if (result.status === 'unavailable') {
-          Alert.alert(t.common.error, t.profile.purchaseUnavailable);
+        } else if (outcome === 'account_required') {
+          // This modal closes first: the account sheet is a root modal and cannot open above another one.
+          onClose();
+          setTimeout(promptAccountForPremium, 350);
+        } else if (outcome === 'unavailable_message') {
+          setPurchaseNotice(t.profile.purchaseUnavailableExplained);
+        } else if (outcome === 'pending_message') {
+          setPurchaseNotice(t.profile.purchasePending);
         }
         return;
       } catch (purchaseError) {
@@ -216,7 +229,7 @@ function PremiumUpsellModalContent({
 
   const actionBusy = billing.isLoading || billing.isPurchasing || billing.isRestoring;
   const annualPurchaseUnavailable = billing.isAvailable && !billing.isLoading && !billing.currentPackage;
-  const termsUrl = Platform.OS === 'ios' ? APPLE_STANDARD_EULA_URL : `${WEB_API_BASE_URL}/legal/cgu`;
+  const termsUrl = resolveTermsOfUseUrl(Platform.OS, WEB_API_BASE_URL);
 
   return (
     <Modal animationType="fade" onRequestClose={onClose} transparent visible={visible}>
@@ -287,6 +300,7 @@ function PremiumUpsellModalContent({
               <Text style={styles.annualDisclosure}>{t.profile.premiumAnnualRenewalDisclosure}</Text>
               <Text style={styles.annualValue}>{t.profile.premiumAnnualValue}</Text>
               {annualPurchaseUnavailable ? <Text accessibilityLiveRegion="polite" style={styles.errorText}>{t.profile.purchaseUnavailable}</Text> : null}
+              {purchaseNotice ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={styles.errorText}>{purchaseNotice}</Text> : null}
             </View>
 
             <TouchableOpacity disabled={actionBusy} onPress={() => void handleRestore()} style={styles.textLink}>
@@ -299,7 +313,7 @@ function PremiumUpsellModalContent({
               </TouchableOpacity>
               <Text style={styles.legalSeparator}>·</Text>
               <TouchableOpacity disabled={actionBusy} onPress={() => void openExternalUrl(termsUrl, t.profile.termsOfUseFallback)} style={styles.legalLink}>
-                <Text style={styles.legalLinkText}>{t.profile.termsOfUseButton}</Text>
+                <Text style={styles.legalLinkText}>{resolveTermsOfUseLabel(Platform.OS, { terms: t.profile.termsOfUseButton, eula: t.profile.termsOfUseEulaButton })}</Text>
               </TouchableOpacity>
             </View>
 

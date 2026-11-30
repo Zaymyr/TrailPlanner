@@ -1,3 +1,4 @@
+import { mobileComponents } from '@pace-yourself/design-system';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -186,6 +187,22 @@ describe('trail variation', () => {
     expect(neutral.between('stamp', [-10, -4])).toBe(0);
     expect(neutral.pick('texture', 4)).toBe(0);
     expect(neutral.chance('missing', 1)).toBe(false);
+  });
+
+  it('keeps functional controls straight with the token ranges, hand-placed objects still lean', () => {
+    const { sign, tabPlank, ticket, bracelet, bib, stamp } = mobileComponents.trailVariation;
+    for (let seed = 1; seed <= 20; seed += 1) {
+      for (const label of labels) {
+        const random = createTrailRandom(seed, label);
+        expect(capLeanForWidth(random.lean('tilt', sign.tilt), 120)).toBe(0);
+        expect(random.jitter('dy', sign.dy)).toBe(0);
+        expect(capLeanForWidth(random.lean('tilt', tabPlank.tilt), 120)).toBe(0);
+        expect(random.jitter('tilt', ticket.tilt)).toBe(0);
+        expect(random.jitter('tilt', bracelet.tilt)).toBe(0);
+      }
+    }
+    expect(Math.abs(createTrailRandom(3, 'bib').between('active', bib.active))).toBeGreaterThan(0);
+    expect(createTrailRandom(3, 'stamp').between('stamp', stamp)).toBeLessThan(0);
   });
 
   it('scales with the global amount', () => {

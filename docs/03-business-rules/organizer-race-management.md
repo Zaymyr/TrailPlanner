@@ -2,7 +2,7 @@
 title: Organizer Race Management
 scope: business-rule
 
-last_verified: 2026-11-26
+last_verified: 2026-11-29
 # Supporter onboarding (2026-11-18): the mobile guided catalog gains a `supporter` mode over the same public event list; no read, table or RLS change here (the only schema change is `user_profiles.supporter_onboarding_status`).
 # Inbox push badge (2026-11-18): apps/web/lib/push.ts adds an iOS badge only to admin inbox pushes (unread user_notifications count); race event update pushes, schema and RLS are unchanged.
 # Livret supporter private preview (2026-11-18): an active organizer opens the private Livret supporter (catalog entry, app screen and web page send the session token); runners still need a public format.
@@ -281,6 +281,8 @@ related_tables:
 
 # Organizer Race Management
 
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+
 Supporter Guide programme data (2026-11-15): race `organizer_details.schedule` accepts optional `estimatedWinnerMen` / `estimatedWinnerWomen` durations (`H:MM`, hours may exceed 23); event `organizer_details.programme` holds up to 60 programme items (`id`, `type` animation/concert/kids_race/briefing/village/other, `title`, `date`, `startTime`, `endTime`, `location`, `description`). Both are additive JSON validated by `apps/web/lib/organizer-dashboard-details.ts`, so organizer saves preserve them; no column or migration. No organizer form edits them yet (TODO: organizer schedule card and programme editor).
 
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
@@ -346,7 +348,7 @@ Because that copy can take several seconds, the shared new-edition dialog remain
 
 This document records the organizer portal rules: authenticated users create a catalog-visible event, receive immediate event-scoped organizer access, manage formats and runner-facing details on the web, and mobile exposes each populated Racebook to its active organizers for preview while keeping runner access behind the edition entitlement and publication flag.
 
-The public homepage and navigation label this route `Espace organisateur`. The homepage sends organizers through `/organisateurs` before `/organizers`, while the runner planner labels its separate user-owned creation flow `Course personnelle` and links back to the organizer explanation.
+The public homepage and navigation label this route `Espace organisateur`. The homepage sends organizers through `/organisateurs` before `/organizers` (since 2026-11-29 through the organizer door of `AudienceDoors`; the runner door leads to `/coureurs`), while the runner planner labels its separate user-owned creation flow `Course personnelle` and links back to the organizer explanation.
 
 ## Key Concepts
 
@@ -356,7 +358,7 @@ The public homepage and navigation label this route `Espace organisateur`. The h
 - Format: one `races` row under an event.
 - Source data: organizer edits update `race_events`, `races`, and `race_aid_stations`.
 - Organizer details: nullable JSONB on `race_events`, `races`, and `race_aid_stations` for progressive dashboard fields that do not yet need normalized tables. Edition start/end dates are normalized in `race_event_editions`; the current range is mirrored into legacy event fields for mobile/catalog compatibility. Event details keep fields such as `officialWebsiteUrl`, `instagramUrl`, `facebookUrl`, the structured `emergencyContact` name/phone, equipment, and geocoded location metadata, while format websites remain on `races.external_site_url`. Mobile opens these validated links through one runner-facing handler that preserves telephone `+` prefixes and reports an opening failure instead of silently discarding it.
-- Event follower: authenticated runner who favorites one `race_events` row.
+- Event follower: authenticated runner who favorites one `race_events` row (an id with no matching row is ignored by `PUT /api/race-favorites`).
 - Organizer update: manual runner-facing announcement stored in `race_event_updates`, optionally scoped to one format, and pushed to event followers.
 - Runner snapshot: already-created `race_plans` stay unchanged when source race data changes, except that official ravito product suggestions are refreshed into `/api/plans` responses for plans linked to a `race_id`.
 
@@ -877,3 +879,7 @@ The format's « Formats » tab shows a « Terrain du parcours » block under the
 - Save: one « Enregistrer le terrain » button. The saved state is updated optimistically; on failure it rolls back, the draft is kept and an error toast is shown. The block is read-only while the dashboard is saving or uploading (the GPX replacement refetches the terrain).
 - The organizer portal copy is French only, as for the other editors.
 - Permission: same as the GPX upload route (organizer of the event, or admin); no section toggle or tier gate, so an organizer who turned off the Ravitos section can still correct terrain. Saving without a GPX returns 409.
+
+Livret display rules (2026-11-29): a section or sub-tab with no published content is not rendered (empty "Documents à avoir", "Tracé" with neither map nor profile), and a Livret supporter "Séjour" tab holding only the affiliate lodging link is merged into "Pratique". Publication checks and organizer data are unchanged.
+
+Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.

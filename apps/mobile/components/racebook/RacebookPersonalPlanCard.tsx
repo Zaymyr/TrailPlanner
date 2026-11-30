@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors } from '@pace-yourself/design-system';
+import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 
@@ -21,14 +22,41 @@ export function RacebookPersonalPlanCard({
   if (!hasPlan || !revisionPending) return null;
 
   return (
+    <PlanRevisionNotice
+      actionIcon="arrow-forward"
+      actionLabel={t.catalog.racebookReviewPlan}
+      message={t.catalog.racebookPlanRevisionMessage}
+      onAction={onOpenPlan}
+    />
+  );
+}
+
+/**
+ * Official-revision warning shared by the Livret officiel and the plan
+ * workspace: amber notice with its message and one light pill action
+ * (« Revoir mon plan → » in the Livret, « J’ai vérifié mon plan » in the plan).
+ * It sits in the content flow; callers decide when it shows.
+ */
+export function PlanRevisionNotice({
+  message,
+  actionLabel,
+  onAction,
+  actionIcon,
+}: {
+  message: string;
+  actionLabel: string;
+  onAction: () => void;
+  actionIcon?: ComponentProps<typeof Ionicons>['name'];
+}) {
+  return (
     <View style={styles.revisionCard}>
       <View style={styles.alert}>
         <Ionicons color={Colors.warning} name="alert-circle-outline" size={18} />
-        <Text style={styles.alertText}>{t.catalog.racebookPlanRevisionMessage}</Text>
+        <Text style={styles.alertText}>{message}</Text>
       </View>
-      <Pressable accessibilityRole="button" onPress={onOpenPlan} style={styles.reviewAction}>
-        <Text style={styles.reviewActionText}>{t.catalog.racebookReviewPlan}</Text>
-        <Ionicons color={Colors.brandPrimary} name="arrow-forward" size={17} />
+      <Pressable accessibilityRole="button" onPress={onAction} style={styles.reviewAction}>
+        <Text style={styles.reviewActionText}>{actionLabel}</Text>
+        {actionIcon ? <Ionicons color={Colors.brandPrimary} name={actionIcon} size={17} /> : null}
       </Pressable>
     </View>
   );

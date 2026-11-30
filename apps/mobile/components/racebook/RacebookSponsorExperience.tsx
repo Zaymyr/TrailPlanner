@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Dimensions,
   Image,
   Linking,
@@ -15,6 +14,7 @@ import { RACEBOOK_EDITION_LOGO_ENABLED, type ResolvedRacebookTheme } from '@pace
 
 import { Colors } from '../../constants/colors';
 import { Heading } from '../themed/Heading';
+import { RidgeLoader } from '../themed/Ridge';
 import { Text } from '../themed/Text';
 import {
   createRacebookSponsorImpressionReporter,
@@ -61,7 +61,7 @@ export function RacebookLoadingScreen({ sponsors, sponsorLabel, loadingLabel, vi
   const reportImpression = useRef(onSponsorImpression ? createRacebookSponsorImpressionReporter(onSponsorImpression) : null);
   useEffect(() => { sponsors.filter((sponsor) => loadedSponsorIds.has(sponsor.id)).forEach((sponsor) => reportImpression.current?.(sponsor, 'loading')); }, [loadedSponsorIds, sponsors]);
 
-  return <View style={styles.loadingScreen}><View style={styles.loadingIntro}>{RACEBOOK_EDITION_LOGO_ENABLED ? <RacebookBrandLogo uri={theme.logoUrl} style={[styles.loadingBrandLogo, { borderColor: theme.primaryBorderColor }]} accessibilityLabel={title} /> : null}<Heading variant="h3" style={styles.loadingTitle}>{title}</Heading></View><View accessible accessibilityLabel={`${title}. ${loadingLabel}`} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={styles.loadingProgressBlock}><ActivityIndicator color={theme.accentGraphicColor} size="small" /><Text style={styles.loadingText}>{loadingLabel}</Text></View>{sponsors.length > 0 || !sponsorLookupDone ? <View style={[styles.featuredSponsors, { minHeight: sponsorAreaHeight }]}><Text style={styles.sponsorLoadingLabel}>{sponsorLabel}</Text><View style={styles.featuredSponsorPanel}>{sponsors.length > 0 ? sponsors.map((sponsor, index) => <View key={sponsor.id} style={styles.featuredSponsorSlot}>{index > 0 ? <View style={styles.featuredSponsorDivider} /> : null}<FeaturedSponsor sponsor={sponsor} onLogoLoad={() => setLoadedSponsorIds((current) => current.has(sponsor.id) ? current : new Set(current).add(sponsor.id))} /></View>) : <><View style={styles.featuredSponsorSlot}><View style={styles.featuredSponsorPlaceholder} /></View><View style={styles.featuredSponsorSlot}><View style={styles.featuredSponsorDivider} /><View style={styles.featuredSponsorPlaceholder} /></View></>}</View></View> : null}</View>;
+  return <View style={styles.loadingScreen}><View style={styles.loadingIntro}>{RACEBOOK_EDITION_LOGO_ENABLED ? <RacebookBrandLogo uri={theme.logoUrl} style={[styles.loadingBrandLogo, { borderColor: theme.primaryBorderColor }]} accessibilityLabel={title} /> : null}<Heading variant="h3" style={styles.loadingTitle}>{title}</Heading></View><View accessible accessibilityLabel={`${title}. ${loadingLabel}`} accessibilityLiveRegion="polite" accessibilityState={{ busy: true }} style={styles.loadingProgressBlock}><RidgeLoader height={28} width={84} /><Text style={styles.loadingText}>{loadingLabel}</Text></View>{sponsors.length > 0 || !sponsorLookupDone ? <View style={[styles.featuredSponsors, { minHeight: sponsorAreaHeight }]}><Text style={styles.sponsorLoadingLabel}>{sponsorLabel}</Text><View style={styles.featuredSponsorPanel}>{sponsors.length > 0 ? sponsors.map((sponsor, index) => <View key={sponsor.id} style={styles.featuredSponsorSlot}>{index > 0 ? <View style={styles.featuredSponsorDivider} /> : null}<FeaturedSponsor sponsor={sponsor} onLogoLoad={() => setLoadedSponsorIds((current) => current.has(sponsor.id) ? current : new Set(current).add(sponsor.id))} /></View>) : <><View style={styles.featuredSponsorSlot}><View style={styles.featuredSponsorPlaceholder} /></View><View style={styles.featuredSponsorSlot}><View style={styles.featuredSponsorDivider} /><View style={styles.featuredSponsorPlaceholder} /></View></>}</View></View> : null}</View>;
 }
 
 export type SponsorBannerProps = {

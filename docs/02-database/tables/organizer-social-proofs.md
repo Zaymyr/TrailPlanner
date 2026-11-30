@@ -1,7 +1,7 @@
 ---
 title: organizer_social_proofs
 scope: database
-last_verified: 2026-11-25
+last_verified: 2026-11-29
 # Organizer hero note (2026-11-16): /organisateurs now presents the Livret coureur and the Livret supporter side by side (hero cards, illustrative supporter preview, metadata title); presentation only, no data, analytics event or offer change.
 ai_priority: high
 related_files:
@@ -30,7 +30,7 @@ related_tables:
 
 ## Purpose
 
-`organizer_social_proofs` stores the administrator-curated, edition-scoped proof cards published on `/organisateurs`. It combines optional consented organizer copy with a durable snapshot of aggregate RaceBook usage. The public landing summarizes the first ordered proof in its conversion hero as a clickable strip (race logo, two-line testimonial excerpt, metrics as plain text) that scrolls to `#preuve-sociale`, independently of the now self-contained and viewport-height-constrained phone demonstration. The dedicated section then leads each published proof with the race logo and a large testimonial with its attribution, and keeps the two metrics in a compact « Usage mesuré » side column. Responsive compaction changes only presentation; the landing never queries PostHog directly and never receives runner identities.
+`organizer_social_proofs` stores the administrator-curated, edition-scoped proof cards published on `/organisateurs`. It combines optional consented organizer copy with a durable snapshot of aggregate RaceBook usage. The public landing summarizes the first ordered proof in the strip under its conversion hero as a compact link (race logo, event name, the two metrics as plain text) that scrolls to `#preuve-sociale`, independently of the self-contained and viewport-height-constrained phone demonstration. The dedicated section, placed after the Trail TST demo since 2026-11-29, then leads each published proof with the race logo and a large testimonial with its attribution, and shows the two metrics in an « Usage mesuré » side column; the two figures count up from the stored snapshot when scrolled into view (`CountUp`), while the server HTML and assistive technology always carry the stored value. Responsive compaction changes only presentation; the landing never queries PostHog directly and never receives runner identities.
 
 The admin page now also includes an independent messaging inbox (bugs, feedback, race requests). That additional tab does not read, write, publish, or invalidate organizer social-proof rows.
 
@@ -107,7 +107,7 @@ limit 3;
 - Do not call PostHog from the landing request. Refresh the persisted snapshot from the protected admin route and invalidate the landing cache only after the database write succeeds.
 - Do not expose drafts or audit ids through an anonymous Data API grant. Public presentation remains server-only and allowlisted.
 - The event favorite count is event-scoped current stock and is intentionally not stored in an edition proof.
-- The hero and highlighted section intentionally reuse the same first ordered snapshot; do not compute a separate or fresher metric in the client. The home page (`HomeProofStrip`, 2026-11-22) also summarizes that first snapshot (logo, race name, the two metrics) from the same cached server read and links to `/organisateurs#preuve-sociale`; it renders nothing without a published proof. On `/organisateurs` the hero strip now follows the primary CTA instead of preceding it, a presentation-only move.
+- The hero strip and the proof section intentionally reuse the same first ordered snapshot (every published proof has the same card treatment since 2026-11-29; the first one is no longer highlighted); do not compute a separate or fresher metric in the client. The home page (`HomeProofStrip`, 2026-11-22) also summarizes that first snapshot (logo, race name, the two metrics) from the same cached server read and links to `/organisateurs#preuve-sociale`; it renders nothing without a published proof. On `/organisateurs` the proof link sits in the strip under the hero, after the primary CTA and next to the three offer benefits, a presentation-only placement. The count-up animation never changes the value: it only animates towards `unique_readers` / `total_opens` as stored.
 - The admin header's separate 3D video-generator link neither reads nor mutates organizer proof snapshots. The same holds for the Publications screens (`/admin/content/posts` since lot 1 of the admin console, Instagram Reels, see [Instagram Reels Publishing](../../05-integrations/instagram-publishing.md)).
 - Changing the organizer logo or event image does not call `revalidateTag("organizer-social-proofs")`; the landing picks it up within the five-minute cache window (or immediately after any proof save). The race-events thumbnail can be a photo rather than a logo, so check the admin preview before publishing.
 

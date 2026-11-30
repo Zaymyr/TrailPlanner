@@ -1,24 +1,64 @@
 import type { LandingPageTranslations } from "../../locales/types";
 
 /**
- * Marketing copy overrides for the home page (CRO pass, 2026-11-22).
+ * Marketing copy of the mixed home page and of the runner page /coureurs (scroll narrative, 2026-11-29;
+ * CRO pass 2026-11-22). hero, doors and flow belong to the home page; runner, howItWorks and faq
+ * are read by /coureurs.
  *
  * TODO: fold these strings back into `locales/fr.ts` / `locales/en.ts` once the
  * locale files are free of parallel claims; they are layered over `t.landing` so
  * the locale files stay untouched until then.
  */
+export type AudienceDoorCopy = { label: string; title: string; points: string[]; cta: string };
+
 export type HomeLandingCopy = LandingPageTranslations & {
-  hero: LandingPageTranslations["hero"] & { runnerLabel: string; organizerLabel: string; organizerCta: string };
+  hero: LandingPageTranslations["hero"] & { runnerLabel: string; organizerLabel: string; organizerCta: string; appNote: string };
+  doors: { closingTitle: string; runner: AudienceDoorCopy; organizer: AudienceDoorCopy };
+  flow: {
+    kicker: string;
+    title: string;
+    steps: string[];
+    sourceTitle: string;
+    sourceItems: string[];
+    runnerTarget: { name: string; access: string; imageAlt: string };
+    supporterTarget: { name: string; access: string };
+  };
+  runner: {
+    kicker: string;
+    heading: string;
+    subheading: string;
+    primaryCta: string;
+    findRaceCta: string;
+    livretKicker: string;
+    livretTitle: string;
+    livretIntro: string;
+    planKicker: string;
+    planTitle: string;
+    planIntro: string;
+    planStations: Array<{ name: string; km: string; time: string; intake: string }>;
+    planGauges: Array<{ label: string; value: string; target: string }>;
+    planNote: string;
+    planStart: string;
+    planFinish: string;
+    supporterKicker: string;
+    supporterTitle: string;
+    supporterText: string;
+    supporterCta: string;
+    priceKicker: string;
+    priceTitle: string;
+    priceFree: { title: string; text: string };
+    priceFull: { title: string; text: string; cta: string };
+    finalTitle: string;
+  };
   faq: LandingPageTranslations["faq"] & { ctaEyebrow: string };
   proofStrip: { label: string; readers: string; opens: string; link: string };
-  demo: LandingPageTranslations["demo"] & { gaugesLabel: string; gaugesNote: string };
 };
 
 const fr = {
   hero: {
-    heading: "Les infos officielles de ta course et ton plan perso sur ce parcours",
+    heading: "Le jour de la course, tout le monde a la même information",
     subheading:
-      "Retrouve dans l’app le Livret coureur publié par l’organisation, puis prépare ton allure et ta nutrition sur le même tracé. Pour le trail, la route et toutes les courses à pied.",
+      "L’organisation publie ses informations une fois. Les coureurs les retrouvent dans leur Livret coureur, leurs proches dans le Livret supporter. Pour le trail, la route et toutes les courses à pied.",
     bullets: [
       "Livret coureur : parcours, horaires, ravitos, dossards et matériel publiés par l’organisation",
       "Livret supporter : programme et points de suivi pour tes proches, sans compte",
@@ -28,6 +68,91 @@ const fr = {
     runnerLabel: "Je suis coureur",
     organizerLabel: "Je suis organisateur",
     organizerCta: "Créer mon Livret coureur",
+    appNote: "Application gratuite pour les coureurs, sur l’App Store et Google Play.",
+  },
+  doors: {
+    closingTitle: "De quel côté de la ligne de départ êtes-vous ?",
+    runner: {
+      label: "Je suis coureur",
+      title: "Les infos officielles de ta course et ton plan perso",
+      points: [
+        "Le Livret coureur publié par l’organisation, dans l’app",
+        "Ton temps estimé et tes passages aux ravitos, gratuits",
+        "Un plan nutrition adapté au parcours",
+      ],
+      cta: "Voir le côté coureur",
+    },
+    organizer: {
+      label: "Je suis organisateur",
+      title: "Vos Livrets coureur et supporter, publiés une seule fois",
+      points: [
+        "Parcours, horaires, ravitos, dossards, matériel et accès",
+        "Un Livret supporter par lien ou QR code, sans compte",
+        "Prix par édition, sans abonnement",
+      ],
+      cta: "Voir le côté organisateur",
+    },
+  },
+  flow: {
+    kicker: "Comment ça marche",
+    title: "Une publication, deux livrets",
+    steps: [
+      "L’organisation renseigne ses informations une seule fois.",
+      "Elles alimentent les deux livrets en même temps.",
+      "Coureurs et proches les lisent sur leur téléphone.",
+    ],
+    sourceTitle: "L’événement, côté organisation",
+    sourceItems: ["Parcours et GPX", "Horaires et barrières", "Ravitaillements", "Retrait des dossards", "Matériel obligatoire", "Accès et navettes"],
+    runnerTarget: {
+      name: "Livret coureur",
+      access: "Dans l’app Pace Yourself",
+      imageAlt: "Livret coureur d’une course affichant horaires, barrières et ravitaillements",
+    },
+    supporterTarget: { name: "Livret supporter", access: "Par lien ou QR code, sans compte" },
+  },
+  runner: {
+    kicker: "Pour les coureurs",
+    heading: "Les infos officielles de ta course et ton plan perso sur ce parcours",
+    subheading:
+      "Retrouve dans l’app le Livret coureur publié par l’organisation, puis prépare ton allure et ta nutrition sur le même tracé. Pour le trail, la route et toutes les courses à pied.",
+    primaryCta: "Créer mon plan",
+    findRaceCta: "Trouver ma course",
+    livretKicker: "Le Livret coureur",
+    livretTitle: "Tout ce que l’organisation a publié, dans ton téléphone",
+    livretIntro: "Voici le Livret coureur de notre course de démonstration, tel que tu le lis dans l’app.",
+    planKicker: "Ton plan perso",
+    planTitle: "Ton plan se construit le long du parcours",
+    planIntro: "Ton heure de passage à chaque ravito, puis ce que tu manges, bois et emportes, du départ à l’arrivée.",
+    planStations: [
+      { name: "Ravito 1", km: "km 11", time: "1 h 24", intake: "2 gels + 500 ml" },
+      { name: "Ravito 2", km: "km 24", time: "3 h 10", intake: "1 barre + 750 ml" },
+      { name: "Ravito 3", km: "km 38", time: "5 h 05", intake: "2 gels + 500 ml" },
+    ],
+    planGauges: [
+      { label: "Glucides", value: "380 g", target: "cible 70 g/h" },
+      { label: "Eau", value: "2 400 ml", target: "cible 450 ml/h" },
+      { label: "Sodium", value: "2 000 mg", target: "cible 400 mg/h" },
+    ],
+    planNote: "Exemple illustratif pour un 50 km. Tes valeurs dépendent de ton allure, de ta nutrition et de ton parcours.",
+    planStart: "Départ",
+    planFinish: "Arrivée",
+    supporterKicker: "Pour tes proches",
+    supporterTitle: "Ils savent où et quand te voir passer",
+    supporterText:
+      "Le Livret supporter réunit le programme, les points de suivi et les accès. Il s’ouvre par lien ou QR code, sans compte ni application.",
+    supporterCta: "Découvrir le Livret supporter",
+    priceKicker: "Ce qui est gratuit, ce qui se débloque",
+    priceTitle: "L’estimation est gratuite, le plan complet se débloque",
+    priceFree: {
+      title: "Gratuit",
+      text: "Le Livret coureur de ta course, ton temps estimé et tes heures de passage aux ravitos.",
+    },
+    priceFull: {
+      title: "Plan complet",
+      text: "Le plan nutrition ravito par ravito et son export imprimable : 9,99 € TTC la course, ou 29,99 € TTC par an pour toutes les courses.",
+      cta: "Voir le plan complet",
+    },
+    finalTitle: "Ton temps estimé en 30 secondes, gratuit et sans compte",
   },
   howItWorks: {
     title: "Comment ça marche",
@@ -48,10 +173,6 @@ const fr = {
           "L’estimation reste gratuite. Le déblocage donne accès au plan nutrition complet et à son export imprimable.",
       },
     ],
-  },
-  demo: {
-    gaugesLabel: "Exemple de cibles pour un 50K",
-    gaugesNote: "Exemple illustratif, tes valeurs dépendent de ton allure, de ta nutrition et de ton parcours.",
   },
   faq: {
     subtitle: "Pensé pour les coureurs de trail, d’ultra et de route qui veulent un plan simple et fiable.",
@@ -93,9 +214,9 @@ const fr = {
 
 const en = {
   hero: {
-    heading: "Your race’s official info and your personal plan on this course",
+    heading: "On race day, everyone has the same information",
     subheading:
-      "Find the organizer’s Race Book in the app, then prepare your pacing and fueling on the same route. For trail, road and any running event.",
+      "The organizer publishes the race information once. Runners find it in their Race Book, their supporters in the Supporter Guide. For trail, road and any running event.",
     bullets: [
       "Race Book: course, schedule, aid stations, bib pickup and gear published by the organizer",
       "Supporter Guide: schedule and cheering points for your supporters, no account needed",
@@ -105,6 +226,91 @@ const en = {
     runnerLabel: "I am a runner",
     organizerLabel: "I am an organizer",
     organizerCta: "Create my Race Book",
+    appNote: "Free app for runners, on the App Store and Google Play.",
+  },
+  doors: {
+    closingTitle: "Which side of the start line are you on?",
+    runner: {
+      label: "I am a runner",
+      title: "Your race’s official info and your personal plan",
+      points: [
+        "The Race Book published by the organizer, in the app",
+        "Your estimated time and aid-station passages, free",
+        "A fueling plan adapted to the course",
+      ],
+      cta: "See the runner side",
+    },
+    organizer: {
+      label: "I am an organizer",
+      title: "Your Race Book and Supporter Guide, published once",
+      points: [
+        "Course, schedule, aid stations, bib pickup, gear and access",
+        "A Supporter Guide by link or QR code, no account needed",
+        "Price per edition, no subscription",
+      ],
+      cta: "See the organizer side",
+    },
+  },
+  flow: {
+    kicker: "How it works",
+    title: "One publication, two guides",
+    steps: [
+      "The organizer enters the race information once.",
+      "It feeds both guides at the same time.",
+      "Runners and supporters read it on their phone.",
+    ],
+    sourceTitle: "The event, on the organizer side",
+    sourceItems: ["Course and GPX", "Schedule and cut-offs", "Aid stations", "Bib pickup", "Mandatory gear", "Access and shuttles"],
+    runnerTarget: {
+      name: "Race Book",
+      access: "In the Pace Yourself app",
+      imageAlt: "Race Book of a race showing schedule, cut-offs and aid stations",
+    },
+    supporterTarget: { name: "Supporter Guide", access: "By link or QR code, no account" },
+  },
+  runner: {
+    kicker: "For runners",
+    heading: "Your race’s official info and your personal plan on this course",
+    subheading:
+      "Find the organizer’s Race Book in the app, then prepare your pacing and fueling on the same route. For trail, road and any running event.",
+    primaryCta: "Create my plan",
+    findRaceCta: "Find my race",
+    livretKicker: "The Race Book",
+    livretTitle: "Everything the organizer published, on your phone",
+    livretIntro: "This is the Race Book of our demo race, as you read it in the app.",
+    planKicker: "Your personal plan",
+    planTitle: "Your plan builds up along the course",
+    planIntro: "Your passage time at each aid station, then what you eat, drink and carry from start to finish.",
+    planStations: [
+      { name: "Aid station 1", km: "km 11", time: "1 h 24", intake: "2 gels + 500 ml" },
+      { name: "Aid station 2", km: "km 24", time: "3 h 10", intake: "1 bar + 750 ml" },
+      { name: "Aid station 3", km: "km 38", time: "5 h 05", intake: "2 gels + 500 ml" },
+    ],
+    planGauges: [
+      { label: "Carbs", value: "380 g", target: "target 70 g/h" },
+      { label: "Water", value: "2,400 ml", target: "target 450 ml/h" },
+      { label: "Sodium", value: "2,000 mg", target: "target 400 mg/h" },
+    ],
+    planNote: "Illustrative example for a 50K. Your values depend on your pace, nutrition and course.",
+    planStart: "Start",
+    planFinish: "Finish",
+    supporterKicker: "For your supporters",
+    supporterTitle: "They know where and when to see you",
+    supporterText:
+      "The Supporter Guide gathers the schedule, the cheering points and the access. It opens by link or QR code, with no account and no app.",
+    supporterCta: "Discover the Supporter Guide",
+    priceKicker: "What is free, what unlocks",
+    priceTitle: "The estimate is free, the full plan unlocks",
+    priceFree: {
+      title: "Free",
+      text: "Your race’s Race Book, your estimated time and your passage times at aid stations.",
+    },
+    priceFull: {
+      title: "Full plan",
+      text: "The fueling plan station by station and its printable export: €9.99 incl. VAT per race, or €29.99 incl. VAT per year for all races.",
+      cta: "See the full plan",
+    },
+    finalTitle: "Your estimated time in 30 seconds, free and without an account",
   },
   howItWorks: {
     title: "How it works",
@@ -125,10 +331,6 @@ const en = {
       },
     ],
   },
-  demo: {
-    gaugesLabel: "Example targets for a 50K",
-    gaugesNote: "Illustrative example, your values depend on your pace, nutrition and course.",
-  },
   faq: {
     subtitle: "Built for trail, ultra and road runners who need a simple, accurate plan.",
     ctaEyebrow: "Ready to start?",
@@ -147,8 +349,10 @@ export function getHomeLandingCopy(locale: "fr" | "en", landing: LandingPageTran
     ...landing,
     hero: { ...landing.hero, ...o.hero } as HomeLandingCopy["hero"],
     howItWorks: { ...landing.howItWorks, ...o.howItWorks },
-    demo: { ...landing.demo, ...o.demo },
     faq: { ...landing.faq, ...o.faq, ctaEyebrow: o.faq.ctaEyebrow } as HomeLandingCopy["faq"],
     proofStrip: o.proofStrip,
+    doors: o.doors,
+    flow: o.flow,
+    runner: o.runner,
   };
 }

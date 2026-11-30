@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
+import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppHeaderTitle } from '../../components/navigation/AppHeaderTitle';
@@ -10,6 +11,7 @@ import { NativeBuildUpdatePrompt } from '../../components/updates/NativeBuildUpd
 import { IconAction } from '../../components/themed/IconAction';
 import { BlazeLine } from '../../components/themed/TrailBlaze';
 import { Colors } from '../../constants/colors';
+import { isAnonymousSession } from '../../lib/appSession';
 import { useI18n } from '../../lib/i18n';
 import { getActivePlanEditHref } from '../../lib/planEditSession';
 import { useUnreadNotificationCount } from '../../hooks/useUnreadNotificationCount';
@@ -18,6 +20,7 @@ import {
   DEFAULT_ONBOARDING_STATUSES,
   hasPendingOnboarding,
   loadOnboardingStatuses,
+  shouldShowProfileOnboardingDot,
 } from '../../lib/onboardingStatus';
 import { supabase } from '../../lib/supabase';
 import { shouldShowProfileAttentionDot } from '../../lib/userNotifications';
@@ -53,7 +56,13 @@ export default function AppLayout() {
       </View>
     </View>
   );
-  const [showProfileOnboardingDot, setShowProfileOnboardingDot] = useState(false);
+  const [hasPendingProfileOnboarding, setHasPendingProfileOnboarding] = useState(false);
+  // Guest until the session says otherwise: no onboarding dot while it is unknown.
+  const [isGuestSession, setIsGuestSession] = useState(true);
+  const showProfileOnboardingDot = shouldShowProfileOnboardingDot({
+    hasPendingOnboarding: hasPendingProfileOnboarding,
+    isAnonymous: isGuestSession,
+  });
   const unreadNotifications = useUnreadNotificationCount();
   const showProfileAttentionDot = shouldShowProfileAttentionDot({
     hasPendingOnboarding: showProfileOnboardingDot,
@@ -63,14 +72,21 @@ export default function AppLayout() {
   useEffect(() => {
     let cancelled = false;
     const applyStatuses = (statuses = DEFAULT_ONBOARDING_STATUSES) => {
-      if (!cancelled) setShowProfileOnboardingDot(hasPendingOnboarding(statuses));
+      if (!cancelled) setHasPendingProfileOnboarding(hasPendingOnboarding(statuses));
+    };
+    const applySession = (session: Session | null) => {
+      if (!cancelled) setIsGuestSession(!session || isAnonymousSession(session));
     };
     const refresh = () => {
       void loadOnboardingStatuses().then(applyStatuses).catch(() => undefined);
     };
     refresh();
+    void supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => applySession(data.session)).catch(() => undefined);
     const removeStatusListener = addOnboardingStatusListener(applyStatuses);
-    const { data: authListener } = supabase.auth.onAuthStateChange(() => refresh());
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
+      applySession(session);
+      refresh();
+    });
     return () => {
       cancelled = true;
       removeStatusListener();
@@ -94,7 +110,7 @@ export default function AppLayout() {
       case 'plan/[id]/summary':
         return t.planSummary.title;
       case 'plan/followed/[id]':
-        return t.planFollow.assistantTab;
+        return t.planFollow.supportingTab;
       case 'training-live':
         return t.trainingLive.title;
       case 'race/[id]/racebook':
@@ -121,7 +137,7 @@ export default function AppLayout() {
       case 'plan/[id]/summary':
         return t.planSummary.title;
       case 'plan/followed/[id]':
-        return t.planFollow.assistantTab;
+        return t.planFollow.supportingTab;
       case 'training-live':
         return t.trainingLive.title;
       default:
@@ -148,6 +164,11 @@ export default function AppLayout() {
         initialRouteName="catalog"
         screenOptions={({ route }) => {
         const isRootTab = ROOT_TAB_ROUTES.has(route.name);
+        // Nutrition pushed from a plan (`from=plan`): none of Courses / Mes
+        // courses / Profil would be selected, so the root bar is hidden and
+        // the screen's back action returns to the plan.
+        const nutritionFromPlan = route.name === 'nutrition'
+          && (route.params as { from?: string } | undefined)?.from === 'plan';
 
         return {
           headerShown: !isRootTab,
@@ -161,7 +182,7 @@ export default function AppLayout() {
             left: 16,
             right: getHeaderTitleRightInset(route.name),
           },
-          tabBarStyle: {
+          tabBarStyle: nutritionFromPlan ? { display: 'none' } : {
             backgroundColor: Colors.background,
             borderTopColor: Colors.border,
             borderTopWidth: 1,
@@ -291,7 +312,9 @@ export default function AppLayout() {
         name="plan/followed/[id]"
         options={{ href: null }}
       />
-      {/* Product catalog: no longer a root tab, reached from Profil and the plan workspace. */}
+      {/* Product catalog: no longer a root tab, reached from Profil and the plan workspace.
+          Pushed from a plan it hides the root bar (see screenOptions). Options
+          must stay a plain object: expo-router only applies `href` then. */}
       <Tabs.Screen
         name="nutrition"
         options={{ href: null, title: nutritionLabel }}

@@ -93,10 +93,10 @@ export function WatchBackBlade({ color = colors.brand.forest }: { color?: string
   );
 }
 
-/** Default chevron for the back blade. */
-export function WatchBackChevron({ color = colors.text.inverse }: { color?: string }) {
+/** Default chevron for the back blade, also drawn alone by the quiet back (`size` 20). */
+export function WatchBackChevron({ color = colors.text.inverse, size = 18 }: { color?: string; size?: number }) {
   return (
-    <Svg accessible={false} fill="none" height={18} pointerEvents="none" viewBox="0 0 24 24" width={18}>
+    <Svg accessible={false} fill="none" height={size} pointerEvents="none" viewBox="0 0 24 24" width={size}>
       <Path d="M15 5l-7 7 7 7" stroke={color} strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} />
     </Svg>
   );

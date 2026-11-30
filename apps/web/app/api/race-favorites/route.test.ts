@@ -57,6 +57,7 @@ describe("/api/race-favorites", () => {
   it("synchronizes favorites by inserting and deleting the diff", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(buildJsonResponse([{ event_id: firstEventId }, { event_id: secondEventId }]))
+      .mockResolvedValueOnce(buildJsonResponse([{ id: thirdEventId }]))
       .mockResolvedValueOnce(buildJsonResponse({}, { status: 200 }))
       .mockResolvedValueOnce(buildJsonResponse(null, { status: 201 }));
 
@@ -70,13 +71,50 @@ describe("/api/race-favorites", () => {
     expect(response.status).toBe(200);
     expect(payload.eventIds).toEqual([secondEventId, thirdEventId]);
 
-    const deleteCall = vi.mocked(fetch).mock.calls[1];
-    const insertCall = vi.mocked(fetch).mock.calls[2];
+    const deleteCall = vi.mocked(fetch).mock.calls[2];
+    const insertCall = vi.mocked(fetch).mock.calls[3];
 
     expect(deleteCall?.[0]).toContain(`user_id=eq.${encodeURIComponent(userId)}`);
     expect(deleteCall?.[0]).toContain(firstEventId);
     expect(insertCall?.[1]?.method).toBe("POST");
     expect(JSON.parse(insertCall?.[1]?.body as string)).toEqual([{ user_id: userId, event_id: thirdEventId }]);
+  });
+
+  it("ignores event ids that do not exist instead of failing, and only inserts the known ones", async () => {
+    const unknownEventId = "44444444-4444-4444-4444-444444444444";
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(buildJsonResponse([]))
+      .mockResolvedValueOnce(buildJsonResponse([{ id: firstEventId }]))
+      .mockResolvedValueOnce(buildJsonResponse(null, { status: 201 }));
+
+    const response = await PUT(authorizedRequest("PUT", { eventIds: [unknownEventId, firstEventId] }));
+    const payload = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(payload.eventIds).toEqual([firstEventId]);
+    expect(String(vi.mocked(fetch).mock.calls[1]?.[0])).toContain("/rest/v1/race_events");
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[2]?.[1]?.body as string)).toEqual([
+      { user_id: userId, event_id: firstEventId },
+    ]);
+  });
+
+  it("succeeds without writing when every requested id is unknown", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(buildJsonResponse([]))
+      .mockResolvedValueOnce(buildJsonResponse([]));
+
+    const response = await PUT(authorizedRequest("PUT", { eventIds: [firstEventId] }));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).eventIds).toEqual([]);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a payload that holds a non-uuid id", async () => {
+    const response = await PUT(authorizedRequest("PUT", { eventIds: ["__orphans__", firstEventId] }));
+
+    expect(response.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("blocks anonymous users", async () => {
