@@ -52,7 +52,7 @@ export function PublicHeroShell({
           />
         ) : null}
         <div
-          className={`absolute inset-0 -z-10 ${hasImage ? "bg-black/70" : "bg-brand"}`}
+          className={`absolute inset-0 -z-10 ${hasImage ? "bg-[#1F3810]/80" : "bg-brand"}`}
           aria-hidden="true"
         />
         <div
@@ -67,12 +67,15 @@ export function PublicHeroShell({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-white/90 sm:text-base">{meta}</div>
           </div>
           {hasImage ? (
-            <img
-              src={imageUrl as string}
-              alt=""
-              loading="eager"
-              className="h-44 w-full shrink-0 rounded-xl object-contain sm:h-60 sm:w-80"
-            />
+            // Light plate: organizer logos are often dark artwork on a transparent background.
+            <div className="shrink-0 rounded-xl bg-white/95 p-2 sm:w-80">
+              <img
+                src={imageUrl as string}
+                alt=""
+                loading="eager"
+                className="h-40 w-full object-contain sm:h-56"
+              />
+            </div>
           ) : null}
         </div>
       </div>
