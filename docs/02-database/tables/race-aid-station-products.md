@@ -155,6 +155,4 @@ The race planner mounts `CoursePlanWeather` (display-only forecast weather at ea
 
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`.
 
-## New plan automatic fill touch (2026-11-30)
-
-`RacePlannerPageContent.tsx` now runs the automatic fill once for every new web plan (account plan from the catalog, GPX import without a saved plan, visitor preview), not only the visitor preview. It keeps the default pool, so organizer ravito products are still not forced into it (the opt-in toggle is unchanged), and no read or write of this table was added. A saved plan with empty `aidStations` now opens with its finish only instead of the planner default stations; the organizer suggestions overlay is unaffected. No column, index, RLS rule or table read changed.
+No change to this table from the new-plan automatic fill (2026-11-30): it keeps the default product pool, so organizer ravito products are still opt-in. See [Nutrition Algorithm](../../03-business-rules/nutrition-algorithm.md).

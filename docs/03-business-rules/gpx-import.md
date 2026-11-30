@@ -1,7 +1,7 @@
 ---
 title: GPX Import
 scope: business-rule
-last_verified: 2026-11-25
+last_verified: 2026-11-30
 # Video generator header (2026-11-20): the admin video generator page header now uses the shared generate/publish switch; GPX rules unchanged.
 # Assisted legacy conversion (2026-11-15): review controls do not alter GPX parsing, waypoint hydration or persistence.
 # Structured access phase (2026-11-15): optional parking and shuttle collections use geocoded locations, bounded notes and edition-day schedules; event inheritance and historical text fallbacks remain intact, while public pages expose summaries only.
@@ -172,7 +172,7 @@ Catalog-derived plans remain reusable course facts, but, when runner monetisatio
 
 1. Requires bearer token.
 2. Checks entitlements and plan limits.
-3. Applies a 90-second idempotency guard for recent imports of the same race.
+3. Applies a 90-second idempotency guard for recent imports of the same race. An existing plan for the race is returned as `{ plan }`; only a newly inserted plan answers `{ plan, created: true }` (status 200 either way, the concurrent-insert fallback also omits the flag).
 4. Loads a live `races` row and its `race_aid_stations`.
 5. Downloads source GPX from `race-gpx`.
 6. Parses GPX and builds elevation profile.

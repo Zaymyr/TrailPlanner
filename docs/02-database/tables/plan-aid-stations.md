@@ -1,7 +1,7 @@
 ---
 title: plan_aid_stations Table
 scope: database
-last_verified: 2026-11-22
+last_verified: 2026-11-30
 # Structured station phase (2026-11-15): optional amenities, supporter access and maximum-stop metadata remain in organizer JSON; runner surfaces prefer them while preserving legacy notes, and planner pauses only warn when they exceed the organizer limit.
 ai_priority: high
 related_files:
@@ -72,7 +72,7 @@ Summary:
 - `plan_id` must point to a saved plan owned by the acting user under RLS.
 - `race_aid_station_id` should be treated as uncertain until the schema conflict is resolved.
 - Plan stations can diverge from `race_aid_stations`; they are plan-specific.
-- Catalog imports write plan stations after creating the parent plan and roll back best-effort on failure.
+- Catalog imports write plan stations after creating the parent plan and roll back best-effort on failure. Stations are written only when the plan is inserted (`created: true`); an existing plan returned by the route keeps its rows.
 - Catalog imports copy only `water_available` into this table; `solidRefill` and `assistanceAllowed` are planner JSON fields.
 - Organizer station-product suggestions are not stored in `plan_aid_stations`; imported plans keep a fallback snapshot in `race_plans.planner_values.organizerAidStationProducts`, and `/api/plans` can overlay current source suggestions for plans with `race_id`.
 

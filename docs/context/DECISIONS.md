@@ -10,7 +10,7 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Décision.** Tout nouveau plan web (création depuis le catalogue avec un compte, GPX importé hors plan enregistré, aperçu visiteur) s'ouvre avec les trois blocs repliés sur leur résumé (allure du profil ou valeur par défaut) puis la timeline, remplie une fois avec le remplissage automatique existant (favoris d'abord). Jamais sur l'ouverture d'un plan existant, jamais par-dessus des produits ou un brouillon local. Pas d'enregistrement automatique : la barre d'enregistrement apparaît. Le D+ d'un import vient du profil GPX ; un plan sans ravito avec une distance garde seulement l'arrivée.
 
-**Conséquence.** Aucune migration, API ni événement analytics. Sur un plan gratuit, le déclencheur `sanitize_runner_free_plan` retire toujours les produits à l'enregistrement : ils vivent dans le brouillon local jusqu'au déblocage. L'app mobile n'est pas concernée. Voir `docs/03-business-rules/nutrition-algorithm.md` et `docs/03-business-rules/plan-storage.md`.
+**Conséquence.** Aucune migration ni événement analytics. `POST /api/plans/from-catalog` ajoute `created: true` seulement quand il crée la ligne : choisir une course pour laquelle le coureur a déjà un plan rouvre ce plan sans le remplir. Sur un plan gratuit, le déclencheur `sanitize_runner_free_plan` retire toujours les produits à l'enregistrement : ils vivent dans le brouillon local jusqu'au déblocage. L'app mobile n'est pas concernée. Voir `docs/03-business-rules/nutrition-algorithm.md` et `docs/03-business-rules/plan-storage.md`.
 
 ## 2026-11-30 — Carrousels Instagram : France d'abord, une ligne par course, plus de graphique
 

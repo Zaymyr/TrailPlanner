@@ -783,7 +783,10 @@ export const useRacePlan = ({
     }
   }, [defaultValues, form, racePlannerCopy, setCatalogSubmissionId, setElevationProfile, setIsRaceCatalogOpen]);
 
-  /** Resolves to the id of the plan created for an account, `null` otherwise (guest local load or failure). */
+  /**
+   * Resolves to the id of a plan newly created for an account, `null` otherwise: the runner's existing plan for
+   * that race reopened (the route answers without `created`), a guest local load, a plan limit or a failure.
+   */
   const handleUseCatalogRace = useCallback(async (raceId: string): Promise<string | null> => {
     setAccountError(null);
     setAccountMessage(null);
@@ -806,7 +809,11 @@ export const useRacePlan = ({
         body: JSON.stringify({ catalogRaceId: raceId }),
       });
 
-      const data = (await response.json().catch(() => null)) as { plan?: Record<string, unknown>; message?: string } | null;
+      const data = (await response.json().catch(() => null)) as {
+        plan?: Record<string, unknown>;
+        created?: boolean;
+        message?: string;
+      } | null;
 
       if (response.status === 402) {
         const message = data?.message ?? premiumCopy.planLimitReached;
@@ -843,7 +850,7 @@ export const useRacePlan = ({
         sourceRace: parsedPlan.catalogRaceId,
       });
       setIsRaceCatalogOpen(false);
-      return parsedPlan.id;
+      return data.created === true ? parsedPlan.id : null;
     } catch (error) {
       console.error("Unable to create plan from catalog", error);
       setAccountError(racePlannerCopy.raceCatalog.errors.createFailed);
