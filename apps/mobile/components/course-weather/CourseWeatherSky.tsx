@@ -13,6 +13,7 @@ import {
 import { useI18n } from '../../lib/i18n';
 import { DataText } from '../themed/DataText';
 import { Text } from '../themed/Text';
+import { CourseWeatherAmbienceLayer } from './CourseWeatherAmbienceLayer';
 import { CourseWeatherAlertPills, CourseWeatherGlyph, useCourseWeatherHourDetails } from './CourseWeatherParts';
 
 export type CourseWeatherSkyPalette = {
@@ -23,13 +24,15 @@ export type CourseWeatherSkyPalette = {
 };
 
 /**
- * Sky tints per mood. Rain, storm, snow and heat reuse the info / warning tokens; the sun and
- * night tints have no token yet (candidates, like the info wristband values).
+ * Sky tints per mood. Rain, snow and heat reuse the info / warning tokens; the sun, night and
+ * storm tints have no token yet (candidates, like the info wristband values).
  */
 export const COURSE_WEATHER_SKY_PALETTES: Record<CourseWeatherMood, CourseWeatherSkyPalette> = {
-  storm: { surface: colors.trail.braceletInfo, ink: colors.trail.braceletInfoInk },
+  // A slate of its own: the « Pluie » wristband (info blue) must stay distinct on a stormy sky.
+  storm: { surface: '#E4E6EE', ink: '#3D4466' },
   rain: { surface: colors.semantic.infoSurface, ink: colors.semantic.info },
-  snow: { surface: colors.semantic.infoSurface, ink: colors.semantic.info },
+  // A deeper blue than rain: the white flakes of the ambient layer must stay visible.
+  snow: { surface: colors.trail.braceletInfo, ink: colors.trail.braceletInfoInk },
   heat: { surface: colors.semantic.warningSurface, ink: colors.semantic.warning },
   sun: { surface: '#FBF4DC', ink: '#B7791F' },
   night: { surface: '#E8EAF2', ink: '#4A5180' },
@@ -41,7 +44,8 @@ export const COURSE_WEATHER_SKY_PALETTES: Record<CourseWeatherMood, CourseWeathe
  * the card (aid station, start, finish of the Livret coureur) with the glyph, the temperature, when
  * it applies (the runner's passage or the field's passage window) and the details. A row without a
  * forecast hour keeps the slot with a quiet `emptyLabel`, so a missing forecast is never silent.
- * Display-only.
+ * The band is tinted by the mood of the hour and carries its ambient animation
+ * (`CourseWeatherAmbienceLayer`). Display-only.
  */
 export function CourseWeatherSky({
   line,
@@ -64,7 +68,8 @@ export function CourseWeatherSky({
     );
   }
 
-  const palette = COURSE_WEATHER_SKY_PALETTES[courseWeatherAmbience(line).mood];
+  const ambience = courseWeatherAmbience(line);
+  const palette = COURSE_WEATHER_SKY_PALETTES[ambience.mood];
   let temperature: string | null;
   let feelsLike: string | null;
   let detailLine: string;
@@ -94,6 +99,7 @@ export function CourseWeatherSky({
 
   return (
     <View style={[styles.sky, { backgroundColor: palette.surface }]} testID={`course-weather-sky-${line.kind}`}>
+      <CourseWeatherAmbienceLayer ambience={ambience} ink={palette.ink} />
       <CourseWeatherGlyph color={palette.ink} name={line.icon} size={24} />
       <View style={styles.body}>
         <View style={styles.headline}>
