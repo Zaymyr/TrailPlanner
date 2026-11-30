@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — Planificateur web : un nouveau plan s'ouvre sur son résultat, nutrition déjà remplie
+
+**Contexte.** Le fondateur, en prod : un nouveau plan doit montrer tout de suite les trois blocs (profil de course, allure, nutrition), une allure par défaut et une timeline avec un résultat, avant tout réglage. Seul l'aperçu visiteur remplissait les produits ; un plan créé depuis le catalogue ou par import GPX s'ouvrait sur le profil de course déplié, la timeline sous la ligne de flottaison et 0 g partout. L'import GPX gardait aussi le D+ par défaut (2 200 m), et un plan sans ravito s'ouvrait avec des ravitos inventés à 10–45 km.
+
+**Décision.** Tout nouveau plan web (création depuis le catalogue avec un compte, GPX importé hors plan enregistré, aperçu visiteur) s'ouvre avec les trois blocs repliés sur leur résumé (allure du profil ou valeur par défaut) puis la timeline, remplie une fois avec le remplissage automatique existant (favoris d'abord). Jamais sur l'ouverture d'un plan existant, jamais par-dessus des produits ou un brouillon local. Pas d'enregistrement automatique : la barre d'enregistrement apparaît. Le D+ d'un import vient du profil GPX ; un plan sans ravito avec une distance garde seulement l'arrivée.
+
+**Conséquence.** Aucune migration, API ni événement analytics. Sur un plan gratuit, le déclencheur `sanitize_runner_free_plan` retire toujours les produits à l'enregistrement : ils vivent dans le brouillon local jusqu'au déblocage. L'app mobile n'est pas concernée. Voir `docs/03-business-rules/nutrition-algorithm.md` et `docs/03-business-rules/plan-storage.md`.
+
 ## 2026-11-30 — Carrousels Instagram : France d'abord, une ligne par course, plus de graphique
 
 **Contexte.** Revue des quatre premiers carrousels publiés automatiquement : « La semaine qui vient » annonçait 5 courses et n'en listait qu'une, deux fois (liste groupée par jour) ; un « by UTMB » à l'étranger passait en tête ; le plan chiffré affichait « D+ 0 M », une ligne « KM 10 → 10,1 · 0 g » et un graphique qui répétait le tableau ; le brief laissait un tiers de diapo vide.

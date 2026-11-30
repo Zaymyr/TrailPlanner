@@ -1,7 +1,7 @@
 ---
 title: Plan Storage
 scope: business-rule
-last_verified: 2026-11-23
+last_verified: 2026-11-30
 # Crew follow UX (2026-11-17): passed checkpoints collapse, confirmed passages can be corrected or undone, the crew handover is a device-local checklist, aid-station directions match supporter points by place name within 2 km, and phones without the app get an app-first gate on the public page; no column, RLS or crew_state shape change.
 # Structured station phase (2026-11-15): optional amenities, supporter access and maximum-stop metadata remain in organizer JSON; runner surfaces prefer them while preserving legacy notes, and planner pauses only warn when they exceed the organizer limit.
 # Structured cutoff phase (2026-11-15): optional day offsets make overnight and multi-day aid-station/final cutoffs deterministic; missing offsets preserve the historical clock heuristic, and relay clock columns remain text normalized client-side.
@@ -198,6 +198,7 @@ It:
 - reads `planner_values` and `elevation_profile`;
 - handles `race_id` and old `catalog_race_id` naming;
 - sanitizes aid stations, start supplies, finish plan, segments, and elevation;
+- resolves the opening aid stations with `resolveLoadedAidStations` (`plan-sanitizers.ts`, 2026-11-30): stored stations are deduplicated; a plan with none but a course distance opens with only its finish (`{ name: finish, distanceKm }`, like a GPX import) so no ravito is invented (plans created in the mobile app and catalog races without stations store `aidStations: []`); the planner defaults (10/20/30/40/45 km) remain only for a plan without a distance;
 - preserves `sourceAidStationId` so official ravito products can match by station id before falling back to `name|km`;
 - refreshes only `organizerAidStationProducts` in the active form when the saved-plan list is refreshed and the active plan appears in the response;
 - auto-loads `trailplanner.pendingPlanId` after signup;
@@ -233,6 +234,9 @@ It:
 - Treat missing `solidRefill`, `waterRefill`, and `assistanceAllowed` values as enabled on intermediate aid stations.
 - Do not copy required-equipment checklist completion into `planner_values`: it remains owner-scoped state in `racebook_gear_checks`.
 - Clearing auth/session state should clear race planner local storage.
+- Do not fall back to the planner default aid stations when a saved plan has an empty `aidStations` and a distance: use `resolveLoadedAidStations` (finish only), or a 28 km course shows ravitos at 30/40/45 km.
+- `useRacePlan.handleUseCatalogRace` returns `Promise<string | null>`: the created plan id, `null` for a guest local load, a 402 plan limit or any error. The planner uses it to arm the new-plan automatic fill (`pendingNewPlanFill`, see [nutrition-algorithm.md](./nutrition-algorithm.md)); that fill only dirties the local form, the row changes only when the runner saves, a free row still strips the supplies server-side (they stay in the local draft until unlock), and it is skipped when a local draft was restored for the plan id (adopted visitor preview) or the plan already has supplies.
+- A GPX imported with no saved plan open now sets `elevationGain` from the imported profile (`resolvePreviewElevationGain`) instead of the planner default 2 200 m; a planner-exported GPX keeps its own value.
 - Updating by plan name in `/api/plans` can patch an existing plan rather than creating a new one.
 - Missing `organizerAidStationProducts` should be treated as no organizer suggestions. Older plans may not have this field, and plans without `sourceAidStationId` must keep matching official products by the legacy `name|km` key.
 - Mobile recap/share should save or read the current draft before deriving the checklist. Persist only the deliberate `plan_share_links.snapshot` public share record, not another editable plan-summary source of truth.

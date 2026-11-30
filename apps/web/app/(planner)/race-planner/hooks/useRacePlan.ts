@@ -13,6 +13,7 @@ import type { ElevationPoint, FormValues, Race, SavedPlan } from "../types";
 import { useVerifiedSession } from "../../../hooks/useVerifiedSession";
 import {
   dedupeAidStations,
+  resolveLoadedAidStations,
   sanitizeAidStations,
   sanitizeElevationProfile,
   sanitizePlannerValues,
@@ -331,9 +332,12 @@ export const useRacePlan = ({
 
   const handleLoadPlan = useCallback(
     (plan: SavedPlan, message: string = racePlannerCopy.account.messages.loadedPlan) => {
-      const sanitizedAidStations = sanitizeAidStations(plan.plannerValues.aidStations) ?? [];
-      const aidStations =
-        sanitizedAidStations.length > 0 ? dedupeAidStations(sanitizedAidStations) : defaultValues.aidStations;
+      const aidStations = resolveLoadedAidStations(
+        sanitizeAidStations(plan.plannerValues.aidStations) ?? [],
+        plan.plannerValues.raceDistanceKm,
+        racePlannerCopy.defaults.finish,
+        defaultValues.aidStations
+      );
       const startSupplies = sanitizeSegmentPlan({ supplies: plan.plannerValues.startSupplies }).supplies ?? [];
 
       const mergedValues: FormValues = {
@@ -353,7 +357,7 @@ export const useRacePlan = ({
       savedElevationRef.current = plan.elevationProfile;
       setSavedElevationGeneration((g) => g + 1);
     },
-    [defaultValues, form, racePlannerCopy.account.messages.loadedPlan, setElevationProfile]
+    [defaultValues, form, racePlannerCopy.account.messages.loadedPlan, racePlannerCopy.defaults.finish, setElevationProfile]
   );
 
   // Auto-load a plan created during onboarding (after email confirmation redirect)
@@ -779,14 +783,15 @@ export const useRacePlan = ({
     }
   }, [defaultValues, form, racePlannerCopy, setCatalogSubmissionId, setElevationProfile, setIsRaceCatalogOpen]);
 
-  const handleUseCatalogRace = useCallback(async (raceId: string) => {
+  /** Resolves to the id of the plan created for an account, `null` otherwise (guest local load or failure). */
+  const handleUseCatalogRace = useCallback(async (raceId: string): Promise<string | null> => {
     setAccountError(null);
     setAccountMessage(null);
 
     // Guest flow: fetch GPX and load locally without saving to DB
     if (!session?.accessToken) {
       await loadCatalogRaceLocally(raceId);
-      return;
+      return null;
     }
 
     setCatalogSubmissionId(raceId);
@@ -807,19 +812,19 @@ export const useRacePlan = ({
         const message = data?.message ?? premiumCopy.planLimitReached;
         setAccountError(message);
         requestPremiumUpgrade(message, "plans");
-        return;
+        return null;
       }
 
       if (!response.ok || !data?.plan) {
         setAccountError(data?.message ?? racePlannerCopy.raceCatalog.errors.createFailed);
-        return;
+        return null;
       }
 
       const parsedPlan = mapSavedPlan(data.plan);
 
       if (!parsedPlan) {
         setAccountError(racePlannerCopy.raceCatalog.errors.createFailed);
-        return;
+        return null;
       }
 
       setSavedPlans((previous) => [parsedPlan, ...previous.filter((plan) => plan.id !== parsedPlan.id)]);
@@ -838,9 +843,11 @@ export const useRacePlan = ({
         sourceRace: parsedPlan.catalogRaceId,
       });
       setIsRaceCatalogOpen(false);
+      return parsedPlan.id;
     } catch (error) {
       console.error("Unable to create plan from catalog", error);
       setAccountError(racePlannerCopy.raceCatalog.errors.createFailed);
+      return null;
     } finally {
       setCatalogSubmissionId(null);
     }

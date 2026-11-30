@@ -1,7 +1,7 @@
 ---
 title: race_aid_station_products Table
 scope: database
-last_verified: 2026-11-26
+last_verified: 2026-11-30
 # Structured station phase (2026-11-15): optional amenities, supporter access and maximum-stop metadata remain in organizer JSON; runner surfaces prefer them while preserving legacy notes, and planner pauses only warn when they exceed the organizer limit.
 ai_priority: high
 related_files:
@@ -154,3 +154,7 @@ The web plan timeline (`ActionPlan.tsx`) is redrawn as a « carte de course »: 
 The race planner mounts `CoursePlanWeather` (display-only forecast weather at each planned passage, read from the plan segments, never written back) through a `weatherContent` slot of `PlanPrimaryContent`. It adds no plan, nutrition or pacing logic and no data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
 
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`.
+
+## New plan automatic fill touch (2026-11-30)
+
+`RacePlannerPageContent.tsx` now runs the automatic fill once for every new web plan (account plan from the catalog, GPX import without a saved plan, visitor preview), not only the visitor preview. It keeps the default pool, so organizer ravito products are still not forced into it (the opt-in toggle is unchanged), and no read or write of this table was added. A saved plan with empty `aidStations` now opens with its finish only instead of the planner default stations; the organizer suggestions overlay is unaffected. No column, index, RLS rule or table read changed.

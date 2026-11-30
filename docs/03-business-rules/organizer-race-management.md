@@ -2,7 +2,7 @@
 title: Organizer Race Management
 scope: business-rule
 
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 # Supporter onboarding (2026-11-18): the mobile guided catalog gains a `supporter` mode over the same public event list; no read, table or RLS change here (the only schema change is `user_profiles.supporter_onboarding_status`).
 # Inbox push badge (2026-11-18): apps/web/lib/push.ts adds an iOS badge only to admin inbox pushes (unread user_notifications count); race event update pushes, schema and RLS are unchanged.
 # Livret supporter private preview (2026-11-18): an active organizer opens the private Livret supporter (catalog entry, app screen and web page send the session token); runners still need a public format.
@@ -883,3 +883,7 @@ The format's « Formats » tab shows a « Terrain du parcours » block under the
 Livret display rules (2026-11-29): a section or sub-tab with no published content is not rendered (empty "Documents à avoir", "Tracé" with neither map nor profile), and a Livret supporter "Séjour" tab holding only the affiliate lodging link is merged into "Pratique". Publication checks and organizer data are unchanged.
 
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
+
+## New plan opens result first touch (2026-11-30)
+
+`RacePlannerPageContent.tsx` runs the runner's automatic fill once on each new web plan (including a plan created from a catalog race), with the default pool: organizer ravito products stay out unless the runner opts in, favourites or selects them. A saved plan whose source race has no published stations (`aidStations: []`) now opens with its finish only rather than invented default ravitos. The organizer authoring contract, publication gates, Pro overlay and station-product rules are unchanged.
