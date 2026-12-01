@@ -166,6 +166,9 @@ type Props = {
 
 export type PlanViewMode = 'stations' | 'sections' | 'profile';
 
+/** How long after a station jump late-loading passage rows may still re-align it. */
+const FOCUS_JUMP_REALIGN_MS = 6000;
+
 /** Leading-edge blaze of a prepared station card, matching its wristband. */
 const STATION_BLAZE_TONES: Record<CoverageSeverity, TrailBlazeTone> = {
   ok: 'brand',
@@ -311,6 +314,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   const activeViewTopRef = useRef(0);
   const previewBoundaryLocalRef = useRef<{ top: number; height: number } | null>(null);
   const focusedAidStationIdRef = useRef<string | null>(values.aidStations[0]?.id ?? null);
+  /** Last « open the plan at this station » jump, kept briefly so late card growth can re-align it. */
+  const focusJumpRef = useRef<{ stationId: string; at: number } | null>(null);
   const previewBoundary = useMemo(
     () => resolvePlanPreviewBoundary(values.aidStations, departId),
     [departId, values.aidStations],
@@ -637,11 +642,25 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     }
   }, [aidStationsMetaKey, anchorsVersion, selectedViewMode]);
 
+  // Passage rows and sky bands load after the first layout (departure, then forecast) and make the
+  // cards above a jump target taller: re-arm the one-shot alignment while the jump is still fresh,
+  // so the next anchor update puts the target back under the header.
+  useEffect(() => {
+    const jump = focusJumpRef.current;
+    if (!passages || !jump || selectedViewMode !== 'stations') return;
+    if (Date.now() - jump.at > FOCUS_JUMP_REALIGN_MS) {
+      focusJumpRef.current = null;
+      return;
+    }
+    pendingSyncRef.current = { mode: 'stations', stationId: jump.stationId };
+  }, [passages, selectedViewMode]);
+
   useImperativeHandle(ref, () => ({
     focusAidStation: (stationId: string) => {
       const index = getStationIndexById(stationId, -1);
       if (index < 0) return false;
       commitFocusedAidStation(index);
+      focusJumpRef.current = { stationId, at: Date.now() };
       pendingSyncRef.current = { mode: 'stations', stationId };
       if (selectedViewMode !== 'stations') {
         viewAnchorsRef.current.stations = {};
@@ -675,7 +694,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
 
   /**
    * Station cards stay white: the wristband and title tell the state, this
-   * leading-edge blaze (TopoCard geometry) reinforces it, and each collapsed
+   * leading-edge blaze (TopoCard geometry, anchored to the header row so a sky
+   * band above it does not move it) reinforces it, and each collapsed
    * ring is named with the off-target name emphasized. Before any
    * distribution the card stays neutral: no blaze, track-only rings.
    */
@@ -812,8 +832,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
             {stationSky}
-            {renderStationBlaze(metrics)}
             <View style={styles.stationHeaderRow}>
+              {renderStationBlaze(metrics)}
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" numberOfLines={1} style={planDetailStyles.stationName}>
                 {station.name}
@@ -895,8 +915,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
             {stationSky}
-            {renderStationBlaze(metrics)}
             <View style={styles.stationHeaderRow}>
+              {renderStationBlaze(metrics)}
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" style={planDetailStyles.stationName} numberOfLines={1}>
                 {station.name}
@@ -1598,6 +1618,7 @@ const planDetailStyles = StyleSheet.create({
   },
   listNote: {
     paddingHorizontal: spacing[1],
+    paddingTop: spacing[2],
     paddingBottom: spacing[3],
   },
   stationCardFocused: {
