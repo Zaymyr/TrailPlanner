@@ -2,26 +2,94 @@
 
 import { colors as designColors } from "@pace-yourself/design-system";
 import type { SupporterGuidePayload, SupporterGuideStop, SupporterGuideTimelineEntry } from "@trailplanner/shared";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { readStoredSession } from "../../../../lib/auth-storage";
+import type { LivretServiceCategory, PublicRacebook } from "../../../../lib/public-racebook-view";
+import {
+  BibIcon,
+  CalendarIcon,
+  FacebookIcon,
+  GlobeIcon,
+  InfoIcon,
+  InstagramIcon,
+  PhoneIcon,
+  PinIcon,
+  ServiceCategoryIcon,
+  ServicesIcon,
+} from "../../_components/livret/icons";
+import { LivretAccessPanel, LivretCard, LivretCardTitle, LivretEmpty, LivretServicesPanel } from "../../_components/livret/LivretPanels";
 
 const SECTIONS = ["programme", "follow", "onsite", "stay", "practical"] as const;
 type Section = typeof SECTIONS[number];
+type Locale = "fr" | "en";
+type GuideFormat = SupporterGuidePayload["formats"][number];
+type GuideService = SupporterGuidePayload["stayServices"][number];
+type GuideAccess = SupporterGuidePayload["practical"]["access"][number];
 
-const tag = (locale: "fr" | "en") => (locale === "fr" ? "fr-FR" : "en-US");
+const SECTION_ICONS: Record<Section, ReactNode> = {
+  programme: <CalendarIcon />,
+  follow: <PinIcon />,
+  onsite: <ServicesIcon />,
+  stay: <ServiceCategoryIcon category="accommodation" />,
+  practical: <InfoIcon />,
+};
+
+/** Same wording as the app (`apps/mobile/locales`, `supporterGuide.*` and the shared `catalog.racebook*` labels). */
+const COPY = {
+  fr: {
+    title: "Livret supporter", unavailable: "Livret supporter indisponible", unavailableBody: "Aucun livret publié n’est disponible pour cet événement.", loading: "Chargement du Livret supporter…",
+    programme: "Programme", follow: "Suivre", onsite: "Sur place", stay: "Séjour", practical: "Pratique", preview: "Aperçu organisateur · contenu publié uniquement",
+    sections: "Sections du livret", following: "Courses suivies", races: "Courses", distances: "Distances", days: "Jours", firstStart: "Premier départ",
+    emergency: "Urgence", callEmergency: "Appeler le numéro d'urgence", officialWebsite: "Site officiel", start: "Départ",
+    followLead: "Points de suivi et ravitos, dans l’ordre du parcours", emptyFollow: "Aucun point de suivi publié pour cette course.", emptyPractical: "Aucune information pratique publiée pour cette course.",
+    thirdPartyBibTitle: "Retirer le dossard pour un coureur", thirdPartyBibAllowed: "Autorisé par l’organisation.",
+    stayPartnerTitle: "Se loger sur place", bookingTitle: "Trouver un hébergement", bookingDescription: "Réserve un hébergement près de l’événement.", bookingAction: "Voir sur Booking.com", discover: "Découvrir",
+    affiliate: "Certains liens sont affiliés : Pace Yourself peut recevoir une commission, sans coût supplémentaire pour toi.",
+    access: {
+      essential: "À retenir", locations: "Départ et arrivée", gettingThere: "Venir sur place", openMaps: "Ouvrir dans Maps", generalMap: "Ouvrir la carte générale",
+      schedule: "Horaires", bookShuttle: "Réserver ma navette", openLink: "Ouvrir le lien", empty: "Aucune information pratique publiée pour cette course.",
+    },
+    accessItems: { sameLocation: "Même lieu pour le départ et l’arrivée", start: "Lieu de départ", finish: "Lieu d’arrivée", important: "Information importante", restrictions: "Restrictions", parking: "Parkings", shuttles: "Navettes" },
+    services: {
+      categories: { restaurant: "Restaurants", accommodation: "Hébergements", recovery: "Massage et récupération", other: "Autres services" },
+      openMaps: "Ouvrir dans Maps", website: "Voir le site", call: "Appeler", empty: "Aucun service publié pour cette édition.",
+    },
+  },
+  en: {
+    title: "Supporter Guide", unavailable: "Supporter Guide unavailable", unavailableBody: "No published guide is available for this event.", loading: "Loading the Supporter Guide…",
+    programme: "Schedule", follow: "Follow", onsite: "On site", stay: "Stay", practical: "Practical", preview: "Organizer preview · published content only",
+    sections: "Guide sections", following: "Races followed", races: "Races", distances: "Distances", days: "Days", firstStart: "First start",
+    emergency: "Emergency", callEmergency: "Call the emergency number", officialWebsite: "Official site", start: "Start",
+    followLead: "Cheering points and aid stations, in course order", emptyFollow: "No cheering points published for this race.", emptyPractical: "No practical information published for this race.",
+    thirdPartyBibTitle: "Collect a runner’s bib", thirdPartyBibAllowed: "Allowed by the organizer.",
+    stayPartnerTitle: "Stay nearby", bookingTitle: "Find accommodation", bookingDescription: "Book accommodation near the event.", bookingAction: "View on Booking.com", discover: "Discover",
+    affiliate: "Some links are affiliate links: Pace Yourself may receive a commission at no extra cost to you.",
+    access: {
+      essential: "Good to know", locations: "Start and finish", gettingThere: "Getting there", openMaps: "Open in Maps", generalMap: "Open general map",
+      schedule: "Schedule", bookShuttle: "Book my shuttle", openLink: "Open link", empty: "No practical information published for this race.",
+    },
+    accessItems: { sameLocation: "Same start and finish location", start: "Start location", finish: "Finish location", important: "Important information", restrictions: "Restrictions", parking: "Parking", shuttles: "Shuttles" },
+    services: {
+      categories: { restaurant: "Restaurants", accommodation: "Accommodation", recovery: "Massage and recovery", other: "Other services" },
+      openMaps: "Open in Maps", website: "Open website", call: "Call", empty: "No service published for this edition.",
+    },
+  },
+} as const;
+
+const tag = (locale: Locale) => (locale === "fr" ? "fr-FR" : "en-US");
 const isoDay = (value: string | null | undefined) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
   return match ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))) : null;
 };
-const formatKm = (value: number, locale: "fr" | "en") => `${new Intl.NumberFormat(tag(locale), { maximumFractionDigits: 1 }).format(value)} km`;
-const formatDay = (value: string | null, locale: "fr" | "en") => {
+const formatKm = (value: number, locale: Locale) => `${new Intl.NumberFormat(tag(locale), { maximumFractionDigits: 1 }).format(value)} km`;
+const formatDay = (value: string | null, locale: Locale) => {
   const date = isoDay(value);
   if (!date) return null;
   const label = date.toLocaleDateString(tag(locale), { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return label.charAt(0).toUpperCase() + label.slice(1);
 };
-const formatRange = (start: string | null, end: string | null, locale: "fr" | "en") => {
+const formatRange = (start: string | null, end: string | null, locale: Locale) => {
   const from = isoDay(start);
   const to = isoDay(end);
   const full = (date: Date) => date.toLocaleDateString(tag(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -30,20 +98,79 @@ const formatRange = (start: string | null, end: string | null, locale: "fr" | "e
   return `${from.toLocaleDateString(tag(locale), { day: "numeric", ...(from.getUTCMonth() === to.getUTCMonth() ? {} : { month: "short" }), timeZone: "UTC" })} – ${full(to)}`;
 };
 /** "15:00" on the race day, otherwise "sam. 01:00". */
-const formatCutoff = (cutoff: { date: string | null; time: string; dayOffset: number } | null | undefined, fallback: string | null, raceDate: string | null, locale: "fr" | "en") => {
+const formatCutoff = (cutoff: { date: string | null; time: string; dayOffset: number } | null | undefined, fallback: string | null, raceDate: string | null, locale: Locale) => {
   if (!cutoff) return fallback;
   const date = isoDay(cutoff.date);
   if (!date || cutoff.date === raceDate || cutoff.dayOffset === 0) return cutoff.time;
   return `${date.toLocaleDateString(tag(locale), { weekday: "short", timeZone: "UTC" })} ${cutoff.time}`;
 };
+const countDays = (start: string | null, end: string | null) => {
+  const from = isoDay(start);
+  const to = isoDay(end) ?? from;
+  return from && to ? Math.max(1, Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1) : null;
+};
+const hasFollowContent = (format: GuideFormat) => (format.stops?.length ?? 0) > 0 || format.supporterPoints.length > 0 || format.aidStations.length > 0;
+const directionsUrl = (location: GuideAccess["start"]) =>
+  location.mapsUrl
+    ?? (location.latitude !== null && location.longitude !== null
+      ? `https://www.google.com/maps/dir/?api=1&destination=${location.latitude},${location.longitude}`
+      : location.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location.address)}` : null);
+const normalizeAddress = (value: string | null) => value?.trim().toLocaleLowerCase().replace(/\s+/g, " ") ?? "";
+
+/** Same grouping as the app's Accès section: « À retenir », « Départ et arrivée », « Venir sur place ». */
+function toAccessView(access: GuideAccess, labels: typeof COPY[Locale]["accessItems"]): PublicRacebook["access"] {
+  const sameLocation = Boolean(access.start.address && normalizeAddress(access.start.address) === normalizeAddress(access.finish.address));
+  return {
+    locations: sameLocation
+      ? [{ key: "start-finish", label: labels.sameLocation, value: access.start.address!, mapsUrl: directionsUrl(access.start) ?? directionsUrl(access.finish) }]
+      : [
+          ...(access.start.address ? [{ key: "start", label: labels.start, value: access.start.address, mapsUrl: directionsUrl(access.start) }] : []),
+          ...(access.finish.address ? [{ key: "finish", label: labels.finish, value: access.finish.address, mapsUrl: directionsUrl(access.finish) }] : []),
+        ],
+    priorityItems: [
+      ...(access.note ? [{ label: labels.important, value: access.note }] : []),
+      ...(access.roadRestrictions ? [{ label: labels.restrictions, value: access.roadRestrictions }] : []),
+    ],
+    transports: [
+      ...(access.parking ? [{ key: "parking" as const, title: labels.parking, lines: [access.parking], schedule: null }] : []),
+      ...(access.shuttles || access.shuttleSchedule
+        ? [{ key: "shuttles" as const, title: labels.shuttles, lines: [access.shuttles ?? access.shuttleSchedule!], schedule: access.shuttles ? access.shuttleSchedule : null }]
+        : []),
+    ],
+    generalMapUrl: access.mapUrl,
+  };
+}
+
+function toServicesView(services: readonly GuideService[]): PublicRacebook["services"] {
+  return {
+    groups: (["restaurant", "accommodation", "recovery", "other"] as const satisfies readonly LivretServiceCategory[])
+      .map((category) => ({
+        category,
+        services: services.filter((service) => service.type === category).map((service) => ({
+          id: service.id,
+          name: service.name,
+          description: service.description,
+          address: service.location.address,
+          distanceKm: null,
+          directionsUrl: directionsUrl(service.location),
+          websiteUrl: service.websiteUrl,
+          phoneUrl: service.phone ? `tel:${service.phone.replace(/[^\d+]/g, "")}` : null,
+        })),
+      }))
+      .filter((group) => group.services.length > 0),
+    legacySections: [],
+  };
+}
 
 export function SupporterGuideView({ raceId }: { raceId: string }) {
   const [guide, setGuide] = useState<SupporterGuidePayload | null>(null);
   const [failed, setFailed] = useState(false);
   const [active, setActive] = useState<Section>("programme");
-  const [locale, setLocale] = useState<"fr" | "en">("fr");
+  const [locale, setLocale] = useState<Locale>("fr");
   const [kind, setKind] = useState<Kind>("all");
   const [followed, setFollowed] = useState<Set<string> | null>(null);
+  // Suivre / Pratique show one race at a time: the one the guide was opened from, else the first.
+  const [selectedRaceId, setSelectedRaceId] = useState(raceId);
   const [now, setNow] = useState(() => new Date());
   const formatColors = useMemo(() => resolveFormatColors(guide?.formats ?? []), [guide]);
   useEffect(() => {
@@ -67,13 +194,7 @@ export function SupporterGuideView({ raceId }: { raceId: string }) {
     });
   };
   useEffect(() => { if (navigator.language.toLowerCase().startsWith("en")) setLocale("en"); }, []);
-  const labels = locale === "fr" ? {
-    title: "Livret supporter", unavailable: "Livret supporter indisponible", unavailableBody: "Aucun livret publié n’est disponible pour cette édition.", loading: "Chargement du Livret supporter…",
-    programme: "Programme", follow: "Suivre", onsite: "Sur place", stay: "Séjour", practical: "Pratique", preview: "Aperçu organisateur · contenu publié uniquement",
-  } : {
-    title: "Supporter Guide", unavailable: "Supporter Guide unavailable", unavailableBody: "No published guide is available for this edition.", loading: "Loading the Supporter Guide…",
-    programme: "Schedule", follow: "Follow", onsite: "On site", stay: "Stay", practical: "Practical", preview: "Organizer preview · published content only",
-  };
+  const labels = COPY[locale];
   useEffect(() => {
     const controller = new AbortController();
     const url = `/api/supporter-guide?raceId=${encodeURIComponent(raceId)}`;
@@ -89,35 +210,206 @@ export function SupporterGuideView({ raceId }: { raceId: string }) {
     load().then(setGuide).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [raceId]);
-  const visible = useMemo(() => guide ? {
-    programme: guide.formats.length > 0,
-    follow: guide.formats.some((format) => (format.stops?.length ?? 0) > 0 || format.supporterPoints.length || format.aidStations.length),
-    onsite: guide.onSiteServices.length > 0,
-    stay: guide.stayServices.length > 0 || Boolean(guide.lodgingPartner),
-    practical: guide.practical.access.length > 0 || guide.practical.thirdPartyBibPickup.length > 0 || Boolean(guide.practical.emergencyPhone) || guide.practical.links.length > 0,
-  } : null, [guide]);
+  // Same rules as the app: « Séjour » needs services of its own, a lone lodging link moves to « Pratique ».
+  const model = useMemo(() => {
+    if (!guide) return null;
+    const followFormats = guide.formats.filter(hasFollowContent);
+    const practicalRaceIds = new Set([
+      ...guide.practical.access.map((item) => item.raceId),
+      ...guide.practical.thirdPartyBibPickup.map((item) => item.raceId),
+    ]);
+    const stayMergedIntoPractical = guide.stayServices.length === 0 && Boolean(guide.lodgingPartner?.clickUrl);
+    return {
+      followFormats,
+      practicalFormats: guide.formats.filter((format) => practicalRaceIds.has(format.raceId)),
+      stayMergedIntoPractical,
+      visible: {
+        programme: (guide.timeline?.length ?? 0) > 0 || guide.formats.length > 0,
+        follow: followFormats.length > 0,
+        onsite: guide.onSiteServices.length > 0,
+        stay: guide.stayServices.length > 0,
+        practical: practicalRaceIds.size > 0 || stayMergedIntoPractical,
+      } satisfies Record<Section, boolean>,
+    };
+  }, [guide]);
   useEffect(() => {
-    if (visible && !visible[active]) setActive(SECTIONS.find((section) => visible[section]) ?? "programme");
-  }, [active, visible]);
+    if (model && !model.visible[active]) setActive(SECTIONS.find((section) => model.visible[section]) ?? "programme");
+  }, [active, model]);
   if (failed) return <main className="mx-auto min-h-screen max-w-xl px-5 py-16"><h1 className="text-2xl font-semibold">{labels.unavailable}</h1><p className="mt-3 text-muted-foreground">{labels.unavailableBody}</p></main>;
-  if (!guide || !visible) return <main className="mx-auto min-h-screen max-w-xl px-5 py-16" aria-busy="true"><p>{labels.loading}</p></main>;
+  if (!guide || !model) return <main className="mx-auto min-h-screen max-w-xl px-5 py-16" aria-busy="true"><p>{labels.loading}</p></main>;
+
+  const { visible } = model;
+  const raceChoices = active === "practical" ? model.practicalFormats : model.followFormats;
+  const currentFormat = raceChoices.find((format) => format.raceId === selectedRaceId) ?? raceChoices[0] ?? null;
+  const distances = guide.formats.map((format) => format.distanceKm).filter((value) => value > 0);
+  const days = countDays(guide.edition.startDate, guide.edition.endDate);
+  const firstStart = (guide.timeline ?? []).find((entry) => entry.kind === "start") ?? null;
+  const firstStartDay = firstStart && days && days > 1 ? isoDay(firstStart.date)?.toLocaleDateString(tag(locale), { weekday: "short", timeZone: "UTC" }) : null;
+  const metrics = [
+    { label: labels.races, value: String(guide.formats.length) },
+    ...(distances.length > 0 ? [{
+      label: labels.distances,
+      value: distances.length === 1
+        ? formatKm(distances[0]!, locale)
+        // Rounded like a signpost: four metrics share a phone-wide strip.
+        : `${Math.round(Math.min(...distances))}–${Math.round(Math.max(...distances))} km`,
+    }] : []),
+    ...(days ? [{ label: labels.days, value: String(days) }] : []),
+    ...(firstStart ? [{ label: labels.firstStart, value: [firstStartDay, firstStart.time].filter(Boolean).join(" ") }] : []),
+  ];
+  const emergencyPhone = guide.practical.emergencyPhone;
+  const heroImage = guide.edition.imageUrl && /^https?:\/\//i.test(guide.edition.imageUrl) ? guide.edition.imageUrl : null;
+  const practicalAccess = currentFormat ? guide.practical.access.find((item) => item.raceId === currentFormat.raceId) : undefined;
+  const practicalHasOwnContent = model.practicalFormats.length > 0;
+
+  const raceTabs = raceChoices.length > 1 ? (
+    <div role="tablist" aria-label={labels.races} className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-card p-1 [scrollbar-width:none]">
+      {raceChoices.map((format) => {
+        const selected = format.raceId === currentFormat?.raceId;
+        return (
+          <button
+            key={format.raceId}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            onClick={() => setSelectedRaceId(format.raceId)}
+            className={`inline-flex min-h-10 shrink-0 grow items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold transition ${selected ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:bg-brand-surface hover:text-brand"}`}
+          >
+            {format.name}
+            <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-white/70" style={{ backgroundColor: formatColors[format.raceId] }} />
+          </button>
+        );
+      })}
+    </div>
+  ) : null;
+
+  const lodging = guide.lodgingPartner;
+  const lodgingCard = lodging?.clickUrl ? (
+    <LivretCard className="space-y-3">
+      <LivretCardTitle>{labels.stayPartnerTitle}</LivretCardTitle>
+      <a href={lodging.clickUrl} target="_blank" rel="noopener noreferrer" className="flex items-center gap-3 rounded-xl border border-brand-border bg-brand-surface p-3 transition hover:border-brand">
+        {lodging.mode === "partner" && lodging.logoUrl
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={lodging.logoUrl} alt="" className="h-10 w-10 shrink-0 rounded-lg bg-white object-contain p-1" />
+          : <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-foreground"><ServiceCategoryIcon category="accommodation" /></span>}
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-foreground">{lodging.mode === "partner" ? lodging.name : labels.bookingTitle}</span>
+          <span className="block text-sm text-muted-foreground">{lodging.mode === "partner" ? lodging.headline : labels.bookingDescription}</span>
+          <span className="block text-sm font-semibold text-brand">{lodging.mode === "partner" ? labels.discover : labels.bookingAction}</span>
+        </span>
+        <span aria-hidden="true" className="text-xl text-brand">›</span>
+      </a>
+      {lodging.mode === "affiliate" ? <p className="text-xs text-muted-foreground">{labels.affiliate}</p> : null}
+    </LivretCard>
+  ) : null;
+
   return <main className="mx-auto min-h-screen max-w-xl bg-background pb-20">
-    <header className="space-y-2 border-b border-border bg-brand-surface px-5 py-7">
-      <div className="flex items-center justify-between gap-3"><p className="text-sm font-semibold uppercase tracking-wide text-brand">{labels.title}</p><button type="button" className="min-h-11 rounded-full border border-border px-3 text-sm font-semibold" onClick={() => setLocale((value) => value === "fr" ? "en" : "fr")} aria-label={locale === "fr" ? "Display in English" : "Afficher en français"}>{locale === "fr" ? "EN" : "FR"}</button></div>
-      <h1 className="text-3xl font-semibold text-foreground">{guide.edition.name}</h1>
-      <p className="text-muted-foreground">{[guide.edition.location, formatRange(guide.edition.startDate, guide.edition.endDate, locale)].filter(Boolean).join(" · ")}</p>
-      {guide.organizerPreview ? <p className="rounded-md bg-amber-100 px-3 py-2 text-sm font-medium">{labels.preview}</p> : null}
+    <header className="relative isolate overflow-hidden px-5 pb-5 pt-4 text-white">
+      {heroImage
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img src={heroImage} alt="" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full scale-110 object-cover blur-md" />
+        : null}
+      <div aria-hidden="true" className={`absolute inset-0 -z-10 ${heroImage ? "bg-[#1F3810]/80" : "bg-brand"}`} />
+      {/* Top row of the app hero: emergency call, organizer links, then the language switch. */}
+      <div className="flex flex-wrap items-center gap-2">
+        {emergencyPhone ? (
+          <a href={`tel:${emergencyPhone.replace(/[^\d+]/g, "")}`} aria-label={`${labels.callEmergency} : ${emergencyPhone}`} className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-rose-600 px-3 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700">
+            <PhoneIcon className="h-4 w-4" /><span>{labels.emergency}</span><span className="font-mono tabular-nums">{emergencyPhone}</span>
+          </a>
+        ) : null}
+        {guide.practical.links.map((link) => {
+          const name = link.kind === "official" ? labels.officialWebsite : link.kind === "instagram" ? "Instagram" : "Facebook";
+          return (
+            <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" aria-label={name} title={name} className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur transition hover:bg-white/30">
+              {link.kind === "official" ? <GlobeIcon className="h-[18px] w-[18px]" /> : link.kind === "instagram" ? <InstagramIcon className="h-[18px] w-[18px]" /> : <FacebookIcon className="h-[18px] w-[18px]" />}
+            </a>
+          );
+        })}
+        <button type="button" className="ml-auto min-h-9 rounded-full border border-white/50 px-3 text-sm font-semibold" onClick={() => setLocale((value) => value === "fr" ? "en" : "fr")} aria-label={locale === "fr" ? "Display in English" : "Afficher en français"}>{locale === "fr" ? "EN" : "FR"}</button>
+      </div>
+      <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-white/80">{labels.title}</p>
+      <h1 className="mt-1 text-3xl font-bold leading-tight">{guide.edition.name}</h1>
+      <p className="mt-1 text-sm text-white/90">{[formatRange(guide.edition.startDate, guide.edition.endDate, locale), guide.edition.location].filter(Boolean).join(" · ")}</p>
     </header>
-    <nav className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-background/95 px-3 py-2 backdrop-blur" aria-label="Sections du livret">
-      {SECTIONS.filter((section) => visible[section]).map((section) => <button key={section} type="button" onClick={() => setActive(section)} aria-current={active === section ? "page" : undefined} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${active === section ? "bg-brand text-brand-foreground" : "text-muted-foreground"}`}>{labels[section]}</button>)}
-    </nav>
-    <div className="space-y-5 px-5 py-6">
-      {guide.formats.length > 1 && active === "programme" ? <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{locale === "fr" ? "Je suis" : "I follow"}</p><div className="flex flex-wrap gap-x-4 gap-y-1">{guide.formats.map((format) => { const on = followed?.has(format.raceId) ?? true; return <label key={format.raceId} title={format.name} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 font-mono text-sm font-semibold ${on ? "text-foreground" : "text-muted-foreground"}`}><input type="checkbox" className="h-4 w-4" style={{ accentColor: formatColors[format.raceId] }} checked={on} onChange={() => toggleFollowed(format.raceId)} />{Math.round(format.distanceKm)} km</label>; })}</div></div> : null}
+    <dl className="flex gap-px border-b border-border bg-border">
+      {metrics.map((metric) => (
+        <div key={metric.label} className="min-w-0 flex-1 bg-card px-1 py-2.5 text-center">
+          <dt className="text-[10px] font-medium uppercase leading-4 text-muted-foreground">{metric.label}</dt>
+          <dd className="mt-0.5 whitespace-nowrap text-base font-bold tabular-nums text-foreground">{metric.value}</dd>
+        </div>
+      ))}
+    </dl>
+    {guide.organizerPreview ? <p className="mx-5 mt-4 rounded-md bg-amber-100 px-3 py-2 text-sm font-medium">{labels.preview}</p> : null}
+    <div role="tablist" aria-label={labels.sections} className="sticky top-0 z-10 grid auto-cols-fr grid-flow-col border-b border-border bg-background/95 px-1 backdrop-blur">
+      {SECTIONS.filter((section) => visible[section]).map((section) => (
+        <button
+          key={section}
+          type="button"
+          role="tab"
+          aria-selected={active === section}
+          onClick={() => { setActive(section); window.scrollTo({ top: 0 }); }}
+          className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 border-b-2 px-1 py-1.5 text-xs font-semibold transition ${active === section ? "border-brand text-brand" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+        >
+          <span aria-hidden="true">{SECTION_ICONS[section]}</span>
+          <span className="truncate">{labels[section]}</span>
+        </button>
+      ))}
+    </div>
+    <div role="tabpanel" className="space-y-5 px-5 py-6">
+      {guide.formats.length > 1 && active === "programme" ? <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{labels.following}</p><div className="flex flex-wrap gap-x-4 gap-y-1">{guide.formats.map((format) => { const on = followed?.has(format.raceId) ?? true; return <label key={format.raceId} title={format.name} className={`inline-flex min-h-9 cursor-pointer items-center gap-2 font-mono text-sm font-semibold ${on ? "text-foreground" : "text-muted-foreground"}`}><input type="checkbox" className="h-4 w-4" style={{ accentColor: formatColors[format.raceId] }} checked={on} onChange={() => toggleFollowed(format.raceId)} />{Math.round(format.distanceKm)} km</label>; })}</div></div> : null}
       {active === "programme" ? <Programme timeline={guide.timeline ?? []} kind={kind} onKind={setKind} followed={followed} now={now} locale={locale} formatColors={formatColors} /> : null}
-      {active === "follow" ? guide.formats.filter((format) => (format.stops?.length ?? 0) > 0 || format.supporterPoints.length || format.aidStations.length).map((format) => <section key={format.raceId} className="space-y-3"><h2 className="flex items-center gap-2 text-xl font-semibold"><span aria-hidden className="h-3 w-3 rounded-full" style={{ backgroundColor: formatColors[format.raceId] }} />{format.name}</h2>{(format.stops ?? []).map((stop) => <StopCard key={stop.id} stop={stop} raceDate={format.date} now={now} locale={locale} />)}</section>) : null}
-      {active === "onsite" ? guide.onSiteServices.map((service) => <ServiceCard key={service.id} locale={locale} service={service} />) : null}
-      {active === "stay" ? <>{guide.stayServices.map((service) => <ServiceCard key={service.id} locale={locale} service={service} />)}{guide.lodgingPartner ? <article className="rounded-xl border border-border p-4"><h2 className="font-semibold">{locale === "fr" ? "Hébergement partenaire" : "Accommodation partner"} · {guide.lodgingPartner.name}</h2>{guide.lodgingPartner.headline ? <p>{guide.lodgingPartner.headline}</p> : null}{guide.lodgingPartner.clickUrl ? <a className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline" href={guide.lodgingPartner.clickUrl} rel="noreferrer" target="_blank">{locale === "fr" ? "Découvrir" : "Discover"}</a> : null}</article> : null}</> : null}
-      {active === "practical" ? <>{guide.practical.access.map((item) => <article key={item.raceId} className="rounded-xl border border-border p-4"><h2 className="font-semibold">{item.raceName}</h2>{item.start.address ? <p><strong>{locale === "fr" ? "Départ" : "Start"} :</strong> {item.start.address}</p> : null}{item.finish.address ? <p><strong>{locale === "fr" ? "Arrivée" : "Finish"} :</strong> {item.finish.address}</p> : null}{item.parking ? <p><strong>Parking :</strong> {item.parking}</p> : null}{item.shuttles ? <p><strong>{locale === "fr" ? "Navettes" : "Shuttles"} :</strong> {item.shuttles} {item.shuttleSchedule}</p> : null}{item.roadRestrictions ? <p><strong>{locale === "fr" ? "Circulation" : "Road access"} :</strong> {item.roadRestrictions}</p> : null}</article>)}{guide.practical.thirdPartyBibPickup.map((item) => <article key={item.raceId} className="rounded-xl border border-border p-4"><h2 className="font-semibold">{locale === "fr" ? "Retrait par un tiers" : "Third-party bib pickup"} · {item.raceName}</h2>{item.conditions ? <p>{item.conditions}</p> : <p>{locale === "fr" ? "Autorisé par l’organisation." : "Allowed by the organizer."}</p>}</article>)}{guide.practical.emergencyPhone ? <a className="block rounded-xl border border-border p-4 font-semibold text-brand" href={`tel:${guide.practical.emergencyPhone}`}>{locale === "fr" ? "Urgence" : "Emergency"} · {guide.practical.emergencyPhone}</a> : null}{guide.practical.links.map((link) => <a key={link.url} className="block rounded-xl border border-border p-4 font-semibold text-brand" href={link.url} rel="noreferrer" target="_blank">{link.kind === "official" ? (locale === "fr" ? "Site officiel" : "Official website") : link.kind === "instagram" ? "Instagram" : "Facebook"}</a>)}</> : null}
+
+      {active === "follow" ? (
+        <>
+          {raceTabs}
+          {currentFormat ? (
+            <section className="space-y-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-xl font-semibold"><span aria-hidden className="h-3 w-3 rounded-full" style={{ backgroundColor: formatColors[currentFormat.raceId] }} />{currentFormat.name}</h2>
+                <p className="text-sm font-medium tabular-nums text-muted-foreground">
+                  {[
+                    formatKm(currentFormat.distanceKm, locale),
+                    typeof currentFormat.elevationGainM === "number" ? `D+ ${new Intl.NumberFormat(tag(locale)).format(Math.round(currentFormat.elevationGainM))} m` : null,
+                    currentFormat.startTime ? `${labels.start} ${currentFormat.startTime}` : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">{labels.followLead}</p>
+              </div>
+              {(currentFormat.stops ?? []).map((stop) => <StopCard key={stop.id} stop={stop} raceDate={currentFormat.date} now={now} locale={locale} />)}
+            </section>
+          ) : <LivretEmpty>{labels.emptyFollow}</LivretEmpty>}
+        </>
+      ) : null}
+
+      {active === "onsite" ? <LivretServicesPanel services={toServicesView(guide.onSiteServices)} labels={labels.services} /> : null}
+
+      {active === "stay" ? (
+        <>
+          <LivretServicesPanel services={toServicesView(guide.stayServices)} labels={labels.services} showEmpty={false} />
+          {lodgingCard}
+        </>
+      ) : null}
+
+      {active === "practical" ? (
+        <>
+          {practicalHasOwnContent ? raceTabs : null}
+          {practicalHasOwnContent && currentFormat ? (
+            <>
+              {practicalAccess
+                ? <LivretAccessPanel access={toAccessView(practicalAccess, labels.accessItems)} labels={labels.access} />
+                : <LivretEmpty>{labels.emptyPractical}</LivretEmpty>}
+              {guide.practical.thirdPartyBibPickup.filter((item) => item.raceId === currentFormat.raceId).map((item) => (
+                <LivretCard key={item.raceId} className="space-y-2">
+                  <LivretCardTitle icon={<BibIcon className="h-[18px] w-[18px]" />}>{labels.thirdPartyBibTitle}</LivretCardTitle>
+                  <p className="text-sm leading-6 text-muted-foreground">{item.conditions ?? labels.thirdPartyBibAllowed}</p>
+                </LivretCard>
+              ))}
+            </>
+          ) : null}
+          {/* A « Séjour » tab holding only the lodging link lives here instead, as in the app. */}
+          {model.stayMergedIntoPractical ? lodgingCard : null}
+        </>
+      ) : null}
     </div>
   </main>;
 }
@@ -236,8 +528,4 @@ function groupByDay(entries: NonNullable<SupporterGuidePayload["timeline"]>) {
     else days.push({ date: entry.date, entries: [entry] });
   }
   return days;
-}
-
-function ServiceCard({ locale, service }: { locale: "fr" | "en"; service: SupporterGuidePayload["stayServices"][number] }) {
-  return <article className="rounded-xl border border-border p-4"><h2 className="font-semibold">{service.name}</h2>{service.description ? <p className="mt-1 text-muted-foreground">{service.description}</p> : null}{service.location.address ? <p className="mt-2">{service.location.address}</p> : null}<div className="mt-2 flex gap-3">{service.location.mapsUrl ? <a className="font-semibold text-brand underline" href={service.location.mapsUrl} rel="noreferrer" target="_blank">{locale === "fr" ? "Itinéraire" : "Directions"}</a> : null}{service.websiteUrl ? <a className="font-semibold text-brand underline" href={service.websiteUrl} rel="noreferrer" target="_blank">{locale === "fr" ? "Site" : "Website"}</a> : null}</div></article>;
 }

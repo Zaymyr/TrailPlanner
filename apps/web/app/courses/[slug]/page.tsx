@@ -6,6 +6,7 @@ import React from "react";
 import { Card, CardContent } from "../../../components/ui/card";
 import { AccordionItem } from "../../../components/ui/accordion";
 import { getPublicRaceDetail } from "../../../lib/public-race-detail";
+import { getPublicRacebook } from "../../../lib/public-racebook";
 import type { PublicRace } from "../../../lib/public-races";
 import { getPublicRaces, resolvePublicRaceSlug } from "../../../lib/public-races";
 import { isDemoRaceEventId } from "../../../lib/demo-race";
@@ -18,6 +19,7 @@ import { RaceRelatedArticles } from "../_components/RaceRelatedArticles";
 import { CourseRaceDayWeather } from "../../../components/course-weather/CourseRaceDayWeather";
 import { CourseTerrainBlock } from "../../../components/course-terrain/CourseTerrainBlock";
 import { RaceAidStationsTimeline } from "../_components/RaceAidStationsTimeline";
+import { RaceLivret } from "../_components/livret/RaceLivret";
 import { HERO_ESTIMATE_CTA_ID, RaceHeroSummary } from "../_components/RaceHeroSummary";
 import { RaceRouteExplorer } from "../_components/RaceRouteExplorer";
 import { RaceSectionTabs } from "../_components/RaceSectionTabs";
@@ -180,7 +182,13 @@ export default async function RacePage({ params }: PageProps) {
   if (!resolution) notFound();
   if (resolution.shouldRedirect) permanentRedirect(`/courses/${resolution.race.slug}`);
 
-  const [detail, races] = await Promise.all([getPublicRaceDetail(resolution.race), getPublicRaces()]);
+  // The published Livret coureur (same publication as the app) replaces the factual
+  // route / ravitos / practical sections when the format has one.
+  const [detail, races, racebook] = await Promise.all([
+    getPublicRaceDetail(resolution.race),
+    getPublicRaces(),
+    getPublicRacebook(resolution.race.id),
+  ]);
   if (!detail) notFound();
 
   const race = detail;
@@ -257,7 +265,16 @@ export default async function RacePage({ params }: PageProps) {
   const accessSummary = access.startAddress ?? access.startLocation.label ?? null;
   const bibSummary = bib.locations.length ? `${bib.locations.length} point${bib.locations.length > 1 ? "s" : ""} de retrait` : null;
 
-  const sectionTabs = [
+  const organizerLinks = isDemo ? [] : [
+    officialUrls[0] ? { kind: "website" as const, url: officialUrls[0] } : null,
+    race.instagramUrl ? { kind: "instagram" as const, url: race.instagramUrl } : null,
+    race.facebookUrl ? { kind: "facebook" as const, url: race.facebookUrl } : null,
+  ].filter((link): link is { kind: "website" | "instagram" | "facebook"; url: string } => Boolean(link));
+  const keyStartTime = racebook?.startTime ?? schedule.startTime;
+  const keyFinishCutoff = racebook?.finishCutoff ?? schedule.finishCutoffTime;
+
+  // With a Livret, its own tab bar (the app's five tabs) is the page navigation.
+  const sectionTabs = racebook ? [] : [
     referenceEstimates.length ? { id: "temps", label: "Mon temps" } : null,
     { id: "route", label: "Parcours" },
     race.aidStations.length ? { id: "ravitos", label: "Ravitos" } : null,
@@ -294,6 +311,8 @@ export default async function RacePage({ params }: PageProps) {
         otherFormats={otherFormats}
         estimateHref={estimateHref}
         isDemo={isDemo}
+        racebook={racebook}
+        organizerLinks={organizerLinks}
       />
 
       <RaceSectionTabs tabs={sectionTabs} />
@@ -301,7 +320,16 @@ export default async function RacePage({ params }: PageProps) {
       <RaceTimeEstimates raceName={race.name} estimates={referenceEstimates} estimateHref={estimateHref} />
 
       <div className="grid gap-5 sm:gap-8 lg:grid-cols-3">
-        <div className="space-y-5 sm:space-y-8 lg:col-span-2">
+        <div className="min-w-0 space-y-5 sm:space-y-8 lg:col-span-2">
+          {racebook ? (
+            <RaceLivret
+              race={race}
+              racebook={racebook}
+              estimateHref={estimateHref}
+              supporterGuideHref={racebook.supporterGuideAvailable ? `/courses/supporter-guide/${race.id}` : null}
+            />
+          ) : (
+          <>
           <section id="route" className="scroll-mt-16 space-y-3" aria-labelledby="course-route-heading">
             <h2 id="course-route-heading" className="text-xl font-bold text-foreground sm:text-2xl">Parcours et profil</h2>
             {race.routePreview?.points.length ? (
@@ -342,14 +370,16 @@ export default async function RacePage({ params }: PageProps) {
               <RaceAidStationsTimeline aidStations={race.aidStations} aidStationDetails={race.aidStationDetails} totalDistanceKm={race.distanceKm} />
             </section>
           ) : null}
+          </>
+          )}
         </div>
 
         <aside className="hidden space-y-4 lg:sticky lg:top-20 lg:col-span-1 lg:block lg:self-start">
           <Card>
             <CardContent className="space-y-3 py-6">
               <h2 className="text-lg font-semibold text-foreground">Informations clés</h2>
-              {schedule.startTime ? <DetailLine label="Départ" value={schedule.startTime} /> : null}
-              {schedule.finishCutoffTime ? <DetailLine label="Barrière" value={schedule.finishCutoffTime} /> : null}
+              {keyStartTime ? <DetailLine label="Départ" value={keyStartTime} /> : null}
+              {keyFinishCutoff ? <DetailLine label="Barrière" value={keyFinishCutoff} /> : null}
               {race.location ? <DetailLine label="Lieu" value={race.location} /> : null}
               {officialUrls[0] ? (
                 <a href={officialUrls[0]} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-brand hover:underline">
@@ -367,9 +397,10 @@ export default async function RacePage({ params }: PageProps) {
         </aside>
       </div>
 
-      <CourseRaceDayWeather raceId={race.id} raceDate={race.date} />
+      {/* With a Livret, the forecast sits in Course › Ravitos and the practical content in its tabs. */}
+      {racebook ? null : <CourseRaceDayWeather raceId={race.id} raceDate={race.date} />}
 
-      {hasPractical ? (
+      {hasPractical && !racebook ? (
         <section id="infos-pratiques" className="scroll-mt-16 space-y-3" aria-labelledby="practical-heading">
           <h2 id="practical-heading" className="text-xl font-bold text-foreground sm:text-2xl">Informations pratiques</h2>
           <div className="rounded-2xl border border-border bg-card px-4 sm:px-5">
