@@ -1,7 +1,7 @@
 ---
 title: race_slug_redirects Table
 scope: database
-last_verified: 2026-11-26
+last_verified: 2026-12-02
 ai_priority: high
 related_files:
   - supabase/migrations/20260828161008_add_race_slug_redirects.sql
@@ -124,3 +124,5 @@ Format pages (2026-11-23) gained a related-guides block; slug resolution and red
 The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
 
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`; on the public page the band sits inside the elevation profile card, slugs and redirects are untouched.
+
+Web Livret coureur (2026-12-02): after canonical resolution, a format with a current public publication renders the app's five Livret tabs (Matériel, Dossard, Course, Accès, Services) from that publication instead of the route, ravito and practical sections; the forecast then sits in Course › Ravitos. The publication read is cached and tagged like the other public reads. Slug resolution, former-slug redirects, reservations and visibility rechecks are unchanged.

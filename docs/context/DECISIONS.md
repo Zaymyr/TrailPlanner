@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-02 — Web : le Livret coureur et le Livret supporter reprennent la structure de l'app
+
+**Contexte.** Le fondateur constate que, sur le web, les deux livrets ne montrent pas les mêmes informations au même endroit que dans l'app (audit sur Trail TST) : la page course rangeait le matériel au fond d'un accordéon, résumait parkings et navettes à un compteur et ignorait SAS, podiums, produits des ravitos et services structurés ; le livret supporter web gardait un onglet « Séjour » vide et mêlait toutes les courses.
+
+**Décision.** Quand un Livret coureur est publié, la page `/courses/[slug]` lit la même publication que l'app et l'affiche dans les cinq onglets de l'app, dans le même ordre et avec les mêmes libellés (Matériel, Dossard, Course, Accès, Services ; sous-onglets Tracé, SAS, Ravitos, Relais, Podiums). Le détail des parkings et navettes y est donc listé : cela remplace, pour un Livret publié, la règle du 2026-11-15 « résumés seulement sur les pages publiques ». Le numéro d'urgence et le message de dernière minute restent hors de la page indexable : ils sont lus après chargement depuis `/api/racebook-data`. Le livret supporter web reprend l'en-tête, les onglets et « une course à la fois » de l'app.
+
+**Conséquence.** La page s'ouvre sur l'onglet Course (l'app s'ouvre sur Matériel) pour garder le tracé en premier pour un visiteur venu d'un moteur de recherche ; tout le contenu des onglets reste dans le HTML. Une course sans Livret publié garde l'ancienne mise en page. Non repris sur le web : coches du matériel, plan personnel, rappels, hors-ligne, et les emplacements sponsors / partenaires / couleurs de l'organisateur (à décider). Aucune donnée, API ni migration. Voir `docs/03-business-rules/public-race-discovery.md` § Web Livret coureur and Livret supporter aligned on the app.
+
 ## 2026-11-30 — Plan de course : heures de passage et météo dans Ravitos et Récap, terrain dans Allures
 
 **Contexte.** Après le Livret coureur, le fondateur demande la même chose dans le plan : voir le type de terrain dans l'onglet Allures, et les temps de passage avec la météo dans l'onglet Ravitos comme dans le Récap.
