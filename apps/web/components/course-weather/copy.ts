@@ -16,6 +16,18 @@ export type CourseWeatherCopy = {
   gustLabel: string;
   feelsLike: string;
   noData: string;
+  /** Per-ravito band of the Livret (same wording as the app). */
+  station: {
+    title: string;
+    outOfForecast: string;
+    passageWindow: string;
+    feelsLike: string;
+    wind: string;
+    gust: string;
+    precipitation: string;
+    rainProbability: string;
+    fieldOutOfRange: string;
+  };
   pointKind: Record<CourseWeatherPointKind, string>;
   glyph: Record<WeatherGlyphKind, string>;
   alerts: Record<CourseWeatherAlert, string>;
@@ -36,6 +48,17 @@ export const courseWeatherCopy: Record<CourseWeatherLocale, CourseWeatherCopy> =
     gustLabel: "rafales",
     feelsLike: "ressenti",
     noData: "Prévision indisponible",
+    station: {
+      title: "Météo",
+      outOfForecast: "Hors prévision",
+      passageWindow: "passages {start}",
+      feelsLike: "ressenti {value}",
+      wind: "vent {value} km/h",
+      gust: "rafales {value} km/h",
+      precipitation: "{value} mm",
+      rainProbability: "pluie {value} %",
+      fieldOutOfRange: "Les passages des coureurs sont hors de la période couverte par la prévision.",
+    },
     pointKind: { start: "Départ", aid_station: "Ravito", summit: "Point culminant", finish: "Arrivée" },
     glyph: {
       clear: "Ciel dégagé",
@@ -70,6 +93,17 @@ export const courseWeatherCopy: Record<CourseWeatherLocale, CourseWeatherCopy> =
     gustLabel: "gusts",
     feelsLike: "feels like",
     noData: "No forecast",
+    station: {
+      title: "Weather",
+      outOfForecast: "Out of forecast range",
+      passageWindow: "passages {start}",
+      feelsLike: "feels like {value}",
+      wind: "wind {value} km/h",
+      gust: "gusts {value} km/h",
+      precipitation: "{value} mm",
+      rainProbability: "rain {value}%",
+      fieldOutOfRange: "Runner passages are outside the period covered by the forecast.",
+    },
     pointKind: { start: "Start", aid_station: "Aid station", summit: "Highest point", finish: "Finish" },
     glyph: {
       clear: "Clear sky",

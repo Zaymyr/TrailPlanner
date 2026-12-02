@@ -126,6 +126,8 @@ describe("buildPublicRacebook", () => {
     const [start, first, second, finish] = racebook.course.aidStations;
 
     expect(racebook.startTime).toBe("06:00");
+    // Forecast point of each row, so the weather can be shown inside it.
+    expect(racebook.course.aidStations.map((station) => station.weatherPointId)).toEqual(["start", "aid-0", "aid-1", "finish"]);
     expect(racebook.maximumDuration).toBe("17 h 30");
     expect(start).toEqual(expect.objectContaining({ kind: "start", clock: "06:00", leg: null }));
     expect(first).toEqual(expect.objectContaining({ name: "La Golèse", clock: "08:30", services: ["Eau"] }));

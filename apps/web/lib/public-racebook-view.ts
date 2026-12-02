@@ -49,6 +49,8 @@ export type LivretAidStation = {
   kind: "start" | "station" | "finish";
   name: string;
   km: number;
+  /** Forecast point of the row in `/api/race-weather`: `start`, `aid-<order>`, `finish`. */
+  weatherPointId: string;
   /** Start time on the start row, official cutoff elsewhere ("14:30", "J+1 · 01:00" or the organizer wording). */
   clock: string | null;
   /** Distance and elevation since the previous row. */
@@ -340,7 +342,7 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
   const aidStations: LivretAidStation[] = [];
   if (stations.length > 0) {
     const emptyRow = { services: [], products: [], maxStopMinutes: null, supportersAccess: null, note: null };
-    aidStations.push({ ...emptyRow, id: "start", kind: "start", name: LIVRET_COPY.start, km: 0, clock: startTime, leg: null });
+    aidStations.push({ ...emptyRow, id: "start", kind: "start", name: LIVRET_COPY.start, km: 0, weatherPointId: "start", clock: startTime, leg: null });
     let previous: { name: string | null; km: number; gain: number | null; loss: number | null } = { name: null, km: 0, gain: 0, loss: 0 };
     const leg = (km: number, gain: number | null, loss: number | null) => ({
       fromName: previous.name,
@@ -357,6 +359,7 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
         kind: isFinish ? "finish" : "station",
         name: isFinish ? LIVRET_COPY.finish : station.name,
         km: station.km,
+        weatherPointId: isFinish ? "finish" : `aid-${station.orderIndex}`,
         clock: isFinish ? finishCutoff : cutoffDisplay(station.id, station.details.cutoffTime),
         leg: leg(station.km, gain, loss),
         services: stationServices(station),
@@ -376,6 +379,7 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
         kind: "finish",
         name: LIVRET_COPY.finish,
         km: distanceKm,
+        weatherPointId: "finish",
         clock: finishCutoff,
         // A stored descent of 0 is an import placeholder, not a measured value.
         leg: leg(distanceKm, totalGain, totalLoss && totalLoss > 0 ? totalLoss : null),

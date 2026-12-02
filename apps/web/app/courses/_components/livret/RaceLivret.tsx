@@ -2,7 +2,12 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { CourseRaceDayWeather } from "../../../../components/course-weather/CourseRaceDayWeather";
+import {
+  CourseStationWeatherBand,
+  CourseStationWeatherFooter,
+  CourseStationWeatherProvider,
+  CourseStationWeatherStatus,
+} from "../../../../components/course-weather/CourseStationWeather";
 import { CourseTerrainBlock } from "../../../../components/course-terrain/CourseTerrainBlock";
 import type { PublicRaceDetail } from "../../../../lib/public-race-detail";
 import {
@@ -200,14 +205,21 @@ const dotColor: Record<LivretAidStation["kind"], string> = {
 };
 const supportersAccessLabel = { allowed: "autorisés", restricted: "zone dédiée", forbidden: "interdits" } as const;
 
-function AidStationsPanel({ stations }: { stations: LivretAidStation[] }) {
+/** Ravito chronology with, as in the app, the weather of each point inside its row. */
+function AidStationsPanel({ stations, raceId, raceDate }: { stations: LivretAidStation[]; raceId: string; raceDate: string | null }) {
   if (stations.length === 0) return <LivretEmpty>{copy.emptyAidStations}</LivretEmpty>;
   return (
+    <CourseStationWeatherProvider
+      raceId={raceId}
+      raceDate={raceDate}
+      stations={stations.map((station) => ({ key: station.id, pointId: station.weatherPointId, distanceKm: station.km }))}
+    >
     <LivretCard>
       <h3 className="flex items-baseline gap-2 text-base font-bold text-foreground">
         {copy.aidStations}
         <span className="text-sm font-medium text-muted-foreground">{stations.filter((station) => station.kind === "station").length} points</span>
       </h3>
+      <CourseStationWeatherStatus className="mt-1" />
       <ol className="mt-4">
         {stations.map((station, index) => {
           const isLast = index === stations.length - 1;
@@ -229,6 +241,7 @@ function AidStationsPanel({ stations }: { stations: LivretAidStation[] }) {
                     </p>
                   ) : null}
                 </div>
+                <CourseStationWeatherBand stationKey={station.id} />
                 {station.leg ? (
                   <p className="text-xs text-muted-foreground">
                     {station.leg.fromName ? copy.fromPrevious.replace("{name}", station.leg.fromName) : copy.fromStart}
@@ -270,7 +283,9 @@ function AidStationsPanel({ stations }: { stations: LivretAidStation[] }) {
           );
         })}
       </ol>
+      <CourseStationWeatherFooter className="mt-4 border-t border-border pt-3" />
     </LivretCard>
+    </CourseStationWeatherProvider>
   );
 }
 
@@ -341,10 +356,7 @@ function CoursePanel({
       </ul>
     ),
     "aid-stations": (
-      <>
-        <AidStationsPanel stations={course.aidStations} />
-        <CourseRaceDayWeather raceId={race.id} raceDate={race.date} />
-      </>
+<AidStationsPanel stations={course.aidStations} raceId={race.id} raceDate={race.date} />
     ),
     relay: (
       <LivretCard className="space-y-3">
