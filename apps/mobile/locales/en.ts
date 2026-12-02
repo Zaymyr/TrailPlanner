@@ -299,6 +299,8 @@ export const en: MobileTranslations = {
     officialRacebook: 'Official guide',
     racebookUnavailable: 'The official race guide is no longer available for this format.',
     recap: 'Recap',
+    plannedPassage: 'Planned passage',
+    plannedDeparture: 'Your start',
     settings: 'Settings',
     nutrition: 'Nutrition',
     plans: 'Plans',

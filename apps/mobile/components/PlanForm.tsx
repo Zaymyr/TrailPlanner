@@ -78,6 +78,8 @@ import {
 import { resolvePersonalAidStationTargetIndex } from '../lib/racebookPlanReflection';
 import { courseTerrainSegmentsOnAxis } from '../lib/courseTerrain';
 import { useCourseTerrain } from './course-terrain/useCourseTerrain';
+import { usePlanStationPassages } from './plan-workspace/usePlanStationPassages';
+import type { PlanSummary } from '../lib/planSummary';
 import { resolveAidStationEdit } from '../lib/planRaceEditing';
 import {
   getPreviewReachableContentMinHeight,
@@ -118,6 +120,8 @@ type Props = {
   isLinkedRace?: boolean;
   /** Catalog race of a linked plan: its course terrain is shown in the section cards (display-only). */
   catalogRaceId?: string | null;
+  /** Live summary of the plan (workspace): gives the Ravitos cards their planned passage times and weather. */
+  passageSummary?: PlanSummary | null;
   tutorial?: {
     scrollRef: React.MutableRefObject<ScrollView | null>;
     onContentSizeChange: (height: number) => void;
@@ -171,6 +175,7 @@ export default function PlanForm({
   targetAidStationId,
   isLinkedRace = false,
   catalogRaceId = null,
+  passageSummary = null,
 }: Props) {
   const { locale, t } = useI18n();
   const [values, setValues] = useState<PlanFormValues>(() => buildInitialPlanValues(initialValues));
@@ -183,6 +188,13 @@ export default function PlanForm({
     () => (courseTerrain ? courseTerrainSegmentsOnAxis(courseTerrain, courseTerrainAxisKm) : null),
     [courseTerrain, courseTerrainAxisKm],
   );
+  // Planned passage time and weather of each Ravitos card (display-only), like the recap.
+  const stationPassages = usePlanStationPassages({
+    planId,
+    catalogRaceId,
+    summary: passageSummary,
+    stations: values.aidStations,
+  });
   const [expandedStations, setExpandedStations] = useState<Set<string>>(new Set());
   const [expandedSections, setExpandedSections] = useState<Record<AccordionSection, boolean>>({
     course: false,
@@ -1074,6 +1086,7 @@ export default function PlanForm({
             previewMode={previewMode}
             isLinkedRace={isLinkedRace}
             courseTerrainSegments={courseTerrainSegments}
+            passages={stationPassages}
             previewUnlockStickyVisible={previewUnlockStickyVisible}
             onPreviewBoundaryLayout={(top, height) => {
               const nextMeasurement = top === null

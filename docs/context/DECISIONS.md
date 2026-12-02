@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-11-30 — Plan de course : heures de passage et météo dans Ravitos et Récap, terrain dans Allures
+
+**Contexte.** Après le Livret coureur, le fondateur demande la même chose dans le plan : voir le type de terrain dans l'onglet Allures, et les temps de passage avec la météo dans l'onglet Ravitos comme dans le Récap.
+
+**Décision.** Chaque carte ravito du plan affiche « Passage prévu 08:42 · +2h42 » (mêmes heures que le Récap, départ choisi dans le Récap sinon départ officiel ; durée seule si le départ est inconnu) et, pour un plan lié à une course avec prévision, le bandeau « ciel » animé. Le Récap passe au même bandeau. Chaque carte de segment de l'onglet Allures montre la bande de terrain sous son profil et les parts par classe.
+
+**Conséquence.** Affichage seul : allures, nutrition, données et API inchangées. En aperçu d'un plan verrouillé, seule la carte de départ montre heure et météo ; le terrain, gratuit, reste visible. Le Livret supporter garde la ligne compacte. Voir `docs/01-architecture/mobile-app.md` § Course weather et § Course terrain.
+
 ## 2026-11-30 — Livret coureur : la météo en bandeau « ciel » des cartes, le terrain dans les tronçons
 
 **Contexte.** Retour du fondateur sur la liste Ravitos : la météo n'était qu'une ligne en bas des cartes ravito, absente sans explication sur certaines cartes (passage hors prévision, par exemple les ravitos déjà passés le jour de la course), et le type de terrain, pourtant calculé, n'apparaissait pas entre deux ravitos.

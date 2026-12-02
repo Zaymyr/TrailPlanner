@@ -4,7 +4,9 @@ import { DataText } from '../themed/DataText';
 import { Heading } from '../themed/Heading';
 import { Text, Text as ThemedText } from '../themed/Text';
 import type { ElevationPoint, SectionSubSegmentStats } from './contracts';
-import { ProfileMiniChart } from './ProfileMiniChart';
+import { PROFILE_MINI_CHART_INSETS, ProfileMiniChart } from './ProfileMiniChart';
+import { CourseTerrainSectionSplit } from '../course-terrain/CourseTerrainSummary';
+import type { CourseTerrainSegment } from '../../lib/courseTerrainShared';
 import { styles } from './styles';
 import { useI18n } from '../../lib/i18n';
 import { formatDistance } from '../../lib/displayFormat';
@@ -27,6 +29,8 @@ type Props = {
   onRemove: () => void;
   readOnly?: boolean;
   previewIntent?: () => void;
+  /** Course terrain of the linked catalog race, already on the plan km axis (display-only). */
+  courseTerrainSegments?: CourseTerrainSegment[] | null;
 };
 
 export function AidStationProfileSegmentCard({
@@ -47,6 +51,7 @@ export function AidStationProfileSegmentCard({
   onRemove,
   readOnly = false,
   previewIntent,
+  courseTerrainSegments = null,
 }: Props) {
   const { locale } = useI18n();
   const showControls = !readOnly || Boolean(previewIntent);
@@ -129,6 +134,28 @@ export function AidStationProfileSegmentCard({
       ) : (
         <Text style={styles.profileEmptyText}>Profil indisponible pour ce segment.</Text>
       )}
+      {courseTerrainSegments ? (
+        <View style={localStyles.terrain}>
+        {profilePoints.length > 1 ? (
+          // Same km range and insets as the mini profile above, so the band lines up with the curve.
+          <CourseTerrainSectionSplit
+            segments={courseTerrainSegments}
+            fromKm={profilePoints[0].distanceKm}
+            toKm={profilePoints[profilePoints.length - 1].distanceKm}
+            leftInset={PROFILE_MINI_CHART_INSETS.left}
+            rightInset={PROFILE_MINI_CHART_INSETS.right}
+            legend="swatches"
+          />
+        ) : (
+          <CourseTerrainSectionSplit
+            segments={courseTerrainSegments}
+            fromKm={stats.startDistanceKm}
+            toKm={stats.endDistanceKm}
+            legend="swatches"
+          />
+        )}
+        </View>
+      ) : null}
 
       <View style={styles.profileMetricsRow}>
         <View style={styles.profileMetricPill}>
@@ -206,4 +233,6 @@ const localStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   metricCopy: { flexDirection: 'row', alignItems: 'center', gap: spacing[1] },
+  // Keeps the terrain legend clear of the distance / D+ / D− pills below.
+  terrain: { marginBottom: spacing[3] },
 });

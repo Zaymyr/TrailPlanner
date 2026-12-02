@@ -316,6 +316,15 @@ export function buildCourseWeatherPassageLines(
   return lines;
 }
 
+/**
+ * A plan passage line as the line of a sky band (`CourseWeatherSky`): `undefined` when the passage
+ * has no forecast hour, so the band falls back to its quiet state.
+ */
+export function courseWeatherPassageSkyLine(line: CourseWeatherPassageLine | undefined): CourseWeatherInlineLine | undefined {
+  if (!line?.hour) return undefined;
+  return { kind: 'passage', pointId: `plan-${line.index}`, at: line.at, hour: line.hour, icon: line.icon, feelsLikeC: line.feelsLikeC, alerts: line.alerts };
+}
+
 /** A row farther than this (km) from every forecast point shows no weather. */
 export const COURSE_WEATHER_POINT_MATCH_TOLERANCE_KM = 2;
 

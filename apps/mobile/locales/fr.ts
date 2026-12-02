@@ -299,6 +299,8 @@ export const fr: MobileTranslations = {
     officialRacebook: 'Livret officiel',
     racebookUnavailable: 'Le Livret officiel n\u2019est plus accessible pour ce format.',
     recap: 'Récap',
+    plannedPassage: 'Passage prévu',
+    plannedDeparture: 'Ton départ',
     settings: 'Paramètres',
     nutrition: 'Nutrition',
     plans: 'Plans',

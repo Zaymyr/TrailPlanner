@@ -7,7 +7,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactElement
+  type ReactElement,
+  type ReactNode
 } from 'react';
 import {
   LayoutChangeEvent,
@@ -39,8 +40,10 @@ import { GaugesRow } from './GaugesRow';
 import { AidStationCoveragePanel } from './AidStationCoveragePanel';
 import { AidStationProfileSegmentCard } from './AidStationProfileSegmentCard';
 import { PROFILE_MINI_CHART_INSETS, ProfileMiniChart } from './ProfileMiniChart';
-import { CourseTerrainSectionSplit } from '../course-terrain/CourseTerrainSummary';
+import { CourseTerrainSectionSplit, CourseTerrainSegmentsNote } from '../course-terrain/CourseTerrainSummary';
+import { CourseWeatherSky } from '../course-weather/CourseWeatherSky';
 import type { CourseTerrainSegment } from '../../lib/courseTerrainShared';
+import type { CourseWeatherInlineLine } from '../../lib/courseWeather';
 import { SuppliesList } from './SuppliesList';
 import type { EditingStation } from './EditStationModal';
 import type {
@@ -74,6 +77,27 @@ import { formatDistance, formatDistanceRange, formatDistanceValue } from '../../
 import { resolveAidStationCardState, type CoverageSeverity } from '../../lib/aidStationCoverage';
 import type { PremiumPaywallPlacement } from '../premium/PremiumUpsellModal';
 
+/**
+ * Planned passages of the Ravitos cards (display-only): the passage time of each aid station by
+ * its index in `values.aidStations`, and the course weather at that passage when the plan is
+ * linked to a catalog race with a forecast.
+ */
+export type PlanStationPassages = {
+  byIndex: ReadonlyMap<number, {
+    /** « 08:42 · +2h42 », « +2h42 » without a known start, the start clock for the start card. */
+    timeLabel: string;
+    weather?: CourseWeatherInlineLine;
+  }>;
+  weather: {
+    timeZone: string;
+    /** True once one passage has weather: every card then keeps its sky band (quiet when its own hour is missing). */
+    showBands: boolean;
+    emptyLabel: string;
+    /** Status, fetch time and MET Norway attribution, once under the list. */
+    note?: ReactNode;
+  } | null;
+};
+
 type Props = {
   values: Pick<PlanFormValues, 'sectionSegments' | 'aidStations' | 'fatigueLevel' | 'startSupplies'>;
   basePaceMinutesPerKm: number;
@@ -86,6 +110,8 @@ type Props = {
   isLinkedRace?: boolean;
   /** Course terrain of the linked catalog race, already on the plan km axis (display-only). */
   courseTerrainSegments?: CourseTerrainSegment[] | null;
+  /** Planned passage time and weather of each station card (Ravitos view). */
+  passages?: PlanStationPassages | null;
   fillSuppliesAuto: () => void;
   isAutoFilling: boolean;
   autoFillLoadingMessage: string;
@@ -139,6 +165,9 @@ type Props = {
 };
 
 export type PlanViewMode = 'stations' | 'sections' | 'profile';
+
+/** How long after a station jump late-loading passage rows may still re-align it. */
+const FOCUS_JUMP_REALIGN_MS = 6000;
 
 /** Leading-edge blaze of a prepared station card, matching its wristband. */
 const STATION_BLAZE_TONES: Record<CoverageSeverity, TrailBlazeTone> = {
@@ -244,6 +273,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   removeAidStation,
   isLinkedRace = false,
   courseTerrainSegments = null,
+  passages = null,
   fillSuppliesAuto,
   isAutoFilling,
   autoFillLoadingMessage,
@@ -284,6 +314,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   const activeViewTopRef = useRef(0);
   const previewBoundaryLocalRef = useRef<{ top: number; height: number } | null>(null);
   const focusedAidStationIdRef = useRef<string | null>(values.aidStations[0]?.id ?? null);
+  /** Last « open the plan at this station » jump, kept briefly so late card growth can re-align it. */
+  const focusJumpRef = useRef<{ stationId: string; at: number } | null>(null);
   const previewBoundary = useMemo(
     () => resolvePlanPreviewBoundary(values.aidStations, departId),
     [departId, values.aidStations],
@@ -382,6 +414,34 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     return (
       <View style={styles.stationPauseBadge}>
         <Text style={styles.stationPauseText}>+{safePause} min</Text>
+      </View>
+    );
+  }
+
+  /** Sky band of a station card: the weather at the planned passage, quiet when outside the forecast. */
+  function renderStationSky(index: number) {
+    if (!passages?.weather?.showBands || !passages.byIndex.has(index)) return null;
+    return (
+      <CourseWeatherSky
+        emptyLabel={passages.weather.emptyLabel}
+        line={passages.byIndex.get(index)?.weather}
+        style={planDetailStyles.stationSky}
+        timeZone={passages.weather.timeZone}
+      />
+    );
+  }
+
+  /** Planned passage time of a station card (the runner's start for the start card). */
+  function renderPassageRow(index: number, isDepart: boolean) {
+    const passage = passages?.byIndex.get(index);
+    if (!passage) return null;
+    return (
+      <View style={planDetailStyles.passageRow}>
+        <Ionicons accessible={false} color={colors.brand.forest} name="time-outline" size={14} />
+        <ThemedText size="xs" tone="secondary" weight="semibold">
+          {isDepart ? t.planWorkspace.plannedDeparture : t.planWorkspace.plannedPassage}
+        </ThemedText>
+        <DataText size="sm" tone="brand" weight="bold">{passage.timeLabel}</DataText>
       </View>
     );
   }
@@ -582,11 +642,25 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     }
   }, [aidStationsMetaKey, anchorsVersion, selectedViewMode]);
 
+  // Passage rows and sky bands load after the first layout (departure, then forecast) and make the
+  // cards above a jump target taller: re-arm the one-shot alignment while the jump is still fresh,
+  // so the next anchor update puts the target back under the header.
+  useEffect(() => {
+    const jump = focusJumpRef.current;
+    if (!passages || !jump || selectedViewMode !== 'stations') return;
+    if (Date.now() - jump.at > FOCUS_JUMP_REALIGN_MS) {
+      focusJumpRef.current = null;
+      return;
+    }
+    pendingSyncRef.current = { mode: 'stations', stationId: jump.stationId };
+  }, [passages, selectedViewMode]);
+
   useImperativeHandle(ref, () => ({
     focusAidStation: (stationId: string) => {
       const index = getStationIndexById(stationId, -1);
       if (index < 0) return false;
       commitFocusedAidStation(index);
+      focusJumpRef.current = { stationId, at: Date.now() };
       pendingSyncRef.current = { mode: 'stations', stationId };
       if (selectedViewMode !== 'stations') {
         viewAnchorsRef.current.stations = {};
@@ -620,7 +694,8 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
 
   /**
    * Station cards stay white: the wristband and title tell the state, this
-   * leading-edge blaze (TopoCard geometry) reinforces it, and each collapsed
+   * leading-edge blaze (TopoCard geometry, anchored to the header row so a sky
+   * band above it does not move it) reinforces it, and each collapsed
    * ring is named with the off-target name emphasized. Before any
    * distribution the card stays neutral: no blaze, track-only rings.
    */
@@ -732,6 +807,11 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
       const sectionTarget = formatSectionTarget(summary);
       const metrics = isArrivee ? [] : getGaugeMetrics(targetKey, sectionTarget);
       const animateSignal = isArrivee ? 0 : getGaugeAnimateSignal(targetKey);
+      // Passage times and weather are plan details: in preview mode only the clear (start) card
+      // shows them, never the ghost teaser cards.
+      const showConditions = targetElements === clearElements;
+      const stationSky = showConditions ? renderStationSky(index) : null;
+      const passageRow = showConditions ? renderPassageRow(index, isDepart) : null;
 
       let card: ReactElement;
 
@@ -751,8 +831,9 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             ]}
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
-            {renderStationBlaze(metrics)}
+            {stationSky}
             <View style={styles.stationHeaderRow}>
+              {renderStationBlaze(metrics)}
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" numberOfLines={1} style={planDetailStyles.stationName}>
                 {station.name}
@@ -763,6 +844,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
               </DataText>
               {renderExpandChevron(isExpanded)}
             </View>
+            {passageRow}
             {renderServiceChips(station, isDepart, isArrivee)}
             {isExpanded && (
               <>
@@ -803,6 +885,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             ]}
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
+            {stationSky}
             <View style={styles.stationHeaderRow}>
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" numberOfLines={1} style={planDetailStyles.stationName}>
@@ -813,6 +896,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                 {formatDistance(station.distanceKm, locale)}
               </DataText>
             </View>
+            {passageRow}
             {renderServiceChips(station, isDepart, isArrivee)}
           </View>
         );
@@ -830,8 +914,9 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             ]}
             onLayout={(event) => registerAnchor('stations', index, event)}
           >
-            {renderStationBlaze(metrics)}
+            {stationSky}
             <View style={styles.stationHeaderRow}>
+              {renderStationBlaze(metrics)}
               {renderStationBadge(getStationBadge(index, station.id))}
               <Heading variant="h3" style={planDetailStyles.stationName} numberOfLines={1}>
                 {station.name}
@@ -879,6 +964,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
               </DataText>
               {renderExpandChevron(isExpanded)}
             </View>
+            {passageRow}
             {renderServiceChips(station, isDepart, isArrivee)}
             {isExpanded && (
               <>
@@ -930,6 +1016,12 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
         );
       }
     });
+
+    if (passages?.weather?.note) {
+      clearElements.push(
+        <View key="course-weather-note" style={planDetailStyles.listNote}>{passages.weather.note}</View>,
+      );
+    }
 
     return renderPreviewComposition('stations', clearElements, ghostElements);
   }
@@ -1190,6 +1282,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
                     previewIntent={previewMode && isClearPreviewSection
                       ? () => onPreviewLimitReached?.('press', 'pace')
                       : undefined}
+                    courseTerrainSegments={courseTerrainSegments}
                   />
                 );
               })}
@@ -1198,6 +1291,15 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
         </View>,
       );
     });
+
+    if (courseTerrainSegments) {
+      // One OpenStreetMap attribution for the whole view (the cards only show the split).
+      clearElements.push(
+        <View key="course-terrain-note" style={planDetailStyles.listNote}>
+          <CourseTerrainSegmentsNote segments={courseTerrainSegments} />
+        </View>,
+      );
+    }
 
     return renderPreviewComposition('profile', clearElements, ghostElements);
   }
@@ -1282,6 +1384,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     locale,
     t,
     hasAnyDistributedProducts,
+    passages,
   ]);
 
   const sectionsElements = useMemo(() => renderSectionsView(), [
@@ -1322,6 +1425,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     onPreviewLimitReached,
     previewUnlockStickyVisible,
     locale,
+    courseTerrainSegments,
   ]);
 
   function renderViewForMode(mode: PlanViewMode) {
@@ -1498,6 +1602,24 @@ const planDetailStyles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     top: mobileComponents.topoCard.blazeTop,
+  },
+  // The card does not clip its children (edge blaze, shadow): the band rounds its own top corners.
+  stationSky: {
+    borderTopLeftRadius: radius.card - 1,
+    borderTopRightRadius: radius.card - 1,
+  },
+  passageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1.5],
+    paddingHorizontal: 14,
+    paddingBottom: spacing[2],
+    marginTop: -spacing[1],
+  },
+  listNote: {
+    paddingHorizontal: spacing[1],
+    paddingTop: spacing[2],
+    paddingBottom: spacing[3],
   },
   stationCardFocused: {
     borderColor: colors.border.brand,
