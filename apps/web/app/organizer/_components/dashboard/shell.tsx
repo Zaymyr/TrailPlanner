@@ -121,7 +121,6 @@ export function OrganizerSummaryHeader({
   onEditionEndDateChange,
   onRequestEdition,
   onImportWebsite,
-  importWebsiteLabel = "Importer les informations",
   completion,
   isVisibilityOnboardingActive = false,
   autosaveState,
@@ -160,7 +159,6 @@ export function OrganizerSummaryHeader({
   onEditionEndDateChange: (value: string) => void;
   onRequestEdition: (duplicatePreviousEdition: boolean) => Promise<boolean>;
   onImportWebsite?: () => void;
-  importWebsiteLabel?: string;
   completion: OrganizerCompletionSummary | null;
   isVisibilityOnboardingActive?: boolean;
   autosaveState: "idle" | "saving" | "saved" | "error";
@@ -315,7 +313,7 @@ export function OrganizerSummaryHeader({
                 Notifier les coureurs
               </Button>
               {onImportWebsite ? (
-                <Button role="menuitem" type="button" variant="ghost" onClick={onImportWebsite} className="!justify-start" title="Préremplir le Livret coureur depuis les sources officielles.">{importWebsiteLabel}</Button>
+                <Button role="menuitem" type="button" variant="ghost" onClick={onImportWebsite} className="!justify-start" title="Préremplir le Livret coureur depuis ton site et tes documents officiels.">Importer les informations</Button>
               ) : null}
               <Button
                 role="menuitem"

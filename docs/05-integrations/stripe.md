@@ -170,6 +170,8 @@ The Checkout opens only from the last step of `/survol`, after the live preview;
 
 ## Admin webhook health (2026-11-23)
 
+`/admin/system/integrations` lists one card per provider; the OpenAI card is gone (2026-12-02) and the Anthropic card now also covers the organizer assisted import. The Stripe card is unchanged.
+
 Lot 3 of the admin console reads the webhook's health from what it already writes, without any Stripe API call (`loadPaymentActivity` in `lib/admin-system-health-server.ts`, thresholds in `lib/admin-system-health.ts`). Latest event: the newest of `runner_billing_events.received_at` (provider `stripe`), `organizer_edition_payments.updated_at` of rows with a Checkout Session (bank transfers left out) and `flyover_video_orders.paid_at`. Error: `STRIPE_SECRET_KEY` or `STRIPE_WEBHOOK_SECRET` missing, or a Stripe `runner_billing_events` row of the last 7 days still without `processed_at` 15 minutes after `received_at` (the webhook journals, processes, then marks; a throw in between leaves it unprocessed) or with `processing_error` (no code writes a non-null value today). Warning: Stripe organizer payments `failed` or `disputed` updated in the last 7 days. An error line becomes a « Système » item of the admin queue; `/admin/system/integrations` shows which Stripe variables are present (never their value) and the latest event per source. Only the runner ledger is journaled per event: organizer and flyover events are seen through the rows they update.
 
 ## Admin sales register (2026-11-23)

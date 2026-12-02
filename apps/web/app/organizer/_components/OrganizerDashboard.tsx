@@ -35,7 +35,6 @@ import {
   type OrganizerRaceModuleKey,
 } from "../../../lib/organizer-modules";
 import { useVerifiedSession } from "../../hooks/useVerifiedSession";
-import { supportEmail } from "../../support/copy";
 import {
   getChangedFieldNames,
   getDaysUntilDate,
@@ -118,6 +117,14 @@ import {
   buildInitialWebsiteImportFieldSelections,
   buildInitialWebsiteImportFormatDecisions,
 } from "./dashboard/website-import-review-details";
+import { describeWebsiteImportQuota, describeWebsiteImportWaiting } from "./dashboard/website-import-status";
+import {
+  trackWebsiteImportAllowanceExhausted,
+  trackWebsiteImportApplied,
+  trackWebsiteImportFailed,
+  trackWebsiteImportFormatsFound,
+  trackWebsiteImportStarted,
+} from "./dashboard/website-import-analytics";
 import {
   CompletionTabsPanel,
   OrganizerNoMembershipCard,
@@ -142,9 +149,10 @@ import type {
   RelayPointDraft,
   StationProduct,
   SupporterPointDraft,
-  WebsiteImportDiscoveryWorkflow,
+  WebsiteImportDiscoveryResponse,
   WebsiteImportFieldSelection,
   WebsiteImportFormatDecision,
+  WebsiteImportQuota,
   WebsiteImportReviewWorkflow,
   WebsiteImportWorkflow,
 } from "./dashboard/types";
@@ -344,7 +352,7 @@ const ORGANIZER_OFFER_DETAILS: Record<PaidOrganizerTier, { description: string; 
   },
   signature: {
     description: "L’expérience complète, personnalisée et valorisable auprès des partenaires.",
-    features: ["Tout Complet", "Relais et produits officiels", "Sponsors et suivi des clics", "Identité visuelle et import assisté"],
+    features: ["Tout Complet", "Relais et produits officiels", "Sponsors et suivi des clics", "Identité visuelle du livret"],
   },
 };
 
@@ -455,6 +463,11 @@ export function OrganizerDashboard({
   const [websiteImportBusyAction, setWebsiteImportBusyAction] = useState<
     "discover" | "confirm" | "analyze" | "apply" | null
   >(null);
+  const [websiteImportQuota, setWebsiteImportQuota] = useState<WebsiteImportQuota | null>(null);
+  const [websiteImportElapsedSeconds, setWebsiteImportElapsedSeconds] = useState(0);
+  const [websiteImportReadingStarted, setWebsiteImportReadingStarted] = useState(false);
+  const [websiteImportQuotaRefresh, setWebsiteImportQuotaRefresh] = useState(0);
+  const websiteImportExhaustedTrackedRef = useRef(false);
   const handledWebsiteImport = useRef<string | null>(null);
   const selectedEventIdRef = useRef<string | null>(null);
   const activeRaceIdRef = useRef<string | null>(null);
@@ -801,7 +814,58 @@ export function OrganizerDashboard({
     setWebsiteImportFieldSelections({});
     setWebsiteImportError(null);
     setWebsiteImportBusyAction(null);
+    setWebsiteImportQuota(null);
+    setWebsiteImportReadingStarted(false);
+    websiteImportExhaustedTrackedRef.current = false;
   }, [websiteImportOpen]);
+
+  // The allowance is read each time the dialog opens, and again after a failed or cancelled
+  // analysis (a failure gives its slot back). Unknown allowance: nothing shown, the server decides.
+  useEffect(() => {
+    if (!websiteImportOpen || !selectedEventId || !accessToken) return;
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
+          method: "POST",
+          headers: { ...authHeaders, "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ action: "quota" }),
+        });
+        const data = (await response.json().catch(() => null)) as { quota?: WebsiteImportQuota } | null;
+        if (!controller.signal.aborted) setWebsiteImportQuota(response.ok && data?.quota ? data.quota : null);
+      } catch {
+        if (!controller.signal.aborted) setWebsiteImportQuota(null);
+      }
+    })();
+    return () => controller.abort();
+  }, [accessToken, authHeaders, selectedEventId, websiteImportOpen, websiteImportQuotaRefresh]);
+
+  useEffect(() => {
+    // Only when the source step (and its disabled launch) is on screen, not after a third analysis succeeded.
+    if (!websiteImportOpen || !selectedEventId || websiteImportWorkflow !== null || websiteImportExhaustedTrackedRef.current) return;
+    if (!websiteImportQuota || websiteImportQuota.exempt || websiteImportQuota.remaining > 0) return;
+    websiteImportExhaustedTrackedRef.current = true;
+    trackWebsiteImportAllowanceExhausted(
+      { eventId: selectedEventId, editionYear: selectedEditionYear },
+      { trigger: "dialog_opened", limit: websiteImportQuota.limit }
+    );
+  }, [selectedEditionYear, selectedEventId, websiteImportOpen, websiteImportQuota, websiteImportWorkflow]);
+
+  // Elapsed time of the reading itself (after any document upload): the status changes with it.
+  const websiteImportReading = websiteImportBusyAction === "discover" && websiteImportReadingStarted;
+  useEffect(() => {
+    if (!websiteImportReading) return;
+    const startedAt = Date.now();
+    setWebsiteImportElapsedSeconds(0);
+    const timer = window.setInterval(() => setWebsiteImportElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [websiteImportReading]);
+  const websiteImportQuotaLine = describeWebsiteImportQuota(websiteImportQuota);
+  const websiteImportWaiting = describeWebsiteImportWaiting(websiteImportElapsedSeconds, {
+    hasPages: websiteImportUrl.trim().length > 0 || websiteImportFormatUrls.some((url) => url.trim().length > 0),
+    hasDocuments: websiteImportDocuments.length > 0,
+  });
 
   const applyLoadedEvent = useCallback((
     event: OrganizerEventDetail,
@@ -2992,19 +3056,25 @@ export function OrganizerDashboard({
     }
   };
 
-  const discoverWebsiteImport = useCallback(async (urlOverride?: string) => {
+  const discoverWebsiteImport = async () => {
     if (!selectedEventId || !accessToken) return;
     if (!activeEdition?.id) {
       setWebsiteImportError("Sélectionne une édition avant de lancer l’import.");
       return;
     }
-    const url = (urlOverride ?? websiteImportUrl).trim();
+    const url = websiteImportUrl.trim();
     const additionalUrls = websiteImportFormatUrls.map((additionalUrl) => additionalUrl.trim()).filter(Boolean);
     if (!url && additionalUrls.length === 0 && websiteImportDocuments.length === 0) {
       setWebsiteImportError("Ajoute un site, une URL officielle supplémentaire ou un document avant de lancer l'analyse.");
       return;
     }
+    if ([url, ...additionalUrls].some((candidate) => candidate && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(candidate))) {
+      setWebsiteImportError("Chaque adresse doit être complète et commencer par https:// (par exemple https://montrail.fr).");
+      return;
+    }
+    if (!describeWebsiteImportQuota(websiteImportQuota).canLaunch) return;
 
+    const analyticsContext = { eventId: selectedEventId, editionYear: selectedEditionYear };
     setWebsiteImportBusyAction("discover");
     setWebsiteImportError(null);
     setWebsiteImportUrl(url);
@@ -3014,6 +3084,10 @@ export function OrganizerDashboard({
     websiteImportAbortRef.current = controller;
     let uploadedDocuments: OrganizerImportDocumentReference[] = [];
     let discoverySucceeded = false;
+    trackWebsiteImportStarted(analyticsContext, {
+      urlCount: (url ? 1 : 0) + additionalUrls.length,
+      documentCount: websiteImportDocuments.length,
+    });
     try {
       if (websiteImportDocuments.length > 0) {
         if (!session?.id) throw new Error("Session organisateur introuvable.");
@@ -3024,7 +3098,10 @@ export function OrganizerDashboard({
           signal: controller.signal,
           onProgress: setWebsiteImportUploadProgress,
         });
+        // The upload is done: from here the dialog shows the reading status instead of the upload bar.
+        setWebsiteImportUploadProgress(null);
       }
+      setWebsiteImportReadingStarted(true);
       const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
@@ -3037,9 +3114,8 @@ export function OrganizerDashboard({
           editionId: activeEdition.id,
         }),
       });
-      const data = (await response.json().catch(() => null)) as
-        | { workflow?: WebsiteImportDiscoveryWorkflow; message?: string }
-        | null;
+      const data = (await response.json().catch(() => null)) as WebsiteImportDiscoveryResponse | null;
+      if (data?.quota) setWebsiteImportQuota(data.quota);
       if (!response.ok || data?.workflow?.step !== "formats") {
         setWebsiteImportWorkflow(null);
         setWebsiteImportFormatDecisions([]);
@@ -3050,10 +3126,25 @@ export function OrganizerDashboard({
               ? "Le serveur a refusé l'analyse du document. Vérifie qu'il ne dépasse pas 25 Mo puis réessaie."
               : `L'analyse a échoué côté serveur (HTTP ${response.status}). Réessaie dans quelques instants.`)
         );
+        // A 429 carrying the allowance means it is used up; a 429 without it is the per-minute rate limit.
+        if (response.status === 429 && data?.quota) {
+          if (!websiteImportExhaustedTrackedRef.current) {
+            websiteImportExhaustedTrackedRef.current = true;
+            trackWebsiteImportAllowanceExhausted(analyticsContext, { trigger: "launch_refused", limit: data.quota.limit });
+          }
+        } else {
+          trackWebsiteImportFailed(analyticsContext, { step: "discover", httpStatus: response.status });
+          // A failed analysis gives its slot back: read the allowance again.
+          if (!data?.quota) setWebsiteImportQuotaRefresh((value) => value + 1);
+        }
         return;
       }
 
       discoverySucceeded = true;
+      trackWebsiteImportFormatsFound(analyticsContext, {
+        formatCount: data.workflow.candidates.length,
+        assisted: data.workflow.assisted,
+      });
       setWebsiteImportWorkflow(data.workflow);
       setWebsiteImportFormatDecisions(
         buildInitialWebsiteImportFormatDecisions(data.workflow.candidates, websiteImportExistingRaces)
@@ -3061,33 +3152,47 @@ export function OrganizerDashboard({
       setWebsiteImportFieldSelections({});
     } catch (caught) {
       if (controller.signal.aborted) {
-        setWebsiteImportError("Envoi annulé.");
+        setWebsiteImportError("Analyse annulée.");
         return;
       }
-      console.error("Unable to preview organizer website import", caught);
+      console.error("Unable to discover organizer import formats", caught);
+      trackWebsiteImportFailed(analyticsContext, { step: "discover", httpStatus: 0 });
       setWebsiteImportWorkflow(null);
       setWebsiteImportFormatDecisions([]);
       setWebsiteImportFieldSelections({});
       setWebsiteImportError("La connexion au serveur a été interrompue pendant l'analyse. Réessaie dans quelques instants.");
+      setWebsiteImportQuotaRefresh((value) => value + 1);
     } finally {
       if (!discoverySucceeded) await removeTemporaryOrganizerImportDocuments(uploadedDocuments, accessToken);
       if (websiteImportAbortRef.current === controller) {
         websiteImportAbortRef.current = null;
         setWebsiteImportBusyAction(null);
         setWebsiteImportUploadProgress(null);
+        setWebsiteImportReadingStarted(false);
       }
     }
-  }, [accessToken, activeEdition?.id, authHeaders, selectedEventId, session?.id, websiteImportDocuments, websiteImportExistingRaces, websiteImportFormatUrls, websiteImportUrl]);
+  };
 
+  // `?importUrl=` prefills the source and opens the dialog; the organizer launches the analysis
+  // (it spends one of the daily analyses, so it never starts without a click).
   useEffect(() => {
     if (!requestedImportUrl || !requestedEventId || eventDetail?.id !== requestedEventId || !accessToken) return;
     const bootstrapKey = `${requestedEventId}:${requestedImportUrl}`;
     if (handledWebsiteImport.current === bootstrapKey) return;
     handledWebsiteImport.current = bootstrapKey;
+    websiteImportAbortRef.current?.abort();
+    websiteImportAbortRef.current = null;
+    setWebsiteImportError(null);
+    setWebsiteImportWorkflow(null);
+    setWebsiteImportFormatDecisions([]);
+    setWebsiteImportFieldSelections({});
+    setWebsiteImportUrl(requestedImportUrl);
+    setWebsiteImportFormatUrls([""]);
+    setWebsiteImportDocuments([]);
+    setWebsiteImportUploadProgress(null);
     setWebsiteImportOpen(true);
-    void discoverWebsiteImport(requestedImportUrl);
     window.history.replaceState({}, "", "/organizer");
-  }, [accessToken, discoverWebsiteImport, eventDetail?.id, requestedEventId, requestedImportUrl]);
+  }, [accessToken, eventDetail?.id, requestedEventId, requestedImportUrl]);
 
   const analyzeWebsiteImportFields = async (sessionId: string) => {
     if (!selectedEventId || !accessToken) return;
@@ -3103,6 +3208,7 @@ export function OrganizerDashboard({
         | { workflow?: WebsiteImportReviewWorkflow; message?: string }
         | null;
       if (!response.ok || data?.workflow?.step !== "review") {
+        trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "analyze", httpStatus: response.status });
         setWebsiteImportError(data?.message ?? "Les formats ont été confirmés, mais l’analyse des champs a échoué. Relance l’analyse.");
         return;
       }
@@ -3110,6 +3216,7 @@ export function OrganizerDashboard({
       setWebsiteImportFieldSelections(buildInitialWebsiteImportFieldSelections(data.workflow));
     } catch (caught) {
       console.error("Unable to analyze organizer import fields", caught);
+      trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "analyze", httpStatus: 0 });
       setWebsiteImportError("Les formats ont été confirmés, mais l’analyse des champs a été interrompue.");
     } finally {
       setWebsiteImportBusyAction(null);
@@ -3155,6 +3262,7 @@ export function OrganizerDashboard({
         | { workflow?: WebsiteImportWorkflow; message?: string }
         | null;
       if (!response.ok || data?.workflow?.step !== "fields") {
+        trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "confirm", httpStatus: response.status });
         setWebsiteImportError(data?.message ?? "Impossible de confirmer les formats détectés.");
         return;
       }
@@ -3164,6 +3272,7 @@ export function OrganizerDashboard({
       await analyzeWebsiteImportFields(data.workflow.sessionId);
     } catch (caught) {
       console.error("Unable to confirm organizer import formats", caught);
+      trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "confirm", httpStatus: 0 });
       setWebsiteImportError("La confirmation des formats a été interrompue.");
     } finally {
       setWebsiteImportBusyAction((current) => current === "confirm" ? null : current);
@@ -3370,10 +3479,15 @@ export function OrganizerDashboard({
         | null;
 
       if (!response.ok || !data?.applied) {
+        trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "apply", httpStatus: response.status });
         setWebsiteImportError(data?.message ?? "Impossible d’intégrer les informations sélectionnées.");
         return;
       }
 
+      trackWebsiteImportApplied(
+        { eventId: selectedEventId, editionYear: selectedEditionYear },
+        { eventUpdated: data.applied.eventUpdated, formatsUpdated: data.applied.formatsUpdated }
+      );
       showToast(
         "success",
         `Import appliqué : ${data.applied.formatsUpdated} format(s) enrichi(s), ${data.applied.formatsCompleted} complet(s), ${data.applied.draftsRemaining} brouillon(s) restant(s).`
@@ -3383,6 +3497,7 @@ export function OrganizerDashboard({
       await loadEvent(selectedEventId, activeTab, selectedEditionYear);
     } catch (caught) {
       console.error("Unable to apply organizer website import", caught);
+      trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "apply", httpStatus: 0 });
       setWebsiteImportError("Impossible d’intégrer les informations sélectionnées.");
     } finally {
       setWebsiteImportBusyAction(null);
@@ -3449,17 +3564,7 @@ export function OrganizerDashboard({
         onEditionDateChange={setNewEditionDate}
         onEditionEndDateChange={setNewEditionEndDate}
         onRequestEdition={requestNewEdition}
-        onImportWebsite={
-          isAdmin
-            ? openWebsiteImportDialog
-            : activeTier === "signature"
-              ? () => {
-                  const subject = `Import assisté — ${eventDetail?.name ?? "événement"} — édition ${selectedEditionYear}`;
-                  window.location.assign(`mailto:${supportEmail}?subject=${encodeURIComponent(subject)}`);
-                }
-              : undefined
-        }
-        importWebsiteLabel={isAdmin ? "Importer les informations" : "Demander un import assisté"}
+        onImportWebsite={openWebsiteImportDialog}
         completion={completion}
         isVisibilityOnboardingActive={organizerOnboardingOpen && organizerOnboardingStep === 5}
         autosaveState={autosaveState}
@@ -4469,7 +4574,7 @@ export function OrganizerDashboard({
       </Dialog>
 
       <Dialog
-        open={websiteImportOpen && isAdmin}
+        open={websiteImportOpen}
         onOpenChange={(open) => {
           if (!open) void closeWebsiteImportDialog();
           else setWebsiteImportOpen(true);
@@ -4486,7 +4591,7 @@ export function OrganizerDashboard({
             <DialogTitle>Importer les informations officielles</DialogTitle>
             <DialogDescription>
               {!websiteImportWorkflow
-                ? "Explore les pages et documents officiels. Tu confirmeras d’abord les formats, puis chaque information."
+                ? "Lecture assistée de tes pages et documents officiels. Tu confirmeras d’abord les formats, puis chaque information : rien n’est publié sans ton accord."
                 : websiteImportWorkflow.step === "formats"
                   ? "Confirme le nombre de formats avant de créer les brouillons et d’analyser leurs informations."
                   : "Valide les informations champ par champ à partir de leurs sources et preuves."}
@@ -4608,6 +4713,25 @@ export function OrganizerDashboard({
                       </div>
                     ) : null}
                   </div>
+
+                  {websiteImportReading ? (
+                    <div className="space-y-1 rounded-md border border-primary/25 bg-primary/5 p-3" aria-live="polite">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-medium text-foreground">{websiteImportWaiting.title}</p>
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{websiteImportWaiting.elapsed}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">{websiteImportWaiting.detail}</p>
+                      <p className="text-xs text-muted-foreground">
+                        Si tu annules maintenant, la lecture déjà lancée peut quand même compter dans tes analyses du jour.
+                      </p>
+                    </div>
+                  ) : null}
+
+                  {websiteImportQuotaLine.text ? (
+                    <p className={websiteImportQuotaLine.canLaunch ? "text-xs text-muted-foreground" : "rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"}>
+                      {websiteImportQuotaLine.text}
+                    </p>
+                  ) : null}
                 </>
               ) : null}
 
@@ -4634,14 +4758,18 @@ export function OrganizerDashboard({
                             )}
                             <p className="text-muted-foreground">{source.roleLabel}</p>
                           </div>
-                          <span className="rounded-full border border-border/70 bg-background px-2 py-0.5 text-[11px]">
-                            Confiance {source.confidence === "high" ? "forte" : source.confidence === "medium" ? "moyenne" : "faible"}
-                          </span>
+                          {!source.verifiable ? (
+                            <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-900">
+                              Scan · à vérifier
+                            </span>
+                          ) : null}
                         </div>
                         <p className="mt-1 text-muted-foreground">
-                          {source.assertionCount} information{source.assertionCount > 1 ? "s" : ""} étayée{source.assertionCount > 1 ? "s" : ""}
+                          {source.assertionCount === 0
+                            ? "Aucune information retenue"
+                            : `${source.assertionCount} information${source.assertionCount > 1 ? "s" : ""} relevée${source.assertionCount > 1 ? "s" : ""}`}
+                          {source.editionYear ? ` · édition ${source.editionYear}` : ""}
                         </p>
-                        {source.evidence[0] ? <p className="mt-1 line-clamp-2 text-foreground/80">« {source.evidence[0]} »</p> : null}
                       </div>
                     ))}
                   </div>
@@ -4714,14 +4842,18 @@ export function OrganizerDashboard({
               onClick={() => void closeWebsiteImportDialog()}
               disabled={websiteImportBusyAction !== null && websiteImportBusyAction !== "discover"}
             >
-              {websiteImportBusyAction === "discover" ? "Annuler l’envoi" : "Annuler"}
+              {websiteImportBusyAction === "discover" && websiteImportUploadProgress ? "Annuler l’envoi" : "Annuler"}
             </Button>
             {!websiteImportWorkflow ? (
-              <Button type="button" onClick={() => void discoverWebsiteImport()} disabled={websiteImportBusyAction !== null}>
+              <Button
+                type="button"
+                onClick={() => void discoverWebsiteImport()}
+                disabled={websiteImportBusyAction !== null || !websiteImportQuotaLine.canLaunch}
+              >
                 {websiteImportBusyAction === "discover"
                   ? websiteImportUploadProgress
                     ? `Envoi ${websiteImportUploadProgress.percentage}%`
-                    : "Exploration..."
+                    : "Lecture en cours…"
                   : "Découvrir les formats"}
               </Button>
             ) : websiteImportWorkflow.step === "formats" ? (

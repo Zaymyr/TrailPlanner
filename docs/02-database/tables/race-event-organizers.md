@@ -141,7 +141,7 @@ Summary:
 - Active membership authorizes the sanitized invoice history, generated invoice number, and invoice downloads for every edition of the parent event. Gifted features are returned as labels only, without standalone values. It does not expose Stripe identifiers, legal billing snapshots, or private Storage paths, and revocation blocks both list and download routes immediately.
 - That same membership-gated GPX preview now drives organizer ravito cumulative D+ / D- autofill in the approved dashboard; changing a station km does not widen authorization, it only recomputes station details from the already-authorized format trace.
 - New organizer-created formats default to private (`is_live = false`, `racebook_preview_is_visible = true`, `racebook_is_live = false`) so active organizers can inspect the course and RaceBook before publication.
-- Admin-confirmed import formats may start as incomplete drafts. The same membership-gated race and GPX routes may complete their required-field markers later while keeping the format private until an explicit Public transition.
+- Import formats confirmed in the assisted import (by any organizer of the event since 2026-12-02, previously admins only) may start as incomplete drafts. The same membership-gated race and GPX routes may complete their required-field markers later while keeping the format private until an explicit Public transition.
 - A membership authorizes organizer station-product edits, including catalog-product picker attachments and organizer-scoped product creation, only for stations under the managed event.
 - Claimed public races should keep `races.created_by = null` unless they were user-private races for another flow.
 - Revocation should set `revoked_at` instead of deleting the row.

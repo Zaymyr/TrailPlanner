@@ -72,7 +72,8 @@ related_files:
   - apps/web/lib/organizer-dashboard-details.ts
   - apps/web/lib/organizer-website-import.ts
   - apps/web/lib/organizer-import-engine.ts
-  - apps/web/lib/organizer-import-proposals.ts
+  - apps/web/lib/organizer-import-extraction.ts
+  - apps/web/lib/organizer-import-workflow.ts
   - apps/web/lib/push.ts
   - apps/web/lib/public-races.ts
   - apps/web/lib/public-race-events.ts
@@ -181,7 +182,7 @@ The mobile Livret may separately load an owner's linked plan for personal reflec
 - The organizer-source March–May 2027 batch creates the Trail du Petit Ballon and Grand Trail des Cadourques events, reuses and canonicalizes the existing Volvic Volcanic Experience event, and leaves all three with verified French commune-level geography and visible 2027 editions.
 - Geocoded event metadata: organizer-managed `organizer_details.eventLocation` can now mirror the plain `location` text with optional coordinates and Google Maps URL for preview/share surfaces, without changing the main event column contract.
 - Normalized catalog geography: explicit city, department, region and country names/codes plus an anchor-city coordinate pair support reliable search and future exact geographic filters without parsing `location`. The first backfill covers eight Search Console-priority events and refreshes eleven format location labels; the catalog-wide backfill adds 36 complete French anchors and country-level coverage for 50 international events; the March–May 2027 batch brings complete French anchors to 46.
-- Website-import target: the admin-only organizer information import enriches only the selected `race_events` row and must never create a different event. It first confirms the number and identity of child formats, then reviews field-level source claims. Candidate existence is independent from completeness, distance alone never merges or binds formats, and OpenAI can only choose an already extracted applicable claim or abstain. Roadbooks remain temporary analysis sources and never become event-row data.
+- Website-import target: the assisted organizer information import (open to every organizer of the event, see [Organizer Assisted Import](../../05-integrations/organizer-assisted-import.md)) enriches only the selected `race_events` row and must never create a different event. It first confirms the number and identity of child formats, then reviews field-level source claims. Candidate existence is independent from completeness, distance alone never merges or binds formats, and the model can only recommend an already extracted applicable claim for scalar conflicts or abstain. Roadbooks remain temporary analysis sources and never become event-row data.
 - Two-pass import scope: `organizer_import_sessions.event_id` binds discovery, format confirmation, and field application to this exact event; the session trigger also requires its edition to belong here.
 - Missing provenance: table creation must be verified outside the visible migrations.
 - Organizer creation target: direct creators receive an active owner membership and can manage all formats under their new event immediately.

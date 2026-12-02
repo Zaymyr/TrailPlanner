@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-02 — Import assisté ouvert à tous les organisateurs, trois analyses par jour, tout sur Claude Opus 5.5
+
+**Contexte.** L'import assisté (site web + PDF/images → formats et valeurs proposés) était réservé aux admins : extraction par expressions régulières, réconciliation par OpenAI gpt-4.1-mini, aucune lecture des scans. Le mainteneur a décidé le 2026-12-02 de l'ouvrir à tous les organisateurs de l'événement.
+
+**Décision.** Tout organisateur de l'événement (les admins passent aussi) peut lancer l'import, dans la limite de 3 analyses par compte sur 24 h glissantes ; une analyse compte dès que ses sources ont été envoyées au modèle (y compris si rien d'exploitable n'en sort ou si l'organisateur annule pendant la lecture), pas quand la lecture elle-même échoue ; les admins sont exemptés. Tous les appels IA passent par Claude Opus 5.5 (`ANTHROPIC_API_KEY`) : une lecture par analyse sur toutes les sources, scans et images compris ; OpenAI n'est plus utilisé par l'application web.
+
+**Conséquence.** `capability.assisted_import` ne conditionne plus rien (à retirer des arguments de vente Signature). Coût mesuré d'environ 0,10 à 0,25 € par analyse (12 à 52 s) sur des sites réels. Chaque valeur est ancrée par une citation textuelle, vérifiée dans la source ; les valeurs lues sur un scan sont signalées « à vérifier » et jamais présélectionnées. Un brouillon complété par l'import reste non publié. La page publique `/organisateurs` liste encore l'import sous Signature : à corriger séparément. Voir `docs/05-integrations/organizer-assisted-import.md` et `docs/02-database/tables/organizer-import-usage.md`.
+
 ## 2026-11-30 — Plan de course : heures de passage et météo dans Ravitos et Récap, terrain dans Allures
 
 **Contexte.** Après le Livret coureur, le fondateur demande la même chose dans le plan : voir le type de terrain dans l'onglet Allures, et les temps de passage avec la météo dans l'onglet Ravitos comme dans le Récap.

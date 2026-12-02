@@ -21,7 +21,7 @@ describe("GET /api/admin/system/integrations", () => {
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_TOP_SECRET";
     process.env.RESEND_API_KEY = "re_TOP_SECRET";
     process.env.ANTHROPIC_API_KEY = "sk-ant-TOP_SECRET";
-    delete process.env.OPENAI_API_KEY;
+    delete process.env.ELEVENLABS_API_KEY;
     mocks.gate.mockResolvedValue({ ok: true, value: { userId: "admin-user", supabase } });
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
@@ -56,7 +56,7 @@ describe("GET /api/admin/system/integrations", () => {
     const byKey = Object.fromEntries(body.services.map((service: { key: string }) => [service.key, service]));
     expect(byKey.stripe.checks[0]).toEqual({ label: "Clé secrète (STRIPE_SECRET_KEY)", present: true });
     expect(byKey.anthropic.status).toBe("ok");
-    expect(byKey.openai.status).toBe("off");
+    expect(byKey.elevenlabs.status).toBe("off");
     expect(body.renders).toEqual([]);
     expect(body.emails).toMatchObject({ configured: true, journalAvailable: true, sent24h: 0 });
   });

@@ -56,6 +56,7 @@ related_files:
   - supabase/tests/organizer_social_proofs_checks.sql
   - apps/web/app/organizers/page.tsx
   - apps/web/app/organizer/_components/OrganizerDashboard.tsx
+  - apps/web/app/organizer/_components/dashboard/website-import-analytics.ts
   - apps/web/lib/google-analytics.ts
   - apps/web/lib/organizer-acquisition.ts
   - apps/web/app/api/admin/growth/route.ts
@@ -607,3 +608,17 @@ The event and hub pages pass `page_type: event`, the featured edition `slug`, `e
 Livret supporter share (2026-11-29): the shared text now names the event then the format; the `supporter guide shared` event still carries only `race_id` and `has_time`, with no personal data, and the Material tab changes (notes before the affiliate card, plan offer hidden during the celebration) add no event.
 
 The guest account sheet events (`guest account prompt viewed`, `guest account prompt dismissed`, `guest account conversion started`) also carry `source: premium` when the sheet is opened by the Premium price (Profil › Réglages or the Premium modal); no personal data is added.
+
+## Organizer assisted import (2026-12-02)
+
+The organizer dashboard's assisted import (`Importer les informations`, open to every organizer of the event within three analyses per 24 hours) emits five events through the same consent-gated `trackGoogleAnalyticsEvent` bridge, from `apps/web/app/organizer/_components/dashboard/website-import-analytics.ts`. They follow the organizer product naming (lowercase words with spaces) and all carry `event_category: organizer_import`, `event_id` and `edition_year`. They never carry a URL, a file name, a field value or a server message.
+
+| Event | When | Properties |
+|---|---|---|
+| `organizer import started` | the organizer launches a discovery | `url_count` (main URL plus additional pages), `document_count` |
+| `organizer import formats found` | the discovery returns its formats | `format_count`, `assisted` (true when the sources were read by the assistant, false when only the scraper's findings are proposed) |
+| `organizer import failed` | a step returns an error or the network fails; a user cancel is not a failure | `step` (`discover`, `confirm`, `analyze`, `apply`), `http_status` (0 for a network failure) |
+| `organizer import allowance exhausted` | the dialog shows a used-up allowance, at most once per opening | `trigger` (`dialog_opened`, or `launch_refused` for a `429` carrying the allowance), `limit` |
+| `organizer import applied` | the reviewed values are written | `event_updated`, `formats_updated` |
+
+Funnel reading: `organizer import started` -> `organizer import formats found` -> `organizer import applied`. Admins are exempt from the allowance but still tracked; exclude them with the usual `$internal_or_test_user` filter.

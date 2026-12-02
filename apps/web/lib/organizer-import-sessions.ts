@@ -25,6 +25,8 @@ export const organizerImportSourceManifestSchema = z.object({
   additionalUrls: z.array(z.string().url()).optional(),
   formatUrls: z.array(z.string().url()).optional(),
   documents: z.array(temporaryDocumentSchema).default([]),
+  /** Row of `organizer_import_usage` opened by this analysis, marked applied when the import is. */
+  usageId: z.string().uuid().optional(),
 }).transform(({ additionalUrls, formatUrls, ...manifest }) => ({
   ...manifest,
   additionalUrls: additionalUrls ?? formatUrls ?? [],
@@ -147,7 +149,47 @@ export async function deleteOrganizerImportDocuments(
       }).catch(() => null)
     )
   );
-  return results.every((response) => response === null || response.ok || response.status === 404);
+  // An object that is already gone is a success: Storage answers 404, or 400 "not found", for it.
+  const outcomes = await Promise.all(results.map(async (response) => {
+    if (response === null) return false;
+    if (response.ok || response.status === 404) return true;
+    const detail = await response.text().catch(() => "");
+    return response.status === 400 && /not.?found/i.test(detail);
+  }));
+  return outcomes.every(Boolean);
+}
+
+const createdFormatSchema = z.object({ raceId: z.string().uuid(), mode: z.enum(["create", "bind-existing"]) }).passthrough();
+
+/**
+ * Removes the draft formats a session created at confirmation when the import is abandoned.
+ * Only rows this session created are targeted, by id, and only while they are still the empty
+ * placeholder the confirmation inserted: a draft the organizer has since filled in is kept.
+ */
+export async function deleteUntouchedImportDrafts(
+  auth: Pick<OrganizerAuth, "serviceConfig">,
+  session: Pick<OrganizerImportSession, "event_id" | "confirmed_formats">
+) {
+  const formats = z.array(createdFormatSchema).safeParse(session.confirmed_formats);
+  const createdIds = formats.success ? formats.data.filter((format) => format.mode === "create").map((format) => format.raceId) : [];
+  if (createdIds.length === 0) return true;
+  const query = new URLSearchParams({
+    id: `in.(${createdIds.join(",")})`,
+    event_id: `eq.${session.event_id}`,
+    data_status: "eq.draft",
+    distance_km: "eq.0",
+    // The confirmation inserts a "pending:" GPX hash that the completeness trigger nulls at once:
+    // an untouched draft is recognised by its missing GPX file, not by that hash.
+    gpx_storage_path: "is.null",
+    slug: "like.organizer-import-*",
+  });
+  const response = await fetch(`${auth.serviceConfig.supabaseUrl}/rest/v1/races?${query.toString()}`, {
+    method: "DELETE",
+    headers: serviceHeaders(auth.serviceConfig, ""),
+    cache: "no-store",
+  }).catch(() => null);
+  if (!response?.ok) console.error("Unable to delete untouched organizer import drafts", response ? await response.text() : "network error");
+  return Boolean(response?.ok);
 }
 
 export async function deleteOrganizerImportSession(auth: OrganizerAuth, session: OrganizerImportSession) {
@@ -158,6 +200,12 @@ export async function deleteOrganizerImportSession(auth: OrganizerAuth, session:
   );
   if (!response.ok) console.error("Unable to delete organizer import session", await response.text());
   return response.ok;
+}
+
+/** Abandons an import: the session, its temporary documents and the drafts nobody touched. */
+export async function discardOrganizerImportSession(auth: OrganizerAuth, session: OrganizerImportSession) {
+  await deleteUntouchedImportDrafts(auth, session);
+  return deleteOrganizerImportSession(auth, session);
 }
 
 export async function cleanupExpiredOrganizerImportSessions(limit = 100) {
@@ -188,6 +236,7 @@ export async function cleanupExpiredOrganizerImportSessions(limit = 100) {
       failed += 1;
       continue;
     }
+    await deleteUntouchedImportDrafts({ serviceConfig }, session);
     const deleteResponse = await fetch(
       `${serviceConfig.supabaseUrl}/rest/v1/organizer_import_sessions?id=eq.${session.id}`,
       { method: "DELETE", headers: serviceHeaders(serviceConfig, ""), cache: "no-store" }
