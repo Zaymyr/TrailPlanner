@@ -7,7 +7,7 @@ export type LivretTab = { id: string; label: string; icon?: ReactNode };
 /**
  * Tabs of the web Livret coureur, in the same order as the app. Every panel
  * is server-rendered and stays in the document (inactive ones are `hidden`),
- * so the page keeps its full content without JavaScript and for crawlers.
+ * so crawlers read the whole Livret in the HTML; switching tabs needs JavaScript.
  *
  * `hashes` maps a URL fragment to a tab (`#materiel`, legacy `#ravitos`…);
  * the primary bar also writes the fragment so a tab can be shared.
@@ -132,8 +132,10 @@ export function LivretTabs({
 }
 
 /**
- * Mounts its children once the wrapper has a size, i.e. once its tab is shown:
- * the Leaflet map cannot measure itself inside a hidden panel.
+ * Renders its children only while the wrapper has a size, i.e. while its tab is
+ * shown: the Leaflet map cannot measure itself inside a hidden panel. Following
+ * the size both ways also covers a page opened on another tab's fragment, where
+ * the panel is visible for one frame before the fragment hides it.
  */
 export function MountWhenShown({ children, placeholderClassName }: { children: ReactNode; placeholderClassName?: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -141,17 +143,17 @@ export function MountWhenShown({ children, placeholderClassName }: { children: R
 
   useEffect(() => {
     const element = ref.current;
-    if (!element || shown) return undefined;
-    if (element.clientWidth > 0 || typeof ResizeObserver === "undefined") {
+    if (!element) return undefined;
+    if (typeof ResizeObserver === "undefined") {
       setShown(true);
       return undefined;
     }
-    const observer = new ResizeObserver(() => {
-      if (element.clientWidth > 0) setShown(true);
-    });
+    const sync = () => setShown(element.clientWidth > 0);
+    sync();
+    const observer = new ResizeObserver(sync);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [shown]);
+  }, []);
 
   return <div ref={ref}>{shown ? children : <div className={placeholderClassName} />}</div>;
 }
