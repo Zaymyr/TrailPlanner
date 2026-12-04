@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-11-29
+# Thin catalogue races (2026-12-04): course pages without D+, GPX or aid station are noindex and out of the sitemap; descriptions only promise what the page shows.
 # Event hubs and landing pages (2026-11-22): /courses/evenements/<event-slug> is the permanent indexable hub (edition pages canonicalize to it), distance/region/month landing pages are paginated under /page/<n>, list upcoming formats only and emit ItemList; the sitemap lists hubs instead of edition URLs.
 # Reel caption voice (2026-11-20): the reel caption is written for reading (lively tone, a hook line, a question, 2-8 emojis) and may not copy 7 words of the voice-over (reel-content.ts checks).
 # Reel voice pool (2026-11-20): the admin keeps a shared pool of ElevenLabs voices (video_voices, service role only, /api/admin/video-generator/voices); each new reel draws an active voice at random (pickPoolVoice), the choice is saved with the narration and shown as « Voix : <nom> ».
@@ -1308,6 +1309,10 @@ Terrain along the course (OpenStreetMap, display-only, never feeds pacing or nut
 ## Course terrain touch (2026-11-26)
 
 `OrganizerDashboard.tsx` mounts the display-only `CourseTerrainBlock` under the format GPX panel (terrain correction through `/api/organizer/races/<raceId>/terrain`). No change to this document's subject; see [Organizer Race Management](../03-business-rules/organizer-race-management.md#course-terrain-correction-2026-11-26).
+
+## Thin catalogue races (2026-12-04)
+
+`apps/web/lib/race-seo-quality.ts` (`isThinRace`) marks a format with no D+, no stored GPX and no aid station. `app/courses/[slug]/page.tsx` returns `robots: noindex, follow` for it (like the Trail TST demo), `app/sitemap.ts` drops its course URL while keeping its event hub and its weight in landing pages, and `race-metadata.ts` builds the description from available facts only. `getPublicRaces` reads `has_aid_stations`, `gpx_storage_path` and `gpx_path` and exposes the booleans `hasAidStations` / `hasRoute`. Rule and rationale: [Public Race Discovery](../03-business-rules/public-race-discovery.md#catalogue-publication-minimum-and-thin-races-2026-12-04).
 
 ## Landing scroll narrative (2026-11-29)
 

@@ -29,6 +29,7 @@ import { StickyEstimateBar } from "../_components/StickyEstimateBar";
 import { buildRaceMetadataDescription, buildRaceMetadataTitle, formatPublicRaceDate } from "./race-metadata";
 import { buildRaceOverview, buildRaceStructuredData } from "./race-structured-data";
 import { buildReferenceEstimates, formatReferenceRange } from "./race-time-estimates";
+import { isThinRace } from "../../../lib/race-seo-quality";
 
 export const revalidate = 900;
 export const dynamicParams = true;
@@ -160,7 +161,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     description,
     alternates: { canonical: canonicalPath },
     // Trail TST demo: reachable from the printed QR codes, never indexed.
-    ...(isDemoRaceEventId(race.eventId) ? { robots: { index: false, follow: true } } : {}),
+    // A thin catalogue race (no D+, no GPX, no aid station) is not indexed either.
+    ...(isDemoRaceEventId(race.eventId) || isThinRace(race) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title,
       description,
@@ -317,7 +319,7 @@ export default async function RacePage({ params }: PageProps) {
 
       <RaceSectionTabs tabs={sectionTabs} />
 
-      <RaceTimeEstimates raceName={race.name} estimates={referenceEstimates} estimateHref={estimateHref} />
+      <RaceTimeEstimates raceName={race.name} estimates={referenceEstimates} estimateHref={estimateHref} hasDistance={race.distanceKm !== null && race.distanceKm > 0} />
 
       <div className="grid gap-5 sm:gap-8 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 sm:space-y-8 lg:col-span-2">

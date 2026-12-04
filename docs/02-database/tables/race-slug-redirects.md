@@ -100,6 +100,8 @@ from public.rename_race_slug(:race_id, :new_slug);
 
 ## Gotchas
 
+- `PublicRace` gained `hasAidStations` and `hasRoute` (2026-12-04) for the thin-format noindex rule. Slug resolution and redirects are unchanged: a redirect target that is thin still resolves, then serves a `noindex,follow` page.
+
 - Do not update `races.slug` in bulk from the browser. Review `scripts/audit-public-race-slugs.mjs` output, then invoke the service-only RPC for approved rows.
 - Do not return a server-resolved web redirect after `is_public`, `web_catalog_is_live`, or the parent-event gate is cleared. Mobile/private or edition-hidden states alone deliberately keep the indexed web redirect resolvable.
 - Do not point one redirect at another slug. Always resolve through `race_id` to the current canonical slug.

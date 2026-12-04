@@ -288,6 +288,18 @@ describe("public race legacy slug page", () => {
     }
   });
 
+  it("never promises a time estimate, a trace or aid stations the page does not show", () => {
+    const thin = buildRaceMetadataDescription({ ...canonicalRace, elevationGainM: null, hasRoute: false, hasAidStations: false });
+    expect(thin).not.toMatch(/temps estimé|parcours|ravitos/i);
+    expect(thin).toContain("liens officiels");
+
+    const withAidStations = buildRaceMetadataDescription({ ...canonicalRace, hasRoute: false, hasAidStations: true });
+    expect(withAidStations).toContain("Ravitos");
+    expect(withAidStations).not.toMatch(/temps estimé|parcours/i);
+
+    expect(buildRaceMetadataDescription(canonicalRace, "3h10 à 5h20")).toContain("Temps estimé de 3h10 à 5h20");
+  });
+
   it("writes a complete description sentence instead of cutting it with an ellipsis", () => {
     const description = buildRaceMetadataDescription(
       {

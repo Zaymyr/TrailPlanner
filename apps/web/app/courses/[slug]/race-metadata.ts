@@ -152,6 +152,18 @@ export const buildEventEditionMetadataTitle = (eventName: string, editionYear: n
   return `${truncateSeoText(identity.slice(0, identity.length - yearSuffix.length), MAX_TITLE_LENGTH - yearSuffix.length)}${yearSuffix}`;
 };
 
+// Without reference times the snippet only promises what the page shows:
+// the trace and the aid stations when the catalogue has them.
+const buildFactualHooks = (race: PublicRace) => {
+  const shown = [race.hasRoute ? "parcours" : null, race.hasAidStations ? "ravitos" : null].filter(
+    (value): value is string => Boolean(value),
+  );
+  if (!shown.length) return [" Infos pratiques et liens officiels de l’organisateur.", " Infos et liens officiels."];
+  const listed = shown.join(", ");
+  const label = `${listed.charAt(0).toUpperCase()}${listed.slice(1)}`;
+  return [` ${label}, infos pratiques et liens officiels.`, ` ${label} et infos pratiques.`];
+};
+
 export const buildRaceMetadataDescription = (race: PublicRace | null, estimateRange: string | null = null) => {
   if (!race) return "Fiche d’une course de trail sur Pace Yourself.";
   const buildIntro = (identity: string, withLocation: boolean) => {
@@ -169,7 +181,7 @@ export const buildRaceMetadataDescription = (race: PublicRace | null, estimateRa
         ` Temps estimé de ${estimateRange} selon ton niveau. Parcours, ravitos, infos pratiques.`,
         ` Temps estimé de ${estimateRange} selon ton niveau.`,
       ]
-    : [" Parcours, ravitos, infos pratiques et ton temps estimé gratuitement.", " Parcours, ravitos et temps estimé."];
+    : buildFactualHooks(race);
   const identities = [buildRaceIdentity(race), ...buildShorterIdentities(race)];
   // Prefer a complete sentence over a snippet cut with « … »: drop the
   // optional parts (long hook, location, long event name) before truncating.
