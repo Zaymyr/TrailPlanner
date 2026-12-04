@@ -13,12 +13,22 @@ export function RaceTimeEstimates({
   raceName,
   estimates,
   estimateHref,
+  hasDistance = false,
 }: {
   raceName: string;
   estimates: ReferenceEstimate[];
   estimateHref: string;
+  /** Without D+ there are no reference times; a known distance still gets a short notice. */
+  hasDistance?: boolean;
 }) {
-  if (!estimates.length) return null;
+  if (!estimates.length) {
+    if (!hasDistance) return null;
+    return (
+      <section className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground" aria-label="Temps estimé">
+        Estimation disponible dès que le dénivelé est publié par l’organisateur.
+      </section>
+    );
+  }
 
   return (
     <section id="temps" className="scroll-mt-16 space-y-3" aria-labelledby="race-time-heading">

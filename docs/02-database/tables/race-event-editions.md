@@ -177,6 +177,8 @@ where ree.event_id = :event_id
 
 ## Gotchas
 
+- Make the edition visible before publishing its formats, in a separate statement: the `races` trigger `enforce_race_event_edition_visibility` reads `is_visible` and keeps formats hidden while it is false (see [races](races.md#gotchas), 2026-12-04).
+
 - The edition entitlement origin distinguishes Admin, Offert, Stripe, and virement. Only Stripe and virement are restored from valid payment-ledger paths.
 - Admins can explicitly return an edition entitlement to Visibilité; this hides attached RaceBooks while retaining catalog visibility and all stored content.
 

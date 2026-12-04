@@ -1,7 +1,8 @@
 ---
 title: Public Race Discovery
 scope: business-rule
-last_verified: 2026-11-29
+last_verified: 2026-12-04
+# Thin catalogue races (2026-12-04): publication minimum is name + date + distance (+ location and source URL enforced in base); a format without D+, GPX or aid station stays listed but its course page is noindex, out of the sitemap, and its meta description promises nothing it does not show.
 # Event hubs and landing pages (2026-11-22): permanent year-free event hubs (race_events.slug) are the indexable event pages and edition pages canonicalize to them; region (INSEE code) and month landing pages join the distance pages, all upcoming-only, paginated, ItemList, five-format minimum.
 # Business card QR (2026-11-18): ?src=carte on the guide page redirects to /carte-visite (app on Android, Google Play / App Store listing otherwise).
 # Livret supporter private preview (2026-11-18): the client guide page retries with the stored session token so an active organizer previews a private edition; public behavior unchanged.
@@ -9,6 +10,8 @@ last_verified: 2026-11-29
 # Structured access phase (2026-11-15): public race pages summarize parking and shuttle collections without exposing each logistics record; historical text remains the fallback.
 ai_priority: high
 related_files:
+  - apps/web/lib/race-seo-quality.ts
+  - apps/web/lib/race-seo-quality.test.ts
   - apps/web/app/courses/evenements/[slug]/suivre/page.tsx
   - apps/web/lib/public-supporter-guide.ts
   - apps/web/lib/public-supporter-guide.test.ts
@@ -238,6 +241,22 @@ Course detail display rules:
 - Aid-station timeline: an organizer row that already is the start (named Départ, or at km ≤ 0.1) or the finish (named Arrivée, or within 0.1 km of the format distance) is merged into that endpoint with its services instead of being listed twice (`buildAidStationTimelineEntries`).
 - « Autres formats » chips show the format label within the event plus the distance unless the label already carries it (`getSiblingFormatLabel`), so formats of equal length (solo / relais / marche) stay distinguishable.
 
+## Catalogue Publication Minimum And Thin Races (2026-12-04)
+
+Publication rule (decided 2026-12-04): a catalogue format goes on the web as soon as it has a name, a date and a distance. The base already requires a location and a source URL (`enforce_race_catalog_completeness` forces `data_status = 'draft'` and `is_live = false` otherwise). D+, GPX, aid stations and practical information enrich the page but never block publication. The goal is catalogue coverage on the web; on 2026-12-04, 451 hidden upcoming formats were published under this rule.
+
+A format is **thin** when it has no D+ (`elevation_gain_m` null or 0), no stored GPX (`gpx_storage_path` and `gpx_path` null) and no aid station (`has_aid_stations = false`) — `isThinRace` in `apps/web/lib/race-seo-quality.ts`. A thin format:
+
+- stays listed in `/courses`, on its event hub and on the landing pages (it still counts toward their five-format threshold);
+- has a `noindex,follow` course page (`generateMetadata`) and is left out of the sitemap course URLs; its event hub stays in the sitemap;
+- becomes indexable on its own as soon as one of the three facts is filled in (15-minute public revalidation window).
+
+`getPublicRaces` therefore reads `has_aid_stations`, `gpx_storage_path` and `gpx_path` and exposes only two booleans, `hasAidStations` and `hasRoute` (the Storage path never leaves the server loader).
+
+Meta description: with reference times it keeps « Temps estimé de … ». Without them (no D+) it only mentions what the page shows: « Parcours » when a GPX exists, « Ravitos » when aid stations exist, otherwise « Infos pratiques et liens officiels de l’organisateur. » (`buildFactualHooks` in `race-metadata.ts`). Before 2026-12-04 every page without estimates promised « Parcours, ravitos et temps estimé ».
+
+Time estimates: the three reference times need distance and D+, not a GPX. When D+ is missing and the distance is known, `RaceTimeEstimates` shows « Estimation disponible dès que le dénivelé est publié par l’organisateur. » instead of nothing. The « Estimer mon temps » CTA stays: the planner opens with D+ shown as « — ».
+
 ## Prefiltered Landing Pages
 
 Landing pages share one contract (`lib/race-landing-pages.ts`, `RaceLandingPage`): they list only dated upcoming formats (today included, Europe/Paris; never the Trail TST demo), exist and are indexable only with at least five such formats (`MIN_INDEXABLE_RACES`), group formats into the `/courses` event cards, paginate 12 groups per page (`/page/<n>`, self-canonical, `prev`/`next`; `/page/1` and out-of-range pages are not found), emit a page-scoped `ItemList` and a breadcrumb, keep titles ≤ 60 and descriptions ≤ 160 characters (page number included), and link to every other indexable distance, region and month page. `/courses` shows the same selections. Regions are `/courses/regions/<slug>` for the 18 French INSEE regions; months are `/courses/mois/<mois>-<année>` (`mai-2027`), so a month page disappears (404) once its formats have passed.
@@ -298,6 +317,8 @@ Not carried over to the web race page: gear checklist ticks, the linked personal
 - Still web-specific: no reminders (unreliable in mobile browsers) and no per-stop weather line.
 
 ## Gotchas
+
+- Do not index a thin format (no D+, no GPX, no aid station) or list its course URL in the sitemap, and never let a meta description promise a time estimate, a route or aid stations the page does not display. Keep it listed: publication is not blocked by missing D+ or GPX.
 
 - Keep nested `subEvent`/`superEvent` as bare `@id` references. Adding `@type` or a name back turns them into partial Events that Search Console flags (missing `startDate`, `organizer`, …).
 
