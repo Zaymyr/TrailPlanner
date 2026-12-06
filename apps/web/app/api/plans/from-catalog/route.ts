@@ -428,5 +428,7 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  return withSecurityHeaders(NextResponse.json({ plan: planRow }));
+  // `created` tells the planner this is a new row (an existing plan for the race is returned without it above):
+  // only a new plan opens result first with products pre-filled.
+  return withSecurityHeaders(NextResponse.json({ plan: planRow, created: true }));
 }

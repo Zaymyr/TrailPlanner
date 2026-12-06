@@ -1,10 +1,39 @@
 import { describe, expect, it } from "vitest";
 import {
   dedupeAidStations,
+  resolveLoadedAidStations,
   sanitizeAidStations,
   sanitizePlannerValues,
   sanitizeSegmentPlan,
 } from "../plan-sanitizers";
+
+describe("resolveLoadedAidStations", () => {
+  const defaults = [
+    { name: "Ravito 1", distanceKm: 10 },
+    { name: "Ravito 2", distanceKm: 20 },
+  ];
+
+  it("keeps the stored stations, deduped and ordered", () => {
+    const stations = [
+      { name: "B", distanceKm: 12 },
+      { name: "A", distanceKm: 5 },
+      { name: "A", distanceKm: 5 },
+    ];
+    expect(resolveLoadedAidStations(stations, 28, "Arrivée", defaults)).toEqual([
+      { name: "A", distanceKm: 5 },
+      { name: "B", distanceKm: 12 },
+    ]);
+  });
+
+  it("keeps only the finish of a real course without ravitos instead of inventing stations", () => {
+    expect(resolveLoadedAidStations([], 28.04, "Arrivée", defaults)).toEqual([{ name: "Arrivée", distanceKm: 28 }]);
+  });
+
+  it("falls back to the planner defaults only without a course distance", () => {
+    expect(resolveLoadedAidStations([], undefined, "Arrivée", defaults)).toBe(defaults);
+    expect(resolveLoadedAidStations([], 0, "Arrivée", defaults)).toBe(defaults);
+  });
+});
 
 describe("sanitizeSegmentPlan", () => {
   it("returns an empty object for null input", () => {

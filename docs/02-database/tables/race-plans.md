@@ -1,7 +1,7 @@
 ---
 title: race_plans Table
 scope: database
-last_verified: 2026-11-22
+last_verified: 2026-11-30
 # Structured station phase (2026-11-15): optional amenities, supporter access and maximum-stop metadata remain in organizer JSON; runner surfaces prefer them while preserving legacy notes, and planner pauses only warn when they exceed the organizer limit.
 ai_priority: high
 related_files:
@@ -102,7 +102,7 @@ Summary:
 - The revision backfill and trigger installation run in one explicit transaction while the relevant source tables are locked, so an organizer write cannot slip between the baseline and trigger activation.
 - `plan_gpx_path` belongs to the copied plan GPX, not the source race GPX.
 - Organizer ravito products are suggestion metadata in `planner_values`, not automatic supplies. The stored JSON is a fallback snapshot when the plan has `race_id`; `/api/plans` overlays current source station-product links into read responses.
-- Catalog imports copy `race_aid_stations` service flags into `planner_values.aidStations`; existing plans do not resync after source edits.
+- Catalog imports copy `race_aid_stations` service flags into `planner_values.aidStations`; existing plans do not resync after source edits. `POST /api/plans/from-catalog` returns `created: true` only for a newly inserted row; the existing `(user_id, race_id)` plan comes back without it.
 - Organizer source edits after import do not rewrite existing saved plans. Station-product link changes are reflected only as a read-time response overlay.
 - Public crew recap links are snapshots stored in `plan_share_links`; they are not live views over editable planner JSON.
 

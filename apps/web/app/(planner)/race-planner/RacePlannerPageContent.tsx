@@ -54,6 +54,7 @@ import {
   sanitizeSectionSegments,
   sanitizeSegmentPlan,
 } from "./utils/plan-sanitizers";
+import { resolvePreviewElevationGain } from "./utils/catalog-preview";
 import { buildSegments } from "./utils/segments";
 import { buildFuelProductEstimates, buildRaceTotals, type FuelProductEstimate } from "./utils/nutrition";
 import { CourseProfileSection } from "./components/CourseProfileSection";
@@ -509,6 +510,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     deletingPlanId,
     fuelProducts,
     localProductIds,
+    fuelLoadStatus,
     planLimitReached,
     canSavePlan,
     hasUnsavedChanges,
@@ -587,8 +589,16 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
   // free account opens its saved plan; both prepare the departure and the first aid station, the rest of the
   // timeline is locked behind the account (visitor) or the course unlock (free account).
   const [visitorPlanOpen, setVisitorPlanOpen] = useState(false);
-  /** Set when the visitor preview opens: the first render with segments and products runs the automatic fill. */
-  const visitorAutoFillPendingRef = useRef(false);
+  /**
+   * New plan, result first (2026-11-30): a plan created from the catalog, a course imported into a new plan and
+   * the visitor preview open with the setup steps folded, then get products for their pace once the segments, the
+   * product list and the runner's favourites are ready. Keyed to the plan it was asked for (`null` = local plan).
+   */
+  const [pendingNewPlanFill, setPendingNewPlanFill] = useState<{ planId: string | null } | null>(null);
+  const openNewPlanResultFirst = useCallback((planId: string | null) => {
+    setOpenSetupStep(null);
+    setPendingNewPlanFill({ planId });
+  }, []);
   /** Plan created after a visitor chose « Débloquer »: sent to its course offer once its access is known. */
   const [pendingUnlockPlanId, setPendingUnlockPlanId] = useState<string | null>(null);
   const [isOpeningVisitorPlan, setIsOpeningVisitorPlan] = useState(false);
@@ -612,17 +622,22 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     form.setValue("paceSeconds", pacing.paceSeconds);
     form.setValue("speedKph", pacing.speedKph);
     // Result first: the setup steps start folded and the plan is pre-filled with products once segments exist.
-    setOpenSetupStep(null);
-    visitorAutoFillPendingRef.current = true;
+    openNewPlanResultFirst(null);
     setVisitorPlanOpen(true);
     trackGoogleAnalyticsEvent("visitor plan opened", { event_category: "plan", race_id: pendingCatalogRaceId });
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [form, loadCatalogRaceLocally, pendingCatalogRace?.elevationGainM, pendingCatalogRaceId]);
+  }, [form, loadCatalogRaceLocally, openNewPlanResultFirst, pendingCatalogRace?.elevationGainM, pendingCatalogRaceId]);
+
+  /** Account plan creation from the catalog; the new plan opens result first. */
+  const createPlanFromCatalog = useCallback(async (raceId: string) => {
+    const createdPlanId = await handleUseCatalogRace(raceId);
+    if (createdPlanId) openNewPlanResultFirst(createdPlanId);
+  }, [handleUseCatalogRace, openNewPlanResultFirst]);
 
   /** Catalog pick: a visitor goes to the account-free estimate of that race, an account creates its plan. */
   const handlePickCatalogRace = useCallback((raceId: string) => {
     if (!isVisitor) {
-      void handleUseCatalogRace(raceId);
+      void createPlanFromCatalog(raceId);
       return;
     }
     const returnPath = `/race-planner?catalogRaceId=${encodeURIComponent(raceId)}`;
@@ -637,7 +652,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     rememberRunnerReturnPath(returnPath);
     router.replace(returnPath as Route, { scroll: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [handleUseCatalogRace, isVisitor, router, setIsRaceCatalogOpen]);
+  }, [createPlanFromCatalog, isVisitor, router, setIsRaceCatalogOpen]);
 
   /**
    * Visitor next step: keep the preview in this browser, then create the account (the plan is created after).
@@ -716,8 +731,8 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
       window.history.replaceState(null, "", url.pathname + (url.search || ""));
     }
 
-    void handleUseCatalogRace(raceId);
-  }, [authStatus, handleUseCatalogRace, runnerEnabled, runnerProfileReady, session]);
+    void createPlanFromCatalog(raceId);
+  }, [authStatus, createPlanFromCatalog, runnerEnabled, runnerProfileReady, session]);
 
   const showPlannerToast = useCallback((toast: Omit<PlannerToast, "id">) => {
     toastIdRef.current += 1;
@@ -1422,6 +1437,8 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
         parsedGpx.aidStations.length > 0
           ? parsedGpx.aidStations
           : [{ name: racePlannerCopy.defaults.finish, distanceKm: Number(fallbackDistance.toFixed(1)) }];
+      // The course D+ comes from the imported profile, never the planner default (2 200 m).
+      const profileElevationGain = resolvePreviewElevationGain(null, parsedGpx.elevationProfile, defaultValues.elevationGain);
 
       if (parsedGpx.plannerValues) {
         const plannerAidStations = sanitizeAidStations(parsedGpx.plannerValues.aidStations);
@@ -1430,18 +1447,22 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
           ...defaultValues,
           ...parsedGpx.plannerValues,
           raceDistanceKm: parsedGpx.plannerValues.raceDistanceKm ?? fallbackDistance,
+          elevationGain: parsedGpx.plannerValues.elevationGain ?? profileElevationGain,
           aidStations: mergedAidStations,
           finishPlan: parsedGpx.plannerValues.finishPlan ?? defaultValues.finishPlan,
         };
         form.reset(mergedValues, { keepDefaultValues: true });
       } else {
         form.setValue("raceDistanceKm", Number(fallbackDistance.toFixed(1)));
+        form.setValue("elevationGain", profileElevationGain);
         form.setValue("aidStations", fallbackStations);
       }
 
       setElevationProfile(parsedGpx.elevationProfile);
       setImportError(null);
       setHasImportedCourse(true);
+      // A course imported into a new plan opens result first, like a plan created from the catalog.
+      if (!activePlanId) openNewPlanResultFirst(null);
     } catch (error) {
       setImportError(error instanceof Error ? error.message : racePlannerCopy.gpx.errors.unableToImport);
     } finally {
@@ -1838,19 +1859,35 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     });
   }, [form, mergedFuelProducts, organizerAidStationProducts, organizerProductIds, segments, selectedProducts]);
 
-  // Visitor preview, result first: once the course segments and the product list are ready, fill the plan
-  // with products (departure and first aid station stay editable; the rest is shown blurred behind the CTA).
-  // A draft the visitor already filled is never overwritten.
+  // New plan, result first (catalog creation, course imported into a new plan, visitor preview): once the
+  // segments of that plan, the product list and the runner's favourites are ready, fill it with products for
+  // its pace so the timeline shows a result before any setting. In a free preview the departure and the first
+  // aid station stay editable; the rest is shown blurred behind the CTA. Never on the load of an existing plan,
+  // and never over supplies already there (a visitor preview adopted after sign-up, a restored draft).
   useEffect(() => {
-    if (!visitorAutoFillPendingRef.current || !visitorPlanOpen) return;
-    if (segments.length === 0 || mergedFuelProducts.length === 0) return;
-    visitorAutoFillPendingRef.current = false;
+    if (!pendingNewPlanFill || pendingNewPlanFill.planId !== activePlanId) return;
+    if (segments.length === 0 || fuelLoadStatus !== "ready" || mergedFuelProducts.length === 0) return;
+    // An account's favourite products come with its profile: wait for it so the fill uses them.
+    if (session?.accessToken && !session.isAnonymous && !runnerProfileLoaded) return;
+    setPendingNewPlanFill(null);
+    if (activePlanId && restoredDraftKeysRef.current.has(getRacePlannerDraftKey(activePlanId))) return;
     const current = form.getValues();
     const alreadyFilled =
       (current.startSupplies?.length ?? 0) > 0 ||
       (current.aidStations ?? []).some((station) => (station.supplies?.length ?? 0) > 0);
     if (!alreadyFilled) handleAutomaticFill();
-  }, [form, handleAutomaticFill, mergedFuelProducts.length, segments.length, visitorPlanOpen]);
+  }, [
+    activePlanId,
+    form,
+    fuelLoadStatus,
+    handleAutomaticFill,
+    mergedFuelProducts.length,
+    pendingNewPlanFill,
+    runnerProfileLoaded,
+    segments.length,
+    session?.accessToken,
+    session?.isAnonymous,
+  ]);
 
   const totalDistanceKm =
     (parsedValues.success ? parsedValues.data.raceDistanceKm : watchedValues?.raceDistanceKm) ??

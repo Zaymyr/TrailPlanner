@@ -89,6 +89,7 @@ describe("/api/plans/from-catalog", () => {
 
     const response = await POST(request());
     expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ created: true });
 
     const planInsertCall = mockFetch.mock.calls.find(
       ([url, init]) => String(url).endsWith("/rest/v1/race_plans") && init?.method === "POST"
@@ -115,6 +116,31 @@ describe("/api/plans/from-catalog", () => {
       },
     ]);
     expect(planInsertBody.planner_values).toMatchObject({ paceMinutes: 6, paceSeconds: 0, waterBagLiters: 2, targetIntakePerHour: 70 });
+  });
+
+  it("returns the runner's existing plan for the race without the created flag", async () => {
+    const mockFetch = vi.mocked(fetch);
+    mockFetch.mockResolvedValueOnce(
+      buildJsonResponse([
+        {
+          id: "55555555-5555-5555-5555-555555555555",
+          name: "Grand Trail",
+          created_at: "2026-06-18T10:00:00.000Z",
+          updated_at: "2026-06-18T10:00:00.000Z",
+          planner_values: {},
+          elevation_profile: [],
+        },
+      ])
+    );
+
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.plan.id).toBe("55555555-5555-5555-5555-555555555555");
+    expect(body.created).toBeUndefined();
+    expect(
+      mockFetch.mock.calls.some(([url, init]) => String(url).endsWith("/rest/v1/race_plans") && init?.method === "POST")
+    ).toBe(false);
   });
 });
 
