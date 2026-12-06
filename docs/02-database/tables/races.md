@@ -3,6 +3,7 @@ title: races Table
 scope: database
 
 last_verified: 2026-11-23
+# Catalogue publication (2026-12-04): name + date + distance (+ location and source URL) is enough to publish; thin formats (no D+, GPX, aid station) are noindex on the web. Publish the edition before its formats: the edition-visibility trigger re-hides formats updated in the same statement.
 # Salon import fix (2026-11-23): the SaintéLyon-salon migration drops five empty GPX-only updates that failed the first release; its data and visibility contract are unchanged.
 # Event hubs (2026-11-22): the hub reads `racebook_is_live` of its featured formats (service role, explicit columns) for the Livret coureur promise; landing pages list only dated upcoming formats; no format column or visibility rule changes.
 # Assisted legacy conversion (2026-11-15): legacy format text can become a review-only proposal; normal organizer save remains the only persistence step.
@@ -88,7 +89,7 @@ related_tables:
 
 # `races`
 
-<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order; then the Livret coureur Ravitos conditions cards: weather sky band, tronçon terrain); this doc was not re-verified -->
 
 Supporter Guide programme data (2026-11-15): race `organizer_details.schedule` accepts optional `estimatedWinnerMen` / `estimatedWinnerWomen` durations (`H:MM`, hours may exceed 23); event `organizer_details.programme` holds up to 60 programme items (`id`, `type` animation/concert/kids_race/briefing/village/other, `title`, `date`, `startTime`, `endTime`, `location`, `description`). Both are additive JSON validated by `apps/web/lib/organizer-dashboard-details.ts`, so organizer saves preserve them; no column or migration. No organizer form edits them yet (TODO: organizer schedule card and programme editor).
 
@@ -246,6 +247,8 @@ where web_catalog_is_live = true
 ```
 
 ## Gotchas
+
+- Publishing a hidden catalogue format: set `race_events.is_live` and `race_event_editions.is_visible` to true **in a statement that runs before** the `races` update. `enforce_race_event_edition_visibility` reads the edition row; inside one `WITH … UPDATE` statement it still sees the old `is_visible = false` and silently forces `is_live = false` (2026-12-04: 304 of 439 formats were re-hidden and had to be updated again). Web catalogue visibility also needs `is_public = true`, `web_catalog_is_live = true` and an empty `missing_required_fields` (location and `source_url`/`external_site_url` included). Publication rule and thin-format SEO: [Public Race Discovery](../../03-business-rules/public-race-discovery.md#catalogue-publication-minimum-and-thin-races-2026-12-04).
 
 - Course weather (2026-11-23, lot 1; inline since 2026-11-25): the RaceBook screen (`apps/mobile/app/(app)/race/[id]/racebook.tsx`) shows a compact display-only MET Norway weather row inside each card of its Course › Ravitos list (start, aid stations, finish) — at the runner's planned passage with a linked plan, over the field's likely passage hours otherwise — and one status/attribution line under the list (`components/course-weather/CourseWeatherPassage.tsx`). It is fed by `GET /api/race-weather`, not by this data; it changes no stored row, no pacing or nutrition calculation and not the organizer weather plan.
 - Course terrain (2026-11-26, lot 2): the RaceBook Course › Tracé profile card (`apps/mobile/app/(app)/race/[id]/racebook.tsx`, `RacebookElevationProfile` `terrain` prop) draws a display-only OpenStreetMap terrain band under the curve, a class-share summary and « © OpenStreetMap contributors » (`components/course-terrain/`). It is fed by `GET /api/race-terrain`, not by this data; it changes no stored row and no pacing or nutrition calculation.

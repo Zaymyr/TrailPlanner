@@ -1,7 +1,7 @@
 ---
 title: race_slug_redirects Table
 scope: database
-last_verified: 2026-11-26
+last_verified: 2026-12-02
 ai_priority: high
 related_files:
   - supabase/migrations/20260828161008_add_race_slug_redirects.sql
@@ -100,6 +100,8 @@ from public.rename_race_slug(:race_id, :new_slug);
 
 ## Gotchas
 
+- `PublicRace` gained `hasAidStations` and `hasRoute` (2026-12-04) for the thin-format noindex rule. Slug resolution and redirects are unchanged: a redirect target that is thin still resolves, then serves a `noindex,follow` page.
+
 - Do not update `races.slug` in bulk from the browser. Review `scripts/audit-public-race-slugs.mjs` output, then invoke the service-only RPC for approved rows.
 - Do not return a server-resolved web redirect after `is_public`, `web_catalog_is_live`, or the parent-event gate is cleared. Mobile/private or edition-hidden states alone deliberately keep the indexed web redirect resolvable.
 - Do not point one redirect at another slug. Always resolve through `race_id` to the current canonical slug.
@@ -124,3 +126,5 @@ Format pages (2026-11-23) gained a related-guides block; slug resolution and red
 The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
 
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`; on the public page the band sits inside the elevation profile card, slugs and redirects are untouched.
+
+Web Livret coureur (2026-12-02): after canonical resolution, a format with a current public publication renders the app's five Livret tabs (Matériel, Dossard, Course, Accès, Services) from that publication instead of the route, ravito and practical sections; the forecast then sits inside each row of Course › Ravitos. The publication read is cached and tagged like the other public reads. Slug resolution, former-slug redirects, reservations and visibility rechecks are unchanged.

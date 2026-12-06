@@ -2,9 +2,12 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import type { PublicRaceDetail } from "../../../lib/public-race-detail";
+import { LIVRET_COPY, type PublicRacebook } from "../../../lib/public-racebook-view";
 import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
 import { getDisplayedElevationLossM, getSiblingFormatLabel } from "./catalog-display";
 import { DemoRaceBadge } from "./DemoRaceBadge";
+import { FacebookIcon, GlobeIcon, InstagramIcon } from "./livret/icons";
+import { LivretCountdown, LivretEmergencyAction } from "./livret/LivretLive";
 import { PublicHeroShell } from "./PublicHeroShell";
 
 const formatMeters = (value: number | null) =>
@@ -32,7 +35,12 @@ export function RaceHeroSummary({
   otherFormats,
   estimateHref,
   isDemo = false,
+  racebook = null,
+  organizerLinks = [],
 }: {
+  /** Published Livret coureur: adds the app hero's emergency call, organizer links, countdown and time limit. */
+  racebook?: PublicRacebook | null;
+  organizerLinks?: Array<{ kind: "website" | "instagram" | "facebook"; url: string }>;
   race: PublicRaceDetail;
   formattedDate: string | null;
   formattedEndDate: string | null;
@@ -53,12 +61,18 @@ export function RaceHeroSummary({
       : race.participationMode === "solo_and_relay"
         ? "Solo et relais"
         : null;
+  const startTime = racebook?.startTime ?? race.practical.schedule.startTime;
+  const finishCutoff = racebook?.finishCutoff ?? race.practical.schedule.finishCutoffTime;
+  const linkLabels = { website: LIVRET_COPY.officialWebsite, instagram: "Instagram", facebook: "Facebook" } as const;
   const metrics = [
     { label: "Distance", value: race.distanceKm === null ? "À confirmer" : `${race.distanceKm.toLocaleString("fr-FR")} km` },
     { label: "D+", value: formatMeters(race.elevationGainM) ?? "À confirmer" },
     elevationLossM !== null ? { label: "D−", value: formatMeters(elevationLossM) as string } : null,
-    race.practical.schedule.startTime ? { label: "Départ", value: race.practical.schedule.startTime } : null,
-    race.practical.schedule.finishCutoffTime ? { label: "Barrière", value: race.practical.schedule.finishCutoffTime } : null,
+    startTime ? { label: "Départ", value: startTime } : null,
+    // The app header shows the official time limit; the cutoff clock is the fallback.
+    racebook?.maximumDuration
+      ? { label: LIVRET_COPY.maximumTime, value: racebook.maximumDuration }
+      : finishCutoff ? { label: "Barrière", value: finishCutoff } : null,
     race.aidStations.length ? { label: "Ravitos", value: String(race.aidStations.length) } : null,
     race.maxAltitudeM !== null ? { label: "Alt. max", value: formatMeters(race.maxAltitudeM) as string } : null,
   ].filter((metric): metric is { label: string; value: string } => Boolean(metric));
@@ -70,6 +84,24 @@ export function RaceHeroSummary({
       title={race.name}
       share={{ title: race.name, url: canonicalUrl }}
       metrics={metrics}
+      actions={racebook ? (
+        <>
+          <LivretEmergencyAction raceId={race.id} />
+          {organizerLinks.map((link) => (
+            <a
+              key={link.kind}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={linkLabels[link.kind]}
+              title={linkLabels[link.kind]}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur transition hover:bg-white/30"
+            >
+              {link.kind === "website" ? <GlobeIcon className="h-[18px] w-[18px]" /> : link.kind === "instagram" ? <InstagramIcon className="h-[18px] w-[18px]" /> : <FacebookIcon className="h-[18px] w-[18px]" />}
+            </a>
+          ))}
+        </>
+      ) : undefined}
       funnel={{
         pageType: "format",
         slug: race.slug,
@@ -83,6 +115,7 @@ export function RaceHeroSummary({
         <>
           {isDemo ? <DemoRaceBadge /> : null}
           {dateLabel ? <span>{dateLabel}</span> : <span>Date à confirmer</span>}
+          {racebook ? <LivretCountdown date={race.date} /> : null}
           {race.location ? <><span aria-hidden="true">·</span><span>{race.location}</span></> : null}
           {participation ? (
             <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-semibold backdrop-blur">{participation}</span>

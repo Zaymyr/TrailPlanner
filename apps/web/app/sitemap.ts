@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { getAllPostMetadata } from "../lib/blog/posts";
 import { isDemoRaceEventId } from "../lib/demo-race";
 import { getPublicRaces, PUBLIC_RACES_REVALIDATE_SECONDS, type PublicRace } from "../lib/public-races";
+import { isThinRace } from "../lib/race-seo-quality";
 import {
   getIndexableDistanceLandingPages,
   getIndexableMonthPages,
@@ -32,6 +33,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [posts, publicRaces] = await Promise.all([getAllPostMetadata(), getPublicRaces()]);
   // The Trail TST demo stays reachable for the printed QR codes but is noindex: keep it out.
   const races = publicRaces.filter((race) => !isDemoRaceEventId(race.eventId));
+  // Thin catalogue races (no D+, no GPX, no aid station) are noindex: no course URL
+  // in the sitemap. They still count for event hubs and landing pages.
+  const indexableRaces = races.filter((race) => !isThinRace(race));
   const todayIso = getTodayInFrance();
 
   const staticEntries: MetadataRoute.Sitemap = [
@@ -69,7 +73,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   });
 
-  const raceEntries: MetadataRoute.Sitemap = races.map((race) => ({
+  const raceEntries: MetadataRoute.Sitemap = indexableRaces.map((race) => ({
     url: toAbsoluteUrl(`/courses/${race.slug}`),
     lastModified: race.updatedAt ?? undefined,
   }));

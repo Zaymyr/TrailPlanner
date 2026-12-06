@@ -186,6 +186,33 @@ export function sortCourseWeatherAlerts(alerts: Iterable<CourseWeatherAlert>): C
   return ALERT_ORDER.filter((alert) => set.has(alert));
 }
 
+/** Sky mood of a weather band: drives its tint and its ambient animation, nothing else. */
+export type CourseWeatherMood = 'storm' | 'snow' | 'rain' | 'heat' | 'sun' | 'night' | 'cloud';
+
+export type CourseWeatherAmbience = {
+  mood: CourseWeatherMood;
+  /** Strong wind alert: wind streaks are added over the mood. */
+  windy: boolean;
+};
+
+/**
+ * Mood of a weather line, from the glyph and alerts it already shows (no new threshold): the worst
+ * precipitation first, then the heat alert, then the sky of the hour.
+ */
+export function courseWeatherAmbience(
+  line: { icon: CourseWeatherIconName; alerts: readonly CourseWeatherAlert[] },
+): CourseWeatherAmbience {
+  const has = (alert: CourseWeatherAlert) => line.alerts.includes(alert);
+  const windy = has('wind');
+  if (has('storm') || line.icon === 'thunderstorm-outline') return { mood: 'storm', windy };
+  if (has('snow') || line.icon === 'snow-outline') return { mood: 'snow', windy };
+  if (has('rain') || line.icon === 'rainy-outline') return { mood: 'rain', windy };
+  if (has('heat')) return { mood: 'heat', windy };
+  if (line.icon === 'sunny-outline' || line.icon === 'partly-sunny-outline') return { mood: 'sun', windy };
+  if (line.icon === 'moon-outline' || line.icon === 'cloudy-night-outline') return { mood: 'night', windy };
+  return { mood: 'cloud', windy };
+}
+
 const isNumber = (value: number | null | undefined): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
@@ -287,6 +314,15 @@ export function buildCourseWeatherPassageLines(
     });
   }
   return lines;
+}
+
+/**
+ * A plan passage line as the line of a sky band (`CourseWeatherSky`): `undefined` when the passage
+ * has no forecast hour, so the band falls back to its quiet state.
+ */
+export function courseWeatherPassageSkyLine(line: CourseWeatherPassageLine | undefined): CourseWeatherInlineLine | undefined {
+  if (!line?.hour) return undefined;
+  return { kind: 'passage', pointId: `plan-${line.index}`, at: line.at, hour: line.hour, icon: line.icon, feelsLikeC: line.feelsLikeC, alerts: line.alerts };
 }
 
 /** A row farther than this (km) from every forecast point shows no weather. */

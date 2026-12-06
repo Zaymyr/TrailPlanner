@@ -299,6 +299,10 @@ export type MobileTranslations = {
     officialRacebook: string;
     racebookUnavailable: string;
     recap: string;
+    /** Label of the planned passage time in a plan Ravitos card. */
+    plannedPassage: string;
+    /** Label of the runner's own start time in the plan's start card. */
+    plannedDeparture: string;
     settings: string;
     nutrition: string;
     plans: string;
@@ -1297,6 +1301,8 @@ export type MobileTranslations = {
     };
     /** Short explanation of the hatched `off_path` class. */
     offPathNote: string;
+    /** Spoken terrain of one section (tronçon card); {summary} = the share line. */
+    sectionLabel: string;
     organizerCorrected: string;
     /** Accessibility label of the band; {summary} = the share line. */
     bandLabel: string;

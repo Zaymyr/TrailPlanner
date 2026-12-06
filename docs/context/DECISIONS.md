@@ -4,6 +4,38 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-04 — Catalogue : publier dès « nom + date + format », fiches minces en noindex
+
+**Contexte.** Objectif du fondateur : afficher beaucoup de courses sur le web. 473 formats à venir restaient en brouillon caché (créés par la tâche « Catalogue courses » ou à la main) alors que 712 courses déjà visibles n'avaient pas de GPX. Les pages sans D+ promettaient pourtant « Parcours, ravitos et temps estimé » dans leur meta description.
+
+**Décision.** Règle de publication : un format est publié sur le web dès qu'il a un nom, une date et une distance (la base exige aussi lieu et URL source). D+, GPX, ravitos et infos pratiques enrichissent la fiche mais ne bloquent plus la publication. Une fiche « mince » (ni D+, ni GPX, ni ravito) reste listée mais sa page course est `noindex,follow` et sort du sitemap ; la meta description ne promet que ce que la page affiche. Le 2026-12-04, 451 formats (121 événements) ont été publiés en base, hors fiches marquées « ne pas publier », annulées ou en doublon.
+
+**Conséquence.** Aucune migration. Pour publier : rendre l'édition visible dans une requête séparée **avant** les formats, sinon le trigger `enforce_race_event_edition_visibility` les remasque. Sans D+, pas d'estimation de temps : la page l'annonce. La tâche « Catalogue courses Pace Yourself » publie désormais selon cette règle (voir `OPS.md`). Détail : [Public Race Discovery](../03-business-rules/public-race-discovery.md#catalogue-publication-minimum-and-thin-races-2026-12-04).
+
+## 2026-12-02 — Web : le Livret coureur et le Livret supporter reprennent la structure de l'app
+
+**Contexte.** Le fondateur constate que, sur le web, les deux livrets ne montrent pas les mêmes informations au même endroit que dans l'app (audit sur Trail TST) : la page course rangeait le matériel au fond d'un accordéon, résumait parkings et navettes à un compteur et ignorait SAS, podiums, produits des ravitos et services structurés ; le livret supporter web gardait un onglet « Séjour » vide et mêlait toutes les courses.
+
+**Décision.** Quand un Livret coureur est publié, la page `/courses/[slug]` lit la même publication que l'app et l'affiche dans les cinq onglets de l'app, dans le même ordre et avec les mêmes libellés (Matériel, Dossard, Course, Accès, Services ; sous-onglets Tracé, SAS, Ravitos, Relais, Podiums). Le détail des parkings et navettes y est donc listé : cela remplace, pour un Livret publié, la règle du 2026-11-15 « résumés seulement sur les pages publiques ». Le numéro d'urgence et le message de dernière minute restent hors de la page indexable : ils sont lus après chargement depuis `/api/racebook-data`. Le livret supporter web reprend l'en-tête, les onglets et « une course à la fois » de l'app.
+
+**Conséquence.** La page s'ouvre sur l'onglet Course (l'app s'ouvre sur Matériel) pour garder le tracé en premier pour un visiteur venu d'un moteur de recherche ; tout le contenu des onglets reste dans le HTML. Une course sans Livret publié garde l'ancienne mise en page. Non repris sur le web : coches du matériel, plan personnel, rappels, hors-ligne, et les emplacements sponsors / partenaires / couleurs de l'organisateur (à décider). Aucune donnée, API ni migration. Voir `docs/03-business-rules/public-race-discovery.md` § Web Livret coureur and Livret supporter aligned on the app.
+
+## 2026-11-30 — Plan de course : heures de passage et météo dans Ravitos et Récap, terrain dans Allures
+
+**Contexte.** Après le Livret coureur, le fondateur demande la même chose dans le plan : voir le type de terrain dans l'onglet Allures, et les temps de passage avec la météo dans l'onglet Ravitos comme dans le Récap.
+
+**Décision.** Chaque carte ravito du plan affiche « Passage prévu 08:42 · +2h42 » (mêmes heures que le Récap, départ choisi dans le Récap sinon départ officiel ; durée seule si le départ est inconnu) et, pour un plan lié à une course avec prévision, le bandeau « ciel » animé. Le Récap passe au même bandeau. Chaque carte de segment de l'onglet Allures montre la bande de terrain sous son profil et les parts par classe.
+
+**Conséquence.** Affichage seul : allures, nutrition, données et API inchangées. En aperçu d'un plan verrouillé, seule la carte de départ montre heure et météo ; le terrain, gratuit, reste visible. Le Livret supporter garde la ligne compacte. Voir `docs/01-architecture/mobile-app.md` § Course weather et § Course terrain.
+
+## 2026-11-30 — Livret coureur : la météo en bandeau « ciel » des cartes, le terrain dans les tronçons
+
+**Contexte.** Retour du fondateur sur la liste Ravitos : la météo n'était qu'une ligne en bas des cartes ravito, absente sans explication sur certaines cartes (passage hors prévision, par exemple les ravitos déjà passés le jour de la course), et le type de terrain, pourtant calculé, n'apparaissait pas entre deux ravitos.
+
+**Décision.** La météo reste dans les cartes de passage (décision du 2026-11-25) mais devient un bandeau teinté en haut de la carte, selon le ciel de l'heure (pluie, neige, orage, chaleur, soleil, nuit, nuages), avec une légère animation d'ambiance (gouttes, flocons, halo du soleil, étoiles, éclair, vent) figée si « réduire les animations » est activé ; une carte sans prévision garde un bandeau discret « Hors prévision ». Chaque carte tronçon montre le terrain de son propre kilométrage (bande + parts par classe). Le statut (date de disponibilité) passe au-dessus de la liste, les attributions MET Norway et OpenStreetMap restent une fois en dessous.
+
+**Conséquence.** Affichage seul : aucun calcul d'allure ou de nutrition, aucune donnée, API ni migration. Le Livret supporter et le récap du plan gardent la ligne compacte. Voir `docs/01-architecture/mobile-app.md` § Course weather et § Course terrain.
+
 ## 2026-11-30 — Planificateur web : un nouveau plan s'ouvre sur son résultat, nutrition déjà remplie
 
 **Contexte.** Le fondateur, en prod : un nouveau plan doit montrer tout de suite les trois blocs (profil de course, allure, nutrition), une allure par défaut et une timeline avec un résultat, avant tout réglage. Seul l'aperçu visiteur remplissait les produits ; un plan créé depuis le catalogue ou par import GPX s'ouvrait sur le profil de course déplié, la timeline sous la ligne de flottaison et 0 g partout. L'import GPX gardait aussi le D+ par défaut (2 200 m), et un plan sans ravito s'ouvrait avec des ravitos inventés à 10–45 km.

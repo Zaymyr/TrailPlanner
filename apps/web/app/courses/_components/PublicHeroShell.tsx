@@ -23,8 +23,11 @@ export function PublicHeroShell({
   share,
   metrics,
   funnel,
+  actions,
   children,
 }: {
+  /** Top-row actions on the veil, opposite the share button (Livret emergency call, organizer links). */
+  actions?: ReactNode;
   imageUrl: string | null;
   eyebrow: string | null;
   title: string;
@@ -56,8 +59,9 @@ export function PublicHeroShell({
           aria-hidden="true"
         />
         <div
-          className={`flex flex-col gap-4 px-4 pb-4 pt-10 text-white sm:px-8 sm:pb-6 ${hasImage ? "sm:flex-row sm:items-center sm:justify-between sm:gap-8" : "min-h-[13rem] justify-end sm:min-h-[17rem]"}`}
+          className={`flex flex-col gap-4 px-4 pb-4 text-white sm:px-8 sm:pb-6 ${actions ? "pt-14" : "pt-10"} ${hasImage ? "sm:flex-row sm:items-center sm:justify-between sm:gap-8" : "min-h-[13rem] justify-end sm:min-h-[17rem]"}`}
         >
+          {actions ? <div className="absolute left-3 top-3 z-10 flex max-w-[calc(100%-4.5rem)] flex-wrap items-center gap-2 sm:left-6">{actions}</div> : null}
           <div className="absolute right-3 top-3 z-10">
             <PublicRaceShare title={share.title} url={share.url} variant="icon" />
           </div>

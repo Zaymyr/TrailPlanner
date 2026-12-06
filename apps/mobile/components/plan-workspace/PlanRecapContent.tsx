@@ -19,12 +19,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '../../constants/colors';
 import { useI18n } from '../../lib/i18n';
-import {
-  buildLocalDepartureAt,
-  buildRaceDateBase,
-  normalizePlanClock,
-  readOrganizerStartTime,
-} from '../../lib/planDeparture';
+import { normalizePlanClock } from '../../lib/planDeparture';
 import {
   applyStoredDepartureTime,
   formatCheckpointTime,
@@ -34,7 +29,7 @@ import {
   type PlanSummaryCheckpoint,
   type PlanSummaryProduct,
 } from '../../lib/planSummary';
-import { formatDepartureDelta, normalizePlanStartWaves, type PlanStartWave } from '../../lib/planRecapDeparture';
+import { formatDepartureDelta } from '../../lib/planRecapDeparture';
 import { formatProductDisplayName } from '../../lib/productDisplayName';
 import { createPlanShareLinkSynchronizer } from '../../lib/planShareLinks';
 import {
@@ -44,18 +39,23 @@ import {
   revokePlanShare,
 } from '../../lib/followedPlans';
 import { captureAnalyticsEvent } from '../../lib/posthog';
-import { readOfflineCache, writeOfflineCache } from '../../lib/offlineCache';
-import { isPostgrestNetworkFailure } from '../../lib/offlineCacheFormat';
-import { supabase } from '../../lib/supabase';
 import { DataText } from '../themed/DataText';
 import { MetricTile } from '../themed/MetricTile';
 import { Text } from '../themed/Text';
 import { ActionButton } from '../themed/ActionButton';
 import { Button } from '../themed/Button';
 import { PlanWorkspaceStickyBar } from './PlanWorkspaceStickyBar';
-import { CourseWeatherPassageRow, CourseWeatherPlanNote } from '../course-weather/CourseWeatherPassage';
+import { CourseWeatherPlanNote } from '../course-weather/CourseWeatherPassage';
+import { CourseWeatherSky } from '../course-weather/CourseWeatherSky';
 import { useCourseWeather } from '../course-weather/useCourseWeather';
-import { buildCourseWeatherPassageLines, selectCourseWeatherDisplay, type CourseWeatherPassageLine } from '../../lib/courseWeather';
+import {
+  buildCourseWeatherPassageLines,
+  courseWeatherPassageSkyLine,
+  selectCourseWeatherDisplay,
+  type CourseWeatherInlineLine,
+  type CourseWeatherPassageLine,
+} from '../../lib/courseWeather';
+import { usePlanDeparture } from './usePlanDeparture';
 
 type Props = {
   id: string;
@@ -69,9 +69,6 @@ type Props = {
   onShareIntentConsumed?: () => void;
   onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 };
-
-/** Official start of the plan's race, kept on the device for offline summaries. */
-type PlanRaceStartCopy = { raceDate: string | null; startTime: string | null; waves: PlanStartWave[]; raceId?: string | null };
 
 function formatLiters(value: number) {
   return Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1);
@@ -99,12 +96,20 @@ function ProductLine({ product }: { product: PlanSummaryProduct }) {
   );
 }
 
-function CheckpointCard({ checkpoint, departureTime, summary, weather }: { checkpoint: PlanSummaryCheckpoint; departureTime: Date; summary: PlanSummary; weather?: CourseWeatherPassageLine }) {
+function CheckpointCard({ checkpoint, departureTime, summary, weather }: {
+  checkpoint: PlanSummaryCheckpoint;
+  departureTime: Date;
+  summary: PlanSummary;
+  /** Sky band of the card: the passage weather, a quiet band (`line` undefined), or no band at all (`null`). */
+  weather: { line: CourseWeatherInlineLine | undefined; timeZone: string } | null;
+}) {
   const { locale, t } = useI18n();
   const noAssistance = checkpoint.assistanceState === 'unavailable';
   const assistance = checkpoint.assistanceState === 'available' && !checkpoint.isStart && !checkpoint.isFinish;
   return (
     <View style={[styles.checkpointCard, assistance && styles.assistanceCard, noAssistance && styles.mutedCard]}>
+      {weather ? <CourseWeatherSky emptyLabel={t.courseWeather.outOfForecast} line={weather.line} timeZone={weather.timeZone} /> : null}
+      <View style={styles.checkpointBody}>
       <View style={styles.checkpointHeader}>
         <View style={styles.productMain}>
           <Text weight="bold" style={styles.checkpointTitle}>{checkpoint.name}</Text>
@@ -112,7 +117,6 @@ function CheckpointCard({ checkpoint, departureTime, summary, weather }: { check
         </View>
         <Ionicons name={checkpoint.isFinish || checkpoint.isStart ? 'flag-outline' : 'trail-sign'} size={20} color={Colors.brandPrimary} />
       </View>
-      <CourseWeatherPassageRow line={weather} />
       <View style={styles.chips}>
         <Text style={styles.chip}>{getWaterInstruction(checkpoint, summary, t.planSummary)}</Text>
         {checkpoint.solidState === 'unavailable' ? <Text style={styles.chip}>{t.planSummary.solidUnavailable}</Text> : null}
@@ -127,6 +131,7 @@ function CheckpointCard({ checkpoint, departureTime, summary, weather }: { check
           ? <View style={styles.compactProducts}>{checkpoint.supplies.map((product) => <View key={product.productId} style={styles.productPill}><Text numberOfLines={2} style={styles.productPillText}>{formatProductDisplayName(product.name)}</Text><DataText tone="brand" weight="bold" size="xs">x{product.quantity}</DataText></View>)}</View>
           : <Text tone="secondary">{checkpoint.isFinish ? (locale === 'fr' ? 'Rien à prévoir' : 'Nothing planned') : t.planSummary.nothingToGive}</Text>
       ) : null}
+      </View>
     </View>
   );
 }
@@ -134,11 +139,7 @@ function CheckpointCard({ checkpoint, departureTime, summary, weather }: { check
 export function PlanRecapContent({ id, summary, contentTopInset, topNotice = null, stickyTopInset, stickyRevealOffset, shareOnMount = false, onShareIntentConsumed, onScroll }: Props) {
   const { locale, t } = useI18n();
   const insets = useSafeAreaInsets();
-  const [departureTime, setDepartureTime] = useState(() => new Date());
-  const [officialDepartureTime, setOfficialDepartureTime] = useState<Date | null>(null);
-  const [startWaves, setStartWaves] = useState<PlanStartWave[]>([]);
-  const [departureReady, setDepartureReady] = useState(false);
-  const [raceId, setRaceId] = useState<string | null>(null);
+  const { departureTime, setDepartureTime, officialDepartureTime, startWaves, departureReady, raceId } = usePlanDeparture(id);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerHour, setPickerHour] = useState('00');
   const [pickerMinute, setPickerMinute] = useState('00');
@@ -154,50 +155,6 @@ export function PlanRecapContent({ id, summary, contentTopInset, topNotice = nul
   const synchronizerRef = useRef(createPlanShareLinkSynchronizer());
   const targetSummary = useMemo(() => `${Math.round(summary.targetCarbsPerHour)} g/h · ${Math.round(summary.targetWaterPerHour)} ml/h · ${Math.round(summary.targetSodiumPerHour)} mg/h`, [summary]);
   const waterRhythm = Math.max(10, Math.round((summary.targetWaterPerHour / 6) / 10) * 10);
-
-  useEffect(() => {
-    let cancelled = false;
-    const fallback = new Date();
-    setDepartureReady(false);
-    Promise.all([
-      AsyncStorage.getItem(getPlanSummaryDepartureTimeStorageKey(id)),
-      supabase.from('race_plans').select('race_id,races(race_date,organizer_details)').eq('id', id).single(),
-    ]).then(async ([stored, result]) => {
-      if (cancelled) return;
-      let raceDate: string | null | undefined;
-      let startTime: string | null;
-      let waves: PlanStartWave[] = [];
-      let linkedRaceId: string | null = null;
-      const offlineStart = isPostgrestNetworkFailure(result)
-        ? await readOfflineCache<PlanRaceStartCopy>('plan-race-start', id)
-        : null;
-      if (offlineStart) {
-        // No network: the official start saved with the plan's last online load.
-        ({ raceDate, startTime, waves } = offlineStart.data);
-        linkedRaceId = offlineStart.data.raceId ?? null;
-      } else {
-        const row = result.data as { race_id?: string | null; races?: { race_date?: string | null; organizer_details?: unknown } | null } | null;
-        raceDate = row?.races?.race_date;
-        startTime = readOrganizerStartTime(row?.races?.organizer_details);
-        linkedRaceId = row?.race_id ?? null;
-        if (row?.race_id) {
-          const { data } = await supabase.from('race_start_waves').select('id,name,start_time').eq('race_id', row.race_id).order('order_index', { ascending: true });
-          waves = normalizePlanStartWaves(data);
-          if (!startTime) startTime = waves[0]?.startTime ?? null;
-        }
-        if (!result.error) void writeOfflineCache<PlanRaceStartCopy>('plan-race-start', id, { raceDate: raceDate ?? null, startTime, waves, raceId: linkedRaceId });
-      }
-      if (cancelled) return;
-      const officialIso = buildLocalDepartureAt(raceDate, startTime);
-      const official = officialIso ? new Date(officialIso) : null;
-      const manual = applyStoredDepartureTime(stored, buildRaceDateBase(raceDate, fallback));
-      setStartWaves(waves);
-      setRaceId(linkedRaceId);
-      setOfficialDepartureTime(official);
-      setDepartureTime(manual ?? official ?? fallback);
-    }).catch(() => !cancelled && setDepartureTime(fallback)).finally(() => !cancelled && setDepartureReady(true));
-    return () => { cancelled = true; };
-  }, [id]);
 
   const synchronize = useCallback(() => {
     if (!departureReady) return Promise.resolve<string | null>(null);
@@ -310,6 +267,8 @@ export function PlanRecapContent({ id, summary, contentTopInset, topNotice = nul
     [departureReady, departureTime, summary.checkpoints, weatherForecast],
   );
   const hasPassageWeather = [...weatherLines.values()].some((line) => line.hour !== null);
+  // Once one passage has weather, every card keeps its sky band (quiet when its own hour is missing).
+  const weatherTimeZone = weatherForecast?.timeZone ?? 'UTC';
 
   const departureDelta = officialDepartureTime
     ? formatDepartureDelta(departureTime, officialDepartureTime, locale)
@@ -379,7 +338,7 @@ export function PlanRecapContent({ id, summary, contentTopInset, topNotice = nul
         </View>
         <View style={styles.section}>
           <Text weight="bold" style={styles.sectionTitle}>{t.planSummary.crewPlan}</Text>
-          <View style={styles.checkpoints}>{summary.checkpoints.map((checkpoint) => <CheckpointCard checkpoint={checkpoint} departureTime={departureTime} key={`${checkpoint.index}-${checkpoint.name}`} summary={summary} weather={weatherLines.get(checkpoint.index)} />)}</View>
+          <View style={styles.checkpoints}>{summary.checkpoints.map((checkpoint) => <CheckpointCard checkpoint={checkpoint} departureTime={departureTime} key={`${checkpoint.index}-${checkpoint.name}`} summary={summary} weather={hasPassageWeather ? { line: courseWeatherPassageSkyLine(weatherLines.get(checkpoint.index)), timeZone: weatherTimeZone } : null} />)}</View>
           <CourseWeatherPlanNote display={weatherDisplay} hasPassageWeather={hasPassageWeather} stale={courseWeather.stale} />
         </View>
         {ownedShareId ? (
@@ -459,7 +418,9 @@ const styles = StyleSheet.create({
   productMain: { flex: 1, minWidth: 0, gap: 4 },
   productMeta: { minWidth: 80, alignItems: 'flex-end', gap: 4 },
   checkpoints: { gap: 10 },
-  checkpointCard: { gap: 12, borderRadius: 16, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface, padding: 14 },
+  // The card clips its sky band to the rounded corners; the content keeps the former padding.
+  checkpointCard: { overflow: 'hidden', borderRadius: 16, borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.surface },
+  checkpointBody: { gap: 12, padding: 14 },
   assistanceCard: { borderColor: Colors.brandBorder, backgroundColor: Colors.brandSurface },
   mutedCard: { backgroundColor: Colors.surfaceMuted, opacity: 0.78 },
   checkpointHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },

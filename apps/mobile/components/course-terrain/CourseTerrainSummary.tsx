@@ -83,8 +83,40 @@ export function CourseTerrainSummary({ terrain }: { terrain: Pick<CourseTerrain,
 }
 
 /**
- * Terrain of one plan section, under its mini profile: a band over the section km range (insets
- * of `ProfileMiniChart`), then the class split and the attribution on one line.
+ * Notes of a list whose rows show terrain without their own attribution (Livret coureur tronçon
+ * cards): the « Hors chemin » explanation when the course has some, the organizer-corrected note
+ * and the attribution, once under the list.
+ */
+export function CourseTerrainListNote({ terrain }: { terrain: Pick<CourseTerrain, 'summary' | 'hasOrganizerOverrides'> }) {
+  const { t } = useI18n();
+  const hasOffPath = courseTerrainSummaryShares(terrain.summary).some((share) => share.class === 'off_path');
+  return (
+    <View style={styles.root}>
+      {hasOffPath ? <Text size="xs" tone="secondary">{t.courseTerrain.offPathNote}</Text> : null}
+      {terrain.hasOrganizerOverrides ? <Text size="xs" tone="secondary">{t.courseTerrain.organizerCorrected}</Text> : null}
+      <CourseTerrainAttribution />
+    </View>
+  );
+}
+
+/** Same notes for a list that only holds the segments (plan Allures view): « Hors chemin » when present, attribution. */
+export function CourseTerrainSegmentsNote({ segments }: { segments: CourseTerrainSegment[] }) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.root}>
+      {segments.some((segment) => segment.class === 'off_path') ? <Text size="xs" tone="secondary">{t.courseTerrain.offPathNote}</Text> : null}
+      <CourseTerrainAttribution />
+    </View>
+  );
+}
+
+/**
+ * Terrain of one section. `legend="line"` (plan section, under its mini profile): a band over the
+ * section km range (insets of `ProfileMiniChart`), then the class split and the attribution on one
+ * line. `legend="swatches"` (Livret coureur tronçon card, plan Allures segment card): a band
+ * (rounded, or on the chart insets when given), then one swatch per class with its share; the
+ * attribution and the « Hors chemin » note are shown once under the list
+ * (`CourseTerrainListNote`, or `CourseTerrainSegmentsNote` when only segments are known).
  */
 export function CourseTerrainSectionSplit({
   segments,
@@ -92,19 +124,48 @@ export function CourseTerrainSectionSplit({
   toKm,
   leftInset,
   rightInset,
+  legend = 'line',
 }: {
-  /** Segments already on the plan distance axis (`courseTerrainSegmentsOnAxis`). */
+  /** Segments already on the row distance axis (`courseTerrainSegmentsOnAxis`). */
   segments: CourseTerrainSegment[];
   fromKm: number;
   toKm: number;
   leftInset?: number;
   rightInset?: number;
+  legend?: 'line' | 'swatches';
 }) {
   const { t } = useI18n();
   const shareText = useCourseTerrainShareText();
   const shares = courseTerrainSectionShares(segments, fromKm, toKm);
   if (shares.length === 0) return null;
   const text = shareText(shares);
+  if (legend === 'swatches') {
+    return (
+      <View style={styles.section}>
+        {/* Under a chart the band keeps the chart's insets (square ends); alone it is a rounded strip. */}
+        <View style={leftInset || rightInset ? undefined : styles.roundedBand}>
+          <CourseTerrainBand
+            segments={segments}
+            fromKm={fromKm}
+            toKm={toKm}
+            leftInset={leftInset}
+            rightInset={rightInset}
+            accessibilityLabel={t.courseTerrain.bandLabel.replace('{summary}', text)}
+          />
+        </View>
+        <View style={styles.legend}>
+          {shares.map((share) => (
+            <View key={share.class} style={styles.legendItem}>
+              <CourseTerrainSwatch terrainClass={share.class} />
+              <DataText size="xs" tone="secondary">
+                {t.courseTerrain.share.replace('{pct}', String(share.pct)).replace('{label}', t.courseTerrain.classes[share.class])}
+              </DataText>
+            </View>
+          ))}
+        </View>
+      </View>
+    );
+  }
   return (
     <View style={styles.section}>
       <CourseTerrainBand
@@ -128,4 +189,5 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   section: { gap: 4 },
+  roundedBand: { overflow: 'hidden', borderRadius: 3 },
 });

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildPassageRows,
   buildRaceDayRows,
+  buildRaceDayStationLines,
   formatLocalDay,
   formatLocalTime,
   passagesFromPlanSegments,
@@ -193,5 +194,33 @@ describe("null gusts and probabilities (France)", () => {
     const passages = buildPassageRows(nullish, passagesFromPlanSegments([{ from: "Départ", checkpoint: "Arrivée", distanceKm: 24, etaMinutes: 240 }]), "fr");
     expect(passages[0].gustKph).toBeNull();
     expect(passages[0].windKph).toBe(12);
+  });
+});
+
+describe("race-day weather inside each ravito row", () => {
+  const stations = [
+    { key: "start", pointId: "start", distanceKm: 0 },
+    // Order index changed since the forecast was built: the nearest point within 2 km is used.
+    { key: "station-col", pointId: "aid-9", distanceKm: 12.4 },
+    // No forecast point within 2 km of this row.
+    { key: "station-far", pointId: "aid-2", distanceKm: 18 },
+    { key: "finish", pointId: "finish", distanceKm: 24 },
+  ];
+
+  it("gives each row the forecast of its point over the hours the field passes it", () => {
+    const lines = buildRaceDayStationLines(forecast, stations, "fr");
+
+    expect(Object.keys(lines)).toEqual(["start", "station-col", "finish"]);
+    expect(lines.start).toMatchObject({ key: "start", temperatureC: 2, maxTemperatureC: 4, windowLabel: "07:00–08:00" });
+    expect(lines["station-col"]).toMatchObject({ glyph: "snow", temperatureC: -3, maxTemperatureC: -2, gustKph: 70, windowLabel: "09:00–11:00" });
+    expect(lines["station-col"].alerts).toEqual(expect.arrayContaining(["cold", "wind", "snow"]));
+    expect(lines.finish).toMatchObject({ glyph: "rain", precipitationMm: 0.4, windowLabel: "11:00–12:00" });
+  });
+
+  it("leaves a row without a line when its passages are outside the forecast", () => {
+    const late = { ...forecast, startAt: "2026-11-30T06:00:00Z" };
+
+    expect(buildRaceDayStationLines(late, stations, "fr")).toEqual({});
+    expect(buildRaceDayStationLines({ ...forecast, startAt: null }, stations, "fr")).toEqual({});
   });
 });

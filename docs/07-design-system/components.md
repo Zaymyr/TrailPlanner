@@ -36,6 +36,7 @@ related_files:
   - apps/web/app/(planner)/race-planner/components/PlanPrimaryContent.tsx
   - apps/web/components/course-weather/CourseWeatherPanel.tsx
   - apps/web/components/course-weather/course-weather-model.ts
+  - apps/web/components/course-weather/CourseStationWeather.tsx
   - apps/web/components/course-terrain/CourseTerrainBand.tsx
   - apps/web/components/course-terrain/course-terrain-model.ts
   - apps/web/app/(planner)/race-planner/components/ElevationProfileChart.tsx
@@ -606,7 +607,10 @@ Compact `FileField` actions wrap beneath metadata so the control remains contain
 - `CourseWeatherPanel`: shared shell. States: loading, `too_early` (« Prévisions météo disponibles à partir du {date} »), forecast rows, a discreet one-line message for a provider error or fetch failure; `unavailable` renders nothing. Footer: « Prévision du {date} » plus the provider attribution (`source.attribution`, linked).
 - Row: local time (race time zone), `CourseWeatherGlyph` (small inline-SVG set, signature stroke: clear, clear night (moon), partly, partly night, cloudy, fog, rain, snow, storm; MET `symbol` mapped by `weatherGlyphForSymbol`, `_night` and `_polartwilight` variants get the moon), label and km, temperature with feels-like, wind and gusts, precipitation, alert chips (heat, cold, wind, rain, storm, snow from `courseWeatherHourAlerts`). « Heure de départ estimée à 7h » when `startTimeIsEstimated`.
 - `CoursePlanWeather` (planner, one row per plan passage via `passagesFromPlanSegments` and `courseWeatherAtPassages`) and `CourseRaceDayWeather` (public race page, one summary row per course point over the hours the field is likely to pass it, `courseWeatherLikelyPassageHours`). Light theme tokens only (`border-border`, `bg-card`, `text-muted-foreground`), no `dark:` classes.
+- `CourseStationWeather` (2026-12-02, web Livret coureur › Course › Ravitos): the weather of each point inside its ravito row, as in the app, instead of the separate « Météo prévue » list. `CourseStationWeatherProvider` fetches once (upcoming races only) and builds one line per row with `buildRaceDayStationLines`: the forecast point of the row (`start`, `aid-<order>`, `finish`, else the nearest within 2 km) over `courseWeatherLikelyPassageWindow`. `CourseStationWeatherBand` is the tinted band (sky family tint, glyph, temperature range, « passages 16:00–19:52 », feels-like / wind / gusts / precipitation, alert chips); a row whose passages are outside the forecast shows « Météo · Hors prévision », and nothing is drawn before a forecast exists. `CourseStationWeatherStatus` (above the list: forecast not open yet, provider error, every passage out of range) and `CourseStationWeatherFooter` (forecast date, estimated-start note, attribution). The band is still, without the app's sky animation. A race page without a published Livret keeps `CourseRaceDayWeather`.
 - Tests: `course-weather-model.test.ts`.
+
+<!-- NEEDS REVIEW: 2026-12-02 — only this Course weather section was re-read for the per-ravito band; the rest of the doc was not re-verified, so last_verified is not bumped -->
 
 ## Course terrain (2026-11-26)
 

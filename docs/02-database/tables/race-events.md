@@ -120,7 +120,7 @@ related_tables:
 
 # `race_events`
 
-<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order); this doc was not re-verified -->
+<!-- NEEDS REVIEW: 2026-11-30 — listed here through related_files for presentation-only mobile fixes (PR #952: catalogue cards, RaceBook map preview, loader, plan lookup order; then the Livret coureur Ravitos conditions cards: weather sky band, tronçon terrain); this doc was not re-verified -->
 
 Supporter Guide programme data (2026-11-15): race `organizer_details.schedule` accepts optional `estimatedWinnerMen` / `estimatedWinnerWomen` durations (`H:MM`, hours may exceed 23); event `organizer_details.programme` holds up to 60 programme items (`id`, `type` animation/concert/kids_race/briefing/village/other, `title`, `date`, `startTime`, `endTime`, `location`, `description`). Both are additive JSON validated by `apps/web/lib/organizer-dashboard-details.ts`, so organizer saves preserve them; no column or migration. No organizer form edits them yet (TODO: organizer schedule card and programme editor).
 
@@ -245,7 +245,7 @@ Organizer portal writes also go through web service routes after checking `race_
 - Latitude/longitude identify an event anchor city, not every point crossed by a route. Multi-city formats keep their sourced departure-arrival wording in `races.location_text`.
 - Changing `race_events.location` without updating the normalized geography in the same statement clears all normalized fields through `clear_stale_race_event_geography()`, preventing stale regional filters.
 - Public web pages must require `races.web_catalog_is_live = true` and `races.is_public = true`; related event enrichment must also require `race_events.is_live = true`. `races.is_live` remains the mobile course-publication flag.
-- Public web details deliberately exclude `organizer_details.emergencyContact`, `services.lastMinuteMessage`, and both raw organizer JSON objects even though the mobile Racebook contract may expose emergency calling. Their effective entitlement and module-setting lookups share the public 15-minute ISR cache boundary rather than the private Organizer `no-store` policy.
+- Public web details deliberately exclude `organizer_details.emergencyContact`, `services.lastMinuteMessage`, and both raw organizer JSON objects even though the mobile Racebook contract may expose emergency calling. Since 2026-12-02 the web race page of a published Livret shows the « Urgence » action and the « Dernière minute » banner, but through a client read of the public `/api/racebook-data` contract (`LivretLive`), never through the server-rendered page data. Their effective entitlement and module-setting lookups share the public 15-minute ISR cache boundary rather than the private Organizer `no-store` policy.
 - A public event-edition page exists only when the parent event is live and the edition has at least one web-public format. It exposes the event identity and only explicitly sanitized common practical fields; format-specific overrides remain on format pages.
 - Public web aid-station summaries come from child `race_aid_stations`, not event JSON. They may expose only name, kilometer, water, and solid-food availability without an Organizer offer; exact capability grants still participate in effective public modules, and an explicit format-level aid-station opt-out suppresses the summary.
 - Former course slugs use the same rule: `race_slug_redirects` is readable and the canonical race is returned only while the optional parent event remains live.
@@ -344,6 +344,8 @@ where is_live = true
 ```
 
 ## Gotchas
+
+- Catalogue publication (2026-12-04): a catalogue event goes live (`is_live = true`) with its first format that has a name, a date and a distance; missing D+, GPX or aid stations no longer keep it hidden. Its event hub stays indexable even when all its formats are thin (noindex). See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#catalogue-publication-minimum-and-thin-races-2026-12-04).
 
 - Course weather (2026-11-23, lot 1; inline since 2026-11-25): the RaceBook screen (`apps/mobile/app/(app)/race/[id]/racebook.tsx`) shows a compact display-only MET Norway weather row inside each card of its Course › Ravitos list (start, aid stations, finish) — at the runner's planned passage with a linked plan, over the field's likely passage hours otherwise — and one status/attribution line under the list (`components/course-weather/CourseWeatherPassage.tsx`). It is fed by `GET /api/race-weather`, not by this data; it changes no stored row, no pacing or nutrition calculation and not the organizer weather plan.
 - Course terrain (2026-11-26, lot 2): the RaceBook Course › Tracé profile card (`apps/mobile/app/(app)/race/[id]/racebook.tsx`, `RacebookElevationProfile` `terrain` prop) draws a display-only OpenStreetMap terrain band under the curve, a class-share summary and « © OpenStreetMap contributors » (`components/course-terrain/`). It is fed by `GET /api/race-terrain`, not by this data; it changes no stored row and no pacing or nutrition calculation.
@@ -513,3 +515,5 @@ The public race page mounts `CourseRaceDayWeather` (client component, fetched fr
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`; on the public page the band sits inside the elevation profile card (`PublicElevationProfile` `footer` slot).
 
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
+
+Web Livret coureur (2026-12-02): the public race page of a format with a current public publication renders the app's five Livret tabs from that publication (`apps/web/lib/public-racebook.ts`, same gate and module mask as `/api/racebook-data`, cached and tagged reads). It reads the event defaults frozen in the publication, not live `race_events.organizer_details`; no event column, read path or RLS rule changes. Details: [Public Race Discovery](../../03-business-rules/public-race-discovery.md).

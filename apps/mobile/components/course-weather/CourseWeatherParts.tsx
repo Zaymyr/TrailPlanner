@@ -22,8 +22,17 @@ const ALERT_TONE: Record<CourseWeatherAlert, 'info' | 'warning' | 'danger'> = {
   rain: 'info',
 };
 
-export function CourseWeatherGlyph({ name, size = 22 }: { name: CourseWeatherIconName; size?: number }) {
-  return <Ionicons accessible={false} color={Colors.brandPrimary} name={name} size={size} />;
+export function CourseWeatherGlyph({
+  name,
+  size = 22,
+  color = Colors.brandPrimary,
+}: {
+  name: CourseWeatherIconName;
+  size?: number;
+  /** Ink of the sky band the glyph sits on; brand forest in plain rows. */
+  color?: string;
+}) {
+  return <Ionicons accessible={false} color={color} name={name} size={size} />;
 }
 
 export function CourseWeatherAlertPills({ alerts }: { alerts: CourseWeatherAlert[] }) {
