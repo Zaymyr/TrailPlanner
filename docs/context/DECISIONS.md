@@ -4,6 +4,22 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-04 — Catalogue : publier dès « nom + date + format », fiches minces en noindex
+
+**Contexte.** Objectif du fondateur : afficher beaucoup de courses sur le web. 473 formats à venir restaient en brouillon caché (créés par la tâche « Catalogue courses » ou à la main) alors que 712 courses déjà visibles n'avaient pas de GPX. Les pages sans D+ promettaient pourtant « Parcours, ravitos et temps estimé » dans leur meta description.
+
+**Décision.** Règle de publication : un format est publié sur le web dès qu'il a un nom, une date et une distance (la base exige aussi lieu et URL source). D+, GPX, ravitos et infos pratiques enrichissent la fiche mais ne bloquent plus la publication. Une fiche « mince » (ni D+, ni GPX, ni ravito) reste listée mais sa page course est `noindex,follow` et sort du sitemap ; la meta description ne promet que ce que la page affiche. Le 2026-12-04, 451 formats (121 événements) ont été publiés en base, hors fiches marquées « ne pas publier », annulées ou en doublon.
+
+**Conséquence.** Aucune migration. Pour publier : rendre l'édition visible dans une requête séparée **avant** les formats, sinon le trigger `enforce_race_event_edition_visibility` les remasque. Sans D+, pas d'estimation de temps : la page l'annonce. La tâche « Catalogue courses Pace Yourself » publie désormais selon cette règle (voir `OPS.md`). Détail : [Public Race Discovery](../03-business-rules/public-race-discovery.md#catalogue-publication-minimum-and-thin-races-2026-12-04).
+
+## 2026-12-02 — Web : le Livret coureur et le Livret supporter reprennent la structure de l'app
+
+**Contexte.** Le fondateur constate que, sur le web, les deux livrets ne montrent pas les mêmes informations au même endroit que dans l'app (audit sur Trail TST) : la page course rangeait le matériel au fond d'un accordéon, résumait parkings et navettes à un compteur et ignorait SAS, podiums, produits des ravitos et services structurés ; le livret supporter web gardait un onglet « Séjour » vide et mêlait toutes les courses.
+
+**Décision.** Quand un Livret coureur est publié, la page `/courses/[slug]` lit la même publication que l'app et l'affiche dans les cinq onglets de l'app, dans le même ordre et avec les mêmes libellés (Matériel, Dossard, Course, Accès, Services ; sous-onglets Tracé, SAS, Ravitos, Relais, Podiums). Le détail des parkings et navettes y est donc listé : cela remplace, pour un Livret publié, la règle du 2026-11-15 « résumés seulement sur les pages publiques ». Le numéro d'urgence et le message de dernière minute restent hors de la page indexable : ils sont lus après chargement depuis `/api/racebook-data`. Le livret supporter web reprend l'en-tête, les onglets et « une course à la fois » de l'app.
+
+**Conséquence.** La page s'ouvre sur l'onglet Course (l'app s'ouvre sur Matériel) pour garder le tracé en premier pour un visiteur venu d'un moteur de recherche ; tout le contenu des onglets reste dans le HTML. Une course sans Livret publié garde l'ancienne mise en page. Non repris sur le web : coches du matériel, plan personnel, rappels, hors-ligne, et les emplacements sponsors / partenaires / couleurs de l'organisateur (à décider). Aucune donnée, API ni migration. Voir `docs/03-business-rules/public-race-discovery.md` § Web Livret coureur and Livret supporter aligned on the app.
+
 ## 2026-12-02 — Import assisté ouvert à tous les organisateurs, trois analyses par jour, tout sur Claude Opus 5.5
 
 **Contexte.** L'import assisté (site web + PDF/images → formats et valeurs proposés) était réservé aux admins : extraction par expressions régulières, réconciliation par OpenAI gpt-4.1-mini, aucune lecture des scans. Le mainteneur a décidé le 2026-12-02 de l'ouvrir à tous les organisateurs de l'événement.

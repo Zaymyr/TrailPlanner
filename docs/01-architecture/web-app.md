@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-11-29
+# Thin catalogue races (2026-12-04): course pages without D+, GPX or aid station are noindex and out of the sitemap; descriptions only promise what the page shows.
 # Event hubs and landing pages (2026-11-22): /courses/evenements/<event-slug> is the permanent indexable hub (edition pages canonicalize to it), distance/region/month landing pages are paginated under /page/<n>, list upcoming formats only and emit ItemList; the sitemap lists hubs instead of edition URLs.
 # Reel caption voice (2026-11-20): the reel caption is written for reading (lively tone, a hook line, a question, 2-8 emojis) and may not copy 7 words of the voice-over (reel-content.ts checks).
 # Reel voice pool (2026-11-20): the admin keeps a shared pool of ElevenLabs voices (video_voices, service role only, /api/admin/video-generator/voices); each new reel draws an active voice at random (pickPoolVoice), the choice is saved with the narration and shown as « Voix : <nom> ».
@@ -389,6 +390,16 @@ related_files:
   - apps/web/app/courses/_components/PublicRaceShare.tsx
   - apps/web/app/courses/_components/PublicElevationProfile.tsx
   - apps/web/app/courses/_components/RaceHeroSummary.tsx
+  - apps/web/lib/public-racebook.ts
+  - apps/web/lib/public-racebook-view.ts
+  - apps/web/lib/public-racebook-view.test.ts
+  - apps/web/lib/public-racebook-text.ts
+  - apps/web/app/courses/_components/livret/RaceLivret.tsx
+  - apps/web/app/courses/_components/livret/LivretTabs.tsx
+  - apps/web/app/courses/_components/livret/LivretPanels.tsx
+  - apps/web/app/courses/_components/livret/LivretLive.tsx
+  - apps/web/app/courses/_components/livret/icons.tsx
+  - apps/web/components/course-weather/CourseStationWeather.tsx
   - apps/web/app/courses/_components/RaceRouteExplorer.tsx
   - apps/web/app/courses/_components/RaceAidStationsTimeline.tsx
   - apps/web/app/courses/_components/RunnerAppBridge.tsx
@@ -664,7 +675,7 @@ Supporter Guide course line endpoints (2026-11-15): `addCourseEndpoints` opens e
 
 The Supporter Guide timeline adds `arrival_estimate` entries (official start + estimated winning time, `audience` men/women, multi-day aware) and event-wide `animation` entries (`eventWide`, `endTime`, `animationType`) shown whatever races are followed; Programme gains an Animations tab and the Arrivées tab groups expected first arrivals with the last-runner finish cutoff. Supporter Guide programme data (2026-11-15): race `organizer_details.schedule` accepts optional `estimatedWinnerMen` / `estimatedWinnerWomen` durations (`H:MM`, hours may exceed 23); event `organizer_details.programme` holds up to 60 programme items (`id`, `type` animation/concert/kids_race/briefing/village/other, `title`, `date`, `startTime`, `endTime`, `location`, `description`). Both are additive JSON validated by `apps/web/lib/organizer-dashboard-details.ts`, so organizer saves preserve them; no column or migration. No organizer form edits them yet (TODO: organizer schedule card and programme editor).
 
-Supporter Guide places (2026-11-15): the payload adds `formats[].stops`, built server-side by `buildSupporterStops` — an aid station and supporter points sharing the same normalized place name (accents, case, punctuation ignored, « St »/« Ste » = Saint/Sainte) within 2 km become one stop carrying every role (ravito, encouragement, assistance), the supporter access rule, services, cutoff and directions. Start timeline entries carry `mapsUrl` (start area directions). Both fields are additive on `schemaVersion: 1`. Livret supporter programme (2026-11-15): type tabs (Tout, Départs, Arrivées, Podiums) instead of race tabs; a « Je suis » race selection (small checkboxes, remembered per edition) filters the Programme only (Suivre and Pratique keep their own race tabs); fully past days are dimmed and collapsed by default; on the event day the current day is live — past entries dimmed and checked, a « maintenant » line, the next entry with a countdown, and Suivre marks a place « Fermé » once its last-runner cutoff has passed. Times are compared with the device clock, assuming the supporter is on the event timezone. The web page has no reminders (unreliable on mobile browsers).
+Supporter Guide places (2026-11-15): the payload adds `formats[].stops`, built server-side by `buildSupporterStops` — an aid station and supporter points sharing the same normalized place name (accents, case, punctuation ignored, « St »/« Ste » = Saint/Sainte) within 2 km become one stop carrying every role (ravito, encouragement, assistance), the supporter access rule, services, cutoff and directions. Start timeline entries carry `mapsUrl` (start area directions). Both fields are additive on `schemaVersion: 1`. Livret supporter programme (2026-11-15): type tabs (Tout, Départs, Arrivées, Podiums) instead of race tabs; a « Courses suivies » race selection (small checkboxes, remembered per edition; labelled « Je suis » before 2026-12-02) filters the Programme only (Suivre and Pratique keep their own race tabs); fully past days are dimmed and collapsed by default; on the event day the current day is live — past entries dimmed and checked, a « maintenant » line, the next entry with a countdown, and Suivre marks a place « Fermé » once its last-runner cutoff has passed. Times are compared with the device clock, assuming the supporter is on the event timezone. The web page has no reminders (unreliable on mobile browsers).
 
 The Supporter Guide payload now carries resolved cutoffs and a sorted `timeline`; `SupporterGuideView` groups the programme by day and formats dates, distances and cross-day cutoffs per locale. Cutoff resolution uses `@trailplanner/shared` `racebook-cutoffs`, a server-side copy of the runner RaceBook rules.
 
@@ -1261,6 +1272,35 @@ Catalogue slug redirects (2026-11-23, follow-up): `catalogSlugRedirects` also se
 
 Weather along the course is display-only (MET Norway, 9-day horizon) and never feeds pacing or nutrition. `apps/web/lib/course-weather-client.ts` fetches `GET /api/race-weather?raceId=<uuid>` (`CourseWeatherResponse` from `@trailplanner/shared`) and exposes `useCourseWeather`, a small module cache honouring the response `expiresAt` (no TanStack Query provider is mounted in the planner). Two client mounts, both fetched after hydration: the race planner (`CoursePlanWeather`, below the plan views when the plan is linked to a catalog race) and the public `/courses/[slug]` page (`CourseRaceDayWeather`, upcoming races only, so the ISR page is unchanged). Weather is free: it is not part of the paid plan or the free-preview paywall. The attribution returned by the endpoint (« Données météo : MET Norway (CC BY 4.0) ») is shown wherever a forecast is displayed.
 
+## Web Livret coureur and Livret supporter aligned on the app (2026-12-02)
+
+<!-- NEEDS REVIEW: 2026-12-02 — only the course page, Supporter Guide, course weather and terrain parts of this doc were re-read for the web Livret change; the rest of the file was not re-verified, so last_verified is not bumped -->
+
+Founder request: on the web, the Livret coureur and the Livret supporter must show the same information in the same place as the app, so nobody moving between the two is lost. The audit was run on the Trail TST demo (Ultra des Cimes).
+
+### Livret coureur on `/courses/[slug]`
+
+- Source: when the format has a current public publication, `getPublicRacebook` (`apps/web/lib/public-racebook.ts`) loads it under the same gate as `/api/racebook-data` (live format, live Livret, live event, preview visible) and with the same module mask (`moduleMask` over the edition tier and capability grants). `buildPublicRacebook` (`public-racebook-view.ts`, pure and tested) turns the publication into the view the page renders. Every read uses the 15-minute public window and the `public-races` / race / edition / event tags that `invalidateRacebookCache` purges on publication, so the route stays ISR (a `no-store` read would make it dynamic).
+- Layout: `RaceLivret` replaces the « Parcours et profil », « Ravitaillements », « Météo prévue » and « Informations pratiques » sections with the app's five tabs, in the app's order and with the app's French labels (`LIVRET_COPY`): **Matériel, Dossard, Course, Accès, Services**. Course keeps the app's sub-tabs in the same order (Tracé, SAS, Ravitos, Relais, Podiums; a sub-tab without content is not offered), the « Livret supporter » entry, « Contraintes de course » and the plan invite (« Estime tes heures de passage », to the planner). The forecast is shown inside each ravito row, as in the app (`CourseStationWeather`: a tinted band per row over the hours the field passes it, « Hors prévision » when those hours are outside the forecast, status above the list and attribution below it); the separate « Météo prévue » list is no longer rendered on a Livret page. `RaceSectionTabs` is not rendered when a Livret is shown.
+- Content, as in the app: gear in three groups (obligatoire, conseillé, selon les conditions with the cold/heat tag) and the organizer note; bib pickup by place then by day, documents to bring, rules; the ravito chronology from Départ to Arrivée with official cutoffs resolved by the shared `resolveOfficialCutoffSchedule` (« J+1 · 01:00 » past midnight), distance / D+ / D− since the previous point, services and amenities, official products, maximum stop, supporter access and notes; SAS, relay legs and podiums; access as « À retenir », « Départ et arrivée » (one row when both addresses match) and « Venir sur place » with every parking and shuttle line; services by category with straight-line distance, directions, website and phone, then the organizer's free-text sections; « Infos coureur » and the weather alert above the tabs.
+- Hero: the app header items are added when a Livret is shown — « Urgence » call, organizer links (never for the Trail TST demo), a J-x countdown computed on the device, and « Temps max » (official time limit) instead of the cutoff clock.
+- SEO: the five panels are server-rendered and stay in the HTML for crawlers (inactive ones carry `hidden`); `LivretTabs` only toggles visibility and syncs the fragment (`#materiel`, `#dossard`, `#course`, `#acces`, `#services`; the former `#route`, `#ravitos` and `#infos-pratiques` still open the right tab). The page opens on **Course** (the app opens on Matériel) so the route stays the first thing a search visitor sees; the tab order is the app's. The Leaflet map mounts when its panel is first shown (`MountWhenShown`).
+- Emergency contact and last-minute message are still absent from the server output: `LivretLive` reads them after hydration from `/api/racebook-data` (already public, CDN-cached, purged on publication) and shows the hero « Urgence » action and the « Dernière minute » banner.
+- A format without a public publication keeps the previous factual layout, including the summary-only ravito contract.
+- This supersedes, for a published Livret, the 2026-11-15 rule that public pages only summarize parkings and shuttles: each line is listed as in the app.
+
+Not carried over to the web race page: gear checklist ticks, the linked personal plan and its passage times, the animated sky of the weather band and the terrain inside each ravito row (the web shows a still band and keeps the terrain on the profile), the offline copy and the onboarding tour (app-only by nature); sponsor banners, partner slots (Decathlon / Booking cards) and the organizer's branding colours (their aggregate impression counting only exists for the app — a product decision is needed first). The route and profile still come from the live `races.gpx_storage_path` while the app reads the publication's GPX asset.
+
+### Livret supporter on `/courses/supporter-guide/[raceId]`
+
+- Header like the app hero: event image under the forest veil, « Urgence » call and organizer links in the top row (they used to be rows of Pratique), then a metric strip Courses / Distances / Jours / Premier départ.
+- Tabs carry the app icons and the app's visibility rules: « Séjour » needs stay services of its own; a lone lodging link moves to the end of « Pratique » (« Se loger sur place »). The Programme filter is labelled « Courses suivies ».
+- « Suivre » and « Pratique » show one race at a time behind race tabs (the race the guide was opened from first), with the distance · D+ · Départ heading and the « Points de suivi et ravitos, dans l’ordre du parcours » lead.
+- « Pratique » uses the same blocks as the runner Livret (`LivretAccessPanel`: « À retenir », « Départ et arrivée », « Venir sur place ») and the « Retirer le dossard pour un coureur » card; « Sur place » and « Séjour » list services by category (`LivretServicesPanel`).
+- Still web-specific: no reminders (unreliable in mobile browsers) and no per-stop weather line.
+
+Component map: `apps/web/app/courses/_components/livret/` holds `RaceLivret` (server, the five tabs), `LivretTabs` and `MountWhenShown` (client, tab state only), `LivretPanels` (access and services blocks shared with the supporter guide, labels passed in), `LivretLive` (client: emergency call, last-minute banner, countdown) and `icons`. `PublicHeroShell` gains an optional `actions` slot (top row of the veil, opposite the share button). Business rules: [Public Race Discovery](../03-business-rules/public-race-discovery.md).
+
 ## Course terrain web display (2026-11-26)
 
 Terrain along the course (OpenStreetMap, display-only, never feeds pacing or nutrition) is consumed from `GET /api/race-terrain?raceId=<uuid>` (`CourseTerrainResponse` from `@trailplanner/shared`) by `apps/web/lib/course-terrain-client.ts` (`useCourseTerrain`, module cache: ready 30 min, pending 30 s, unavailable 5 min). Same two client mounts as course weather, both fetched after hydration: the planner course step (band + summary under `ElevationProfileChart`, through the `terrainContent` slot of `CourseProfileSection`, only for plans linked to a catalog race) and the public `/courses/[slug]` page (so the ISR page is unchanged). Terrain is free and shows « © OpenStreetMap contributors » wherever it appears. Component details: `docs/07-design-system/components.md`. On the public page the band and legend render inside the elevation profile card, through the optional `footer` slot of `PublicElevationProfile` (below the km axis, same 50/720 and 20/720 insets); the card is unchanged while terrain is not ready.
@@ -1268,6 +1308,10 @@ Terrain along the course (OpenStreetMap, display-only, never feeds pacing or nut
 ## Course terrain touch (2026-11-26)
 
 `OrganizerDashboard.tsx` mounts the display-only `CourseTerrainBlock` under the format GPX panel (terrain correction through `/api/organizer/races/<raceId>/terrain`). No change to this document's subject; see [Organizer Race Management](../03-business-rules/organizer-race-management.md#course-terrain-correction-2026-11-26).
+
+## Thin catalogue races (2026-12-04)
+
+`apps/web/lib/race-seo-quality.ts` (`isThinRace`) marks a format with no D+, no stored GPX and no aid station. `app/courses/[slug]/page.tsx` returns `robots: noindex, follow` for it (like the Trail TST demo), `app/sitemap.ts` drops its course URL while keeping its event hub and its weight in landing pages, and `race-metadata.ts` builds the description from available facts only. `getPublicRaces` reads `has_aid_stations`, `gpx_storage_path` and `gpx_path` and exposes the booleans `hasAidStations` / `hasRoute`. Rule and rationale: [Public Race Discovery](../03-business-rules/public-race-discovery.md#catalogue-publication-minimum-and-thin-races-2026-12-04).
 
 ## Landing scroll narrative (2026-11-29)
 

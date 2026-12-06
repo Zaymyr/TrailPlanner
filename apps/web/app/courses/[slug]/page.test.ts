@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getPublicRaceDetail, getPublicRaces, permanentRedirect, resolvePublicRaceSlug } = vi.hoisted(() => ({
+const { getPublicRaceDetail, getPublicRacebook, getPublicRaces, permanentRedirect, resolvePublicRaceSlug } = vi.hoisted(() => ({
   getPublicRaceDetail: vi.fn(),
+  getPublicRacebook: vi.fn(),
   getPublicRaces: vi.fn(),
   permanentRedirect: vi.fn(),
   resolvePublicRaceSlug: vi.fn(),
@@ -18,8 +19,11 @@ vi.mock("../../../lib/public-races", () => ({
 }));
 
 vi.mock("../../../lib/public-race-detail", () => ({ getPublicRaceDetail }));
+vi.mock("../../../lib/public-racebook", () => ({ getPublicRacebook }));
 
 import { DEMO_EVENT_ID } from "../../../lib/demo-race";
+import { ORGANIZER_MODULES } from "../../../lib/organizer-modules";
+import { buildPublicRacebook } from "../../../lib/public-racebook-view";
 import RacePage, { generateMetadata, generateStaticParams } from "./page";
 import { buildEventEditionMetadataTitle, buildRaceMetadataDescription, buildRaceMetadataTitle } from "./race-metadata";
 
@@ -115,9 +119,47 @@ function collectJsonLd(node: unknown): string[] {
 describe("public race legacy slug page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getPublicRacebook.mockResolvedValue(null);
     permanentRedirect.mockImplementation(() => {
       throw new Error("NEXT_REDIRECT");
     });
+  });
+
+  it("keeps the factual sections when the format has no published Livret", async () => {
+    resolvePublicRaceSlug.mockResolvedValue({ race: canonicalRace, shouldRedirect: false });
+    getPublicRaceDetail.mockResolvedValue(detailedRace);
+    getPublicRaces.mockResolvedValue([canonicalRace]);
+
+    const page = await RacePage({ params: { slug: canonicalRace.slug } });
+
+    expect(getPublicRacebook).toHaveBeenCalledWith(canonicalRace.id);
+    expect(hasProp(page, "id", "route")).toBe(true);
+    expect(hasProp(page, "racebook", null)).toBe(true);
+  });
+
+  it("replaces them with the published Livret coureur and links its supporter guide", async () => {
+    const racebook = buildPublicRacebook({
+      publishedAt: "2026-09-01T08:00:00.000Z",
+      modules: Object.fromEntries(ORGANIZER_MODULES.map((module) => [module.key, true])) as Parameters<typeof buildPublicRacebook>[0]["modules"],
+      raceRow: { id: canonicalRace.id, distance_km: 42, organizer_details: { schedule: { startTime: "07:00", finishCutoffTime: "15:00" } }, race_events: {} },
+      stationRows: [],
+      relayPointRows: [],
+      startWaveRows: [],
+      awardRows: [],
+      editionServiceRows: [],
+    });
+    resolvePublicRaceSlug.mockResolvedValue({ race: canonicalRace, shouldRedirect: false });
+    getPublicRaceDetail.mockResolvedValue(detailedRace);
+    getPublicRaces.mockResolvedValue([canonicalRace]);
+    getPublicRacebook.mockResolvedValue(racebook);
+
+    const page = await RacePage({ params: { slug: canonicalRace.slug } });
+
+    expect(racebook.maximumDuration).toBe("8 h 00");
+    expect(hasProp(page, "racebook", racebook)).toBe(true);
+    expect(hasProp(page, "supporterGuideHref", `/courses/supporter-guide/${canonicalRace.id}`)).toBe(true);
+    expect(hasProp(page, "id", "route")).toBe(false);
+    expect(hasProp(page, "id", "infos-pratiques")).toBe(false);
   });
 
   it("defers course generation until the first request", async () => {
@@ -244,6 +286,18 @@ describe("public race legacy slug page", () => {
       expect(title).not.toContain("®");
       expect(title.length).toBeLessThanOrEqual(60);
     }
+  });
+
+  it("never promises a time estimate, a trace or aid stations the page does not show", () => {
+    const thin = buildRaceMetadataDescription({ ...canonicalRace, elevationGainM: null, hasRoute: false, hasAidStations: false });
+    expect(thin).not.toMatch(/temps estimé|parcours|ravitos/i);
+    expect(thin).toContain("liens officiels");
+
+    const withAidStations = buildRaceMetadataDescription({ ...canonicalRace, hasRoute: false, hasAidStations: true });
+    expect(withAidStations).toContain("Ravitos");
+    expect(withAidStations).not.toMatch(/temps estimé|parcours/i);
+
+    expect(buildRaceMetadataDescription(canonicalRace, "3h10 à 5h20")).toContain("Temps estimé de 3h10 à 5h20");
   });
 
   it("writes a complete description sentence instead of cutting it with an ellipsis", () => {

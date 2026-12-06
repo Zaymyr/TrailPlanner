@@ -142,4 +142,18 @@ describe('sitemap', () => {
     expect(urls).toContain('https://pace-yourself.com/courses/trail-a');
     expect(urls.some((url) => url.includes('ultra-des-cimes') || url.includes('trail-tst'))).toBe(false);
   });
+
+  it('leaves thin catalogue races out of the course URLs but keeps their event hub', async () => {
+    getAllPostMetadata.mockResolvedValue([]);
+    getPublicRaces.mockResolvedValue([
+      makeRace({ slug: 'thin-race-13km-2027', eventSlug: 'thin-event', elevationGainM: null, hasRoute: false, hasAidStations: false }),
+      makeRace({ slug: 'rich-race-38km-2027', eventSlug: 'rich-event', elevationGainM: 1300, hasRoute: false, hasAidStations: false }),
+    ]);
+
+    const urls = (await sitemap()).map((entry) => entry.url);
+
+    expect(urls).not.toContain('https://pace-yourself.com/courses/thin-race-13km-2027');
+    expect(urls).toContain('https://pace-yourself.com/courses/rich-race-38km-2027');
+    expect(urls).toContain('https://pace-yourself.com/courses/evenements/thin-event');
+  });
 });
