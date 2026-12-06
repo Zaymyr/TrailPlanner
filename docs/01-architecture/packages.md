@@ -1,7 +1,7 @@
 ---
 title: Packages Architecture
 scope: architecture
-last_verified: 2026-11-26
+last_verified: 2026-12-04
 # Crew follow UX (2026-11-17): passed checkpoints collapse, confirmed passages can be corrected or undone, the crew handover is a device-local checklist, aid-station directions match supporter points by place name within 2 km, and phones without the app get an app-first gate on the public page; no column, RLS or crew_state shape change.
 ai_priority: medium
 related_files:
@@ -10,6 +10,8 @@ related_files:
   - package.json
   - apps/web/next.config.mjs
   - packages/shared/src/index.ts
+  - packages/shared/src/locales.ts
+  - packages/shared/src/units.ts
   - packages/shared/src/plan-share-tracking.ts
   - packages/shared/src/plan-timeline/index.ts
   - packages/shared/src/course-weather/index.ts
@@ -47,6 +49,8 @@ Supporter Guide course line endpoints (2026-11-15): `addCourseEndpoints` opens e
 
 `plan-share-tracking.ts` also exports `resolvePlanSharePassageCorrection` (crew-entered clock → elapsed minute near the planned passage), `isPlanShareCheckpointPassed` (collapse rule), `formatPlanShareClockInput` and `buildPlanShareCheckpointHandover` (products then bladder refill). The native adapter `apps/mobile/lib/followedPlanTimeline.ts` mirrors them because the native dependency pre-check forbids importing this package.
 `@trailplanner/shared` owns the canonical runner profile field order, localized labels, units, required flags and readiness predicate used by web and mobile. It contains no UI or provider-specific access logic.
+
+`@trailplanner/shared` owns the language registry (`locales.ts`): `LOCALE_DEFINITIONS`, the `Locale` type, `isLocale`, `matchLocale`, `LOCALE_OPTIONS`, and the dictionary fallback (`mergeDictionary`, `buildLocaleTranslations`: language, then English, then French; lists taken whole). `createLocaleRegistry` builds the same helpers for another set of languages and is what the tests use to add a throwaway language. `units.ts` exports the display-unit helpers (`UnitSystem`, `formatDistance`, `formatElevation`); stored values stay metric and nothing calls them yet. Mobile bundles `locales.ts` through the relative re-export `apps/mobile/lib/localeRegistry.ts`, so the file must stay free of React, DOM, Node and network imports. The Supabase Edge Functions cannot import this package and keep their own copy of the push copy.
 
 ## Purpose
 
@@ -132,7 +136,7 @@ apps/mobile ┘
 
 Avoid importing app-specific code from packages. Packages should not depend on Next.js route handlers, Expo modules, local storage, or service-role configuration.
 
-The diagram is the target direction for genuinely shared behavior, not proof that every package currently has both consumers. `@pace-yourself/design-system` is shared by web and mobile today; of `@trailplanner/shared`, mobile bundles only the `plan-timeline` module, by relative path.
+The diagram is the target direction for genuinely shared behavior, not proof that every package currently has both consumers. `@pace-yourself/design-system` is shared by web and mobile today; of `@trailplanner/shared`, mobile bundles only the `plan-timeline` module and `locales.ts`, by relative path.
 
 ## When to Move Code Into a Package
 

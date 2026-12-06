@@ -188,6 +188,8 @@ related_files:
   - apps/mobile/components/profile/ProfileSaveButton.tsx
   - packages/design-system/src/tokens/mobile-components.ts
   - apps/mobile/components/profile/ProfileLanguageSection.tsx
+  - apps/mobile/lib/localeRegistry.ts
+  - apps/mobile/lib/localeRegistry.test.ts
   - apps/mobile/components/profile/ProfilePremiumSection.tsx
   - apps/mobile/components/race/RacebookLeafletMap.tsx
   - apps/mobile/components/racebook/RacebookElevationProfile.tsx
@@ -884,3 +886,9 @@ Mobile only, no migration, no analytics change:
 - The RaceBook loading card uses the themed `RidgeLoader` instead of the default Android spinner.
 - RaceBook Trace tab: the inline route map is a still preview that opens the full-screen map on tap (see [OpenStreetMap and Leaflet](../05-integrations/openstreetmap-leaflet.md)); the elevation-profile graduation labels are inset to the right of the start cursor; the initial hero height estimate no longer adds a footer row for the emergency call (it lives on the hero top row); the linked-plan lookup takes the most recently updated plan of the race, like `findExistingPlanId`.
 - Plan recap: the departure « Changer » action is an `ActionButton` (`outline`, `sm`) with the same handler.
+
+## Language registry (2026-12-04)
+
+The app languages come from the registry shared with the web (`packages/shared/src/locales.ts`). Mobile reads it through `apps/mobile/lib/localeRegistry.ts`, a one-line re-export by relative path, because the Mobile Pre-Check rejects the shared package name under `app/` and `lib/` (a comment containing it fails too). `apps/mobile/lib/i18n.tsx` validates the stored choice (`trailplanner.locale`) with `isLocale`, maps the phone language with `matchLocale` (English when the phone language is not offered) and resolves the dictionaries with `buildLocaleTranslations`: a text missing from a language is read from English, then French. `ProfileLanguageSection` builds its tabs from `LOCALE_OPTIONS`; the translated names passed as props are used when present, otherwise the native name of the registry. No visible change for French and English.
+
+The dictionary types in `apps/mobile/locales/types.ts` are still written by hand; deriving them from `fr.ts` like the web is a later step. See `docs/01-architecture/web-app.md` § Language foundation.

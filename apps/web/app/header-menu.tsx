@@ -8,6 +8,7 @@ import type { Route } from "next";
 import { useOrganizerMembershipStatus } from "./hooks/useOrganizerMembershipStatus";
 import { useVerifiedSession } from "./hooks/useVerifiedSession";
 import { useI18n } from "./i18n-provider";
+import { LanguageSelect } from "./language-select";
 
 type MenuItem = {
   label: string;
@@ -24,7 +25,7 @@ const menuActionClass =
   "flex min-h-11 items-center justify-between gap-2 rounded-md border border-border px-2.5 py-2 text-sm font-medium text-foreground transition hover:border-[hsl(var(--brand))] hover:bg-muted hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-50 dark:hover:bg-emerald-500/10";
 
 export function HeaderMenu() {
-  const { locale, t, toggleLocale } = useI18n();
+  const { locale, t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
   const { session, clearSession } = useVerifiedSession();
@@ -155,17 +156,7 @@ export function HeaderMenu() {
       {isOpen ? (
         <div className="absolute right-0 z-20 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border-strong bg-card/95 p-2 shadow-xl dark:bg-card/60 dark:backdrop-blur">
           <div className="mb-2 grid grid-cols-1 gap-2 border-b border-border pb-2">
-            <button
-              type="button"
-              className={menuActionClass}
-              aria-label={locale === "fr" ? "Passer en anglais" : "Switch to French"}
-              onClick={toggleLocale}
-            >
-              <span className="text-xs uppercase tracking-[0.12em] text-muted-foreground">{locale === "fr" ? "Langue" : "Lang"}</span>
-              <span className="rounded bg-background px-2 py-1 text-xs font-semibold text-[hsl(var(--success))] dark:text-emerald-200">
-                {locale.toUpperCase()}
-              </span>
-            </button>
+            <LanguageSelect className={menuActionClass} />
           </div>
           <nav aria-label={t.navigation.menuLabel} className="space-y-1">
             {visibleMenuItems.map((item) => (

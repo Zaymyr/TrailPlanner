@@ -2,17 +2,21 @@
 
 import React from "react";
 import { usePathname } from "next/navigation";
+import { isLocale } from "@trailplanner/shared";
 
 import { translations } from "../locales";
 import type { Locale, Translations } from "../locales/types";
 
 type I18nContextValue = {
   locale: Locale;
-  toggleLocale: () => void;
+  setLocale: (locale: Locale) => void;
   t: Translations;
 };
 
 const I18nContext = React.createContext<I18nContextValue | undefined>(undefined);
+
+/** Language of a visitor who has not chosen one: the canonical site is French-first. */
+export const DEFAULT_WEB_LOCALE: Locale = "fr";
 
 const FRENCH_LOCALIZED_PATHS = new Set(["/links", "/partenaires"]);
 
@@ -39,11 +43,11 @@ export const resolveInitialLocale = (
     return pathLocale;
   }
 
-  if (storedLocale === "en" || storedLocale === "fr") {
+  if (isLocale(storedLocale)) {
     return storedLocale;
   }
 
-  return "fr";
+  return DEFAULT_WEB_LOCALE;
 };
 
 export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
@@ -62,10 +66,6 @@ export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
     }
   }, [pathLocale]);
 
-  const toggleLocale = React.useCallback(() => {
-    setLocale((current) => (current === "en" ? "fr" : "en"));
-  }, []);
-
   React.useEffect(() => {
     if (typeof document === "undefined") {
       return;
@@ -80,10 +80,10 @@ export const I18nProvider = ({ children }: { children: React.ReactNode }) => {
   const value = React.useMemo(
     () => ({
       locale,
-      toggleLocale,
+      setLocale,
       t,
     }),
-    [locale, toggleLocale, t],
+    [locale, t],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;

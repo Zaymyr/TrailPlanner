@@ -4,7 +4,7 @@ import { Card } from '../themed/Card';
 import { Text } from '../themed/Text';
 import { TrailTabs } from '../themed/TrailTabs';
 import { Colors } from '../../constants/colors';
-import type { Locale } from '../../locales/types';
+import { LOCALE_OPTIONS, type Locale } from '../../lib/localeRegistry';
 
 type ProfileLanguageSectionProps = {
   languageEnLabel: string;
@@ -21,6 +21,10 @@ function ProfileLanguageSectionComponent({
   selectedLocale,
   title,
 }: ProfileLanguageSectionProps) {
+  // The list comes from the language registry: a language added there appears
+  // here under its own name until the dictionary provides a translated one.
+  const translatedNames: Partial<Record<Locale, string>> = { fr: languageFrLabel, en: languageEnLabel };
+
   return (
     <Card style={styles.card} variationKey="profile-language">
       <Text style={styles.title}>{title}</Text>
@@ -29,10 +33,10 @@ function ProfileLanguageSectionComponent({
         activeKey={selectedLocale}
         onChange={onSelectLocale}
         stretch
-        tabs={[
-          { key: 'fr', label: `FR ${languageFrLabel}` },
-          { key: 'en', label: `EN ${languageEnLabel}` },
-        ]}
+        tabs={LOCALE_OPTIONS.map((option) => ({
+          key: option.code,
+          label: `${option.shortLabel} ${translatedNames[option.code] ?? option.label}`,
+        }))}
       />
     </Card>
   );

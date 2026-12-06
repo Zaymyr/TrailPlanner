@@ -18,7 +18,7 @@ vi.mock("./i18n-provider", () => ({
 vi.mock("./hooks/useVerifiedSession", () => ({
   useVerifiedSession: () => ({ session: { role: "user" }, isLoading: false, clearSession: vi.fn() }),
 }));
-vi.mock("./language-toggle", () => ({ LanguageToggle: () => null }));
+vi.mock("./language-select", () => ({ LanguageSelect: () => null }));
 
 afterEach(cleanup);
 

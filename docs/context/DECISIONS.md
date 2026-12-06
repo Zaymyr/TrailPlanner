@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-04 — Langues : un registre unique, le français comme référence, l'admin reste en français
+
+**Contexte.** Le fondateur veut proposer le produit à des organisateurs étrangers : choisir la langue, donc tout traduire, en anglais d'abord, et pouvoir ajouter d'autres langues simplement. Audit du 2026-12-04 : le parcours coureur est bilingue pour l'essentiel, le parcours organisateur est en français en dur (environ 1 250 textes), et le système était construit pour deux langues exactement (bascule FR/EN, liste `"fr" | "en"` recopiée, types de dictionnaire écrits à la main, aucune langue partielle possible).
+
+**Décision.** Quatre arbitrages du fondateur : l'admin et les outils internes restent en français ; les pages publiques à référencer auront des URL anglaises sous `/en/...` (les espaces connectés gardent le choix de langue côté navigateur) ; les miles seront un réglage du compte, indépendant de la langue ; la langue de la facture est remise à plus tard. Côté technique, on garde les dictionnaires maison : la liste des langues vit dans `@trailplanner/shared` (`locales.ts`), `fr.ts` est la référence dont les types sont déduits, et une langue incomplète retombe sur l'anglais puis le français.
+
+**Conséquence.** Le sélecteur web est une liste, plus une bascule ; aucun changement visible pour le français et l'anglais, aucune migration. L'objectif « ajouter une langue = une ligne dans le registre et un fichier de dictionnaire par application » n'est pas encore atteint : essai du 2026-12-04 avec une troisième langue dans le registre, le compilateur signale 27 endroits côté web (13 fichiers) et 94 côté mobile (17 fichiers) encore écrits pour deux langues, sans compter les choix `locale === "fr" ? … : …` qu'il ne voit pas, les deux contraintes en base (`push_devices.locale`, `plan_share_links.locale`) et la copie des textes push dans la fonction Supabase. Reste à faire, dans l'ordre recommandé : traduire le parcours organisateur, puis le reste côté coureur, les pages publiques en `/en/...`, la langue et l'unité sur le profil (e-mails, push, miles). Suivi chiffré : `node scripts/i18n-hardcoded-report.mjs`. Voir `docs/01-architecture/web-app.md` § Language foundation.
+
 ## 2026-12-04 — Catalogue : publier dès « nom + date + format », fiches minces en noindex
 
 **Contexte.** Objectif du fondateur : afficher beaucoup de courses sur le web. 473 formats à venir restaient en brouillon caché (créés par la tâche « Catalogue courses » ou à la main) alors que 712 courses déjà visibles n'avaient pas de GPX. Les pages sans D+ promettaient pourtant « Parcours, ravitos et temps estimé » dans leur meta description.
