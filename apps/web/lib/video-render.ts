@@ -398,3 +398,33 @@ export const buildRenderUrl = (
   url.hash = `token=${token}`;
   return url.toString();
 };
+
+/**
+ * A render launched from the server with its composition: the job row, the composition uploaded to
+ * Cloud Storage and the Cloud Run start, in the order the editor's background render does them.
+ * Shared by every server-side reel (automatic reels, flyover orders, « La course du lundi »). A
+ * failed launch marks the job failed, so it never stays active (it would count as a reel of the race).
+ */
+export const launchSnapshotRender = async ({ supabase, config, request, snapshot, job: fields }: {
+  supabase: SupabaseServiceConfig;
+  config: VideoRenderConfig;
+  request: Request;
+  /** The JSON the render page replays (`jobs/<id>/input.json`). */
+  snapshot: unknown;
+  job: Record<string, unknown> & { race_title: string; width: number; height: number };
+}): Promise<string> => {
+  const job = await insertRenderJob(supabase, { ...fields, race_title: fields.race_title.slice(0, 200), status: "uploading" });
+  try {
+    const accessToken = await getGoogleAccessToken(config, request);
+    const uploadUrl = await signStorageUrl({ config, accessToken, method: "PUT", objectName: getRenderInputObject(job.id), expiresSeconds: 15 * 60 });
+    const uploaded = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshot), cache: "no-store" });
+    if (!uploaded.ok) throw new Error(`L’envoi de la composition a échoué (${uploaded.status}).`);
+    const execution = await runRenderJob(config, accessToken, buildRenderUrl(new URL(request.url).origin, job, createRenderToken(config.tokenSecret, job.id)));
+    await updateRenderJob(supabase, job.id, { status: "queued", cloud_run_execution: execution }, ["uploading"]);
+    return job.id;
+  } catch (error) {
+    const message = (error instanceof Error ? error.message : "Le rendu n’a pas pu démarrer.").slice(0, 500);
+    await updateRenderJob(supabase, job.id, { status: "failed", message, finished_at: new Date().toISOString() }, ["uploading"]).catch(() => null);
+    throw error;
+  }
+};

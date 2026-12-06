@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { LundiRaceOption } from "../../../lib/lundi-reel/lundi-data";
 import type { LundiRaceFacts } from "../../../lib/lundi-reel/lundi-facts";
-import type { LundiTextCheck } from "../../../lib/lundi-reel/lundi-content";
+import { LUNDI_VOICE_OPTIONS, type LundiTextCheck } from "../../../lib/lundi-reel/lundi-content";
 import { LUNDI_CHAPTER_IDS, LUNDI_VIDEO_SIZE, lundiChapterSchema, type LundiChapter, type LundiSnapshot, type LundiVoiceClip } from "../../../lib/lundi-reel/lundi-snapshot";
 import type { LundiResearch } from "../../../lib/lundi-reel/lundi-writer";
 import type { ReelContent } from "../../../lib/reel-content";
@@ -52,7 +52,7 @@ const isChapterId = (value: string): value is LundiVoiceClip["id"] => (LUNDI_CHA
 export const synthesizeVoice = async (accessToken: string, voiceId: string | null, chapters: LundiChapter[]): Promise<LundiVoiceClip[]> => {
   const items = chapters.filter((chapter) => chapter.voice.trim()).map((chapter) => ({ id: chapter.id, text: chapter.voice.trim() }));
   if (!items.length) throw new Error("Aucun texte à dire : rédige d’abord le texte.");
-  const payload = await call(accessToken, "/api/admin/video-generator/voice", { body: { voiceId, model: "v3", expressiveness: 0.9, items } }, "La voix n’a pas pu être générée.");
+  const payload = await call(accessToken, "/api/admin/video-generator/voice", { body: { voiceId, ...LUNDI_VOICE_OPTIONS, items } }, "La voix n’a pas pu être générée.");
   const parsed = narrationVoiceResponseSchema.safeParse(payload);
   if (!parsed.success) throw new Error("Réponse de voix invalide.");
   return parsed.data.clips.flatMap((clip) => (isChapterId(clip.id) ? [{ ...clip, id: clip.id }] : []));

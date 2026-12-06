@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-06 — « La course du lundi » planifiée chaque lundi, brouillon à relire par défaut
+
+**Contexte.** La première version du reel se lançait à la main. Le fondateur veut la série « dans le planning avec les autres » : une course chaque lundi.
+
+**Décision.** Un créneau par lundi (`lundi_reel_items`), calculé et exécuté comme les carrousels (cron horaire, texte puis voix et rendu, brouillon automatique). La course est celle de la semaine qui commence (France d'abord, événement au plus grand nombre de formats, format le plus long), à défaut une des cinq semaines suivantes ; jamais deux fois la même édition. Le catalogue n'a pas de signal fiable de notoriété : le choix automatique est donc une approximation, et l'admin peut changer la course d'un lundi (« Changer de course »). La série a son propre interrupteur de publication, éteint par défaut : même quand la publication automatique générale est allumée, le reel du lundi reste un brouillon, parce que ses mots sur le terrain viennent d'une recherche web. Le lundi est réservé à la série : les reels 3D l'évitent.
+
+**Conséquence.** Une table et deux colonnes de réglages ; aucune colonne sur `video_render_jobs` ni `social_posts` : le texte stocké du reel porte `series: "lundi"`, que le planificateur des reels 3D lit pour ne plus compter ce reel comme celui de la course. Un texte qui garde un problème après sa révision (chiffre absent des données) fait échouer le créneau plutôt que de produire un brouillon douteux. Non fait : liste de courses « connues », publication Facebook. Détail : `docs/05-integrations/lundi-reel.md` (« Planning »).
+
 ## 2026-12-06 — Reel « La course du lundi » : en chapitres, sans GPX, lancé à la main
 
 **Contexte.** Le fondateur veut une série de reels courts qui présente une course par semaine (où et quand, météo, dénivelé, terrain, temps), dans la DA des carrousels, avec animation et voix. Les reels de survol exigent un GPX, que très peu de courses à venir ont.

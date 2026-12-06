@@ -1,5 +1,5 @@
 import type { PublicSocialPost } from "../../../lib/social-posts";
-import type { CarouselItemView, CarouselSeriesKey, FlyoverOrderView, ReelAutomationItemView } from "./publications-api";
+import type { CarouselItemView, CarouselSeriesKey, FlyoverOrderView, LundiItemView, ReelAutomationItemView } from "./publications-api";
 import { PLANNED_CALENDAR_STATUSES, type PlannedCalendarEntry } from "./publication-calendar";
 
 const STEP_LABELS: Record<NonNullable<ReelAutomationItemView["step"]>, string> = { content: "texte", voice: "voix", render: "rendu" };
@@ -106,3 +106,38 @@ export const toPlannedCarouselEntries = (items: CarouselItemView[], publishTime:
   items
     .filter((item) => (PLANNED_CALENDAR_STATUSES as readonly string[]).includes(item.status))
     .map((item) => ({ id: item.id, day: item.plannedPublishDate, label: `${CAROUSEL_SERIES_NAMES[item.series]} · ${carouselSubject(item)}`, time: publishTime, kind: "carousel" as const }));
+
+export const LUNDI_SERIES_NAME = "La course du lundi";
+
+/** French status line of a « course du lundi » slot. */
+export const describeLundiItem = (item: LundiItemView): { label: string; tone: AutomationTone } => {
+  switch (item.status) {
+    case "planned":
+      return { label: `Prévu · génération le ${formatAutomationDay(item.generateOn)}`, tone: "muted" };
+    case "generating":
+      return item.error
+        ? { label: `Génération (${item.step === "render" ? "voix et rendu" : "texte"}) · nouvel essai après : ${item.error}`, tone: "warning" }
+        : { label: `Génération en cours (${item.step === "render" ? "voix et rendu" : "texte"})`, tone: "active" };
+    case "rendering":
+      return { label: "Rendu en cours", tone: "active" };
+    case "drafted":
+      return item.error ? { label: `Brouillon prêt · ${item.error}`, tone: "warning" } : { label: "Brouillon prêt, à relire", tone: "done" };
+    case "scheduled":
+      return { label: "Programmé sur Instagram", tone: "done" };
+    case "failed":
+      return { label: `Échec : ${item.error ?? "raison inconnue"}`, tone: "error" };
+    default:
+      if (item.reason === "too_late") return { label: "Trop tard — lundi sauté (ou choisis une course à la main)", tone: "warning" };
+      if (item.reason === "no_candidate") return { label: "Lundi sauté : aucune course ne convient", tone: "muted" };
+      if (item.reason === "occupied") return { label: "Lundi sauté : une autre publication occupe ce jour", tone: "muted" };
+      if (item.reason === "duplicate") return { label: "Ignoré : cette course a déjà eu sa course du lundi", tone: "muted" };
+      if (item.reason === "excluded") return { label: "Exclu", tone: "muted" };
+      return { label: `Non générable${item.error ? ` : ${item.error}` : ""}`, tone: "warning" };
+  }
+};
+
+/** Grey calendar entries of the Mondays still waiting for their slot (reels: a click opens the Reels tab). */
+export const toPlannedLundiEntries = (items: LundiItemView[], publishTime: string): PlannedCalendarEntry[] =>
+  items
+    .filter((item) => (PLANNED_CALENDAR_STATUSES as readonly string[]).includes(item.status))
+    .map((item) => ({ id: item.id, day: item.plannedPublishDate, label: `${LUNDI_SERIES_NAME} · ${item.raceName ?? "course à choisir"}`, time: publishTime, kind: "reel" as const }));

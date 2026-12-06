@@ -90,7 +90,7 @@ where status = 'error' and created_at > now() - interval '7 days' order by creat
 ## Gotchas
 
 - Until the migration is applied, the table does not exist: writes only log a warning, `GET /api/admin/audit` answers `available: false` (the page says the journal is not enabled) and the overview feed shows no admin action.
-- A new admin write route must export its handler through `withAdminAudit` and declare its action in `AUDIT_ACTIONS`, otherwise its changes are missing from the journal. Routes where an organizer, not only an admin, may act (`/api/products/*`, `/api/organizer/*`) write a line only when the token is an admin's.
+- A new admin write route must export its handler through `withAdminAudit` and declare its action in `AUDIT_ACTIONS`, otherwise its changes are missing from the journal (and `lib/admin-audit.test.ts` fails: it is how `automation.lundi-reel-settings`, `automation.lundi-reel-run` and `automation.lundi-reel-item` of « La course du lundi » were caught missing on 2026-12-06). Routes where an organizer, not only an admin, may act (`/api/products/*`, `/api/organizer/*`) write a line only when the token is an admin's.
 - Routes not journaled on purpose: previews and AI generation (`organizer-invoices/preview`, `organizer-payments/preview`, `video-generator/caption|content|script|voice`), the `advance` polling step of a publication, a dry-run Resend sync, import previews, and every read.
 - Each Resend sync page (a real run) is one line.
 

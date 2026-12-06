@@ -149,6 +149,31 @@ export const carouselAutomationResponseSchema = z.object({
 });
 export type CarouselAutomationView = z.infer<typeof carouselAutomationResponseSchema>;
 
+/** « La course du lundi » (`/api/admin/lundi-reel/automation`): its two switches and its Monday slots. */
+export const lundiItemViewSchema = z.object({
+  id: z.string(),
+  plannedPublishDate: z.string(),
+  generateOn: z.string(),
+  raceId: z.string().nullable(),
+  raceName: z.string().nullable(),
+  pinned: z.boolean(),
+  status: z.enum(["planned", "generating", "rendering", "drafted", "scheduled", "skipped", "failed"]),
+  step: z.enum(["content", "render"]).nullable(),
+  attempts: z.number(),
+  error: z.string().nullable(),
+  reason: z.enum(["too_late", "no_candidate", "occupied", "duplicate", "excluded", "ineligible"]).nullable(),
+  renderJobId: z.string().nullable(),
+  socialPostId: z.string().nullable(),
+});
+export type LundiItemView = z.infer<typeof lundiItemViewSchema>;
+
+export const lundiAutomationResponseSchema = z.object({
+  enabled: z.boolean(),
+  autoPublish: z.boolean(),
+  items: z.array(lundiItemViewSchema),
+});
+export type LundiAutomationView = z.infer<typeof lundiAutomationResponseSchema>;
+
 /** Recent reel and carousel renders with their stage (`/api/admin/render-activity`). */
 export const renderActivitySchema = z.object({
   id: z.string(),

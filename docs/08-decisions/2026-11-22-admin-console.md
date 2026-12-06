@@ -275,3 +275,7 @@ Le merge dans `main` déclenche `release.yml` (migrations, web de production, OT
 3. **Vérifier les jobs** : `select jobname, schedule, active from cron.job where jobname in ('transactional-email-log-purge', 'cron-job-run-details-purge', 'admin-audit-log-purge');` doit renvoyer trois lignes actives (la purge de `cron.job_run_details` à 7 jours a été ajoutée après la revue).
 4. **Premier passage** : faire une modification sans risque (par exemple le mode de simulation des droits) et la retrouver dans `/admin/system/audit`.
 5. **Variables** : aucune nouvelle ; `ADMIN_AUDIT_LOG_DISABLED` ne doit pas être définie en production.
+
+## Follow-up (2026-12-06): « La course du lundi » in the automations
+
+The series gets its switches on `/admin/system/automation`, its Mondays in the Reels tab of `/admin/content/posts` and on the calendar of `/admin/content`, its cron in the scheduled tasks of `/admin/system` (`lundi-reel-automation`, manual run included) and its automatic renders linked to their slot in `/admin/content/renders` (`admin-renders-server.ts` reads `lundi_reel_items` with the reel plan items). No route of the console changes. See [« La course du lundi » Reel](../05-integrations/lundi-reel.md).

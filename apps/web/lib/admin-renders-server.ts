@@ -96,10 +96,12 @@ export const loadAdminRenders = async ({ supabase, request, query, nowMs = Date.
     carouselRows.push(...(extraCarousel ?? []));
   }
 
-  const [videos, carousels, reelItems, carouselItems, posts, flyovers] = await Promise.all([
+  const [videos, carousels, reelItems, lundiItems, carouselItems, posts, flyovers] = await Promise.all([
     failLostVideos(supabase, videoRows, nowMs),
     failLostCarousels(supabase, carouselRows, nowMs),
     settleSource(readRows(supabase, `reel_automation_items?render_job_id=not.is.null&select=id,render_job_id,social_post_id,planned_publish_date&order=created_at.desc&limit=${LINK_LIMIT}`, reelItemLinkSchema), "Render plan items"),
+    // The Mondays of « La course du lundi » link their render like a plan item (same shape, same Reels tab).
+    settleSource(readRows(supabase, `lundi_reel_items?render_job_id=not.is.null&select=id,render_job_id,social_post_id,planned_publish_date&order=created_at.desc&limit=${LINK_LIMIT}`, reelItemLinkSchema), "Render lundi items"),
     settleSource(readRows(supabase, `carousel_automation_items?carousel_job_id=not.is.null&select=id,carousel_job_id,social_post_id,planned_publish_date&order=created_at.desc&limit=${LINK_LIMIT}`, carouselItemLinkSchema), "Render carousel plan items"),
     settleSource(readRows(supabase, `social_posts?or=(video_job_id.not.is.null,carousel_job_id.not.is.null)&select=id,video_job_id,carousel_job_id,status,media_type,created_at&order=created_at.desc&limit=${LINK_LIMIT}`, postLinkSchema), "Render posts"),
     settleSource(readRows(supabase, `flyover_video_orders?select=id,race_name,status&order=created_at.desc&limit=${ROW_LIMIT}`, flyoverLinkSchema), "Render flyover orders"),
@@ -108,7 +110,7 @@ export const loadAdminRenders = async ({ supabase, request, query, nowMs = Date.
   const entries = buildRenderEntries({
     videos,
     carousels,
-    reelItems: reelItems ?? [],
+    reelItems: [...(reelItems ?? []), ...(lundiItems ?? [])],
     carouselItems: carouselItems ?? [],
     posts: posts ?? [],
     flyovers: flyovers ?? [],

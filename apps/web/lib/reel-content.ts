@@ -61,6 +61,12 @@ export const reelContentSchema = z.object({
   caption: z.string().max(REEL_CAPTION_MAX_CHARS),
   hashtags: z.array(z.string().max(100)).max(30),
   cover_text: z.string().max(COVER_TEXT_STORED_MAX_CHARS),
+  /**
+   * Set only for a reel of another series than the 3D reels: « lundi » for « La course du lundi ».
+   * It travels with the text into `video_render_jobs.content` and `social_posts.content`, where the
+   * reel planner reads it so such a reel never counts as the 3D reel of its race.
+   */
+  series: z.enum(["lundi"]).optional(),
 });
 export type ReelContent = z.infer<typeof reelContentSchema>;
 

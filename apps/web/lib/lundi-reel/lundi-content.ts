@@ -20,6 +20,12 @@ const WORD_TOLERANCE = 1.25;
 
 export const LUNDI_HOOK_OPENING = "La course du lundi.";
 
+/** Marker of the series in the stored reel text (`content.series`). */
+export const LUNDI_REEL_SERIES = "lundi" as const;
+
+/** Voice of the series (ElevenLabs v3, the automatic reels' expressiveness), in the studio and in the automation. */
+export const LUNDI_VOICE_OPTIONS = { model: "v3", expressiveness: 0.9 } as const;
+
 export type LundiWrittenText = {
   lines: Array<{ id: LundiChapterId; text: string }>;
   caption: string;
@@ -97,5 +103,6 @@ export const assembleLundiReelContent = (snapshot: Pick<LundiSnapshot, "chapters
     caption: text.caption.trim().slice(0, REEL_CAPTION_MAX_CHARS),
     hashtags: normalizeHashtags(text.hashtags).slice(0, REEL_MAX_HASHTAGS),
     cover_text: text.coverText.trim().slice(0, 200),
+    series: LUNDI_REEL_SERIES,
   };
 };

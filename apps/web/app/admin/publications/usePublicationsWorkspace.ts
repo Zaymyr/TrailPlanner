@@ -5,13 +5,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 
 import { describePublicationMark } from "../../../lib/social-posts";
-import { toPlannedCalendarEntries, toPlannedCarouselEntries } from "./automation-labels";
+import { toPlannedCalendarEntries, toPlannedCarouselEntries, toPlannedLundiEntries } from "./automation-labels";
 import type { CaptionPayload } from "./CaptionForm";
 import { toCaptionFormValues } from "./CaptionForm";
 import {
   adminFetch,
   carouselAutomationResponseSchema,
   instagramStatusSchema,
+  lundiAutomationResponseSchema,
   postResponseSchema,
   postsResponseSchema,
   reelAutomationResponseSchema,
@@ -108,6 +109,25 @@ export function usePublicationsWorkspace(accessToken: string) {
     onError: (error) => setCarouselMessage(error instanceof Error ? error.message : "Les carrousels n’ont pas pu être modifiés."),
   });
 
+  const lundiQuery = useQuery({
+    queryKey: ["admin", "lundi-reel-automation", accessToken],
+    enabled,
+    queryFn: () => adminFetch(accessToken, "/api/admin/lundi-reel/automation", lundiAutomationResponseSchema, {}, "La course du lundi n’a pas pu être lue."),
+  });
+  const refetchLundi = lundiQuery.refetch;
+  const [lundiMessage, setLundiMessage] = useState<string | null>(null);
+  const lundiMutation = useMutation({
+    mutationFn: (request: { url: string; method: string; body: unknown }) =>
+      adminFetch(accessToken, request.url, z.object({}).passthrough(), { method: request.method, body: request.body }, "La course du lundi n’a pas pu être modifiée."),
+    onSuccess: () => {
+      setLundiMessage(null);
+      refetchLundi();
+      // Turning the series on or off moves the 3D reels off (or back onto) the Monday.
+      refetchAutomation();
+    },
+    onError: (error) => setLundiMessage(error instanceof Error ? error.message : "La course du lundi n’a pas pu être modifiée."),
+  });
+
   // When a render finishes, its draft (and the plan status) appear without a manual refresh.
   const activeIds = renders.filter((job) => job.status === "active").map((job) => job.id).join(",");
   const previousActive = useRef(activeIds);
@@ -116,17 +136,19 @@ export function usePublicationsWorkspace(accessToken: string) {
       refetchPosts();
       refetchAutomation();
       refetchCarousels();
+      refetchLundi();
     }
     previousActive.current = activeIds;
-  }, [activeIds, refetchPosts, refetchAutomation, refetchCarousels]);
+  }, [activeIds, refetchPosts, refetchAutomation, refetchCarousels, refetchLundi]);
 
   const publishTime = automationQuery.data?.settings.publishTime ?? "18:00";
   const plannedEntries = useMemo(
     () => [
       ...(automationQuery.data ? toPlannedCalendarEntries(automationQuery.data.items, publishTime) : []),
       ...(carouselQuery.data ? toPlannedCarouselEntries(carouselQuery.data.items, publishTime) : []),
+      ...(lundiQuery.data ? toPlannedLundiEntries(lundiQuery.data.items, publishTime) : []),
     ],
-    [automationQuery.data, carouselQuery.data, publishTime],
+    [automationQuery.data, carouselQuery.data, lundiQuery.data, publishTime],
   );
 
   const posts = useMemo(() => postsQuery.data?.posts ?? [], [postsQuery.data?.posts]);
@@ -145,6 +167,9 @@ export function usePublicationsWorkspace(accessToken: string) {
     carouselQuery,
     carouselMutation,
     carouselMessage,
+    lundiQuery,
+    lundiMutation,
+    lundiMessage,
     posts,
     renders,
     renderById,

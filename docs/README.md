@@ -69,6 +69,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [Admin system health functions](02-database/admin-system-health-functions.md)
 - [carousel_render_jobs](02-database/tables/carousel-render-jobs.md)
 - [carousel_automation_items](02-database/tables/carousel-automation-items.md)
+- [lundi_reel_items](02-database/tables/lundi-reel-items.md)
 - [race_events](02-database/tables/race-events.md)
 - [race_event_editions](02-database/tables/race-event-editions.md)
 - [race_event_edition_slug_redirects](02-database/tables/race-event-edition-slug-redirects.md)

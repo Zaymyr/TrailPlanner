@@ -151,3 +151,7 @@ Admin console (2026-11-22, lot 1): the « Publications » link shown by `ReelPip
 ## Admin audit journal (lot 7)
 
 `app/api/admin/video-generator/narrations/[raceId]/route.ts`, `app/api/admin/video-generator/voices/[id]/route.ts`, `app/api/admin/video-generator/voices/route.ts` now export their write handlers through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`render.narration`, `render.voice-update`, `render.voice-delete`, `render.voice-create`) to the admin action journal ([`admin_audit_log`](../02-database/tables/admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+## Follow-up (2026-12-06): a series marker in the reel text
+
+`reelContentSchema` gained an optional `series` key (`lundi` for [« La course du lundi »](../05-integrations/lundi-reel.md), absent for the reels of this decision). It lets the reel planner tell a Monday reel from the 3D reel of the same race without a new column (`loadPlannerCatalog`, `loadRaceReels` in `apps/web/lib/reel-automation.ts`). `launchReelRender` (`apps/web/lib/reel-generation.ts`) now delegates the launch to `launchSnapshotRender`. The content, the figures rule and the highlights of this decision are unchanged.

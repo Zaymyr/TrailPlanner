@@ -11,6 +11,17 @@ related_files:
   - apps/web/lib/lundi-reel/lundi-data.ts
   - apps/web/lib/lundi-reel/lundi-writer.ts
   - apps/web/lib/lundi-reel/lundi-reel.test.ts
+  - apps/web/lib/lundi-reel/lundi-planner.ts
+  - apps/web/lib/lundi-reel/lundi-automation.ts
+  - apps/web/lib/lundi-reel/lundi-generation.ts
+  - apps/web/lib/lundi-reel/lundi-automation.test.ts
+  - apps/web/app/api/cron/lundi-reel-automation/route.ts
+  - apps/web/app/api/admin/lundi-reel/automation/route.ts
+  - apps/web/app/api/admin/lundi-reel/automation/items/[id]/route.ts
+  - apps/web/app/admin/publications/LundiAutomationSection.tsx
+  - supabase/migrations/20261206210000_add_lundi_reel_automation.sql
+  - supabase/migrations/20261206210100_schedule_lundi_reel_automation_cron.sql
+  - supabase/tests/lundi_reel_checks.sql
   - apps/web/app/api/admin/lundi-reel/races/route.ts
   - apps/web/app/api/admin/lundi-reel/prepare/route.ts
   - apps/web/app/api/admin/lundi-reel/research/route.ts
@@ -29,13 +40,15 @@ related_tables:
   - races
   - race_events
   - video_voices
+  - lundi_reel_items
+  - reel_automation_settings
 ---
 
 # « La course du lundi » Reel
 
 ## Purpose
 
-A short Instagram reel (about 30 s, 1080 × 1920) that presents one race in a few chapters: where and when, the forecast, the elevation, the terrain, the estimated time. It is made **without a GPX**, from the race record, so any dated format with a distance can have one. Version 1 is manual: an admin picks the race in `/admin/content/course-du-lundi`, reviews the text and launches the render; nothing is planned or published automatically. Decision: `docs/context/DECISIONS.md` (2026-12-06).
+A short Instagram reel (about 30 s, 1080 × 1920) that presents one race in a few chapters: where and when, the forecast, the elevation, the terrain, the estimated time. It is made **without a GPX**, from the race record, so any dated format with a distance can have one. It is made two ways: by hand in the studio (`/admin/content/course-du-lundi`: an admin picks the race, reviews the text and launches the render), and by itself every Monday once the series is turned on (« Planning » below), which leaves a draft to review unless the series' own publication switch is on. Decisions: `docs/context/DECISIONS.md` (the two entries of 2026-12-06).
 
 ## Key Concepts
 
@@ -88,16 +101,51 @@ Measured on 2026-12-06 (local Chrome, EcoTrail Paris 80 km, real research, text 
 - « Tout préparer » chains research (when the reel has no terrain yet), text and voice; each step also has its own button. Every on-screen label and voice line is editable; optional chapters can be removed, the terrain added by hand.
 - The preview plays the real frame with the voice at its cues; « Lancer le rendu » is enabled once every chapter has a voice clip matching its line and a caption exists.
 
+## Planning (one reel every Monday)
+
+Since 2026-12-06 the series is planned next to the automatic reels and carousels: one slot per Monday in [`lundi_reel_items`](../02-database/tables/lundi-reel-items.md), published at the automation `publish_time` (18:00 Paris). The code mirrors the automatic carousels (`lundi-planner.ts` pure planner, `lundi-automation.ts` repository, plan diff and executor, `lundi-generation.ts` server steps). Off by default.
+
+**Switches** (columns of [`reel_automation_settings`](../02-database/tables/reel-automation-settings.md), « Automatisations » page):
+
+| Switch | Effect |
+| --- | --- |
+| `lundi_reel_enabled` (« Un reel chaque lundi ») | The Mondays of the next 21 days are planned and the Monday is reserved: the 3D reels avoid it (`plannerOptionsFrom`). Nothing is generated unless `generation_enabled` is on too. |
+| `lundi_reel_auto_publish` (« Publier le lundi sans relecture », behind a confirmation dialog) | Off: a finished reel stays a draft to review, **even when `auto_publish_enabled` is on**, because its terrain words come from a web research. On, together with `generation_enabled` and `auto_publish_enabled`: the draft is scheduled on its Monday at `publish_time` through `scheduleSocialPostDraft`. Needs the series on (check constraint and API). |
+
+**Race of a Monday** (`pickLundiRace`, as implemented):
+
+1. Candidates: live formats with a distance **and a D+** (without it the elevation, time and difficulty chapters are missing), not a relay, a team format or a walk (name pattern of the carousels), dated by `races.race_date`, else the start of their edition, else the event date.
+2. The week of the slot first (Monday to Sunday: its forecast exists when the reel is generated), then the following weeks one at a time, up to `LUNDI_LOOKAHEAD_WEEKS` (6) weeks, so a quiet week still gets its reel (then without the weather chapter).
+3. Inside a week, the events are ordered like « La semaine qui vient »: France first, then the event with the most candidate formats that week, then the longest format, then the event id. The event is told through its longest format.
+4. Never the same edition twice (`getEditionKey`, the key of the reels): an edition used by another slot in flight or done, or by a race that already has a non-failed render of the series in the last 180 days (studio renders included), is left out.
+
+There is no « known race » signal in the catalogue (favourites and user plans are too sparse: about one upcoming event in ten has any), so this order is a proxy and the admin has the last word: **« Changer de course »** on a slot (Reels tab) searches the upcoming formats and pins the chosen one (`pinned`). A pinned slot keeps its race at every refresh, is generated even inside the lead time and skips the duplicate guard; « Choix automatique » hands it back to the planner. « Exclure » skips the Monday, « Rétablir » plans it again.
+
+**A slot is skipped** when it is closer than `lead_days` (`too_late`, unless pinned), when another publication takes the day (`occupied`: a 3D reel item already generating, rendering, drafted or scheduled, or a post scheduled by hand) or when no race fits (`no_candidate`). Planned slots and those three skips are recomputed at every tick; everything else is kept, like the carousels.
+
+**Executor** (`POST /api/cron/lundi-reel-automation`, pg_cron job `lundi-reel-automation` hourly at :32, `CRON_SECRET`, also in « Lancer une tâche » of the system page). A tick recomputes the Mondays, follows the renders in flight and, with `generation_enabled` and the series on, runs one step of the due slot (`planned_publish_date` − `lead_days` ≤ today) under a 10-minute lease, 3 attempts per step:
+
+1. `content` (`runLundiContentStep`): the race facts, the two neighbour names, the forecast when there is one, the web research (a failed research only means no terrain words) and the text. A text that still breaks a rule after its revision (a figure that is not on screen, a missing line) is **not** kept: the step is retried, then the slot fails and the reel is made by hand in the studio. A race before its Monday, or without a distance or a date, skips the slot (`ineligible`).
+2. `render` (`runLundiRenderStep`): a random active pool voice says every chapter (`LUNDI_VOICE_OPTIONS`, the studio's), the composition passes `getLundiRenderProblems`, then `launchSnapshotRender` creates the job (`auto_draft`, owner = the admin who last changed a switch), uploads the composition and starts Cloud Run. The audio only lives in the uploaded composition, never in `work`.
+
+A finished render becomes `drafted` with its automatic draft, then `scheduled` only when the series publishes by itself.
+
+**Not a 3D reel.** The stored reel text carries `series: "lundi"` (`reelContentSchema`, written by `assembleLundiReelContent`, copied into `video_render_jobs.content` and `social_posts.content`). `loadPlannerCatalog` and `loadRaceReels` read it (`series:content->>series`) and leave such rows out: a « course du lundi » never counts as the 3D reel of its race, and a 3D reel never blocks a Monday. No column was added to the two tables, so a deployment ahead of its migration reads them unchanged.
+
+**Admin** (routes gated by `authorizeVideoAdmin`, writes in the audit journal): `GET /api/admin/lundi-reel/automation` (switches and slots), `PATCH` (switches; a change recomputes the Mondays at once), `POST { action: "refresh" }`, `PATCH /api/admin/lundi-reel/automation/items/<id>` (`exclude`, `include`, `pin` with `raceId`, `unpin`). The slots are listed in the Reels tab of Publications (`LundiPlanList`), on the calendar with the planned reels, and their render is linked to its slot in the render queue.
+
+**Deployment order.** The settings row is read whole (`select=*`) and the slot list treats a missing table as empty, so a Preview running on the live database before the migration shows the series off instead of failing the Publications pages; turning the switch on there returns an error until the migration is applied.
+
 ## Gotchas
 
-- The render job carries the race id, so it counts as a reel of that race: the automatic flyover reel of the same race is skipped by its 180-day duplicate guard ([Automatic Reel Pipeline](reel-automation.md)), the render queue labels it « Reel manuel », and the studio race picker counts it as a video. A marker column on `video_render_jobs` would separate the two series; it needs a migration and was left out of version 1.
+- The render job carries the race id, but its stored reel text is marked `series: "lundi"`, so the reel planner does not count it as the 3D reel of the race (see « Planning »). A render launched before 2026-12-06 has no marker and still counts until it is 180 days old. The render queue labels a studio render « Reel manuel » and an automatic one « Reel automatique » with a link to its Monday; the studio race picker of the 3D reels still counts both as a video of the race.
 - The weather chapter needs a forecast, so it only appears for a race at most 9 days away that has a GPX or start coordinates; the catalogue city is not geocoded (it can be far from the real start on a point-to-point race).
-- The terrain words come from the web, so they are untrusted text: they are capped in length, refused when they hold a digit, shown to the admin with the pages the search returned, and reviewed before rendering. Nothing of this series is published without an admin action.
+- The terrain words come from the web, so they are untrusted text: they are capped in length, refused when they hold a digit, shown to the admin with the pages the search returned, and reviewed before rendering. Nothing of this series is published without an admin action, unless the series' own publication switch is turned on (off by default, see « Planning »).
 - The difficulty thresholds (30 / 65 / 110 km-effort) and the elevation ones (20 / 35 / 50 m per km) are first values chosen while building, not validated on a set of races: a detail from the web (« PLUTÔT ROULANT ») can sit next to a catalogue level (« EXIGEANT ») because one speaks of the ground and the other of the length and the climb.
 - The bib's four pin holes stay clear of the name window (the window ends above the bottom pins and inside them): a pin over its corner read as a part of the window.
 - The hook's bib number is the ISO week of the race day, editable in the studio; the reel is not tied to a publication day yet.
 - Fonts: the frame reads `--font-bricolage` and `--font-jetbrains` (set by `lundi-fonts.ts` through next/font, self-hosted so the capture can embed them) with a named fallback, because an unresolved `var()` would drop the whole `font-family` to a serif. Images drawn in the frame need an explicit size: `html-to-image` copies computed styles, and an image not loaded yet computes to a zero width.
-- Not built: Facebook publication, a weekly plan or cron, a list of « known » races, a random draw (the admin picks the race; the roller is staging).
+- Not built: Facebook publication, a list of « known » races (the admin corrects the automatic pick with « Changer de course »), a random draw (the roller is staging). The automatic pick was checked on tests and on the catalogue counts only: no automatic Monday has been generated end to end yet.
 
 ## Related Docs
 
@@ -107,3 +155,5 @@ Measured on 2026-12-06 (local Chrome, EcoTrail Paris 80 km, real research, text 
 - [Automatic Instagram Carousels](instagram-carousels.md)
 - [MET Norway Course Weather](met-norway-weather.md)
 - [video_render_jobs](../02-database/tables/video-render-jobs.md)
+- [lundi_reel_items](../02-database/tables/lundi-reel-items.md)
+- [reel_automation_settings](../02-database/tables/reel-automation-settings.md)

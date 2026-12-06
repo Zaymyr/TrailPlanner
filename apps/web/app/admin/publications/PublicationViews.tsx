@@ -14,6 +14,7 @@ import { ReelAutomationSettings, ReelPlanList } from "./AutomationCard";
 import { CaptionForm } from "./CaptionForm";
 import { CarouselGenerateNow, CarouselPlanList, CarouselSeriesSettings } from "./CarouselAutomationSection";
 import { InstagramStatusCard } from "./InstagramStatusCard";
+import { LundiPlanList, LundiSeriesSettings } from "./LundiAutomationSection";
 import { PostCard } from "./PostCard";
 import { adminFetch, flyoverOrdersResponseSchema } from "./publications-api";
 import { toPlannedFlyoverEntries } from "./automation-labels";
@@ -154,7 +155,7 @@ export function PublicationsAgenda({ workspace }: { workspace: PublicationsWorks
 /** Reels: new draft from a finished render, render activity, reels to publish, automatic plan. */
 export function ReelsPanel({ workspace, highlight }: { workspace: PublicationsWorkspace; highlight: Highlight }) {
   const draft = useNewReelDraft(workspace);
-  const { postsQuery, automationQuery, automationMutation, automationMessage, renders, renderById, posts } = workspace;
+  const { postsQuery, automationQuery, automationMutation, automationMessage, lundiQuery, lundiMutation, lundiMessage, renders, renderById, posts } = workspace;
   const reelsToPublish = posts.filter((post) => post.mediaType !== "carousel" && post.status !== "published");
   const reelRenders = renders.filter((job) => job.kind === "reel");
 
@@ -230,6 +231,18 @@ export function ReelsPanel({ workspace, highlight }: { workspace: PublicationsWo
         onRefresh={() => automationMutation.mutate({ url: "/api/admin/reel-automation", method: "POST", body: { action: "refresh" } })}
       />
       {automationMessage ? <p className="text-sm text-red-600 dark:text-red-300">{automationMessage}</p> : null}
+      <LundiPlanList
+        accessToken={workspace.accessToken}
+        data={lundiQuery.data}
+        generationEnabled={automationQuery.data?.settings.generationEnabled ?? false}
+        publishTime={workspace.publishTime}
+        busy={lundiMutation.isPending}
+        message={lundiMessage}
+        highlightedItemId={highlight.itemId}
+        renders={renderById}
+        onItemAction={(itemId, action) => lundiMutation.mutate({ url: `/api/admin/lundi-reel/automation/items/${itemId}`, method: "PATCH", body: action })}
+        onRefresh={() => lundiMutation.mutate({ url: "/api/admin/lundi-reel/automation", method: "POST", body: { action: "refresh" } })}
+      />
     </div>
   );
 }
@@ -340,7 +353,7 @@ export const publicationCounts = (posts: PublicSocialPost[]) => ({
 
 /** Automatisations: reel and carousel switches (former « Paramètres » tab, without the account card). */
 export function PublicationAutomationSettings({ workspace }: { workspace: PublicationsWorkspace }) {
-  const { automationQuery, automationMutation, automationMessage, carouselQuery, carouselMutation, carouselMessage, publishTime } = workspace;
+  const { automationQuery, automationMutation, automationMessage, carouselQuery, carouselMutation, carouselMessage, lundiQuery, lundiMutation, lundiMessage, publishTime } = workspace;
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <ReelAutomationSettings
@@ -356,6 +369,15 @@ export function PublicationAutomationSettings({ workspace }: { workspace: Public
         busy={carouselMutation.isPending}
         message={carouselMessage}
         onSeries={(patch) => carouselMutation.mutate({ url: "/api/admin/carousel-automation", method: "PATCH", body: patch })}
+      />
+      <LundiSeriesSettings
+        data={lundiQuery.data}
+        generationEnabled={automationQuery.data?.settings.generationEnabled ?? false}
+        autoPublishEnabled={automationQuery.data?.settings.autoPublishEnabled ?? false}
+        publishTime={publishTime}
+        busy={lundiMutation.isPending}
+        message={lundiMessage ?? (lundiQuery.error instanceof Error ? lundiQuery.error.message : null)}
+        onSettings={(patch) => lundiMutation.mutate({ url: "/api/admin/lundi-reel/automation", method: "PATCH", body: patch })}
       />
     </div>
   );

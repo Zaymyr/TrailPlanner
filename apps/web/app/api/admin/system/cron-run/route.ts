@@ -7,6 +7,7 @@ import { authorizeVideoAdmin, renderJson, renderJsonError } from "../../../../..
 import { GET as runCarouselAutomation } from "../../../cron/carousel-automation/route";
 import { GET as runDemoRaceRefresh } from "../../../cron/demo-race-refresh/route";
 import { GET as runFlyoverOrders } from "../../../cron/flyover-orders/route";
+import { GET as runLundiReelAutomation } from "../../../cron/lundi-reel-automation/route";
 import { GET as runOrganizerImportCleanup } from "../../../cron/organizer-import-cleanup/route";
 import { GET as runReelAutomation } from "../../../cron/reel-automation/route";
 import { GET as runRevenueCatReconciliation } from "../../../cron/revenuecat-reconciliation/route";
@@ -21,6 +22,7 @@ const HANDLERS: Record<CronRunKey, (request: Request) => Promise<Response>> = {
   "social-posts-publish": runSocialPostsPublish,
   "reel-automation": runReelAutomation,
   "carousel-automation": runCarouselAutomation,
+  "lundi-reel-automation": runLundiReelAutomation,
   "flyover-orders": runFlyoverOrders,
   "demo-race-refresh": runDemoRaceRefresh,
   "organizer-import-cleanup-hourly": runOrganizerImportCleanup,
