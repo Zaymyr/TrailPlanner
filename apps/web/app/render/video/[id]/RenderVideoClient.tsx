@@ -1,10 +1,15 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { VideoGeneratorMap, type VideoRenderHooks } from "../../../admin/video-generator/VideoGeneratorMap";
 import { getExportFrame, overrideDevicePixelRatio } from "../../../admin/video-generator/export-frame";
 import { parseRenderSnapshot, type VideoRenderSnapshot } from "../../../admin/video-generator/render-snapshot";
+import { isLundiSnapshot, parseLundiSnapshot, type LundiSnapshot } from "../../../../lib/lundi-reel/lundi-snapshot";
+
+// Loaded only for a « course du lundi » composition: the 3D reel page keeps its own bundle and fonts.
+const RenderLundiReel = dynamic(() => import("./RenderLundiReel"), { ssr: false });
 
 /** State read by the headless renderer (Playwright polls it). */
 type RenderStatus = { status: "loading" | "rendering" | "uploading" | "done" | "failed"; message?: string };
@@ -27,6 +32,7 @@ const setStatus = (status: RenderStatus) => {
  */
 export function RenderVideoClient({ jobId }: { jobId: string }) {
   const [snapshot, setSnapshot] = useState<VideoRenderSnapshot | null>(null);
+  const [lundi, setLundi] = useState<LundiSnapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
   const uploadUrlRef = useRef<string | null>(null);
@@ -62,7 +68,14 @@ export function RenderVideoClient({ jobId }: { jobId: string }) {
       uploadUrlRef.current = outputUploadUrl;
       const input = await fetch(inputUrl, { cache: "no-store", signal: controller.signal });
       if (!input.ok) throw new Error(`Composition illisible (${input.status}).`);
-      const parsed = parseRenderSnapshot(await input.json());
+      const composition: unknown = await input.json();
+      // A composition names its kind; the ones without it are the 3D reels saved since the start.
+      if (isLundiSnapshot(composition)) {
+        setLundi(parseLundiSnapshot(composition));
+        setStatus({ status: "rendering" });
+        return;
+      }
+      const parsed = parseRenderSnapshot(composition);
       // The map renders at the video resolution inside a frame of the editor preview's size; the
       // ratio is forced before the map exists so its first tiles already load at that density.
       const params = new URLSearchParams(window.location.search);
@@ -78,15 +91,14 @@ export function RenderVideoClient({ jobId }: { jobId: string }) {
     return () => controller.abort();
   }, [fail, jobId]);
 
-  const hooks = useMemo<VideoRenderHooks | null>(() => snapshot && {
-    snapshot,
-    onProgress: (ratio) => {
+  const callbacks = useMemo(() => ({
+    onProgress: (ratio: number) => {
       const now = Date.now();
       if (now - lastReportRef.current < PROGRESS_REPORT_MS) return;
       lastReportRef.current = now;
       void report({ status: "running", progress: Math.min(0.99, ratio) }).catch(() => undefined);
     },
-    onComplete: (video) => {
+    onComplete: (video: Blob) => {
       setStatus({ status: "uploading" });
       void (async () => {
         if (!uploadUrlRef.current) throw new Error("URL d’envoi absente.");
@@ -97,9 +109,11 @@ export function RenderVideoClient({ jobId }: { jobId: string }) {
       })().catch((uploadError: unknown) => fail(uploadError instanceof Error ? uploadError.message : "Envoi de la vidéo impossible."));
     },
     onError: fail,
-  }, [fail, report, snapshot]);
+  }), [fail, report]);
+  const hooks = useMemo<VideoRenderHooks | null>(() => snapshot && { snapshot, ...callbacks }, [callbacks, snapshot]);
 
   if (error) return <p className="p-4 text-sm text-red-700">{error}</p>;
+  if (lundi) return <RenderLundiReel snapshot={lundi} {...callbacks} />;
   if (!snapshot || !hooks) return <p className="p-4 text-sm text-muted-foreground">Chargement du rendu…</p>;
 
   return (

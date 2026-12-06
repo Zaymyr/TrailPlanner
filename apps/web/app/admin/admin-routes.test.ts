@@ -15,6 +15,7 @@ describe("admin console navigation", () => {
     expect(findActiveNavItem("/admin/")?.href).toBe("/admin");
     expect(findActiveNavItem("/admin/content")?.href).toBe("/admin/content");
     expect(findActiveNavItem("/admin/content/studio")?.href).toBe("/admin/content/studio");
+    expect(findActiveNavItem("/admin/content/course-du-lundi")?.href).toBe("/admin/content/course-du-lundi");
     expect(findActiveNavItem("/admin/messaging/surveys")?.href).toBe("/admin/messaging/surveys");
     expect(findActiveNavItem("/admin/organizers/social-proofs")?.href).toBe("/admin/organizers");
     expect(findActiveNavItem("/admin/contentx")).toBeNull();

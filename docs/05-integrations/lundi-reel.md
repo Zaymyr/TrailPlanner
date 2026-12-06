@@ -1,0 +1,104 @@
+---
+title: « La course du lundi » Reel
+scope: integration
+last_verified: 2026-12-06
+ai_priority: medium
+related_files:
+  - apps/web/lib/lundi-reel/lundi-snapshot.ts
+  - apps/web/lib/lundi-reel/lundi-timeline.ts
+  - apps/web/lib/lundi-reel/lundi-facts.ts
+  - apps/web/lib/lundi-reel/lundi-content.ts
+  - apps/web/lib/lundi-reel/lundi-data.ts
+  - apps/web/lib/lundi-reel/lundi-writer.ts
+  - apps/web/lib/lundi-reel/lundi-reel.test.ts
+  - apps/web/app/api/admin/lundi-reel/races/route.ts
+  - apps/web/app/api/admin/lundi-reel/prepare/route.ts
+  - apps/web/app/api/admin/lundi-reel/research/route.ts
+  - apps/web/app/api/admin/lundi-reel/text/route.ts
+  - apps/web/app/admin/content/course-du-lundi/page.tsx
+  - apps/web/app/admin/course-du-lundi/LundiReelStudio.tsx
+  - apps/web/app/admin/course-du-lundi/LundiPreview.tsx
+  - apps/web/app/admin/course-du-lundi/LundiReelStage.tsx
+  - apps/web/app/admin/course-du-lundi/LundiReelFrame.tsx
+  - apps/web/app/admin/course-du-lundi/lundi-fonts.ts
+  - apps/web/app/admin/course-du-lundi/lundi-studio-api.ts
+  - apps/web/app/render/video/[id]/RenderLundiReel.tsx
+related_tables:
+  - video_render_jobs
+  - social_posts
+  - races
+  - race_events
+  - video_voices
+---
+
+# « La course du lundi » Reel
+
+## Purpose
+
+A short Instagram reel (about 30 s, 1080 × 1920) that presents one race in a few chapters: where and when, the forecast, the elevation, the terrain, the estimated time. It is made **without a GPX**, from the race record, so any dated format with a distance can have one. Version 1 is manual: an admin picks the race in `/admin/content/course-du-lundi`, reviews the text and launches the render; nothing is planned or published automatically. Decision: `docs/context/DECISIONS.md` (2026-12-06).
+
+## Key Concepts
+
+- **Chapters** (`lundi-snapshot.ts`): `hook` (the bib of the week whose name line rolls and settles), `where`, `weather`, `elevation`, `terrain`, `time`, `finish`. `hook`, `where` and `finish` are always there; the others only when their data exists (below). The composition is a `LundiSnapshot` (`kind: "lundi"`, `version: 1`): chapters with their on-screen labels and voice line, plus the voice clips.
+- **Bottom track**: a flat trail with one aid-station post per middle chapter and the finish flag for the end card; the amber dot moves from post to post, so the track shows the progress of the reel. It is deliberately **not** an elevation profile (house rule of the carousels: never a fake profile). Only the chapter being told shows its name.
+- **Text budget on screen**: per chapter, one figure or word in large type and at most one support line; everything else is said by the voice. Blocks come in one after the other (`getLundiReveal`), figures count up (`countUpLundiLabel`).
+- **Pure function of time**: `LundiReelFrame` computes every style from `timeMs` (no CSS transition or animation), so the studio preview and the frame-by-frame export draw the same picture.
+
+## Where each chapter comes from (as implemented)
+
+| Chapter | Source | Left out when |
+| --- | --- | --- |
+| `hook` | ISO week of the race day (`isoWeekNumber`), short event name (`getReelShortName`), two other real catalogue events raced within 21 days (French first, then the longest format: `loadLundiGhostNames`) | never |
+| `where` | `races.distance_km` (whole km from 10 km), format date, city, else department, else country (`race_events`) | never (a format without a distance or a date cannot be prepared: 422) |
+| `weather` | `buildCourseWeather` (the public MET Norway service): temperature of the start hour at the start point, verdict from `courseWeatherHourAlerts` only (« Pluie et vent fort. », else « Temps calme. »), MET attribution on screen | no forecast (race more than 9 days away, no GPX nor `start_lat`/`start_lng`, race hidden from runners) or no temperature for that hour |
+| `elevation` | `races.elevation_gain_m`, D+ per km, gauge level with thresholds 20 / 35 / 50 m per km (`LUNDI_ELEVATION_THRESHOLDS`: roulant, vallonné, raide, très raide) | D+ unknown |
+| `terrain` | web research (below) or typed by the admin: two or three words and an optional plate | the research finds nothing reliable and the admin writes nothing |
+| `time` | the three reference levels of the public course page (`REFERENCE_FLAT_PACES` through `estimateCourseTime`, rounded with `roundObjectiveHours` like the carousels): the middle one in large type, the range as support | D+ unknown (a flat-course time would be wrong for a hilly race) |
+| `finish` | fixed end card: « Ton plan est prêt. », « Dans l’appli Pace Yourself », `pace-yourself.com` | never |
+
+There is no finisher result in the database: the time is an estimate, never called an average.
+
+## Text and research (`lundi-writer.ts`)
+
+Same model, server-side fallback and structured output as `lib/reel-writer.ts` (`ANTHROPIC_API_KEY`).
+
+1. **Research** (`POST /api/admin/lundi-reel/research`): one Claude call with the Anthropic web search server tool (`web_search_20260209`, 4 searches at most, a paused turn is resumed), asked for qualitative terrain and scenery only, the official site first (`race_events.website_url`, else `races.external_site_url`). A second structured call distils the notes into `hero`, `plate` and up to 4 `facts`. Anything with a digit in it is dropped (`isFigureFree`). The pages the search returned are listed for the admin, official site first.
+2. **Text** (`POST /api/admin/lundi-reel/text`): one structured call writes a voice line per chapter (word budgets in `LUNDI_VOICE_MAX_WORDS`), the Instagram caption, hashtags and cover text. `checkLundiText` then looks for a missing or too long line, a hook that does not open with « La course du lundi. », any number absent from the catalogue figures (`findUnprovidedNumbers` against `collectLundiAllowedNumbers`), a caption that rereads the voice, emojis and hashtags; one low-effort revision, the remaining problems shown as warnings.
+
+**Numbers never come from the web.** The first live test (EcoTrail Paris 80 km) returned sites that disagreed on the nature share, the D+ and the start place; every figure on screen and in the text is therefore the catalogue's or the app's estimate.
+
+## Voice, timeline and render
+
+- **Voice**: the studio calls the existing `POST /api/admin/video-generator/voice` (ElevenLabs v3, expressiveness 0.9) with one item per chapter and a random active voice of the shared pool (`pickPoolVoice`, `video_voices`).
+- **Timeline** (`buildLundiTimeline`): a chapter lasts `350 ms + clip duration + 450 ms` (the end card holds 2 s after the last word), never less than 3 s; before the voice exists the duration is the reading-speed estimate. A clip whose text no longer matches its line is ignored. Subtitles are the reels' groups of 2 to 5 words (`buildSubtitleGroups`) at 86 % of the height.
+- **Render**: the studio uses the 3D reels' background render routes unchanged (`POST /api/admin/video-generator/render-jobs` with `content` and `autoDraft: true`, PUT of the composition to `jobs/<id>/input.json`, `POST …/start`). The Cloud Run job opens the same `/render/video/<id>` page; `RenderVideoClient` reads the composition's `kind` before parsing and mounts `RenderLundiReel` for `"lundi"` (a composition without `kind` is a 3D reel, as before). `exportLundiReel` drives the shared `exportVideo` with a driver that has no map canvas: each frame is the DOM frame rasterised by `html-to-image`, laid out at 540 × 960 and captured at 1080 × 1920. No worker, token, bucket or schema change.
+- **Draft**: `assembleLundiReelContent` stores the text in the reel content shape (`script_segments` ids `lundi-<chapter>`), so the automatic Instagram draft is pre-filled by `createAutoDraftForRenderJob` like a one-click reel. It is a draft: an admin publishes or schedules it.
+
+Measured on 2026-12-06 (local Chrome, EcoTrail Paris 80 km, real research, text and voice): research 15 s, text 14 s, voice 6 s, a 31.6 s reel exported in 43 s (about 45 ms per frame), 3 MB.
+
+## Admin screen
+
+`/admin/content/course-du-lundi` (`LundiReelStudio`, sidebar entry « La course du lundi » in Contenus), routes gated by `authorizeVideoAdmin`:
+
+- `GET /api/admin/lundi-reel/races?q=`: upcoming live formats whose name or event name contains the query.
+- `POST /api/admin/lundi-reel/prepare` `{ raceId }`: the race facts, the chapters the catalogue allows and the reasons a chapter is missing.
+- « Tout préparer » chains research (when the reel has no terrain yet), text and voice; each step also has its own button. Every on-screen label and voice line is editable; optional chapters can be removed, the terrain added by hand.
+- The preview plays the real frame with the voice at its cues; « Lancer le rendu » is enabled once every chapter has a voice clip matching its line and a caption exists.
+
+## Gotchas
+
+- The render job carries the race id, so it counts as a reel of that race: the automatic flyover reel of the same race is skipped by its 180-day duplicate guard ([Automatic Reel Pipeline](reel-automation.md)), the render queue labels it « Reel manuel », and the studio race picker counts it as a video. A marker column on `video_render_jobs` would separate the two series; it needs a migration and was left out of version 1.
+- The weather chapter needs a forecast, so it only appears for a race at most 9 days away that has a GPX or start coordinates; the catalogue city is not geocoded (it can be far from the real start on a point-to-point race).
+- The terrain words come from the web, so they are untrusted text: they are capped in length, refused when they hold a digit, shown to the admin with the pages the search returned, and reviewed before rendering. Nothing of this series is published without an admin action.
+- The hook's bib number is the ISO week of the race day, editable in the studio; the reel is not tied to a publication day yet.
+- Fonts: the frame reads `--font-bricolage` and `--font-jetbrains` (set by `lundi-fonts.ts` through next/font, self-hosted so the capture can embed them) with a named fallback, because an unresolved `var()` would drop the whole `font-family` to a serif. Images drawn in the frame need an explicit size: `html-to-image` copies computed styles, and an image not loaded yet computes to a zero width.
+- Not built: Facebook publication, a weekly plan or cron, a list of « known » races, a random draw (the admin picks the race; the roller is staging).
+
+## Related Docs
+
+- [Google Cloud Background Reel Render](google-cloud-video-render.md)
+- [Instagram Reels Publishing](instagram-publishing.md)
+- [Automatic Reel Pipeline](reel-automation.md)
+- [Automatic Instagram Carousels](instagram-carousels.md)
+- [MET Norway Course Weather](met-norway-weather.md)
+- [video_render_jobs](../02-database/tables/video-render-jobs.md)

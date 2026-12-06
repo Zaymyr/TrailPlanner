@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-06 — Reel « La course du lundi » : en chapitres, sans GPX, lancé à la main
+
+**Contexte.** Le fondateur veut une série de reels courts qui présente une course par semaine (où et quand, météo, dénivelé, terrain, temps), dans la DA des carrousels, avec animation et voix. Les reels de survol exigent un GPX, que très peu de courses à venir ont.
+
+**Décision.** Un seul format, sans GPX, pour toute course datée avec une distance : accroche « dossard de la semaine » dont le nom défile, puis des chapitres très courts, un chiffre ou un mot en grand et une ligne d'appui au plus, le reste à la voix. Le bas de l'écran est une piste dont les poteaux de ravito sont les chapitres et le drapeau la fin ; ce n'est pas un profil. Les chiffres viennent du catalogue et du moteur d'estimation, jamais du web : la recherche web par l'API Claude ne fournit que des mots sur le terrain, relus par l'admin avec leurs sources. Un chapitre sans donnée est omis (pas de météo au-delà de 9 jours, ni dénivelé ni temps sans D+). Version 1 manuelle, depuis `/admin/content/course-du-lundi`, qui crée un brouillon Instagram.
+
+**Conséquence.** Aucune migration ni changement du worker : le rendu passe par la file des reels 3D, la page de rendu choisit selon le type de la composition. Le rendu porte l'identifiant de la course : le reel de survol automatique de la même course est donc sauté pendant 180 jours, à séparer plus tard par une colonne dédiée. Non faits : publication Facebook, planification hebdomadaire, liste de courses « connues », tirage réel. Voir [« La course du lundi » Reel](../05-integrations/lundi-reel.md).
+
 ## 2026-12-04 — Catalogue : publier dès « nom + date + format », fiches minces en noindex
 
 **Contexte.** Objectif du fondateur : afficher beaucoup de courses sur le web. 473 formats à venir restaient en brouillon caché (créés par la tâche « Catalogue courses » ou à la main) alors que 712 courses déjà visibles n'avaient pas de GPX. Les pages sans D+ promettaient pourtant « Parcours, ravitos et temps estimé » dans leur meta description.

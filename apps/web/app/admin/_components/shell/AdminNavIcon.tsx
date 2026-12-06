@@ -70,6 +70,12 @@ const PATHS: Record<AdminNavIconName, ReactNode> = {
       <path d="m17 10 5-3v10l-5-3" />
     </>
   ),
+  bib: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 9h18M9 13v3M12 13h3v3h-3z" />
+    </>
+  ),
   posts: (
     <>
       <rect x="3" y="3" width="18" height="18" rx="5" />

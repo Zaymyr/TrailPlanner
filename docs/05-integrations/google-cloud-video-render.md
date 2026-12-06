@@ -1,7 +1,7 @@
 ---
 title: Google Cloud Background Reel Render
 scope: integration
-last_verified: 2026-11-22
+last_verified: 2026-12-06
 ai_priority: medium
 related_files:
   - apps/web/lib/admin-renders.ts
@@ -121,6 +121,10 @@ The organizer flyover orders ([Organizer Flyover Video Orders](../03-business-ru
 ## Carousel slides
 
 The same Cloud Run job renders Instagram carousels ([Automatic Instagram Carousels](instagram-carousels.md)): `buildRenderUrl(…, "carousel")` opens `/render/carousel/<id>?w=1080&h=1350` with a token signed with the scope `carousel-render` (`createRenderToken` / `verifyRenderToken` take an optional scope, `video-render` by default, so a reel token never opens a carousel job). `render-url.mjs` accepts `/render/carousel/<id>` and reports a worker failure to `/api/carousel-render/jobs/<id>`; `render.mjs` is unchanged (same `window.__videoRender` protocol). The page waits only for the self-hosted font faces (the next/font metric fallback points at `local("Arial")`, missing in the worker image), captures the strip with `html-to-image` and PUTs one JPEG per slide to `carousels/<id>/slide-<n>.jpg` in the same bucket (same 30-day lifecycle; the bucket CORS already allows `PUT` with any `Content-Type`). Rows live in `carousel_render_jobs`.
+
+## « La course du lundi » reels (2026-12-06)
+
+The chaptered reel made without a GPX ([« La course du lundi » Reel](lundi-reel.md)) is rendered by this same flow, with no change to the job, the token, the bucket, the worker or the table: the studio calls `POST render-jobs`, uploads its composition to `jobs/<id>/input.json` and calls `start`, and the worker opens the same `/render/video/<id>` page. `RenderVideoClient` reads the composition before parsing it: `kind: "lundi"` (`isLundiSnapshot`) mounts `RenderLundiReel` (loaded with `next/dynamic`, so the 3D page keeps its bundle), which waits for its self-hosted fonts and exports with `exportVideo`; a composition without `kind` is a 3D reel and takes the path above untouched. The upload, the progress reports and the automatic draft are the same callbacks. `ExportFrameDriver.mapCanvas` is optional since then: without it the rasterised frame is the whole picture (no map, so no GPU is needed for this kind; the job still runs on the same definition).
 
 ## Instagram publishing
 

@@ -129,6 +129,7 @@ Pace Yourself · Admin                      [⌘K Rechercher…]  [● Instagram
 ├─ CONTENUS
 │  ├─ Calendrier                 /admin/content        ← agenda + calendrier éditorial
 │  ├─ Studio vidéo               /admin/content/studio
+│  ├─ La course du lundi         /admin/content/course-du-lundi ← reel en chapitres, sans GPX (2026-12-06)
 │  ├─ Publications               /admin/content/posts  ← reels, carrousels, publiées (filtres)
 │  ├─ Rendus                     /admin/content/renders← UNE seule file de rendus
 │  └─ Vidéos de survol           /admin/content/flyovers
@@ -234,6 +235,7 @@ Chaque lot = une PR, sans casser l'existant (anciennes URL redirigées).
 | `/admin/catalog/partners` | `AdminPartnerLinksTab` | `/admin?onglet=partenaires` |
 | `/admin/content` | `PublicationsAgenda` (à surveiller + calendrier) | `/admin/publications`, `?onglet=agenda` |
 | `/admin/content/studio` | `VideoGeneratorStudio` | `/admin/video-generator` |
+| `/admin/content/course-du-lundi` | `LundiReelStudio` (2026-12-06, [« La course du lundi » Reel](../05-integrations/lundi-reel.md)) | — |
 | `/admin/content/posts` (`?onglet=carousels\|templates\|published`, `?post=`, `?element=` ; `templates` = « Carrousel manuel ») | `ReelsPanel`, `CarouselsPanel`, `PublishedPanel`, `AdminSocialTemplatesSection` | `/admin/publications?onglet=reels\|carousels\|published`, `/admin?onglet=templates` |
 | `/admin/content/renders` (`?periode`, `?type`, `?statut`, `?page`, `?rendu`) | Lot 6 : `RendersQueue` + `RenderDrawer` (file unique) | — |
 | `/admin/content/flyovers` (`?commande=<id>`) | `FlyoverOrdersCard` | `/admin/publications?onglet=flyovers` |

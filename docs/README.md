@@ -147,6 +147,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [Instagram Reels Publishing](05-integrations/instagram-publishing.md)
 - [Automatic Reel Pipeline](05-integrations/reel-automation.md)
 - [Automatic Instagram Carousels](05-integrations/instagram-carousels.md)
+- [« La course du lundi » Reel](05-integrations/lundi-reel.md)
 - [Mapbox 3D Admin Course Viewer](05-integrations/mapbox-3d.md)
 - [Geocoding](05-integrations/geocoding.md)
 - [MET Norway Course Weather](05-integrations/met-norway-weather.md)
