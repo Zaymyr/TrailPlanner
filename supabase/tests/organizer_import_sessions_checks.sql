@@ -231,10 +231,10 @@ begin
     or imported_race.elevation_gain_m is not null
     or imported_race.gpx_path is not null
     or imported_race.gpx_hash is not null
-    or imported_race.is_live is not true
+    or imported_race.is_live is not false
     or imported_race.is_public is not true
     or imported_race.racebook_is_live is not false then
-    raise exception 'Completing an imported draft must restore catalog visibility only.';
+    raise exception 'Completing an imported draft must leave it private: publication is an explicit organizer action.';
   end if;
 
   if (apply_result ->> 'formatsUpdated')::integer <> 1

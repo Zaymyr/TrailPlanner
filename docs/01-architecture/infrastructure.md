@@ -237,7 +237,7 @@ For local setup, copy `apps/web/.env.example` to the ignored `apps/web/.env.loca
 - `SUPABASE_ANON_KEY`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN` (public browser token for the admin 3D viewer; restrict it to approved origins)
-- `ANTHROPIC_API_KEY` (server-only; admin video generator narration script)
+- `ANTHROPIC_API_KEY` (server-only; organizer assisted import and legacy text conversion, admin video generator narration script, reel/carousel/Instagram texts)
 - `ELEVENLABS_API_KEY` and optional `ELEVENLABS_VOICE_ID` (server-only; admin video generator voice-over)
 - `GCP_PROJECT_ID`, `GCP_PROJECT_NUMBER`, `GCP_SERVICE_ACCOUNT_EMAIL`, `VIDEO_RENDER_BUCKET`, `VIDEO_RENDER_TOKEN_SECRET` (Sensitive) and optional `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_POOL_ID`, `GCP_WORKLOAD_IDENTITY_POOL_PROVIDER_ID`, `VIDEO_RENDER_JOB_NAME`, `VIDEO_RENDER_APP_ORIGIN` (server-only; admin reel background render on Google Cloud Run through Vercel OIDC federation, no Google key)
 - `SUPABASE_SERVICE_ROLE_KEY`
@@ -270,8 +270,6 @@ For local setup, copy `apps/web/.env.example` to the ignored `apps/web/.env.loca
 - `EXPO_PUBLIC_POSTHOG_TOKEN`
 - `EXPO_PUBLIC_POSTHOG_HOST`
 - `RESEND_API_KEY`
-- `OPENAI_API_KEY`
-- `OPENAI_ORGANIZER_IMPORT_MODEL`
 - `CRON_SECRET`
 - `IG_SYSTEM_USER_TOKEN` (server-only, Sensitive: Meta System User token with no expiration for the Instagram API with Facebook Login) and `IG_USER_ID` (Instagram professional account id); `FB_PAGE_ID` (linked Page id, informational)
 - `INSTAGRAM_PUBLISH_DRY_RUN` (publishing is simulated unless exactly `false` and both credentials are set) and optional `INSTAGRAM_GRAPH_API_VERSION` (default `v27.0`)
@@ -321,7 +319,7 @@ For local setup, copy `apps/web/.env.example` to the ignored `apps/web/.env.loca
 - The archived storage doc predates the image buckets.
 - Organizer event image upload is mediated by a server route and stores only PNG files in `race-images`; clients should not receive service-role credentials.
 - Keep `organizer-imports` private and owner-folder-scoped. The browser can upload and make a best-effort cleanup request, but service-role cleanup in the analysis route is the mandatory deletion path.
-- `OPENAI_API_KEY` is server-only. The organizer import LLM is admin-only, returns a transient reviewed proposal, and must never receive service-role credentials.
+- `ANTHROPIC_API_KEY` is server-only. The organizer assisted import (open to organizers, 3 analyses per account per 24 h) returns a transient reviewed proposal and its model call must never receive service-role credentials. OpenAI is no longer used by the web app.
 - Do not reintroduce the Google Sign-In Expo config plugin on iOS or remove the explicit iOS block in `apps/mobile/react-native.config.js` unless the native iOS package is intentionally linked too; a half-enabled setup can crash at launch while React Native registers third-party Fabric components.
 - `userInterfaceStyle` is native configuration. Production iOS build 18 and Android build 18 carry runtime `1.1.2`; installed binaries on `1.1.1` or older remain in their prior compatibility groups and cannot receive `1.1.2` OTAs.
 - EAS remote versioning and `autoIncrement: true` manage the developer-facing iOS build number and Android version code. They do not replace the explicit marketing-version update in `app.config.ts`; once Apple closes a version train, increment `version`, rebuild the IPA, and submit that new artifact.

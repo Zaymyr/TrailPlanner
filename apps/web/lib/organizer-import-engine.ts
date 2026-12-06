@@ -2,6 +2,13 @@ import { z } from "zod";
 
 import type { OrganizerWebsiteImportFinding, OrganizerWebsiteImportPreview } from "./organizer-website-import";
 
+import {
+  canonicalizeImportBlock,
+  importAidStationDetailsSchema,
+  isOrganizerImportBlockValue,
+  organizerImportBlockValueSchema,
+} from "./organizer-import-blocks";
+
 export const ORGANIZER_IMPORT_CLAIM_FIELDS = [
   "name",
   "location",
@@ -25,7 +32,19 @@ export const ORGANIZER_IMPORT_CLAIM_FIELDS = [
   "mandatoryEquipment",
   "emergencyContact",
   "liveTracking",
+  "instagramUrl",
+  "facebookUrl",
+  "finishAddress",
+  "parkings",
+  "shuttleLines",
+  "programme",
+  "runnerInfo",
 ] as const;
+
+/** Fields reviewed as a whole: a structured block or the full aid-station list. Never arbitrated by the model. */
+export const ORGANIZER_IMPORT_WHOLE_VALUE_FIELDS: ReadonlySet<string> = new Set([
+  "aidStations", "mandatoryEquipment", "bibPickup", "emergencyContact", "parkings", "shuttleLines", "programme", "runnerInfo",
+]);
 
 export const organizerImportClaimFieldSchema = z.enum(ORGANIZER_IMPORT_CLAIM_FIELDS);
 export type OrganizerImportClaimField = z.infer<typeof organizerImportClaimFieldSchema>;
@@ -36,6 +55,8 @@ export const organizerImportAidStationClaimSchema = z.object({
   waterRefill: z.boolean().nullable(),
   solidRefill: z.boolean().nullable(),
   assistanceAllowed: z.boolean().nullable(),
+  /** Services, cutoff and access read from the sources; absent for stations taken from a GPX. */
+  details: importAidStationDetailsSchema.nullable().optional(),
 }).strict();
 
 export type OrganizerImportAidStationClaim = z.infer<typeof organizerImportAidStationClaimSchema>;
@@ -46,6 +67,7 @@ export const organizerImportClaimValueSchema = z.union([
   z.boolean(),
   z.array(z.string().trim().min(1).max(500)).max(100),
   z.array(organizerImportAidStationClaimSchema).max(100),
+  organizerImportBlockValueSchema,
   z.null(),
 ]);
 
@@ -211,6 +233,7 @@ const isPresentClaimValue = (value: OrganizerImportClaimValue | undefined): valu
   if (typeof value === "string") return value.trim().length > 0;
   if (typeof value === "number") return Number.isFinite(value);
   if (Array.isArray(value)) return value.length > 0;
+  if (isOrganizerImportBlockValue(value)) return value.lines.length > 0;
   return true;
 };
 
@@ -457,9 +480,12 @@ const metricTolerance = (left: number, right: number, absolute: number, relative
 const normalizeStringArray = (value: string[]) => value.map(normalizeText).filter(Boolean).sort();
 const normalizeAidStations = (value: OrganizerImportAidStationClaim[]) => [...value]
   .map((station) => ({
-    ...station,
     name: normalizeText(station.name),
     distanceKm: Number(station.distanceKm.toFixed(2)),
+    waterRefill: station.waterRefill,
+    solidRefill: station.solidRefill,
+    assistanceAllowed: station.assistanceAllowed,
+    details: station.details ? JSON.stringify(station.details) : null,
   }))
   .sort((left, right) => left.distanceKm - right.distanceKm || left.name.localeCompare(right.name));
 
@@ -469,6 +495,10 @@ export function organizerClaimValuesAreConcordant(
   right: OrganizerImportClaimValue
 ): boolean {
   if (left === null || right === null) return left === right;
+  if (isOrganizerImportBlockValue(left) || isOrganizerImportBlockValue(right)) {
+    return isOrganizerImportBlockValue(left) && isOrganizerImportBlockValue(right) &&
+      canonicalizeImportBlock(left) === canonicalizeImportBlock(right);
+  }
   if (field === "distanceKm" && typeof left === "number" && typeof right === "number") {
     return Math.abs(left - right) <= metricTolerance(left, right, 0.5, 0.02);
   }
@@ -553,7 +583,9 @@ export function groupClaimsIntoFieldResolutions(
     const currentClaim = currentClaims[0] ?? null;
     const recommendedClaim = hasConflict ? null : currentClaim ?? candidateClaims[0] ?? null;
     const fillsMissing = currentClaim === null && candidateClaims.length > 0;
-    const canPreselect = fillsMissing && !hasConflict && recommendedClaim?.claimRole === "candidate" && recommendedClaim.confidence === "high";
+    // A value read from a scan or an image ("ocr") is never preselected, whatever its confidence.
+    const canPreselect = fillsMissing && !hasConflict && recommendedClaim?.claimRole === "candidate" &&
+      recommendedClaim.confidence === "high" && recommendedClaim.source.kind !== "ocr";
     const status: FieldResolution["status"] = decisionClaims.length === 0
       ? "missing"
       : hasConflict
@@ -575,7 +607,7 @@ export function groupClaimsIntoFieldResolutions(
       claims: candidateClaims,
       referenceClaims,
       recommendedClaimId: recommendedClaim?.claimId ?? null,
-      requiresLlm: hasConflict,
+      requiresLlm: hasConflict && !ORGANIZER_IMPORT_WHOLE_VALUE_FIELDS.has(entry.field),
       canPreselect,
       reason,
     });

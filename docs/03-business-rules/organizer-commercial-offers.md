@@ -2,7 +2,6 @@
 title: Organizer Commercial Offers
 scope: business-rule
 last_verified: 2026-11-29
-# Assisted legacy conversion (2026-11-15): conversion requires the effective assisted_import.request capability (Signature or its complimentary grant).
 # Structured access phase (2026-11-15): optional parking and shuttle collections use geocoded locations, bounded notes and edition-day schedules; event inheritance and historical text fallbacks remain intact, while public pages expose summaries only.
 # Structured cutoff phase (2026-11-15): optional day offsets make overnight and multi-day aid-station/final cutoffs deterministic; missing offsets preserve the historical clock heuristic, and relay clock columns remain text normalized client-side.
 ai_priority: high
@@ -123,7 +122,9 @@ Published organizer proof cards on the same page are independent editorial recor
 | Visibilité | Free | Public catalog only. |
 | Essentiel | 199 € | RaceBook publication, basic equipment/bib/access, simple aid stations and supporter points. |
 | Complet | 349 € | Essential plus advanced fields and per-format overrides, SAS, detailed aid stations, services, awards, notifications and duplication. |
-| Signature | 499 € | Complete plus relay, official products, sponsors/clicks, the post-race partner report (Rapport partenaires), branding, assisted import and RaceBook analytics. |
+| Signature | 499 € | Complete plus relay, official products, sponsors/clicks, the post-race partner report (Rapport partenaires), branding and RaceBook analytics. |
+
+Assisted import (`Importer les informations`) left the Signature row on 2026-12-02: it is open to every organizer of the event, whatever the offer, within three analyses per account and rolling 24 hours.
 
 Direct purchases are 199/349/499 €. Valid upgrades charge the price difference: Essential→Complete 150 €, Essential→Signature 300 € and Complete→Signature 150 €. The single source of truth is `ORGANIZER_TIER_PRICE_EUR` in `apps/web/lib/organizer-modules.ts`; checkout, admin bank-transfer invoices and dashboard copy derive from it. Payments and invoices recorded before the 2026-11-22 price change keep their stored amounts.
 

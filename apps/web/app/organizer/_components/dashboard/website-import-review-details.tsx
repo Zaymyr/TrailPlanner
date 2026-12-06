@@ -1,3 +1,5 @@
+import React from "react";
+
 import { Button } from "../../../../components/ui/button";
 import { SelectField } from "./form-kit";
 import type {
@@ -63,6 +65,27 @@ export const formatWebsiteImportValue = (value: WebsiteImportValue) => {
   return String(value);
 };
 
+/**
+ * Whole-value fields (a block, the aid-station list) come with their readable lines from the
+ * server: those are shown as a list instead of the raw value. Scalars return null.
+ */
+export const getWebsiteImportValueLines = (value: WebsiteImportValue, lines: string[] | null) =>
+  !isMissingValue(value) && lines !== null && lines.length > 0 ? lines : null;
+
+function ImportValue({ value, lines, emphasis }: { value: WebsiteImportValue; lines: string[] | null; emphasis?: boolean }) {
+  const readableLines = getWebsiteImportValueLines(value, lines);
+  const tone = emphasis ? "text-sm font-medium text-foreground" : "text-xs font-medium text-foreground";
+  if (!readableLines) return <span className={`break-words ${tone}`}>{formatWebsiteImportValue(value)}</span>;
+  return (
+    <ul className={`list-disc space-y-0.5 pl-4 ${tone}`}>
+      {readableLines.map((line, index) => <li key={`${index}-${line}`} className="break-words">{line}</li>)}
+    </ul>
+  );
+}
+
+/** Replacing the aid-station list drops the current stations, and the products attached to them. */
+const AID_STATIONS_FIELD = "aidStations";
+
 export const getWebsiteImportCandidateKey = (candidate: WebsiteImportFormatCandidate) =>
   candidate.candidateKey;
 
@@ -103,8 +126,9 @@ export const buildInitialWebsiteImportFieldSelections = (
   return Object.fromEntries(
     reports.flatMap((report) =>
       report.resolutions.map((resolution) => {
+        // A value read from a scan or an image is never ticked for the organizer.
         const recommended = resolution.claims.find(
-          (claim) => claim.id === resolution.recommendedClaimId && claim.confidence === "high"
+          (claim) => claim.id === resolution.recommendedClaimId && claim.confidence === "high" && claim.verified
         );
         const base = {
           scope: report.scope,
@@ -361,13 +385,23 @@ function FieldReportReview({
           <h3 className="font-semibold text-foreground">{report.name}</h3>
         </div>
         <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
-          {(["safe", "review", "conflict", "missing"] as const).map((status) => (
+          {(["safe", "review", "conflict", "missing"] as const).filter((status) => counts[status] > 0).map((status) => (
             <span key={status} className={`rounded-full border px-2 py-0.5 ${statusTone(status)}`}>
               {statusLabels[status]} {counts[status]}
             </span>
           ))}
         </div>
       </div>
+
+      {report.unchanged.length > 0 ? (
+        <p className="text-xs text-muted-foreground">
+          {report.unchanged.length} information{report.unchanged.length > 1 ? "s" : ""} déjà à jour : {report.unchanged.join(", ")}
+        </p>
+      ) : null}
+
+      {report.resolutions.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Rien de nouveau à valider pour {report.scope === "event" ? "l’événement" : "ce format"}.</p>
+      ) : null}
 
       <div className="space-y-3">
         {report.resolutions.map((resolution) => {
@@ -381,11 +415,18 @@ function FieldReportReview({
           return (
             <div key={key} className="space-y-3 rounded-md border border-border/60 bg-background p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-foreground">{resolution.label}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Actuel : <span className="font-medium text-foreground">{formatWebsiteImportValue(resolution.currentValue)}</span>
-                  </p>
+                  {getWebsiteImportValueLines(resolution.currentValue, resolution.currentLines) ? (
+                    <div className="mt-1 space-y-1 text-xs text-muted-foreground">
+                      <p>Actuel :</p>
+                      <ImportValue value={resolution.currentValue} lines={resolution.currentLines} />
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Actuel : <ImportValue value={resolution.currentValue} lines={resolution.currentLines} />
+                    </p>
+                  )}
                 </div>
                 <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusTone(resolution.status)}`}>
                   {statusLabels[resolution.status]}
@@ -394,6 +435,11 @@ function FieldReportReview({
               {resolution.reason ? (
                 <p className="rounded-md bg-muted/40 px-2.5 py-2 text-xs text-muted-foreground">
                   Arbitrage assisté : {resolution.reason}
+                </p>
+              ) : null}
+              {resolution.field === AID_STATIONS_FIELD && !isMissingValue(resolution.currentValue) ? (
+                <p className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                  Accepter une de ces listes remplace toute la liste actuelle des ravitos, avec les produits qui y sont rattachés.
                 </p>
               ) : null}
 
@@ -432,9 +478,16 @@ function FieldReportReview({
                         onChange={() => onSelectionChange(key, { ...selectionBase, decision: "claim", claimId: claim.id })}
                       />
                       <span className="min-w-0 flex-1 space-y-1">
-                        <span className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="break-words text-sm font-medium text-foreground">{formatWebsiteImportValue(claim.value)}</span>
+                        <span className="flex flex-wrap items-start justify-between gap-2">
+                          <span className="min-w-0 flex-1">
+                            <ImportValue value={claim.value} lines={claim.lines} emphasis />
+                          </span>
                           <span className="flex flex-wrap gap-1.5">
+                            {!claim.verified ? (
+                              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                                À vérifier
+                              </span>
+                            ) : null}
                             {recommended ? (
                               <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                                 Recommandation
@@ -445,6 +498,11 @@ function FieldReportReview({
                             </span>
                           </span>
                         </span>
+                        {!claim.verified ? (
+                          <span className="block text-xs text-amber-900">
+                            Valeur lue sur un document scanné ou une image : elle n’a pas pu être vérifiée automatiquement. Compare-la avec ton document avant de l’accepter.
+                          </span>
+                        ) : null}
                         <span className="block text-xs text-muted-foreground">{sourceDetails}</span>
                         <span className="block break-words border-l-2 border-border pl-2 text-xs text-muted-foreground">Preuve : {claim.evidence.join(" · ")}</span>
                         {claim.source.url ? <a href={claim.source.url} target="_blank" rel="noreferrer" className="inline-block text-xs font-medium text-primary hover:underline" onClick={(event) => event.stopPropagation()}>Ouvrir la source</a> : null}
@@ -488,7 +546,7 @@ export function WebsiteImportFieldReview({
       <div className="rounded-lg border border-primary/25 bg-primary/5 p-4">
         <p className="text-sm font-semibold text-foreground">Étape 2 sur 2 · Valider les informations</p>
         <p className="mt-1 text-xs text-muted-foreground">
-          Chaque valeur reste liée à sa source et à sa preuve. Les conflits ne sont jamais sélectionnés automatiquement.
+          Chaque valeur reste liée à sa source et à sa preuve. Les conflits ne sont jamais sélectionnés automatiquement, ni les valeurs lues sur un scan ou une image.
         </p>
       </div>
       <FieldReportReview report={workflow.eventReport} selections={selections} onSelectionChange={onSelectionChange} />

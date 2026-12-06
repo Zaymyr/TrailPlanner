@@ -11,6 +11,8 @@ const pdfParseMock = vi.hoisted(() => vi.fn());
 
 vi.mock("server-only", () => ({}));
 vi.mock("pdf-parse", () => ({ default: pdfParseMock }));
+// The scraper refuses non-public hosts after a DNS lookup: every test host resolves to a public address, offline.
+vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "93.184.216.34", family: 4 }] }));
 vi.mock("../../../../../../lib/tracedetrail-race-import", () => ({
   getTraceDeTrailRaceData: vi.fn(),
   TraceDeTrailImportError: class TraceDeTrailImportError extends Error {},

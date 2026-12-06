@@ -1,11 +1,11 @@
 ---
 title: organizer_import_sessions Table
 scope: database
-last_verified: 2026-08-24
-# Assisted legacy conversion (2026-11-15): the review-only action shares the import route boundary but creates no import session and performs no database write.
+last_verified: 2026-12-02
 ai_priority: high
 related_files:
   - supabase/migrations/20260824114439_add_organizer_import_sessions_and_drafts.sql
+  - supabase/migrations/20261202170000_open_organizer_import_with_daily_quota.sql
   - supabase/tests/organizer_import_sessions_checks.sql
   - apps/web/lib/organizer-import-sessions.ts
   - apps/web/lib/organizer-import-sessions.test.ts
@@ -17,15 +17,14 @@ related_tables:
   - race_event_editions
   - races
   - race_aid_stations
+  - organizer_import_usage
 ---
 
 # `organizer_import_sessions`
 
-The organizer review workflow treats a format website as optional. Missing `externalSiteUrl` evidence no longer enters the required-field completeness set; this changes reconciliation rules only and does not alter the session schema.
-
 ## Purpose
 
-`organizer_import_sessions` stores temporary, service-only state for the two-pass Organizer import: format confirmation first, then field review and application.
+`organizer_import_sessions` stores temporary, service-only state for the two-pass assisted import (open to every organizer of the event since 2026-12-02): format confirmation first, then field review and application.
 
 ## Key Concepts
 
@@ -41,7 +40,7 @@ The organizer review workflow treats a format website as optional. Missing `exte
 | `id` | `uuid` | primary key | Import session id. |
 | `event_id` | `uuid` | non-null FK | Selected organizer event. |
 | `edition_id` | `uuid` | non-null FK | Selected edition; a trigger verifies that it belongs to `event_id`. |
-| `created_by` | `uuid` | non-null FK | Trusted admin who started the import. |
+| `created_by` | `uuid` | non-null FK | Organizer (or admin) who started the import. |
 | `status` | `text` | constrained state | `discovered`, `formats_confirmed`, `fields_analyzed`, `applied`, or `cancelled`. |
 | `source_manifest` | `jsonb` | object | Bounded URLs plus temporary document Storage paths. |
 | `discovery_snapshot` | `jsonb` | object | Canonical first-pass discovery evidence. |
@@ -78,12 +77,14 @@ The two mutation RPCs are `SECURITY INVOKER`, have `search_path = ''`, revoke ex
 ## Business Invariants
 
 - A session cannot outlive its cleanup deadline for confirmation or apply.
-- `source_manifest.additionalUrls` stores supplemental official evidence pages without asserting that they are format pages. Grounded event claims and named-format claims from the bounded source-intelligence pass are signed into `discovery_snapshot` and reused for enrichment, avoiding a second LLM extraction call.
+- `source_manifest.additionalUrls` stores supplemental official evidence pages without asserting that they are format pages. `source_manifest.usageId` links the [organizer_import_usage](organizer-import-usage.md) row of the analysis. The single model reading of `discover-formats` is stored in a signed discovery snapshot (v3) in `discovery_snapshot` and reused by `analyze-fields` and `apply-fields`: no second fetch or reading.
 - Confirmation is accepted only from `discovered`; apply is accepted only from `formats_confirmed` or `fields_analyzed`.
 - A race patch can target only a `raceId` recorded in the session's `confirmed_formats` and still attached to its event/edition.
 - Unknown JSON keys, duplicate targets, invalid types, and over-limit arrays reject the entire RPC transaction.
 - Applying `aidStations` replaces the full station set only when that key is present; omission leaves stations untouched.
-- The hourly `organizer-import-cleanup-hourly` pg_cron job calls the web cleanup route. The route removes Storage objects before deleting expired rows; SQL never deletes `storage.objects` directly.
+- The hourly `organizer-import-cleanup-hourly` pg_cron job (`17 * * * *`, route `/api/cron/organizer-import-cleanup`) is scheduled by migration `20261202170000` through `configure_daily_web_cron` (pg_cron + pg_net). It had never been scheduled in production before. The route removes Storage objects before deleting expired rows; SQL never deletes `storage.objects` directly.
+- Cancelling a session or its expiry also deletes the draft formats it created, by id and only while they are still the untouched placeholder, recognised by `data_status = 'draft'`, `distance_km = 0` and no GPX file (`gpx_storage_path is null`; the `pending:` hash set at confirmation is nulled at once by the completeness trigger, so it cannot be used) (`deleteUntouchedImportDrafts` in `organizer-import-sessions.ts`); a Storage "not found" is tolerated during cleanup.
+- `apply_organizer_import_field_patches` (redefined in `20261202170000`) keeps `is_live = false` and `racebook_is_live = false` on a draft completed by an import; it used to publish it. Publication stays an explicit organizer action.
 
 ## Common Queries
 
@@ -93,7 +94,7 @@ Create a discovered session from a trusted service route:
 insert into public.organizer_import_sessions (
   event_id, edition_id, created_by, source_manifest, discovery_snapshot
 )
-values (:event_id, :edition_id, :admin_id, :source_manifest, :discovery_snapshot)
+values (:event_id, :edition_id, :user_id, :source_manifest, :discovery_snapshot)
 returning id, status, expires_at;
 ```
 
@@ -113,8 +114,9 @@ order by expires_at;
 - Parse session `timestamptz` values with ISO offset support: PostgREST may serialize UTC as `+00:00` instead of `Z`.
 - Do not accept client-provided database values outside the RPC allowlists.
 - Do not delete expired rows before their temporary Storage objects have been removed.
-- Explicit aid-station replacement changes station ids and cascades existing `race_aid_station_products` links; the review must make that replacement visible to the admin.
-- `configure_organizer_import_cleanup_cron()` requires Vault secrets named `web_app_url` and `cron_secret`; it skips scheduling with a notice when either is absent.
+- Explicit aid-station replacement changes station ids and cascades existing `race_aid_station_products` links; the review must make that replacement visible to the organizer.
+- The legacy `configure_organizer_import_cleanup_cron()` requires Vault secrets named `web_app_url` and `cron_secret` and skips scheduling with a notice when either is absent, which is why the job never existed in production. The shared `configure_daily_web_cron` reads them at run time.
+- Access to the route: `requireOrganizerAuth` + `requireEventOrganizer` for every action; admins pass. The `assisted_import` capability is not checked.
 
 ## Related Docs
 
@@ -122,6 +124,8 @@ order by expires_at;
 - [race_events](race-events.md)
 - [race_event_editions](race-event-editions.md)
 - [RLS Policies](../rls-policies.md)
+- [organizer_import_usage](organizer-import-usage.md)
+- [Organizer Assisted Import](../../05-integrations/organizer-assisted-import.md)
 - [Organizer Race Management](../../03-business-rules/organizer-race-management.md)
 
 ## Admin audit journal (lot 7)

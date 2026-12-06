@@ -7,6 +7,7 @@ import { parseGpx } from "./gpx/parseGpx";
 import { normalizeImportedWaypoints } from "./gpx/normalizeImportedWaypoints";
 import { getTraceDeTrailRaceData, type TraceDeTrailRaceData, TraceDeTrailImportError } from "./tracedetrail-race-import";
 import { getUtmbRaceData, type UtmbRaceData, UtmbImportError } from "./utmb-race-import";
+import { readBodyCapped, safeFetch } from "./safe-fetch";
 
 type WebsiteImportProvider = "utmb" | "tracedetrail" | "generic";
 
@@ -158,6 +159,7 @@ const GENERIC_PDF_LIMIT = 2;
 const GENERIC_FETCH_TIMEOUT_MS = 8_000;
 const GENERIC_HTML_LIMIT = 1_500_000;
 const GENERIC_PDF_BYTES_LIMIT = 25 * 1024 * 1024;
+const GENERIC_GPX_BYTES_LIMIT = 15 * 1024 * 1024;
 const GENERIC_SOURCE_TEXT_LIMIT = 40_000;
 
 const fetchGenericResource = async (url: string, init: RequestInit) => {
@@ -165,10 +167,18 @@ const fetchGenericResource = async (url: string, init: RequestInit) => {
   const timeout = setTimeout(() => controller.abort(), GENERIC_FETCH_TIMEOUT_MS);
   timeout.unref?.();
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    // User-typed URLs: only public http(s) addresses, checked again on every redirect hop.
+    return await safeFetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timeout);
   }
+};
+
+/** Reads a text body without ever buffering more than `maxBytes` of it. */
+const readTextCapped = async (response: Response, maxBytes: number) => {
+  if (!response.body) return (await response.text()).slice(0, maxBytes);
+  const { bytes } = await readBodyCapped(response, maxBytes);
+  return new TextDecoder("utf-8").decode(bytes);
 };
 
 const toNonEmptyString = (value: unknown) => {
@@ -221,8 +231,18 @@ const pickFirst = <T,>(...values: Array<T | null | undefined>) => values.find((v
 
 const isRecord = (value: unknown): value is JsonLdRecord => typeof value === "object" && value !== null && !Array.isArray(value);
 
+// Named entities French sites actually use; without them quotes shown to the organizer read "d&eacute;part".
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  eacute: "é", egrave: "è", ecirc: "ê", euml: "ë", agrave: "à", acirc: "â", auml: "ä", ccedil: "ç",
+  icirc: "î", iuml: "ï", ocirc: "ô", ouml: "ö", ugrave: "ù", ucirc: "û", uuml: "ü", oelig: "œ",
+  Eacute: "É", Egrave: "È", Ecirc: "Ê", Agrave: "À", Acirc: "Â", Ccedil: "Ç", Icirc: "Î", Ocirc: "Ô",
+  Ugrave: "Ù", Ucirc: "Û", OElig: "Œ", laquo: "«", raquo: "»", hellip: "…", deg: "°", euro: "€",
+  middot: "·", bull: "•", times: "×", copy: "©", reg: "®",
+};
+
 const decodeHtmlEntities = (value: string) =>
   value
+    .replace(/&([A-Za-z]+);/g, (entity, name: string) => NAMED_HTML_ENTITIES[name] ?? entity)
     .replace(/&#(\d+);/g, (_, digits: string) => String.fromCharCode(Number(digits)))
     .replace(/&#x([0-9a-f]+);/gi, (_, digits: string) => String.fromCharCode(Number.parseInt(digits, 16)))
     .replace(/&nbsp;/gi, " ")
@@ -808,7 +828,7 @@ const resolveTraceDeTrailGpxUrl = async (sourceUrl: string) => {
   }).catch(() => null);
   if (!response?.ok) return null;
 
-  const html = (await response.text()).slice(0, GENERIC_HTML_LIMIT);
+  const html = await readTextCapped(response, GENERIC_HTML_LIMIT);
   const linkedTraceId = html.match(/https?:\/\/tracedetrail\.fr\/(?:fr|en)\/trace\/(?:trace\/)?(\d+)/i)?.[1];
   const embeddedTraceId = html.match(/\btraceID\s*:\s*["']?(\d+)/i)?.[1];
   const traceId = linkedTraceId ?? embeddedTraceId;
@@ -855,7 +875,7 @@ const fetchGenericGpx = async (sourceUrl: string) => {
   }).catch(() => null);
   if (!response?.ok) return null;
 
-  const gpxContent = await response.text();
+  const gpxContent = await readTextCapped(response, GENERIC_GPX_BYTES_LIMIT);
   const parsed = parseGpx(gpxContent);
   return {
     gpxContent,
@@ -893,7 +913,7 @@ const fetchGenericHtmlPage = async (url: string): Promise<GenericPageCandidate> 
     throw new OrganizerWebsiteImportError("FETCH_FAILED", "Impossible de recuperer le site de la course.");
   }
 
-  const html = (await response.text()).slice(0, GENERIC_HTML_LIMIT);
+  const html = await readTextCapped(response, GENERIC_HTML_LIMIT);
   const jsonLdRecords = extractJsonLdRecords(html);
 
   return {
@@ -1092,6 +1112,28 @@ const buildCandidatesFromEmbeddedGeoJson = (
   });
 };
 
+const NOTABLE_LINK_PATTERN =
+  /(instagram\.com|facebook\.com|youtube\.com|youtu\.be|strava\.com|\.pdf(?:$|[?#])|r[eè]glement|roadbook|navette|parking|briefing|live|suivi)/i;
+
+/**
+ * Plain text loses every address a page links to. The few links worth reading (social accounts,
+ * regulations and roadbooks, shuttle booking, live tracking) are listed after the text so the
+ * assisted reading can quote them like any other line of the page.
+ */
+const extractNotableLinks = (html: string, baseUrl: string) => {
+  const links = new Map<string, string>();
+  for (const match of html.matchAll(/<a\b[^>]*href=["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const href = absoluteUrl(baseUrl, decodeHtmlEntities(match[1]).trim());
+    if (!href || !/^https?:\/\//i.test(href) || links.has(href)) continue;
+    const label = (stripHtml(match[2]) ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!NOTABLE_LINK_PATTERN.test(`${href} ${label}`)) continue;
+    links.set(href, label);
+    if (links.size >= 20) break;
+  }
+  if (links.size === 0) return "";
+  return `\n\nLiens présents sur la page :\n${[...links.entries()].map(([href, label]) => `- ${label || "lien"} : ${href}`).join("\n")}`;
+};
+
 const extractCandidatePageUrls = (html: string, baseUrl: string) => {
   const base = new URL(baseUrl);
   const scoredUrls = new Map<string, number>();
@@ -1180,7 +1222,10 @@ const fetchGenericPdfSource = async (candidate: { url: string; title: string | n
     throw new Error("Ressource non PDF");
   }
 
-  const buffer = Buffer.from(await response.arrayBuffer());
+  const body = response.body
+    ? await readBodyCapped(response, GENERIC_PDF_BYTES_LIMIT + 1)
+    : { bytes: new Uint8Array(await response.arrayBuffer()) };
+  const buffer = Buffer.from(body.bytes);
   if (buffer.byteLength > GENERIC_PDF_BYTES_LIMIT) throw new Error("PDF trop volumineux");
   const parsed = await pdfParse(buffer, { max: 100 });
   const text = parsed.text.trim();
@@ -2117,7 +2162,7 @@ const buildGenericAnalysis = async (
       ...[rootPage, ...resolvedFormatPages].map((page) => ({
         url: page.url,
         title: page.title ?? page.ogTitle,
-        text: page.text.slice(0, GENERIC_SOURCE_TEXT_LIMIT),
+        text: `${page.text.slice(0, GENERIC_SOURCE_TEXT_LIMIT)}${extractNotableLinks(page.html, page.url)}`,
         isPrimary: page.url === normalizedUrl,
         discovery: page.url === normalizedUrl
           ? "primary" as const

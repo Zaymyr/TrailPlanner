@@ -85,7 +85,7 @@ rollback;
 ```
 
 Use `supabase/tests/organizer_rls_checks.sql` as the event-membership example for relationship-based policy checks. It also covers owner-scoped favorites, format/event consistency on updates, live-event visibility, and owner-only read receipts.
-Use `supabase/tests/organizer_import_sessions_checks.sql` when the intended design is a service-only table with RLS enabled, no client policy, revoked client grants, and narrowly granted invoker RPCs.
+Use `supabase/tests/organizer_import_sessions_checks.sql` when the intended design is a service-only table with RLS enabled, no client policy, revoked client grants, and narrowly granted invoker RPCs. `supabase/tests/organizer_import_usage_checks.sql` is a shorter example of the same design for a table that only a counting function writes.
 Use `supabase/tests/race_slug_redirects_checks.sql` when a public child mapping needs explicit anon/authenticated select grants, parent-visibility RLS, and service-only mutation functions.
 Use `supabase/tests/web_race_visibility_checks.sql` when a new publication column deliberately leaves client RLS unchanged; verify the server-visible state, direct-client denial for a masked row, and the application filter that must continue excluding it from mobile.
 Use `supabase/tests/organizer_edition_entitlements_checks.sql` with organizer offer route tests when a public child read depends on a service-only commercial entitlement.

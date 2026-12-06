@@ -9,6 +9,7 @@ import type {
   FormatCandidate,
   OrganizerImportClaimValue,
 } from '../../../../lib/organizer-import-engine';
+import type { OrganizerImportQuota } from '../../../../lib/organizer-import-quota';
 import type { OrganizerEditionEntitlement } from '../../../../lib/organizer-entitlements';
 import type { OrganizerPurchaseSummary } from '../../../../lib/organizer-payments';
 
@@ -253,8 +254,9 @@ export type WebsiteImportSourceAudit = {
   title: string | null;
   role: string;
   roleLabel: string;
-  confidence: WebsiteImportConfidence;
-  evidence: string[];
+  /** False for a scan or an image: what was read there could not be checked against text. */
+  verifiable: boolean;
+  editionYear: number | null;
   assertionCount: number;
 };
 
@@ -288,15 +290,27 @@ export type OrganizerBrandingState = {
   hasUnpublishedChanges: boolean;
 };
 
+/** Assisted-import allowance: analyses left over the last 24 hours; admins are `exempt`. */
+export type WebsiteImportQuota = OrganizerImportQuota;
+
 export type WebsiteImportDiscoveryWorkflow = {
   sessionId: string;
   step: "formats";
   expiresAt: string;
   candidates: WebsiteImportFormatCandidate[];
+  /** Sent back untouched to `confirm-formats`. */
   discoverySnapshot: unknown;
   discoverySignature: string;
   sourceAudit?: WebsiteImportSourceAudit[];
+  /** True when the sources were read by the assistant, false when only the scraper's findings are proposed. */
+  assisted: boolean;
   warnings?: string[];
+};
+
+export type WebsiteImportDiscoveryResponse = {
+  workflow?: WebsiteImportDiscoveryWorkflow;
+  quota?: WebsiteImportQuota;
+  message?: string;
 };
 
 export type WebsiteImportFormatDecision = {
@@ -327,6 +341,10 @@ export type WebsiteImportFieldsWorkflow = {
 export type WebsiteImportClaim = {
   id: string;
   value: WebsiteImportValue;
+  /** Readable rendering of a whole-value field (a block, the aid-station list); null for a scalar. */
+  lines: string[] | null;
+  /** False when the value was read from a scan or an image and could not be checked against text. */
+  verified: boolean;
   source: {
     kind: string;
     label: string;
@@ -343,6 +361,8 @@ export type WebsiteImportFieldResolution = {
   field: string;
   label: string;
   currentValue: WebsiteImportValue;
+  /** Readable rendering of the current whole value; null for a scalar or an empty field. */
+  currentLines: string[] | null;
   claims: WebsiteImportClaim[];
   recommendedClaimId: string | null;
   status: "safe" | "review" | "conflict" | "missing";
@@ -354,6 +374,8 @@ export type WebsiteImportFieldReport = {
   raceId?: string | null;
   name: string;
   resolutions: WebsiteImportFieldResolution[];
+  /** Labels of the fields the sources confirm as they already are: nothing to decide. */
+  unchanged: string[];
 };
 
 export type WebsiteImportReviewWorkflow = {
@@ -362,6 +384,7 @@ export type WebsiteImportReviewWorkflow = {
   confirmedFormats: WebsiteImportConfirmedFormat[];
   eventReport: WebsiteImportFieldReport;
   formatReports: WebsiteImportFieldReport[];
+  /** Sent back untouched to `apply-fields`. */
   fieldSnapshot: unknown;
   fieldSignature: string;
   warnings?: string[];

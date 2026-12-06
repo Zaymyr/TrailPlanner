@@ -202,7 +202,7 @@ Authenticated non-admin users can no longer insert races. Trusted `app_metadata`
 - Unknown imported distance uses zero only while `distance_km` is listed missing; an explicitly known flat D+ may be zero, while an unknown D+ is null.
 - A confirmed new import format inherits the edition start date, keeps absent GPX and D+ values null, and remains a hidden draft while any catalog-minimum value (date, location, positive distance, or source) is missing.
 - A grounded named format from an event/format/regulation source can be confirmed even when its other claims are missing. Additional registration, results/archive, other, or unusable URLs cannot create the row.
-- Completing an imported draft leaves `is_live = false`, leaves `is_public` unchanged, and keeps the organizer-preview flag true; completion makes the format eligible for an explicit Public transition.
+- Completing an imported draft leaves `is_live = false` and `racebook_is_live = false` (`apply_organizer_import_field_patches`, redefined in `20261202170000`; it used to set `is_live = true`), leaves `is_public` unchanged, and keeps the organizer-preview flag true; completion makes the format eligible for an explicit Public transition.
 - The Organizer format PATCH route and GPX upload route recompute these markers too, so a draft completed outside the import review cannot remain stuck on sentinel values.
 - Racebook publication remains a separate reviewed action even when course data becomes complete.
 - A hidden parent edition forces both `is_live` and `racebook_is_live` false. Re-showing it never republishes formats automatically; each complete format remains private until an explicit Public transition.

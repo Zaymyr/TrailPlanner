@@ -266,6 +266,7 @@ Tests: `highlights.test.ts` covers the selection on a fixed profile and on two f
 ## Environment And Provider Terms
 
 - `NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN`: public Mapbox token used only by the browser map. Restrict production, preview and local origins as needed; never place a Mapbox secret token in this variable.
+- `apps/web/.env.example` no longer lists the OpenAI variables (the organizer import moved to Anthropic); no Mapbox variable changed.
 - Mapbox GL JS usage is billed by map load under the provider's current pricing. The provider currently documents a free tier, but pricing can change and must be reviewed before rollout.
 - Mapbox requires its logo and applicable Mapbox/OpenStreetMap attribution on maps using its styles, terrain or imagery.
 - Phase 3 promotional video export requires written confirmation that the intended recording, distribution, attribution and satellite-imagery use are covered. Interactive-map access does not by itself settle that downstream licensing question.

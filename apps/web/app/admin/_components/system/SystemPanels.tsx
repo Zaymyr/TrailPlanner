@@ -254,7 +254,7 @@ function RenderList({ renders, nowMs }: { renders: NonNullable<IntegrationsRespo
   );
 }
 
-/** One card per service (Stripe, Resend, Google Cloud, Mapbox, ElevenLabs, Anthropic, OpenAI). */
+/** One card per service (Stripe, Resend, Google Cloud, Mapbox, ElevenLabs, Anthropic). */
 export function IntegrationCards({ data, loading, error, onRetry, nowMs }: {
   data: IntegrationsResponse | undefined;
   loading: boolean;

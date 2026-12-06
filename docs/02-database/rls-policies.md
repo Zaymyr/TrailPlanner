@@ -24,6 +24,7 @@ related_files:
   - supabase/migrations/20260910204823_add_organizer_dashboard_onboarding.sql
   - supabase/tests/organizer_dashboard_onboarding_checks.sql
   - supabase/migrations/20260824114439_add_organizer_import_sessions_and_drafts.sql
+  - supabase/migrations/20261202170000_open_organizer_import_with_daily_quota.sql
   - supabase/migrations/20260824152859_add_relay_course_points.sql
   - supabase/migrations/20260907160043_add_structured_racebook_content.sql
   - supabase/migrations/20260907170842_fix_structured_racebook_rls_dependencies.sql
@@ -68,6 +69,7 @@ related_tables:
   - race_event_edition_partner_slots
   - race_plans
   - organizer_import_sessions
+  - organizer_import_usage
   - plan_share_links
   - plan_share_follows
   - plan_aid_stations
@@ -300,7 +302,14 @@ Manual checks live in `supabase/tests/organizer_rls_checks.sql`.
 - `PUBLIC`, `anon`, and `authenticated` have no table privileges; only `service_role` can select or mutate rows.
 - `confirm_organizer_import_formats` and `apply_organizer_import_field_patches` are `SECURITY INVOKER`, reject non-allowlisted JSON, and grant execute only to `service_role`.
 - The field RPC validates every target against the session event, edition, confirmed format map, state, and expiry before applying one atomic transaction.
-- `configure_organizer_import_cleanup_cron` is the narrow SECURITY DEFINER exception required to read Vault and manage pg_cron. It grants execute only to `service_role`.
+- `configure_organizer_import_cleanup_cron` is the narrow SECURITY DEFINER exception required to read Vault and manage pg_cron. It grants execute only to `service_role`. The cleanup job is now scheduled through `configure_daily_web_cron`.
+
+`apply_organizer_import_field_patches` keeps a draft completed by an import at `is_live = false` (migration `20261202170000`).
+
+`organizer_import_usage` ([doc](tables/organizer-import-usage.md)):
+
+- RLS is enabled with no policy; `PUBLIC`, `anon` and `authenticated` have no privileges, only `service_role` can select or mutate.
+- `organizer_import_quota_status` and `claim_organizer_import_usage` are `SECURITY INVOKER`, `search_path = ''`, execute granted to `service_role` only.
 
 Manual permission, constraint, draft-transition, and RPC checks live in `supabase/tests/organizer_import_sessions_checks.sql`.
 

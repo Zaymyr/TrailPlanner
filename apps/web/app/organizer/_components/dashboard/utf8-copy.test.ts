@@ -58,7 +58,7 @@ describe("organizer dashboard UTF-8 copy", () => {
     expect(websiteImportSection).toContain("URLs officielles supplémentaires");
     expect(websiteImportSection).toContain("Sources analysées");
     expect(websiteImportSection).toContain("information");
-    expect(websiteImportSection).toContain("étayée");
+    expect(websiteImportSection).toContain("relevée");
     expect(websiteImportSection).toContain(
       "page événement, règlement, programme, logistique, inscription, archive ou format"
     );

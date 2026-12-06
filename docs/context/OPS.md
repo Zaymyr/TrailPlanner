@@ -8,6 +8,7 @@
 - **Analytics** — PostHog (web + mobile) et GA4 (web). Voir [docs/05-integrations/analytics.md](../05-integrations/analytics.md).
 - **Paiements** — voir [docs/05-integrations/stripe.md](../05-integrations/stripe.md).
 - **Météo du parcours** — MET Norway Locationforecast 2.0 (gratuit, usage commercial autorisé, CC BY 4.0 : attribution obligatoire, User-Agent identifiant `PaceYourself/1.0 (+https://pace-yourself.com)`, sans clé). Appelée uniquement par `/api/race-weather`. Voir [docs/05-integrations/met-norway-weather.md](../05-integrations/met-norway-weather.md).
+- **IA (Anthropic)** — `ANTHROPIC_API_KEY` (serveur seul) : import assisté des organisateurs (Claude Opus 5.5, trois analyses par compte et par 24 h glissantes, voir [docs/05-integrations/organizer-assisted-import.md](../05-integrations/organizer-assisted-import.md)), textes des reels, carrousels, survols et légendes Instagram. L’application web n’utilise plus OpenAI ; seul `scripts/enrich-format-import-queue.mjs` lit encore `OPENAI_API_KEY`, en local.
 - **Terrain du parcours** — OpenStreetMap via les instances Overpass publiques (`overpass-api.de`, repli `overpass.kumi.systems`), sans clé, User-Agent `PaceYourself/1.0 (+https://pace-yourself.com)`, ODbL : attribution « © OpenStreetMap contributors » obligatoire. Appelé uniquement par la tâche `/api/cron/course-terrain`. Voir [docs/03-business-rules/course-terrain.md](../03-business-rules/course-terrain.md).
 
 ## Tâches planifiées de l’application (pg_cron)
@@ -21,7 +22,7 @@ Vercel n’appelle jamais les crons de `vercel.json` en production (voir [DECISI
 | `course-terrain` | toutes les 10 min (:03, :13…) | Terrain OpenStreetMap des GPX en attente, une course à la fois, reprenable |
 | `demo-race-refresh` | toutes les heures à :05 | Démo Trail TST à la date du jour |
 | `reel-automation` | toutes les heures à :17 | Reels automatiques |
-| `organizer-import-cleanup-hourly` | toutes les heures à :17 | Nettoyage des imports organisateurs |
+| `organizer-import-cleanup-hourly` | toutes les heures à :17 | Nettoyage des imports organisateurs expirés (documents, sessions, brouillons intacts). Planifié par la migration `20261202170000` ; il n’avait jamais été planifié en production |
 | `carousel-automation` | toutes les heures à :47 | Carrousels automatiques |
 | `revenuecat-reconciliation` | 03:17 | Réconciliation des abonnements RevenueCat |
 | `tracedetrail-catalog-enrichment` | 03:47 | Enrichissement du catalogue Trace de Trail |

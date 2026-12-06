@@ -83,6 +83,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [organizer_racebook_module_settings](02-database/tables/organizer-racebook-module-settings.md)
 - [organizer_social_proofs](02-database/tables/organizer-social-proofs.md)
 - [organizer_import_sessions](02-database/tables/organizer-import-sessions.md)
+- [organizer_import_usage](02-database/tables/organizer-import-usage.md)
 - [race_event_claims](02-database/tables/race-event-claims.md)
 - [race_event_edition_requests](02-database/tables/race-event-edition-requests.md)
 - [race_event_publication_requests](02-database/tables/race-event-publication-requests.md)
@@ -151,7 +152,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [MET Norway Course Weather](05-integrations/met-norway-weather.md)
 - [Supabase Edge Functions](05-integrations/supabase-edge-functions.md)
 - [Analytics](05-integrations/analytics.md)
-- [OpenAI Organizer Import Reconciliation](05-integrations/openai-organizer-import.md)
+- [Organizer Assisted Import](05-integrations/organizer-assisted-import.md)
 - [Affiliate Partner Links](05-integrations/affiliate-partner-links.md)
 
 ### 06 Workflows
