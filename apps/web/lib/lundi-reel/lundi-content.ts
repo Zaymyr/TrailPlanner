@@ -14,7 +14,7 @@ import { LUNDI_CHAPTER_NAMES, LUNDI_VOICE_MAX_CHARS, type LundiChapter, type Lun
  * 47 s reel, these aim at 30 to 35 s.
  */
 export const LUNDI_VOICE_MAX_WORDS: Record<LundiChapterId, number> = {
-  hook: 10, where: 12, weather: 10, elevation: 10, terrain: 14, time: 12, finish: 11,
+  hook: 10, where: 12, weather: 10, elevation: 10, terrain: 22, time: 16, finish: 11,
 };
 const WORD_TOLERANCE = 1.25;
 

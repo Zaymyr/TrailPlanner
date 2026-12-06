@@ -3,7 +3,7 @@ import { courseWeatherHourAlerts, courseWeatherHourAt, type CourseWeatherAlert, 
 import { REFERENCE_FLAT_PACES, estimateCourseTime } from "../../app/(planner)/race-planner/utils/quick-estimate";
 import { formatNumber, formatObjective, formatWeekdayDayMonth, isoWeekNumber, upper } from "../carousels/carousel-format";
 import { roundObjectiveHours } from "../carousels/carousel-nutrition";
-import { LUNDI_ELEVATION_LEVELS, type LundiChapter, type LundiChapterOf } from "./lundi-snapshot";
+import { LUNDI_DIFFICULTY_LEVELS, LUNDI_ELEVATION_LEVELS, type LundiChapter, type LundiChapterOf } from "./lundi-snapshot";
 
 /**
  * Chapters of a « course du lundi » reel built from the race record alone (pure): every figure on
@@ -109,11 +109,50 @@ export const buildTimeChapter = (race: LundiRaceFacts): LundiChapterOf<"time"> |
     id: "time",
     voice: "",
     hero: figures.middle,
-    support: figures.fast === figures.slow
-      ? "COUREUR RÉGULIER"
-      : cap(`RÉGULIER · ${upper(figures.fast)} À ${upper(figures.slow)} SELON LE NIVEAU`, 44),
+    fast: figures.fast,
+    slow: figures.slow,
+    support: LUNDI_TIME_INVITE,
   };
 };
+
+/** The line under the time gauge: the estimate is a range, the runner's own time is in the app. */
+export const LUNDI_TIME_INVITE = "TON TEMPS À TOI : DANS L’APPLI";
+
+/** Upper bounds (km-effort, exclusive) of the first three difficulty levels. */
+export const LUNDI_DIFFICULTY_THRESHOLDS = [30, 65, 110] as const;
+
+/** Kilometres of effort, the trail runners' rule of thumb: 100 m of D+ weigh as much as 1 km. */
+export const getLundiEffortKm = (race: Pick<LundiRaceFacts, "distanceKm" | "elevationGainM">) =>
+  Math.round(race.distanceKm + (race.elevationGainM ?? 0) / 100);
+
+/**
+ * How hard the course is, from the catalogue alone: its km-effort against fixed thresholds. Null
+ * without a D+ (the distance alone would understate a hilly race).
+ */
+export const buildLundiDifficulty = (race: Pick<LundiRaceFacts, "distanceKm" | "elevationGainM">): LundiChapterOf<"terrain">["difficulty"] => {
+  if (!race.elevationGainM || race.elevationGainM <= 0 || race.distanceKm <= 0) return null;
+  const effort = getLundiEffortKm(race);
+  const index = LUNDI_DIFFICULTY_THRESHOLDS.findIndex((limit) => effort < limit);
+  const level = index === -1 ? LUNDI_DIFFICULTY_THRESHOLDS.length : index;
+  return { level, label: `${LUNDI_DIFFICULTY_LEVELS[level]} · ${effort} KM-EFFORT` };
+};
+
+/**
+ * The terrain chapter: the words and details of the web research (or of the admin) and the
+ * difficulty from the catalogue. Without research words the difficulty level is the title; with
+ * neither, there is no chapter.
+ */
+export const buildTerrainChapter = (race: LundiRaceFacts, terrain: LundiTerrainInput | null): LundiChapterOf<"terrain"> | null => {
+  const difficulty = buildLundiDifficulty(race);
+  const details = (terrain?.details ?? []).map((detail) => cap(upper(detail.trim()), 26)).filter(Boolean).slice(0, 3);
+  const researched = terrain?.hero?.trim() ? cap(terrain.hero.trim(), 32) : null;
+  if (!researched && !difficulty && !details.length) return null;
+  const level = difficulty ? LUNDI_DIFFICULTY_LEVELS[difficulty.level].toLocaleLowerCase("fr-FR") : null;
+  const fallback = level ? `${level.charAt(0).toLocaleUpperCase("fr-FR")}${level.slice(1)}.` : "Le terrain.";
+  return { id: "terrain", voice: "", hero: researched ?? fallback, details, difficulty };
+};
+
+export type LundiTerrainInput = { hero: string | null; details: string[] };
 
 const ALERT_WORDS: Record<CourseWeatherAlert, string> = {
   storm: "orages",
@@ -158,7 +197,7 @@ export type LundiBuildInput = {
   /** Other real catalogue races the bib roller passes (at most two are kept). */
   ghostNames: string[];
   forecast: CourseWeatherForecast | null;
-  terrain: { hero: string; plate: string | null } | null;
+  terrain: LundiTerrainInput | null;
 };
 
 /** Every chapter the data allows, in order, with empty voice lines. */
@@ -170,7 +209,7 @@ export const buildLundiChapters = ({ race, ghostNames, forecast, terrain }: Lund
     buildWhereChapter(race),
     forecast ? buildWeatherChapter(forecast, race) : null,
     buildElevationChapter(race),
-    terrain?.hero.trim() ? { id: "terrain", voice: "", hero: cap(terrain.hero.trim(), 32), plate: terrain.plate?.trim() ? cap(upper(terrain.plate.trim()), 32) : null } : null,
+    buildTerrainChapter(race, terrain),
     buildTimeChapter(race),
     { id: "finish", voice: "" },
   ];
@@ -188,7 +227,7 @@ export const collectLundiAllowedNumbers = (race: LundiRaceFacts, chapters: Lundi
   // The catalogue stores « 10:30 »; a text says « 10h30 ».
   const startClock = race.startTime?.trim().replace(/^(\d{1,2})[:hH](\d{2}).*$/, "$1h$2") ?? "";
   const allowed: Array<string | number> = [race.raceName, race.eventName, race.shortName, race.raceDate, startClock, race.distanceKm, Math.round(race.distanceKm)];
-  if (race.elevationGainM) allowed.push(race.elevationGainM);
+  if (race.elevationGainM) allowed.push(race.elevationGainM, getLundiEffortKm(race));
   const figures = getLundiTimeFigures(race);
   if (figures) allowed.push(figures.fast, figures.middle, figures.slow);
   for (const chapter of chapters) {
@@ -196,8 +235,8 @@ export const collectLundiAllowedNumbers = (race: LundiRaceFacts, chapters: Lundi
     if (chapter.id === "where") allowed.push(chapter.name, chapter.distance, chapter.plate);
     if (chapter.id === "weather") allowed.push(chapter.temperature, chapter.caption);
     if (chapter.id === "elevation") allowed.push(chapter.gain, chapter.support);
-    if (chapter.id === "terrain") allowed.push(chapter.hero, chapter.plate ?? "");
-    if (chapter.id === "time") allowed.push(chapter.hero, chapter.support);
+    if (chapter.id === "terrain") allowed.push(chapter.hero, ...chapter.details, chapter.difficulty?.label ?? "");
+    if (chapter.id === "time") allowed.push(chapter.hero, chapter.fast, chapter.slow, chapter.support);
   }
   return allowed;
 };

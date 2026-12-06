@@ -8,7 +8,8 @@ import { getFreshLundiClip, type LundiChapter, type LundiChapterId, type LundiSn
  * shows is a pure function of the time, so the preview and the frame-by-frame export agree.
  */
 
-const CHAPTER_MIN_MS: Partial<Record<LundiChapterId, number>> = { hook: 3_000, finish: 3_200 };
+// The terrain chapter says the most (words, difficulty, details): it gets the time to show them.
+const CHAPTER_MIN_MS: Partial<Record<LundiChapterId, number>> = { hook: 3_000, terrain: 6_000, time: 4_500, finish: 3_200 };
 const DEFAULT_CHAPTER_MIN_MS = 3_000;
 /** Silence before the voice of a chapter, while its post lights up. */
 export const LUNDI_VOICE_LEAD_MS = 350;
@@ -118,9 +119,11 @@ export type LundiFrameState = {
   runnerX: number;
   /** Post the runner has just left (its name is shown), -1 on the hook and at the flag. */
   activePost: number;
+  /** The end of the track that is named instead of a post: the start during the hook, the finish on the end card. */
+  edge: "start" | "finish" | null;
   /** Posts behind the runner. */
   passedPosts: number;
-  /** 0 → 1 → 0: the name of the active post, in at the start of its chapter and out at the end. */
+  /** 0 → 1 → 0: the name of the active post (or of the edge), in at the start of its chapter and out at the end. */
   postLabel: number;
   subtitle: string | null;
 };
@@ -146,8 +149,10 @@ export const getLundiFrameState = (timeline: LundiTimeline, timeMs: number): Lun
     transition: segment.index === 0 ? 1 : easeInOutCubic(localMs / LUNDI_TRANSITION_MS),
     runnerX,
     activePost: hasPost ? segment.index - 1 : -1,
+    edge: segment.index === 0 ? "start" : isLast ? "finish" : null,
     passedPosts: posts.filter((x) => x < runnerX - 0.5).length,
-    postLabel: hasPost ? easeOutCubic(localMs / POST_LABEL_IN_MS) * clamp01((segment.endMs - time) / POST_LABEL_OUT_MS) : 0,
+    // The start is named from the very first frame; the finish stays named until the end.
+    postLabel: (segment.index === 0 ? 1 : easeOutCubic(localMs / POST_LABEL_IN_MS)) * (isLast ? 1 : clamp01((segment.endMs - time) / POST_LABEL_OUT_MS)),
     subtitle: timeline.subtitles.find((line) => time >= line.startMs && time < line.endMs)?.text ?? null,
   };
 };
@@ -167,6 +172,13 @@ const revealAt = (state: Pick<LundiFrameState, "segment">, block: number) => {
  */
 export const getLundiReveal = (state: Pick<LundiFrameState, "localMs" | "segment">, block: number, delayMs = 0) =>
   clamp01((state.localMs - revealAt(state, block) - delayMs) / 420);
+
+/**
+ * Reveal of a piece placed at a share of the chapter (0 → 1) instead of in the opening seconds:
+ * a long chapter spreads its details over its whole length.
+ */
+export const getLundiRevealAt = (state: Pick<LundiFrameState, "localMs" | "segment">, share: number) =>
+  clamp01((state.localMs - share * (state.segment.endMs - state.segment.startMs)) / 420);
 
 /** Progress of the figure counted in the n-th block: it runs longer than the block's entrance. */
 export const getLundiCount = (state: Pick<LundiFrameState, "localMs" | "segment">, block: number) =>

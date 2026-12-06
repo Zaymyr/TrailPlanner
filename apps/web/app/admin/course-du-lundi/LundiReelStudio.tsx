@@ -44,10 +44,10 @@ const STEP_LABELS: Record<Step, string> = {
 
 const formatDate = (day: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 
-/** The chapters with a terrain chapter set or replaced, kept in the reel's order. */
-const withTerrain = (chapters: LundiChapter[], terrain: { hero: string; plate: string | null }): LundiChapter[] => {
-  const existing = chapters.find((chapter) => chapter.id === "terrain");
-  const next: LundiChapter = { id: "terrain", voice: existing?.voice ?? "", hero: terrain.hero, plate: terrain.plate };
+/** The chapters with the words and details of the terrain chapter set, its difficulty kept, in the reel's order. */
+const withTerrain = (chapters: LundiChapter[], terrain: { hero: string; details: string[] }): LundiChapter[] => {
+  const existing = chapters.find((chapter): chapter is Extract<LundiChapter, { id: "terrain" }> => chapter.id === "terrain");
+  const next: LundiChapter = { id: "terrain", voice: existing?.voice ?? "", hero: terrain.hero, details: terrain.details.slice(0, 3), difficulty: existing?.difficulty ?? null };
   const others = chapters.filter((chapter) => chapter.id !== "terrain");
   return [...others, next].sort((left, right) => LUNDI_CHAPTER_IDS.indexOf(left.id) - LUNDI_CHAPTER_IDS.indexOf(right.id));
 };
@@ -137,7 +137,10 @@ export function LundiReelStudio() {
     const found = await run("research", () => researchTerrain(accessToken, prepared.race.raceId));
     if (!found) return null;
     setResearch(found);
-    const next = found.hero ? withTerrain(current, { hero: found.hero, plate: found.plate }) : current;
+    // Without research words the title the catalogue gave (the difficulty level) stays.
+    const existing = current.find((chapter) => chapter.id === "terrain");
+    const hero = found.hero ?? (existing?.id === "terrain" ? existing.hero : null);
+    const next = hero ? withTerrain(current, { hero, details: found.details }) : current;
     setChapters(next);
     return { chapters: next, facts: found.facts };
   };
@@ -221,12 +224,35 @@ export function LundiReelStudio() {
       ];
       case "terrain": return [
         field(chapter, "hero", "Mots à l’écran", chapter.hero, 32),
-        <div className="space-y-1" key="plate">
-          <Label htmlFor="lundi-terrain-plate" className="text-xs text-muted-foreground">Panneau (facultatif)</Label>
-          <Input id="lundi-terrain-plate" value={chapter.plate ?? ""} maxLength={32} onChange={(event) => patchChapter("terrain", { plate: event.target.value.trim() ? event.target.value : null })} />
-        </div>,
+        ...[0, 1, 2].map((index) => (
+          <div className="space-y-1" key={`detail-${index}`}>
+            <Label htmlFor={`lundi-terrain-detail-${index}`} className="text-xs text-muted-foreground">Détail {index + 1} (facultatif)</Label>
+            <Input
+              id={`lundi-terrain-detail-${index}`}
+              value={chapter.details[index] ?? ""}
+              maxLength={26}
+              disabled={index > chapter.details.length}
+              onChange={(event) => {
+                const details = [...chapter.details];
+                details[index] = event.target.value;
+                patchChapter("terrain", { details: details.filter((detail) => detail.trim()) });
+              }}
+            />
+          </div>
+        )),
+        ...(chapter.difficulty ? [
+          <div className="space-y-1" key="difficulty">
+            <Label htmlFor="lundi-terrain-difficulty" className="text-xs text-muted-foreground">Difficulté (catalogue)</Label>
+            <Input id="lundi-terrain-difficulty" value={chapter.difficulty.label} maxLength={40} onChange={(event) => patchChapter("terrain", { difficulty: { level: chapter.difficulty?.level ?? 0, label: event.target.value } })} />
+          </div>,
+        ] : []),
       ];
-      case "time": return [field(chapter, "hero", "Temps du coureur régulier", chapter.hero, 8), field(chapter, "support", "Ligne d’appui", chapter.support, 44)];
+      case "time": return [
+        field(chapter, "hero", "Temps du coureur régulier", chapter.hero, 8),
+        field(chapter, "fast", "Le plus rapide", chapter.fast, 8),
+        field(chapter, "slow", "Le plus lent", chapter.slow, 8),
+        field(chapter, "support", "Invitation sous la jauge", chapter.support, 44),
+      ];
       case "finish": return [];
     }
   };
@@ -290,7 +316,7 @@ export function LundiReelStudio() {
                 {research ? (
                   <div className="rounded-md border border-border p-3 text-sm">
                     <p className="font-semibold text-foreground">Recherche du terrain</p>
-                    {research.hero ? null : <p className="text-amber-800">Rien de fiable trouvé : pas de chapitre terrain, sauf si tu l’écris toi-même.</p>}
+                    {research.hero || research.details.length ? null : <p className="text-amber-800">Rien de fiable trouvé sur le terrain : le chapitre garde la difficulté du catalogue, complète-le à la main si tu veux.</p>}
                     {research.facts.length ? <ul className="mt-1 list-disc pl-5 text-muted-foreground">{research.facts.map((fact) => <li key={fact}>{fact}</li>)}</ul> : null}
                     {research.sources.length ? (
                       <ul className="mt-2 space-y-0.5 text-xs">
@@ -310,7 +336,7 @@ export function LundiReelStudio() {
             <Card>
               <CardHeader className="flex-row items-center justify-between">
                 <CardTitle className="text-base">3 · Chapitres</CardTitle>
-                {hasTerrain ? null : <Button type="button" variant="outline" disabled={working} onClick={() => setChapters((current) => withTerrain(current, { hero: "À écrire.", plate: null }))}>Ajouter le terrain</Button>}
+                {hasTerrain ? null : <Button type="button" variant="outline" disabled={working} onClick={() => setChapters((current) => withTerrain(current, { hero: "À écrire.", details: [] }))}>Ajouter le terrain</Button>}
               </CardHeader>
               <CardContent className="space-y-4">
                 {chapters.map((chapter) => {

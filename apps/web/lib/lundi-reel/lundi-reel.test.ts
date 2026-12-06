@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { findUnprovidedNumbers, reelContentSchema } from "../reel-content";
 import { applyLundiLines, assembleLundiReelContent, checkLundiText, isFigureFree } from "./lundi-content";
-import { buildLundiChapters, buildWeatherChapter, collectLundiAllowedNumbers, describeLundiWeather, getLundiElevationLevel, toBibName, type LundiRaceFacts } from "./lundi-facts";
+import { buildLundiChapters, buildLundiDifficulty, buildWeatherChapter, collectLundiAllowedNumbers, describeLundiWeather, getLundiElevationLevel, LUNDI_TIME_INVITE, toBibName, type LundiRaceFacts } from "./lundi-facts";
 import { getLundiRenderProblems, isLundiSnapshot, lundiSnapshotSchema, parseLundiSnapshot, type LundiChapter, type LundiSnapshot } from "./lundi-snapshot";
 import { buildLundiTimeline, countUpLundiLabel, getLundiFrameState, getLundiPostXs, getLundiReveal, getLundiSettledState, getLundiVoiceCues, LUNDI_TRACK, LUNDI_TRANSITION_MS, LUNDI_VOICE_LEAD_MS } from "./lundi-timeline";
 
@@ -47,15 +47,16 @@ const snapshotOf = (chapters: LundiChapter[], voiceClips: LundiSnapshot["voiceCl
 
 describe("lundi reel chapters from the catalogue", () => {
   it("builds every chapter the data allows, with the announced figures", () => {
-    const chapters = buildLundiChapters({ race: ecotrail, ghostNames: ["Trail du Ventoux", "EcoTrail Paris", "Trail du Ventoux", "Grand Raid Ventoux"], forecast: forecast({}), terrain: { hero: "Chemins et forêts.", plate: "Arrivée : tour Eiffel" } });
+    const chapters = buildLundiChapters({ race: ecotrail, ghostNames: ["Trail du Ventoux", "EcoTrail Paris", "Trail du Ventoux", "Grand Raid Ventoux"], forecast: forecast({}), terrain: { hero: "Chemins et forêts.", details: ["Arrivée : tour Eiffel", "Peu technique", "  "] } });
     expect(chapters.map((chapter) => chapter.id)).toEqual(["hook", "where", "weather", "elevation", "terrain", "time", "finish"]);
     const [hook, where, weather, elevation, terrain, time] = chapters;
     expect(hook).toMatchObject({ weekNumber: 11, name: "ECOTRAIL PARIS", ghosts: ["TRAIL DU VENTOUX", "GRAND RAID VENTOUX"] });
     expect(where).toMatchObject({ name: "EcoTrail Paris", distance: "82", plate: "SAM. 20 MARS · PARIS" });
     expect(weather).toMatchObject({ temperature: "8 °C", caption: "AU DÉPART · 10 H 30", verdict: "Temps calme." });
     expect(elevation).toMatchObject({ gain: `1${NBSP}200`, level: 0, support: "ROULANT · 15 M PAR KM" });
-    expect(terrain).toMatchObject({ hero: "Chemins et forêts.", plate: "ARRIVÉE : TOUR EIFFEL" });
-    expect(time).toMatchObject({ hero: `10${NBSP}h`, support: `RÉGULIER · 8${NBSP}H À 13${NBSP}H SELON LE NIVEAU` });
+    // 81,8 km + 1 200 m of D+ = 94 km-effort: the third of the four difficulty levels.
+    expect(terrain).toMatchObject({ hero: "Chemins et forêts.", details: ["ARRIVÉE : TOUR EIFFEL", "PEU TECHNIQUE"], difficulty: { level: 2, label: "EXIGEANT · 94 KM-EFFORT" } });
+    expect(time).toMatchObject({ hero: `10${NBSP}h`, fast: `8${NBSP}h`, slow: `13${NBSP}h`, support: LUNDI_TIME_INVITE });
     expect(lundiSnapshotSchema.safeParse({ kind: "lundi", version: 1, raceId: ecotrail.raceId, raceLabel: "ECOTRAIL PARIS", chapters, voiceClips: [] }).success).toBe(true);
   });
 
@@ -71,6 +72,14 @@ describe("lundi reel chapters from the catalogue", () => {
     expect(buildWeatherChapter(forecast({ temperatureC: null }), ecotrail)).toBeNull();
     // An estimated start clock is not shown as the organizer's.
     expect(buildWeatherChapter(forecast({}, true), ecotrail)?.caption).toBe("AU DÉPART");
+  });
+
+  it("always tells how hard a course with a D+ is, research or not", () => {
+    const chapters = buildLundiChapters({ race: ecotrail, ghostNames: [], forecast: null, terrain: null });
+    expect(chapters.find((chapter) => chapter.id === "terrain")).toMatchObject({ hero: "Exigeant.", details: [], difficulty: { level: 2 } });
+    expect([{ distanceKm: 15, elevationGainM: 300 }, { distanceKm: 25, elevationGainM: 800 }, { distanceKm: 50, elevationGainM: 2_700 }, { distanceKm: 170, elevationGainM: 10_000 }].map((race) => buildLundiDifficulty(race)?.label))
+      .toEqual(["ACCESSIBLE · 18 KM-EFFORT", "SOUTENU · 33 KM-EFFORT", "EXIGEANT · 77 KM-EFFORT", "TRÈS EXIGEANT · 270 KM-EFFORT"]);
+    expect(buildLundiDifficulty({ distanceKm: 42, elevationGainM: null })).toBeNull();
   });
 
   it("keeps bib names whole and grades the D+ per kilometre", () => {
@@ -111,7 +120,8 @@ describe("lundi reel timeline", () => {
     expect(posts).toHaveLength(chapters.length - 2);
     expect(posts.every((x, index) => x > LUNDI_TRACK.startX && x < LUNDI_TRACK.finishX && (index === 0 || x > posts[index - 1]))).toBe(true);
 
-    expect(getLundiFrameState(timeline, 0)).toMatchObject({ runnerX: LUNDI_TRACK.startX, activePost: -1, transition: 1, previous: null });
+    // The start is named from the first frame, the finish at the end; posts in between.
+    expect(getLundiFrameState(timeline, 0)).toMatchObject({ runnerX: LUNDI_TRACK.startX, activePost: -1, edge: "start", postLabel: 1, transition: 1, previous: null });
     // Sampled every 100 ms, the runner only moves forward and never jumps, chapter changes included.
     const xs = Array.from({ length: Math.floor(timeline.totalMs / 100) }, (_, index) => getLundiFrameState(timeline, index * 100).runnerX);
     const steps = xs.slice(1).map((x, index) => x - xs[index]);
@@ -123,11 +133,11 @@ describe("lundi reel timeline", () => {
     const second = timeline.segments[1];
     expect(getLundiFrameState(timeline, second.startMs).runnerX).toBeCloseTo(posts[0], 0);
     const middle = getLundiFrameState(timeline, (second.startMs + second.endMs) / 2);
-    expect(middle).toMatchObject({ activePost: 0, passedPosts: 1, postLabel: 1 });
+    expect(middle).toMatchObject({ activePost: 0, edge: null, passedPosts: 1, postLabel: 1 });
     expect(middle.runnerX).toBeGreaterThan(posts[0]);
     expect(middle.runnerX).toBeLessThan(posts[1]);
     const last = getLundiFrameState(timeline, timeline.totalMs + 5_000);
-    expect(last).toMatchObject({ runnerX: LUNDI_TRACK.finishX, activePost: -1, postLabel: 0 });
+    expect(last).toMatchObject({ runnerX: LUNDI_TRACK.finishX, activePost: -1, edge: "finish", postLabel: 1 });
     expect(last.segment.id).toBe("finish");
   });
 
@@ -170,7 +180,8 @@ describe("lundi reel text and composition", () => {
       { id: "hook" as const, text: "La course du lundi. Dossard numéro 11 : l’EcoTrail Paris." },
       { id: "where" as const, text: "82 km aux portes de Paris, samedi 20 mars, départ 10h30." },
       { id: "elevation" as const, text: "1 200 m de D+ : plutôt roulant." },
-      { id: "time" as const, text: "Compte 10 h si tu es régulier." },
+      { id: "terrain" as const, text: "94 km-effort : une course exigeante, sans rien de technique." },
+      { id: "time" as const, text: "Compte 10 h si tu es régulier, entre 8 h et 13 h selon ton niveau." },
       { id: "finish" as const, text: "Ton plan pour cette course est prêt dans l’appli Pace Yourself." },
     ],
     caption: "Une classique du printemps 🏃\nTu la vois comment, cette traversée ? 👇\nTon plan de course est prêt dans l’appli Pace Yourself, lien en bio.",
@@ -182,7 +193,7 @@ describe("lundi reel text and composition", () => {
     expect(checkLundiText(good, chapters, allowed).problems).toEqual([]);
     const bad = checkLundiText({
       ...good,
-      lines: [{ id: "hook", text: "Dossard 11 : l’EcoTrail Paris." }, { id: "where", text: "Un parcours à 92 % en nature." }, ...good.lines.slice(2, 4)],
+      lines: [{ id: "hook", text: "Dossard 11 : l’EcoTrail Paris." }, { id: "where", text: "Un parcours à 92 % en nature." }, ...good.lines.slice(2, 5)],
       caption: "Sans emoji #trail",
       hashtags: ["trail"],
     }, chapters, allowed).problems.join(" ");
@@ -201,7 +212,7 @@ describe("lundi reel text and composition", () => {
     const content = assembleLundiReelContent(snapshot, good);
     expect(reelContentSchema.safeParse(content).success).toBe(true);
     expect(content.hook).toBe(good.lines[0].text);
-    expect(content.script_segments.map((segment) => segment.highlight_id)).toEqual(["lundi-hook", "lundi-where", "lundi-elevation", "lundi-time", "lundi-finish"]);
+    expect(content.script_segments.map((segment) => segment.highlight_id)).toEqual(["lundi-hook", "lundi-where", "lundi-elevation", "lundi-terrain", "lundi-time", "lundi-finish"]);
     expect(content.hashtags).toEqual(["ecotrailparis", "trail", "paceyourself"]);
     expect(getLundiRenderProblems(snapshot)).toHaveLength(written.length);
     const voiced = snapshotOf(written, written.map((chapter) => ({ id: chapter.id, text: chapter.voice, audioBase64: "AAAA", durationMs: 2_000 })));

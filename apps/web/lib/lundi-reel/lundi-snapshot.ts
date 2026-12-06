@@ -86,20 +86,33 @@ const elevationSchema = z.object({
   support: label(36),
 });
 
+export const LUNDI_DIFFICULTY_LEVELS = ["ACCESSIBLE", "SOUTENU", "EXIGEANT", "TRÈS EXIGEANT"] as const;
+
 const terrainSchema = z.object({
   id: z.literal("terrain"),
   voice,
   /** Two or three words, from the web research or typed by the admin. */
   hero: label(32),
-  plate: label(32).nullable(),
+  /** Up to three short details (a place, the kind of paths, how technical), shown one after the other. */
+  details: z.array(label(26)).max(3),
+  /** How hard the course is, from the catalogue's distance and D+; null without a D+. */
+  difficulty: z.object({
+    /** Index in LUNDI_DIFFICULTY_LEVELS. */
+    level: z.number().int().min(0).max(3),
+    /** « EXIGEANT · 94 KM-EFFORT ». */
+    label: label(40),
+  }).nullable(),
 });
 
 const timeSchema = z.object({
   id: z.literal("time"),
   voice,
-  /** « 10 h »: the middle reference level. */
+  /** « 10 h »: the middle reference level, where the gauge settles. */
   hero: label(8),
-  /** « RÉGULIER · 8 H À 13 H SELON LE NIVEAU ». */
+  /** « 8 h » and « 13 h »: the fastest and the slowest reference levels, the two ends of the gauge. */
+  fast: label(8),
+  slow: label(8),
+  /** The invitation under the gauge (« TON TEMPS À TOI : DANS L’APPLI »). */
   support: label(44),
 });
 

@@ -47,8 +47,8 @@ export type LundiSource = { url: string; title: string };
 export type LundiResearch = {
   /** Two or three words for the screen (« Chemins et forêts. »), null when nothing reliable was found. */
   hero: string | null;
-  /** One marking fact for the wooden plate, in a few words, or null. */
-  plate: string | null;
+  /** Up to three very short details for the small plates (a place, the kind of paths, how technical). */
+  details: string[];
   /** Short qualitative sentences the voice may use. */
   facts: string[];
   /** Pages the search returned, official site first when it was among them. */
@@ -59,7 +59,7 @@ const RESEARCH_SYSTEM = `Tu prépares une courte vidéo de présentation d'une c
 
 Méthode :
 - Cherche d'abord le site officiel de la course (son adresse t'est donnée quand elle est connue), puis au plus deux autres sources sérieuses (fédération, ITRA, presse spécialisée).
-- Ne retiens que ce qui est QUALITATIF et stable d'une édition à l'autre : type de chemins (sentiers, pistes, routes, bitume), décor (forêt, crêtes, bord de mer, ville, vignes…), un lieu marquant du parcours (départ, arrivée, sommet, monument).
+- Ne retiens que ce qui est QUALITATIF et stable d'une édition à l'autre : type de chemins (sentiers, pistes, routes, bitume), décor (forêt, crêtes, bord de mer, ville, vignes…), caractère technique ou non (roulant, cassant, pierreux, boueux, exposé…), un lieu marquant du parcours (départ, arrivée, sommet, monument).
 - N'écris AUCUN chiffre : ni distance, ni dénivelé, ni pourcentage, ni altitude, ni horaire, ni année, ni classement. Ces données viennent d'ailleurs.
 - Si deux sources se contredisent sur un point, laisse ce point de côté.
 - Si tu ne trouves rien de fiable sur cette course précise, dis-le simplement : ne déduis rien du nom ou de la région.
@@ -68,13 +68,13 @@ Réponds en français par quelques phrases courtes, chacune suivie de l'adresse 
 
 const researchOutputSchema = z4.object({
   hero: z4.string().nullable(),
-  plate: z4.string().nullable(),
+  details: z4.array(z4.string()),
   facts: z4.array(z4.string()),
 });
 
 const DISTILL_SYSTEM = `À partir de notes de recherche sur le terrain d'une course à pied, tu prépares trois éléments pour l'écran d'une vidéo verticale. Tu n'ajoutes rien qui ne soit pas dans les notes.
 - hero : 2 ou 3 mots qui disent le terrain ou le décor, avec une majuscule et un point final (« Chemins et forêts. », « Crêtes et pierriers. »), 30 caractères au plus. null si les notes ne disent rien de fiable.
-- plate : un fait marquant en 4 mots au plus, sans verbe, pour un panneau (« ARRIVÉE : TOUR EIFFEL »), 30 caractères au plus. null si rien ne s'impose.
+- details : 0 à 3 détails très courts pour de petits panneaux, sans verbe, 24 caractères au plus chacun, tous différents : un lieu marquant, le type de chemins, le caractère technique ou non (« ARRIVÉE : TOUR EIFFEL », « SENTIERS FORESTIERS », « PEU TECHNIQUE »). Seulement ce que disent les notes ; une liste vide si rien ne s'impose.
 - facts : 1 à 4 phrases courtes et qualitatives que la voix pourra reprendre.
 Aucun chiffre, dans aucun champ.`;
 
@@ -142,7 +142,7 @@ export const researchLundiTerrain = async (race: LundiRaceFacts): Promise<LundiR
       break;
     }
     const sources = collectSources(gathered, race.officialUrl);
-    if (!notes) return { ok: true, value: { hero: null, plate: null, facts: [], sources } };
+    if (!notes) return { ok: true, value: { hero: null, details: [], facts: [], sources } };
 
     const distilled = await client.beta.messages.parse({
       model: MODEL,
@@ -153,7 +153,7 @@ export const researchLundiTerrain = async (race: LundiRaceFacts): Promise<LundiR
       system: DISTILL_SYSTEM,
       messages: [{ role: "user", content: `Notes de recherche sur « ${race.eventName} » :\n${notes}` }],
     });
-    if (distilled.stop_reason === "refusal" || !distilled.parsed_output) return { ok: true, value: { hero: null, plate: null, facts: [], sources } };
+    if (distilled.stop_reason === "refusal" || !distilled.parsed_output) return { ok: true, value: { hero: null, details: [], facts: [], sources } };
     const output = distilled.parsed_output;
     const clean = (value: string | null, max: number) => {
       const text = value?.trim().replace(/\s+/g, " ") ?? "";
@@ -163,7 +163,10 @@ export const researchLundiTerrain = async (race: LundiRaceFacts): Promise<LundiR
       ok: true,
       value: {
         hero: clean(output.hero, 32),
-        plate: clean(output.plate, 32),
+        details: Array.from(new Set(output.details.flatMap((detail) => {
+          const text = clean(detail, 26);
+          return text ? [text.toLocaleUpperCase("fr-FR")] : [];
+        }))).slice(0, 3),
         facts: output.facts.map((fact) => fact.trim()).filter((fact) => fact && isFigureFree(fact)).slice(0, 4),
         sources,
       },
@@ -180,14 +183,14 @@ const CHAPTER_BRIEFS: Record<LundiChapter["id"], string> = {
   where: "où et quand : le jour et le lieu ; la distance et l'heure de départ sont déjà à l'écran, n'en cite qu'une au plus",
   weather: "la météo au départ : la température (écris « degrés » en toutes lettres) et le verdict",
   elevation: "le dénivelé : le D+, et ce que la jauge en dit en un mot (roulant, vallonné, raide, très raide)",
-  terrain: "le terrain et le décor : UN ou DEUX éléments choisis parmi les faits de terrain fournis, pas la liste",
-  time: "le temps à prévoir : celui du coureur régulier, et la fourchette selon le niveau",
+  terrain: "le terrain et la difficulté, le chapitre le plus long : dis d'abord à quel point la course est dure (le niveau de difficulté à l'écran, ses kilomètres-effort si tu veux), puis ce qu'on a sous les pieds et autour, avec deux ou trois éléments pris dans les détails et les faits de terrain",
+  time: "le temps à prévoir : la fourchette du plus rapide au plus lent et le temps du coureur régulier, puis invite à calculer son temps à soi dans l'appli Pace Yourself",
   finish: "la fin : le plan de course de cette course est prêt dans l'appli Pace Yourself (ne dis pas « lien en bio »)",
 };
 
 const writerSystem = (chapters: LundiChapter[]) => `Tu écris la voix off et la description Instagram d'un reel de Pace Yourself, l'appli qui aide les coureurs à préparer leur plan de course. La série s'appelle « La course du lundi » : chaque lundi, une course présentée en quelques chapitres très courts.
 
-VOIX OFF : une ligne par chapitre, dans l'ordre. L'écran montre déjà le chiffre ou le mot clé de chaque chapitre : la voix l'accompagne, elle ne lit pas une fiche. Chaque chapitre dure 3 à 4 secondes : UNE phrase courte par ligne (deux très courtes au plus), sans énumération, et jamais au-delà du nombre de mots indiqué. Ton vivant et complice, tutoiement, vocabulaire de coureur, jamais vulgaire, aucune promesse de performance.
+VOIX OFF : une ligne par chapitre, dans l'ordre. L'écran montre déjà le chiffre ou le mot clé de chaque chapitre : la voix l'accompagne, elle ne lit pas une fiche. Les chapitres durent 3 à 4 secondes, sauf le terrain, plus long : UNE phrase courte par ligne (deux ou trois pour le terrain), et jamais au-delà du nombre de mots indiqué. Ton vivant et complice, tutoiement, vocabulaire de coureur, jamais vulgaire, aucune promesse de performance.
 ${chapters.map((chapter) => `- ${chapter.id} (${LUNDI_VOICE_MAX_WORDS[chapter.id]} mots au plus) : ${CHAPTER_BRIEFS[chapter.id]} ;`).join("\n")}
 Écris les nombres en chiffres avec leur unité, comme à l'écran (« 82 km », « 1 200 m », « 10 h », « 10h30 »).
 
@@ -210,8 +213,8 @@ const screenOf = (chapter: LundiChapter): Record<string, unknown> => {
     case "where": return { nom: chapter.name, distance: `${chapter.distance} km`, panneau: chapter.plate };
     case "weather": return { temperature: chapter.temperature, legende: chapter.caption, verdict: chapter.verdict };
     case "elevation": return { denivelePositif: `${chapter.gain} m`, jauge: chapter.support };
-    case "terrain": return { mots: chapter.hero, panneau: chapter.plate };
-    case "time": return { tempsCoureurRegulier: chapter.hero, fourchette: chapter.support };
+    case "terrain": return { mots: chapter.hero, difficulte: chapter.difficulty?.label ?? null, details: chapter.details };
+    case "time": return { tempsCoureurRegulier: chapter.hero, plusRapide: chapter.fast, plusLent: chapter.slow, invitation: chapter.support };
     case "finish": return {};
   }
 };
