@@ -1,12 +1,32 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import {
+  buildLocaleTranslations,
+  isLocale,
+  localeRegistry,
+  matchLocale,
+  type Locale,
+  type LocaleDictionaries,
+  type REFERENCE_LOCALE,
+} from './localeRegistry';
 import { en } from '../locales/en';
 import { fr } from '../locales/fr';
-import type { Locale, MobileTranslations } from '../locales/types';
+import type { MobileTranslations } from '../locales/types';
 
 const LOCALE_STORAGE_KEY = 'trailplanner.locale';
 
-const translations: Record<Locale, MobileTranslations> = { en, fr };
+/** Language used when the phone is set to a language the app does not offer. */
+const DEVICE_FALLBACK_LOCALE: Locale = 'en';
+
+// One dictionary per language of the registry (`./localeRegistry`). `fr` is
+// the complete reference; any other language may be partial and falls back to
+// English, then French. A language missing from this object does not compile.
+const dictionaries: LocaleDictionaries<Locale, typeof REFERENCE_LOCALE, MobileTranslations> = { fr, en };
+
+const translations: Record<Locale, MobileTranslations> = buildLocaleTranslations<Locale, MobileTranslations>(
+  localeRegistry,
+  dictionaries,
+);
 
 type I18nContextValue = {
   locale: Locale;
@@ -19,12 +39,10 @@ const I18nContext = createContext<I18nContextValue | undefined>(undefined);
 const resolveDeviceLocale = (): Locale => {
   // Try to use Intl if available (React Native >= 0.70)
   try {
-    const lang = Intl.DateTimeFormat().resolvedOptions().locale ?? '';
-    if (lang.startsWith('fr')) return 'fr';
+    return matchLocale(Intl.DateTimeFormat().resolvedOptions().locale) ?? DEVICE_FALLBACK_LOCALE;
   } catch {
-    // ignore
+    return DEVICE_FALLBACK_LOCALE;
   }
-  return 'en';
 };
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
@@ -34,11 +52,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(LOCALE_STORAGE_KEY)
       .then((stored) => {
-        if (stored === 'en' || stored === 'fr') {
-          setLocaleState(stored);
-        } else {
-          setLocaleState(resolveDeviceLocale());
-        }
+        setLocaleState(isLocale(stored) ? stored : resolveDeviceLocale());
       })
       .catch(() => setLocaleState(resolveDeviceLocale()))
       .finally(() => setLoaded(true));

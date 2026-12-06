@@ -213,6 +213,10 @@ related_files:
   - apps/web/app/localized-metadata.tsx
   - apps/web/app/i18n-provider.tsx
   - apps/web/app/i18n-provider.test.ts
+  - apps/web/app/language-select.tsx
+  - apps/web/app/language-select.test.ts
+  - apps/web/locales/index.ts
+  - apps/web/app/locale-registry.test.ts
   - apps/web/app/support/page.tsx
   - apps/web/app/support/page-client.tsx
   - apps/web/app/partenaires/page.tsx
@@ -1044,6 +1048,8 @@ Organizer material, bib, access, services, sponsors, partner slots, products, an
 - Blog dates go through `formatBlogDate(iso, locale)` (fr-FR for French posts, UTC so the day never shifts); the cards and post header show reading time only (no word count, which stays in the JSON-LD `wordCount`). The mobile table of contents is a closed `<details>`.
 - Legacy/blog path redirects are served by `staticPathRedirects` in `next.config.mjs`, not middleware. Adding an entry to `lib/legacy-redirects.ts` or `lib/blog/redirects.ts` requires the same entry there; the integrity test fails otherwise.
 - `/sign-in` and `/sign-up` must stay statically prerendered: read `?next=` with `readCurrentReturnPath()` at action time, never through the `searchParams` page prop, which makes every visit and header `<Link>` prefetch a billed function run.
+- Never write a language list or a two-way switch by hand (`"fr" | "en"`, `locale === "fr" ? … : …`, a toggle): the languages come from the registry in `@trailplanner/shared`, and a text that depends on the language belongs in `apps/web/locales/`. Each such branch has to be found and rewritten when a third language is added; `node scripts/i18n-hardcoded-report.mjs` counts the ones that remain.
+- Do not declare dictionary types by hand. `apps/web/locales/types.ts` derives them from `fr.ts`; a text is added in `fr.ts` then `en.ts`, and TypeScript names the language that misses it.
 - Do not call `headers()` from the root layout solely to localize `<html lang>`; that opts the complete public surface into dynamic rendering. A future server-correct English document language requires a deliberate multi-root-layout route structure.
 
 - Do not store service-role keys in client code. `getSupabaseServiceConfig` is server-only by usage.
@@ -1335,3 +1341,14 @@ Gotchas:
 - A pinned scene clips whatever does not fit in `100svh`, so `ScrollScene` measures its `.pm-pin-inner` after going live and falls back to the static layout when the content is taller than the viewport (also on resize). For that measure to work the sticky child must hold a single `min-h-full` wrapper (never `h-full`), and the wrapper keeps bottom padding for the fixed `MobileAppPrompt` bar. The three scenes were checked pinned from 360 × 640 upwards with that bar shown, and static below (360 × 600).
 - A scene grows several viewports tall when it goes live. `ScrollScene` therefore re-scrolls to the URL hash target when the visitor was resting on one below the scene (`/organisateurs#preuve-sociale` from the home proof strip, `#exemple-tst`, `#demande-demo`), for browsers without scroll anchoring.
 - No `dark:` utility and no raw `emerald-*` / `slate-*` colour on these pages (asserted by `organizer-landing-page.test.ts`); use the theme and `pace-*` token classes.
+
+## Language foundation (2026-12-04)
+
+The languages of the product are declared once, in `packages/shared/src/locales.ts` (`LOCALE_DEFINITIONS`: native name, short label, `Intl` tag, search-engine tag, Open Graph locale). The `Locale` type, stored-preference validation and the language picker all derive from it. The admin back-office and internal tooling stay in French by decision ([DECISIONS.md](../context/DECISIONS.md), 2026-12-04).
+
+- **Dictionaries.** `apps/web/locales/fr.ts` is the reference dictionary and must stay complete. `apps/web/locales/types.ts` derives `Translations` from it (`typeof fr`) and only names a few branches for components that receive them as props. `apps/web/locales/index.ts` resolves one dictionary per language through `buildLocaleTranslations`: a text missing from a language is read from English, then from French, and lists are taken whole from one language. `en.ts` stays annotated with `Translations`, so it must remain complete; a future language may be declared as a partial dictionary.
+- **Provider.** `useI18n()` returns `{ locale, setLocale, t }`. The former two-way `toggleLocale` is gone. The choice is stored in `localStorage` under `locale` and validated with `isLocale`; an unknown stored value falls back to French (`DEFAULT_WEB_LOCALE`). Path locales still win over the stored choice (`/en/*` English, `/partenaires` and `/links` French).
+- **Picker.** `LanguageSelect` (`apps/web/app/language-select.tsx`) is a native select listing the registry, each language under its own name, labelled by `t.navigation.language`. It is rendered in the account menu (`header-auth.tsx`) and in the mobile navigation menu (`header-menu.tsx`).
+- **Adding a language.** The target is one entry in `LOCALE_DEFINITIONS` plus one `apps/web/locales/<code>.ts` (and the mobile equivalent) registered in `locales/index.ts`; the compiler refuses a registry language without a dictionary, and `apps/web/app/locale-registry.test.ts` exercises the registry, the fallback and the formatters with a throwaway third language. The target is not reached yet: adding a third entry to the real registry on 2026-12-04 produced 27 type errors in 13 web files and 94 in 17 mobile files (helpers typed `"fr" | "en"`, `{ fr, en }` copy records). Those are the places to generalize. The compiler does not see the inline `locale === "fr" ? … : …` branches (a third language silently gets the English side), the two database check constraints (`push_devices.locale`, `plan_share_links.locale`) or the push copy duplicated in `supabase/functions/_shared/push.ts`.
+- **Not covered yet.** The language is known to the browser only: server components, metadata, API routes and e-mails cannot read it. Public indexable pages will get `/en/...` URLs; the account will carry the language and the unit system. `packages/shared/src/units.ts` already provides metric/imperial display helpers, with no caller yet.
+- **Tracking.** `node scripts/i18n-hardcoded-report.mjs` (report only, heuristic) counts the French text still written outside the dictionaries, by audience.

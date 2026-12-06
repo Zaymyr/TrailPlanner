@@ -254,6 +254,7 @@ export const en: Translations = {
     admin: "Admin",
     menuLabel: "Open navigation menu",
     premium: "Premium",
+    language: "Language",
   },
   notFound: {
     eyebrow: "Error 404",
