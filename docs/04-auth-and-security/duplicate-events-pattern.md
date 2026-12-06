@@ -1,7 +1,7 @@
 ---
 title: Duplicate Events Pattern
 scope: auth
-last_verified: 2026-11-23
+last_verified: 2026-11-30
 ai_priority: high
 related_files:
   - apps/web/app/onboarding/account/page.tsx
@@ -112,3 +112,7 @@ Restoring a saved planner selection from `planId` is a read/navigation concern a
 ## Funnel analytics touch (2026-11-22)
 
 `useRacePlan` only adds the `source_race` property to the existing `plan created` and `plan saved` analytics call; plan creation, idempotency guards and retry behaviour are unchanged. Web runner funnel analytics (2026-11-22): see [analytics.md](../05-integrations/analytics.md#web-runner-funnel-2026-11-22).
+
+## New plan fill touch (2026-11-30)
+
+`POST /api/plans/from-catalog` adds `created: true` only when it inserts a row; the runner's existing plan for the race is still returned as before, without the flag, so the catalog plan is created once (the `user_id + race_id` backstop and the unique index are unchanged). `useRacePlan.handleUseCatalogRace` resolves to the id of a newly created plan, `null` otherwise. The planner arms its one-shot new-plan automatic fill (`pendingNewPlanFill`) only from that id: local form state, not an auth event or a persistence path, cleared once it runs or is skipped, so repeated session events or a re-picked race cannot fill an existing plan.

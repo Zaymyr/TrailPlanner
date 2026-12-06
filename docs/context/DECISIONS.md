@@ -28,6 +28,14 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** La page s'ouvre sur l'onglet Course (l'app s'ouvre sur Matériel) pour garder le tracé en premier pour un visiteur venu d'un moteur de recherche ; tout le contenu des onglets reste dans le HTML. Une course sans Livret publié garde l'ancienne mise en page. Non repris sur le web : coches du matériel, plan personnel, rappels, hors-ligne, et les emplacements sponsors / partenaires / couleurs de l'organisateur (à décider). Aucune donnée, API ni migration. Voir `docs/03-business-rules/public-race-discovery.md` § Web Livret coureur and Livret supporter aligned on the app.
 
+## 2026-12-02 — Import assisté ouvert à tous les organisateurs, trois analyses par jour, tout sur Claude Opus 5.5
+
+**Contexte.** L'import assisté (site web + PDF/images → formats et valeurs proposés) était réservé aux admins : extraction par expressions régulières, réconciliation par OpenAI gpt-4.1-mini, aucune lecture des scans. Le mainteneur a décidé le 2026-12-02 de l'ouvrir à tous les organisateurs de l'événement.
+
+**Décision.** Tout organisateur de l'événement (les admins passent aussi) peut lancer l'import, dans la limite de 3 analyses par compte sur 24 h glissantes ; une analyse compte dès que ses sources ont été envoyées au modèle (y compris si rien d'exploitable n'en sort ou si l'organisateur annule pendant la lecture), pas quand la lecture elle-même échoue ; les admins sont exemptés. Tous les appels IA passent par Claude Opus 5.5 (`ANTHROPIC_API_KEY`) : une lecture par analyse sur toutes les sources, scans et images compris ; OpenAI n'est plus utilisé par l'application web.
+
+**Conséquence.** `capability.assisted_import` ne conditionne plus rien (à retirer des arguments de vente Signature). Coût mesuré d'environ 0,10 à 0,25 € par analyse (12 à 52 s) sur des sites réels. Chaque valeur est ancrée par une citation textuelle, vérifiée dans la source ; les valeurs lues sur un scan sont signalées « à vérifier » et jamais présélectionnées. Un brouillon complété par l'import reste non publié. La page publique `/organisateurs` liste encore l'import sous Signature : à corriger séparément. Voir `docs/05-integrations/organizer-assisted-import.md` et `docs/02-database/tables/organizer-import-usage.md`.
+
 ## 2026-11-30 — Plan de course : heures de passage et météo dans Ravitos et Récap, terrain dans Allures
 
 **Contexte.** Après le Livret coureur, le fondateur demande la même chose dans le plan : voir le type de terrain dans l'onglet Allures, et les temps de passage avec la météo dans l'onglet Ravitos comme dans le Récap.
@@ -43,6 +51,14 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 **Décision.** La météo reste dans les cartes de passage (décision du 2026-11-25) mais devient un bandeau teinté en haut de la carte, selon le ciel de l'heure (pluie, neige, orage, chaleur, soleil, nuit, nuages), avec une légère animation d'ambiance (gouttes, flocons, halo du soleil, étoiles, éclair, vent) figée si « réduire les animations » est activé ; une carte sans prévision garde un bandeau discret « Hors prévision ». Chaque carte tronçon montre le terrain de son propre kilométrage (bande + parts par classe). Le statut (date de disponibilité) passe au-dessus de la liste, les attributions MET Norway et OpenStreetMap restent une fois en dessous.
 
 **Conséquence.** Affichage seul : aucun calcul d'allure ou de nutrition, aucune donnée, API ni migration. Le Livret supporter et le récap du plan gardent la ligne compacte. Voir `docs/01-architecture/mobile-app.md` § Course weather et § Course terrain.
+
+## 2026-11-30 — Planificateur web : un nouveau plan s'ouvre sur son résultat, nutrition déjà remplie
+
+**Contexte.** Le fondateur, en prod : un nouveau plan doit montrer tout de suite les trois blocs (profil de course, allure, nutrition), une allure par défaut et une timeline avec un résultat, avant tout réglage. Seul l'aperçu visiteur remplissait les produits ; un plan créé depuis le catalogue ou par import GPX s'ouvrait sur le profil de course déplié, la timeline sous la ligne de flottaison et 0 g partout. L'import GPX gardait aussi le D+ par défaut (2 200 m), et un plan sans ravito s'ouvrait avec des ravitos inventés à 10–45 km.
+
+**Décision.** Tout nouveau plan web (création depuis le catalogue avec un compte, GPX importé hors plan enregistré, aperçu visiteur) s'ouvre avec les trois blocs repliés sur leur résumé (allure du profil ou valeur par défaut) puis la timeline, remplie une fois avec le remplissage automatique existant (favoris d'abord). Jamais sur l'ouverture d'un plan existant, jamais par-dessus des produits ou un brouillon local. Pas d'enregistrement automatique : la barre d'enregistrement apparaît. Le D+ d'un import vient du profil GPX ; un plan sans ravito avec une distance garde seulement l'arrivée.
+
+**Conséquence.** Aucune migration ni événement analytics. `POST /api/plans/from-catalog` ajoute `created: true` seulement quand il crée la ligne : choisir une course pour laquelle le coureur a déjà un plan rouvre ce plan sans le remplir. Sur un plan gratuit, le déclencheur `sanitize_runner_free_plan` retire toujours les produits à l'enregistrement : ils vivent dans le brouillon local jusqu'au déblocage. L'app mobile n'est pas concernée. Voir `docs/03-business-rules/nutrition-algorithm.md` et `docs/03-business-rules/plan-storage.md`.
 
 ## 2026-11-30 — Carrousels Instagram : France d'abord, une ligne par course, plus de graphique
 

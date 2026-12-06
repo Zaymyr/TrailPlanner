@@ -32,7 +32,7 @@ describe("buildIntegrationServices", () => {
     const services = buildIntegrationServices({ env: SECRET_ENV, renderConfigured: false, emails: null, payments });
     expect(JSON.stringify(services)).not.toContain("SECRET_VALUE");
     expect(JSON.stringify(services)).not.toContain("x".repeat(32));
-    expect(services.map((service) => service.key)).toEqual(["stripe", "resend", "gcp", "mapbox", "elevenlabs", "anthropic", "openai"]);
+    expect(services.map((service) => service.key)).toEqual(["stripe", "resend", "gcp", "mapbox", "elevenlabs", "anthropic"]);
   });
 
   it("derives each status from the configuration and the known activity", () => {
@@ -45,7 +45,6 @@ describe("buildIntegrationServices", () => {
     expect(services.gcp.status).toBe("error");
     expect(services.gcp.checks.find((check) => check.label.startsWith("VIDEO_RENDER_TOKEN_SECRET"))?.present).toBe(true);
     expect(services.mapbox.status).toBe("ok");
-    expect(services.openai).toMatchObject({ status: "off", statusLabel: "Non configuré" });
   });
 
   it("flags Stripe when the webhook left events unprocessed and Google Cloud when nothing is set", () => {

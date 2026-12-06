@@ -153,7 +153,7 @@ Vercel, server-only (names in `apps/web/.env.example`, never values):
 The Meta side (app with Facebook Login, linked Page, System User and its token) is already configured and tested by the user.
 
 1. Vercel Production: add `IG_SYSTEM_USER_TOKEN`, `IG_USER_ID` and `FB_PAGE_ID`, each marked **Sensitive**; leave `INSTAGRAM_PUBLISH_DRY_RUN` unset or `true` at first. Redeploy.
-2. Supabase Vault: the cron job reuses `web_app_url` and `cron_secret` of the organizer import cleanup. If the job `organizer-import-cleanup-hourly` exists in `cron.job`, nothing is needed. Otherwise, in the SQL editor: `select vault.create_secret('https://pace-yourself.com', 'web_app_url');` and `select vault.create_secret('<CRON_SECRET value>', 'cron_secret');`. The job picks them up at its next run.
+2. Supabase Vault: the cron job reuses `web_app_url` and `cron_secret` of the organizer import cleanup. The job `organizer-import-cleanup-hourly` is scheduled by migration `20261202170000` (it had never been scheduled before); if it exists in `cron.job`, nothing is needed. Otherwise, in the SQL editor: `select vault.create_secret('https://pace-yourself.com', 'web_app_url');` and `select vault.create_secret('<CRON_SECRET value>', 'cron_secret');`. The job picks them up at its next run.
 3. Check `/admin/system/integrations` (formerly the Paramètres tab of `/admin/publications`): the status card must show « Identifiants configurés : Oui », the username and the quota. A token message means the token or its permissions are wrong.
 4. Test in simulation: create a draft, « Publier maintenant », check the « Simulation » badge.
 5. Before going live:

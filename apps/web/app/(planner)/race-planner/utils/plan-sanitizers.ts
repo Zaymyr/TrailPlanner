@@ -151,6 +151,24 @@ export function dedupeAidStations(stations: AidStation[]): AidStation[] {
     .sort((a, b) => a.distanceKm - b.distanceKm);
 }
 
+/**
+ * Aid stations a saved plan opens with. A real course without ravitos (catalog race without stations, plan
+ * created in the app) keeps only its finish, like a GPX import, so no ravito is invented on it; the planner
+ * defaults only stand in for a plan without a course distance.
+ */
+export function resolveLoadedAidStations(
+  storedStations: AidStation[],
+  raceDistanceKm: number | undefined,
+  finishName: string,
+  defaultStations: AidStation[]
+): AidStation[] {
+  if (storedStations.length > 0) return dedupeAidStations(storedStations);
+  if (typeof raceDistanceKm === "number" && Number.isFinite(raceDistanceKm) && raceDistanceKm > 0) {
+    return [{ name: finishName, distanceKm: Number(raceDistanceKm.toFixed(1)) }];
+  }
+  return defaultStations;
+}
+
 export function sanitizePlannerValues(values?: Partial<FormValues>): Partial<FormValues> | undefined {
   if (!values) return undefined;
 

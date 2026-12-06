@@ -1,7 +1,7 @@
 ---
 title: GPX Import
 scope: business-rule
-last_verified: 2026-11-25
+last_verified: 2026-11-30
 # Video generator header (2026-11-20): the admin video generator page header now uses the shared generate/publish switch; GPX rules unchanged.
 # Assisted legacy conversion (2026-11-15): review controls do not alter GPX parsing, waypoint hydration or persistence.
 # Structured access phase (2026-11-15): optional parking and shuttle collections use geocoded locations, bounded notes and edition-day schedules; event inheritance and historical text fallbacks remain intact, while public pages expose summaries only.
@@ -59,7 +59,7 @@ related_files:
   - apps/web/app/api/organizer/editions/[id]/route.ts
   - apps/web/lib/organizer-website-import.ts
   - apps/web/lib/organizer-import-engine.ts
-  - apps/web/lib/organizer-import-proposals.ts
+  - apps/web/lib/organizer-import-workflow.ts
   - apps/web/app/organizer/_components/dashboard/helpers.ts
   - apps/web/app/organizer/_components/dashboard/helpers.test.ts
   - apps/web/app/organizer/_components/dashboard/event-format-editors.tsx
@@ -78,7 +78,7 @@ related_tables:
 
 The runner page and public course bridge changes do not alter GPX parsing or storage. Segment derivation now ignores non-increasing checkpoint distances after import to avoid duplicate zero-length arrivals.
 
-Assisted organizer import is now an individually giftable Signature feature (`capability.assisted_import`). Its exact grant may authorize that operation without opening other Signature features; invoice lines and settlement alone do not authorize imports.
+Assisted organizer import is no longer a Signature feature since 2026-12-02: every organizer of the event may run it, within three analyses per account and rolling 24 hours (admins exempt), and the dashboard no longer shows a contact e-mail instead. GPX files it finds are still applied only through the reviewed, signed field selection.
 
 The shared course-point editor now waits for active-race sidecars before enabling ravito/supporter edits or autosave, and same-race format refreshes preserve the loaded collections. This protection changes no GPX parsing, interpolation, or waypoint-import rule.
 
@@ -172,7 +172,7 @@ Catalog-derived plans remain reusable course facts, but, when runner monetisatio
 
 1. Requires bearer token.
 2. Checks entitlements and plan limits.
-3. Applies a 90-second idempotency guard for recent imports of the same race.
+3. Applies a 90-second idempotency guard for recent imports of the same race. An existing plan for the race is returned as `{ plan }`; only a newly inserted plan answers `{ plan, created: true }` (status 200 either way, the concurrent-insert fallback also omits the flag).
 4. Loads a live `races` row and its `race_aid_stations`.
 5. Downloads source GPX from `race-gpx`.
 6. Parses GPX and builds elevation profile.
@@ -279,7 +279,7 @@ Playback, progressive route reveal, and the 9:16/16:9 switch are presentation-on
 - Never merge a distance-only GPX detection into a named format automatically. Preserve it as a separate candidate until identity is confirmed.
 - Do not let a general-page embedded GPX suppress named candidates from other official sources. In the current two-pass workflow, `additionalUrls` are classified evidence pages; only the legacy one-pass `formatUrls` mode treats supplied pages as authoritative format pages.
 - The organizer roadbook workflow is not a GPX upload. Its PDF/image selection permits up to 25 MB per file through temporary private Storage; apply, cancel, or expiry cleanup deletes each object. Larger route files continue to use the dedicated GPX route.
-- The roadbook preview and its LLM reconciliation are admin-only and do not change GPX ownership or bypass the dedicated organizer GPX route.
+- The assisted import reads roadbooks and may apply a GPX found on the sources (re-fetched through `safe-fetch.ts` only when a GPX is applied); it does not change GPX ownership or bypass the dedicated organizer GPX route.
 - The mobile parser now exposes preview points for UI route sketches. Keep those points aligned with the same parsed distance accumulation used for distance, D+, and D- so the preview does not disagree with the imported stats.
 - Keep GPX preview accessibility presentation-only. Modal focus semantics, headings, touch targets, and dismissal behavior must not parse again, mutate preview points, upload a file, or confirm an import.
 - Organizer GPX preview sampling now drives ravito cumulative D+ / D- autofill. If the sampling contract changes, keep the client interpolation logic aligned so organizer km edits still recompute stable cumulative values.

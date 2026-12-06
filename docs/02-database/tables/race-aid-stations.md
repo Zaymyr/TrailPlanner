@@ -196,3 +196,7 @@ The same route's `buildSlug` now strips accents (2026-11-25); aid-station rows a
 `app/api/race-catalog/route.ts` now exports its write handler through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`catalog.race-create`) to the admin action journal ([`admin_audit_log`](./admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
 
 The followed-plan screen (`plan/followed/[id].tsx`) only renamed the tab cited by its unfollow confirmation to « J’accompagne » (2026-11-29); it reads aid stations as before.
+
+## Assisted import (2026-12-02)
+
+An aid-station list accepted in the organizer assisted import still replaces the whole set of a format through `apply_organizer_import_field_patches` (new ids, product links of the old stations cascade). Stations read by the assistant may now arrive with `organizer_details` (station type, cutoff and day offset, drop bag, amenities, supporters access), mapped by `applyImportAidStationDetails` in `apps/web/lib/organizer-import-blocks.ts`. The review never preselects a list when the format already has stations and states the replacement. See [Organizer Assisted Import](../../05-integrations/organizer-assisted-import.md).

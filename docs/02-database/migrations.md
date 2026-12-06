@@ -454,7 +454,9 @@ The manual RLS SQL check file was expanded accordingly so organizer relationship
 - adds invoker-security, service-role-only RPCs for atomic format confirmation and allowlisted field application, including optional explicit aid-station replacement;
 - configures an hourly Vault-authenticated pg_cron GET to the web cleanup route when `web_app_url` and `cron_secret` exist.
 
-The companion `supabase/tests/organizer_import_sessions_checks.sql` checks privileges, RLS, strict payload rejection, draft creation, explicit station replacement, and the draft-to-live-course transition.
+The companion `supabase/tests/organizer_import_sessions_checks.sql` checks privileges, RLS, strict payload rejection, draft creation, explicit station replacement, and that a draft completed by an import stays private (`is_live = false`) until the organizer publishes it.
+
+`supabase/migrations/20261202170000_open_organizer_import_with_daily_quota.sql` opens the import to every organizer of an event: it adds the service-only `organizer_import_usage` table with `organizer_import_quota_status` and `claim_organizer_import_usage` (three analyses per account and rolling 24 hours), redefines `apply_organizer_import_field_patches` with that single `is_live` change, and schedules the hourly `organizer-import-cleanup-hourly` job, which had never been scheduled in production. Its companion `supabase/tests/organizer_import_usage_checks.sql` checks privileges and which analyses count. See [organizer_import_usage](tables/organizer-import-usage.md).
 
 `supabase/migrations/20260829115507_add_organizer_edition_offers.sql` adds service-only organizer entitlement and Stripe transaction tables, backfills Pro for already approved/published editions, and initializes other editions at Visibilité. Its invoker RPCs recalculate rights, publish paid RaceBooks, and audit admin changes. It also removes direct authenticated notification, relay, and station-product mutations. `supabase/tests/organizer_edition_entitlements_checks.sql` verifies the base, upgrade, and refund transitions.
 

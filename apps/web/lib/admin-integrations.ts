@@ -17,7 +17,7 @@ export type IntegrationStatus = (typeof INTEGRATION_STATUSES)[number];
 
 export const integrationCheckSchema = z.object({ label: z.string(), present: z.boolean() });
 export const integrationServiceSchema = z.object({
-  key: z.enum(["stripe", "resend", "gcp", "mapbox", "elevenlabs", "anthropic", "openai"]),
+  key: z.enum(["stripe", "resend", "gcp", "mapbox", "elevenlabs", "anthropic"]),
   label: z.string(),
   role: z.string(),
   status: z.enum(INTEGRATION_STATUSES),
@@ -125,7 +125,6 @@ export const buildIntegrationServices = ({ env, renderConfigured, emails, paymen
     service("gcp", "Google Cloud (rendus)", "Rendus vidéo des reels et carrousels en arrière-plan", gcpChecks, gcpStatus, renderConfigured ? null : "Rendu en arrière-plan indisponible : le studio exporte seulement depuis le navigateur."),
     single("mapbox", "Mapbox", "Cartes 3D du studio et des survols", "NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN"),
     single("elevenlabs", "ElevenLabs", "Voix off des reels et des survols", "ELEVENLABS_API_KEY"),
-    single("anthropic", "Anthropic", "Textes des reels, carrousels, survols et légendes Instagram", "ANTHROPIC_API_KEY"),
-    single("openai", "OpenAI", "Import organisateur depuis un site", "OPENAI_API_KEY"),
+    single("anthropic", "Anthropic", "Import assisté des organisateurs, textes des reels, carrousels, survols et légendes Instagram", "ANTHROPIC_API_KEY"),
   ];
 };

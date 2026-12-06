@@ -39,7 +39,7 @@ describe("IntegrationCards", () => {
     const html = render(createElement(IntegrationCards, { data: buildIntegrationsFixture(), loading: false, error: null, onRetry: () => undefined, nowMs: SYSTEM_FIXTURE_NOW }));
     expect(html).toContain("Stripe");
     expect(html).toContain("Clé secrète (STRIPE_SECRET_KEY)<span class=\"text-muted-foreground\"> : présent");
-    expect(html).toContain("OPENAI_API_KEY<span class=\"text-muted-foreground\"> : absent");
+    expect(html).toContain("ELEVENLABS_API_KEY<span class=\"text-muted-foreground\"> : absent");
     expect(html).toContain("co***@pace-yourself.com");
     expect(html).toContain("Too many requests");
     expect(html).toContain("Trail des Aiguilles · 42 km");

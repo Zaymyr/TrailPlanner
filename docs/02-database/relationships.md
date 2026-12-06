@@ -22,6 +22,7 @@ related_files:
   - supabase/migrations/20260820135823_add_racebook_publication_control.sql
   - supabase/migrations/20260820164141_target_racebook_publication_requests.sql
   - supabase/migrations/20260824114439_add_organizer_import_sessions_and_drafts.sql
+  - supabase/migrations/20261202170000_open_organizer_import_with_daily_quota.sql
   - supabase/migrations/20260824152859_add_relay_course_points.sql
   - supabase/migrations/20260907160043_add_structured_racebook_content.sql
   - supabase/migrations/20260907170842_fix_structured_racebook_rls_dependencies.sql
@@ -56,6 +57,7 @@ related_tables:
   - races
   - race_slug_redirects
   - organizer_import_sessions
+  - organizer_import_usage
   - race_aid_stations
   - race_relay_points
   - race_aid_station_products
@@ -142,6 +144,7 @@ User-owned tables include:
 - `race_event_update_reads.user_id`
 - `racebook_gear_checks.user_id`
 - `organizer_import_sessions.created_by`
+- `organizer_import_usage.user_id`
 
 `subscriptions.user_id` and `premium_grants.user_id` reference `auth.users(id)` directly. Client code must not query `auth.users`; use service routes or SECURITY DEFINER functions when auth-user data is needed.
 
@@ -257,6 +260,9 @@ Organizer portal tables added by `20260528120000_add_organizer_portal.sql` relat
 - `organizer_import_sessions.event_id -> race_events(id) on delete cascade`
 - `organizer_import_sessions.edition_id -> race_event_editions(id) on delete cascade`
 - `organizer_import_sessions.created_by -> auth.users(id) on delete cascade`
+- `organizer_import_usage.user_id -> auth.users(id) on delete cascade`
+- `organizer_import_usage.event_id -> race_events(id) on delete set null`
+- `organizer_import_usage.edition_id -> race_event_editions(id) on delete set null`
 - `organizer_edition_entitlements.edition_id -> race_event_editions(id) on delete cascade`
 - `organizer_edition_entitlements.granted_by -> auth.users(id) on delete set null`
 - `organizer_edition_capability_grants.edition_id -> race_event_editions(id) on delete cascade`
@@ -278,7 +284,7 @@ Organizer access should be checked through an active `race_event_organizers` row
 
 `20260618160000_add_organizer_dashboard_details.sql` adds nullable organizer detail JSONB columns to `race_events`, `races`, and `race_aid_stations`. It adds no foreign keys and does not change cascade behavior.
 
-`organizer_import_sessions` is temporary workflow state. Its scope trigger requires the selected edition to belong to the selected event. Confirmed formats are stored as validated JSON `raceId` bindings rather than foreign-key child rows because the whole snapshot expires; both import RPCs revalidate every bound race against the session event and edition before mutation.
+`organizer_import_sessions` is temporary workflow state. Its scope trigger requires the selected edition to belong to the selected event. Confirmed formats are stored as validated JSON `raceId` bindings rather than foreign-key child rows because the whole snapshot expires; both import RPCs revalidate every bound race against the session event and edition before mutation. [organizer_import_usage](tables/organizer-import-usage.md) rows keep their analysis history when the event or edition is deleted (`set null`); the session points to its row through `source_manifest.usageId`, without a foreign key.
 
 ## Social publishing relationships
 

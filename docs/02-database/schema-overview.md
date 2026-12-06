@@ -40,6 +40,7 @@ related_files:
   - supabase/migrations/20260820135823_add_racebook_publication_control.sql
   - supabase/migrations/20260820164141_target_racebook_publication_requests.sql
   - supabase/migrations/20260824114439_add_organizer_import_sessions_and_drafts.sql
+  - supabase/migrations/20261202170000_open_organizer_import_with_daily_quota.sql
   - supabase/migrations/20260824152859_add_relay_course_points.sql
   - supabase/migrations/20260907160043_add_structured_racebook_content.sql
   - supabase/migrations/20260907170842_fix_structured_racebook_rls_dependencies.sql
@@ -113,6 +114,7 @@ related_tables:
   - races
   - race_slug_redirects
   - organizer_import_sessions
+  - organizer_import_usage
   - race_aid_stations
   - race_relay_points
   - race_aid_station_products
@@ -214,7 +216,8 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 - Public event website coverage: `race_events.website_url` is the canonical narrow registration-link source for the public web catalog. The 23 September 2026 idempotent backfill fills the 13 live public events that lacked it without changing schema, visibility, ownership, grants, or RLS.
 - Racebook showcase fixture: the public `Trail TST` 2026 event exercises event/format organizer details, ravitos, official product suggestions, GPX map/profile assets, and mixed solo/relay presentation without adding schema; the TST 82 keeps its schedule times but omits fictional free-text course constraints.
 - Final roadbook synchronization: the Les Amaz’Eaunes 2026 data-only migration corrects the canonical edition/format dates and organizer JSON while preserving unconfirmed course metrics and omitting unspecified ravito rows.
-- Organizer import session: temporary service-only evidence and confirmed-format state for the two-pass admin import.
+- Organizer import session: temporary service-only evidence and confirmed-format state for the two-pass assisted import.
+- Organizer import usage: one service-only row per assisted-import analysis; daily allowance (3 per account per rolling 24 h) and usage journal.
 - Import draft: a confirmed `races` format may exist before the catalog minimum is known; `data_status` and `missing_required_fields` keep those required gaps explicit and hidden. D+ and GPX are nullable optional enrichments, including on a public source-backed course.
 - Organizer update preview: mobile preloads a short per-event preview from `race_event_updates`, can identify an optional format scope, and places one newest/targeted message after all format actions in a light-green panel; the same panel expands to older messages and the longer history only on demand.
 - Organizer update read receipt: `race_event_update_reads` stores identified-runner read state for synchronized `NEW` badges.
@@ -248,6 +251,7 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `push_notification_events` | Push reminder send log and dedupe records. |
 | `race_aid_station_products` | Products an organizer says are available at source race aid stations. |
 | `organizer_import_sessions` | Temporary service-only source snapshots and two-pass Organizer import state. |
+| `organizer_import_usage` | Service-only allowance and usage journal of the assisted import (one row per analysis). |
 | `organizer_edition_entitlements` | Current commercial tier for one organizer event edition. |
 | `organizer_edition_capability_grants` | Current complimentary module access and grant/revoke audit for one organizer event edition. |
 | `organizer_feature_catalog` | Service-only availability and minimum tiers for the fourteen non-monetized giftable organizer features. |
@@ -372,6 +376,7 @@ erDiagram
 - [admin_audit_log](tables/admin-audit-log.md)
 - [Admin system health functions](admin-system-health-functions.md)
 - [organizer_import_sessions](tables/organizer-import-sessions.md)
+- [organizer_import_usage](tables/organizer-import-usage.md)
 - [race_events](tables/race-events.md)
 - [race_event_editions](tables/race-event-editions.md)
 - [organizer_social_proofs](tables/organizer-social-proofs.md)
@@ -449,7 +454,7 @@ erDiagram
 - RaceBook branding also remains service-only. Never grant draft access to clients; runner payloads use only a complete explicitly published snapshot and otherwise return shared defaults.
 - Organizer social proofs remain service-only even though their published projection appears on a public page. The landing reads an explicit published DTO server-side; clients receive no table grant, draft, consent timestamp, or admin audit id.
 - Mobile sponsor prefetch is an ephemeral account/race-scoped request handoff between the Courses sheet and RaceBook screen; it adds no table, relationship, persisted cache, or broader Data API access.
-- Two-pass Organizer imports are the exception to the normal all-fields-at-create assumption: confirmation persists an incomplete format as a hidden draft, then atomic field application makes the course live only when its required missing-field list is empty. Racebook visibility remains false.
+- Two-pass Organizer imports are the exception to the normal all-fields-at-create assumption: confirmation persists an incomplete format as a hidden draft, then atomic field application completes the draft when its required missing-field list is empty. The format stays `is_live = false` (since `20261202170000`) and Racebook visibility remains false: publication is an explicit organizer action.
 - Temporary import sessions are not provenance history. Cleanup must remove Storage objects before deleting expired rows, and client roles must never receive direct table or RPC access.
 - Organizer dashboard details are nullable JSONB on existing source tables. They reuse existing table RLS and service-route membership checks; do not create broad public selects that include them by accident.
 - Geographic catalog filters must use the explicit nullable `race_events` codes. A location-label-only organizer edit clears stale normalized geography; do not replace this safeguard with runtime parsing.

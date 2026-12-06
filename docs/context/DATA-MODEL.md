@@ -82,6 +82,8 @@ Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
 | `organizer_edition_capability_grants` | Complimentary per-edition feature grants. |
 | `organizer_invoices`, `organizer_feature_catalog` | Manual invoicing; giftable feature catalog. |
 
+Assisted import (since 2026-12-02, open to every organizer of the event): `organizer_import_sessions` ([doc](../02-database/tables/organizer-import-sessions.md)) — temporary service-only state of the import (two hours); `organizer_import_usage` ([doc](../02-database/tables/organizer-import-usage.md)) — one row per analysis, daily allowance (3 per account per rolling 24 h, only `completed` counts, admins `is_exempt`) and usage journal (tokens, model, formats, `applied_at`), service-only. A draft completed by an import keeps `is_live = false`.
+
 Flyover video (independent product, `/survol`) : `flyover_video_orders` ([doc](../02-database/tables/flyover-video-orders.md)) — organizer order paid through Stripe (29,99 € collab / 59,99 € MP4; story mode and basemap chosen on the page, `story_mode` since 2026-11-22), service role only, linked to its `video_render_jobs` render (`race_id` now nullable, new `flyover_order_id`) and to its collab `social_posts` row (new `collaborators text[]`, ≤ 3).
 
 Admin console journal (lot 3, 2026-11-23): `transactional_email_log` ([doc](../02-database/tables/transactional-email-log.md)) — one row per transactional Resend e-mail (category, `sent`/`skipped`/`failed`, code, masked recipient, no content), service role only, purged after 90 days by pg_cron; the functions `admin_cron_job_status()` / `admin_pg_net_response_summary()` expose pg_cron runs and pg_net HTTP errors to the service role ([doc](../02-database/admin-system-health-functions.md)).
