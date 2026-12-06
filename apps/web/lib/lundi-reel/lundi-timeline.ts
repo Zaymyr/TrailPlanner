@@ -76,6 +76,12 @@ export const easeInOutCubic = (value: number) => {
   const t = clamp01(value);
   return t < 0.5 ? 4 * t ** 3 : 1 - ((-2 * t + 2) ** 3) / 2;
 };
+/** Ease-out with a slight overshoot: a block that arrives, passes its place a little and settles. */
+export const easeOutBack = (value: number) => {
+  const t = clamp01(value) - 1;
+  const overshoot = 1.4;
+  return 1 + t * t * ((overshoot + 1) * t + overshoot);
+};
 
 /** Track geometry in frame units (540 wide): the start, one post per middle chapter, the flag. */
 export const LUNDI_TRACK = { startX: 24, finishX: 500 } as const;
@@ -86,34 +92,35 @@ export const getLundiPostXs = (chapterCount: number) => {
   return Array.from({ length: posts }, (_, index) => Math.round(LUNDI_TRACK.startX + step * (index + 1)));
 };
 
-/** X of the runner dot when a chapter is reached: start for the hook, its post, the flag at the end. */
-const anchorX = (timeline: LundiTimeline, index: number) => {
-  const posts = getLundiPostXs(timeline.segments.length);
-  if (index <= 0) return LUNDI_TRACK.startX;
-  if (index >= timeline.segments.length - 1) return LUNDI_TRACK.finishX;
-  return posts[index - 1];
-};
+/** Where the runner is when each chapter starts: the start, each post in turn, then the flag. */
+const getAnchors = (chapterCount: number) => [LUNDI_TRACK.startX, ...getLundiPostXs(chapterCount), LUNDI_TRACK.finishX];
 
-const RUNNER_TRAVEL_MS = 450;
-const ENTER_MS = 320;
-const EXIT_MS = 220;
+/** A chapter pans in over the end of the previous one for this long. */
+export const LUNDI_TRANSITION_MS = 560;
+const POST_LABEL_IN_MS = 300;
+const POST_LABEL_OUT_MS = 220;
 /** When each of the (at most three) blocks of a chapter comes in, after the chapter starts. */
-const REVEAL_AT_MS = [250, 950, 1_650];
+const REVEAL_AT_MS = [300, 780, 1_260];
 
 export type LundiFrameState = {
   segment: LundiSegment;
+  /** The chapter this one pans in over; null on the first chapter. */
+  previous: LundiSegment | null;
+  /** Time in the whole reel: what never stops moving (the scenery, the runner) reads it. */
+  timeMs: number;
   /** Milliseconds since the chapter started. */
   localMs: number;
-  /** 0 → 1 while the chapter replaces the previous one (background cross-fade). */
-  enter: number;
-  /** 1 → 0 over the last moments of a chapter (never on the last one). */
-  presence: number;
+  /** 0 → 1 over the chapter, linear. */
+  progress: number;
+  /** 0 → 1 while the chapter pans in (1 at once on the first chapter). */
+  transition: number;
+  /** The runner never stops: it leaves a post when its chapter starts and reaches the next one when it ends. */
   runnerX: number;
-  /** Post the runner stands on (its name is shown), -1 while it travels, on the hook and at the flag. */
+  /** Post the runner has just left (its name is shown), -1 on the hook and at the flag. */
   activePost: number;
-  /** Posts already passed: every post before this index is behind the runner. */
+  /** Posts behind the runner. */
   passedPosts: number;
-  /** 0 → 1 once the runner has stopped: the name of the active post comes in. */
+  /** 0 → 1 → 0: the name of the active post, in at the start of its chapter and out at the end. */
   postLabel: number;
   subtitle: string | null;
 };
@@ -122,42 +129,48 @@ export const getLundiFrameState = (timeline: LundiTimeline, timeMs: number): Lun
   const time = Math.min(Math.max(0, timeMs), Math.max(0, timeline.totalMs - 1));
   const segment = timeline.segments.find((candidate) => time < candidate.endMs) ?? timeline.segments[timeline.segments.length - 1];
   const localMs = time - segment.startMs;
+  const duration = Math.max(1, segment.endMs - segment.startMs);
+  const progress = clamp01(localMs / duration);
   const isLast = segment.index === timeline.segments.length - 1;
-  const from = anchorX(timeline, segment.index - 1);
-  const to = anchorX(timeline, segment.index);
-  const travel = segment.index === 0 ? 1 : easeInOutCubic(localMs / RUNNER_TRAVEL_MS);
-  const subtitle = timeline.subtitles.find((line) => time >= line.startMs && time < line.endMs)?.text ?? null;
+  const anchors = getAnchors(timeline.segments.length);
+  const from = anchors[segment.index];
+  const runnerX = isLast ? from : from + (anchors[segment.index + 1] - from) * progress;
+  const posts = anchors.slice(1, -1);
+  const hasPost = segment.index > 0 && !isLast;
   return {
     segment,
+    previous: segment.index > 0 ? timeline.segments[segment.index - 1] : null,
+    timeMs: time,
     localMs,
-    enter: segment.index === 0 ? 1 : clamp01(localMs / ENTER_MS),
-    presence: isLast ? 1 : clamp01((segment.endMs - time) / EXIT_MS),
-    runnerX: from + (to - from) * travel,
-    activePost: travel >= 1 && segment.index > 0 && !isLast ? segment.index - 1 : -1,
-    passedPosts: Math.max(0, segment.index - 1),
-    postLabel: easeOutCubic((localMs - RUNNER_TRAVEL_MS) / 220),
-    subtitle,
+    progress,
+    transition: segment.index === 0 ? 1 : easeInOutCubic(localMs / LUNDI_TRANSITION_MS),
+    runnerX,
+    activePost: hasPost ? segment.index - 1 : -1,
+    passedPosts: posts.filter((x) => x < runnerX - 0.5).length,
+    postLabel: hasPost ? easeOutCubic(localMs / POST_LABEL_IN_MS) * clamp01((segment.endMs - time) / POST_LABEL_OUT_MS) : 0,
+    subtitle: timeline.subtitles.find((line) => time >= line.startMs && time < line.endMs)?.text ?? null,
   };
 };
 
-/**
- * Reveal of the n-th block of a chapter: 0 before it comes in, 1 once it is in place. Short
- * chapters compress the delays so the last block still gets its time on screen.
- */
-export const getLundiReveal = (state: Pick<LundiFrameState, "localMs" | "segment">, block: number) => {
+/** The chapter as it stands on its last frame: what the next chapter pans away. */
+export const getLundiSettledState = (timeline: LundiTimeline, segment: LundiSegment) => getLundiFrameState(timeline, segment.endMs - 1);
+
+const revealAt = (state: Pick<LundiFrameState, "segment">, block: number) => {
   const duration = state.segment.endMs - state.segment.startMs;
-  const scale = Math.min(1, duration / 4_200);
-  const at = (REVEAL_AT_MS[block] ?? REVEAL_AT_MS[REVEAL_AT_MS.length - 1]) * scale;
-  return easeOutCubic((state.localMs - at) / 320);
+  // Short chapters compress the delays so the last block still gets its time on screen.
+  return (REVEAL_AT_MS[block] ?? REVEAL_AT_MS[REVEAL_AT_MS.length - 1]) * Math.min(1, duration / 3_600);
 };
 
-/** Progress of the figure counted in the n-th block: it runs a little longer than the block's entrance. */
-export const getLundiCount = (state: Pick<LundiFrameState, "localMs" | "segment">, block: number) => {
-  const duration = state.segment.endMs - state.segment.startMs;
-  const scale = Math.min(1, duration / 4_200);
-  const at = (REVEAL_AT_MS[block] ?? REVEAL_AT_MS[REVEAL_AT_MS.length - 1]) * scale;
-  return easeOutCubic((state.localMs - at) / 650);
-};
+/**
+ * Reveal of the n-th block of a chapter: 0 before it comes in, 1 once it is in place (linear, the
+ * frame eases it). `delayMs` staggers the pieces of one block (the words of a title).
+ */
+export const getLundiReveal = (state: Pick<LundiFrameState, "localMs" | "segment">, block: number, delayMs = 0) =>
+  clamp01((state.localMs - revealAt(state, block) - delayMs) / 420);
+
+/** Progress of the figure counted in the n-th block: it runs longer than the block's entrance. */
+export const getLundiCount = (state: Pick<LundiFrameState, "localMs" | "segment">, block: number) =>
+  easeOutCubic((state.localMs - revealAt(state, block)) / 900);
 
 /**
  * A label whose first number counts up with `progress` (0 → 1): « 1 200 », « 8 °C », « 10 h ».

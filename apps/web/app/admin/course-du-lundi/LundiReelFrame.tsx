@@ -1,7 +1,6 @@
 import React, { forwardRef, type CSSProperties } from "react";
 
 import {
-  LUNDI_ELEVATION_LEVELS,
   LUNDI_FRAME_SIZE,
   LUNDI_TRACK_LABELS,
   type LundiChapter,
@@ -12,11 +11,13 @@ import {
 import {
   clamp01,
   countUpLundiLabel,
+  easeOutBack,
   easeOutCubic,
   getLundiCount,
   getLundiFrameState,
   getLundiPostXs,
   getLundiReveal,
+  getLundiSettledState,
   LUNDI_TRACK,
   type LundiFrameState,
   type LundiTimeline,
@@ -25,8 +26,10 @@ import {
 /**
  * One moment of a « course du lundi » reel, drawn at 540 x 960 (half the video size). Every style
  * is computed from `timeMs`: no CSS transition or animation, so the preview and the frame-by-frame
- * export show the same picture. The fonts come from the `--font-bricolage` and `--font-jetbrains`
- * variables set by the caller (next/font), like the carousels.
+ * export show the same picture. It is a video, not a deck: the runner never stops on the track,
+ * the scenery drifts the whole time, and a chapter pans in over the previous one instead of
+ * replacing it. The fonts come from the `--font-bricolage` and `--font-jetbrains` variables set by
+ * the caller (next/font), like the carousels.
  */
 
 const SANS = "var(--font-bricolage, 'Bricolage Grotesque'), 'Bricolage Grotesque', system-ui, sans-serif";
@@ -47,24 +50,49 @@ const BACKGROUNDS: Record<LundiChapterId, string> = {
   hook: SAND, where: SAND, weather: SKY, elevation: SAND, terrain: SAND, time: SAND, finish: FOREST,
 };
 
+const WIDTH = LUNDI_FRAME_SIZE.width;
 const TRACK_TOP = 620;
 const GROUND_Y = 150;
+/** How far a chapter travels while it pans in or out. */
+const PAN_PX = 280;
 
 const mono = (size: number, weight: 500 | 700 | 800 = 800, extra: CSSProperties = {}): CSSProperties =>
   ({ fontFamily: MONO, fontSize: size, fontWeight: weight, ...extra });
 
-const reveal = (progress: number): CSSProperties => ({ opacity: progress, transform: `translateY(${(1 - progress) * 14}px)` });
+/** A block that comes in from the right, passes its place a little and settles. `raw` is linear 0 → 1. */
+const slideIn = (raw: number, distance = 60): CSSProperties => ({
+  opacity: clamp01(raw * 2.4),
+  transform: `translateX(${(1 - easeOutBack(raw)) * distance}px)`,
+});
 
 const arrow = (tip: number): CSSProperties => ({
   clipPath: `polygon(0 0,calc(100% - ${tip}px) 0,100% 50%,calc(100% - ${tip}px) 100%,0 100%)`,
 });
 
-function Blaze({ dark = false }: { dark?: boolean }) {
+/**
+ * A wave of the given wavelength, from one wavelength before the frame to at least one after it, so
+ * it can slide left by a whole wavelength without showing either end. `endX` is where it stops.
+ */
+const wave = (y: number, amplitude: number, wavelength: number) => {
+  const half = wavelength / 2;
+  let x = -wavelength + half;
+  let path = `M${-wavelength} ${y} Q${-wavelength + half / 2} ${y - amplitude} ${x} ${y}`;
+  while (x < WIDTH + wavelength) {
+    x += half;
+    path += ` T${x} ${y}`;
+  }
+  return { path, endX: x };
+};
+
+/** Offset of a layer that drifts left at `pxPerSecond` and loops every `wavelength`. */
+const drift = (timeMs: number, pxPerSecond: number, wavelength: number) => -(((timeMs / 1_000) * pxPerSecond) % wavelength);
+
+function Blaze() {
   return (
     <div style={{ display: "flex", flexDirection: "column", width: 11, borderRadius: 2, overflow: "hidden", flex: "none" }}>
       <i style={{ display: "block", height: 14, background: OLIVE }} />
       <i style={{ display: "block", height: 7, background: AMBER }} />
-      <i style={{ display: "block", height: 28, background: dark ? CREAM : FOREST }} />
+      <i style={{ display: "block", height: 28, background: FOREST }} />
     </div>
   );
 }
@@ -79,12 +107,24 @@ function Plate({ children, tone = "wood", height = 54, style }: { children: Reac
   );
 }
 
-const column = (top: number, gap: number): CSSProperties => ({
+/** The column of a chapter: it keeps sliding a little to the left for as long as the chapter lasts. */
+const column = (state: LundiFrameState, top: number, gap: number): CSSProperties => ({
   position: "absolute", left: 40, right: 40, top, display: "flex", flexDirection: "column", alignItems: "flex-start", gap,
+  transform: `translateX(${(0.5 - state.progress) * 16}px)`,
 });
 
 /** Font size that keeps a name on a few lines: long event names step down instead of being cut. */
 const fitSize = (text: string, steps: Array<[number, number]>, fallback: number) => steps.find(([max]) => text.length <= max)?.[1] ?? fallback;
+
+/** The words of a title, each one arriving a moment after the previous. */
+function Words({ text, state, block, style }: { text: string; state: LundiFrameState; block: number; style: CSSProperties }) {
+  const words = text.split(/\s+/).filter(Boolean);
+  return (
+    <span style={{ display: "flex", flexWrap: "wrap", columnGap: "0.26em", rowGap: 0, ...style }}>
+      {words.map((word, index) => <span key={`${word}-${index}`} style={{ display: "inline-block", ...slideIn(getLundiReveal(state, block, index * 110), 44) }}>{word}</span>)}
+    </span>
+  );
+}
 
 // ---------------------------------------------------------------------------------------------
 // Chapters
@@ -103,13 +143,16 @@ function HookChapter({ chapter, state }: { chapter: LundiChapterOf<"hook">; stat
   const opening = 1 - clamp01((state.localMs - 250) / 200);
   // Each name at the size that fits the window: a long neighbour never spills out of it.
   const sizeOf = (name: string) => fitSize(name, [[14, 26], [18, 22], [24, 18]], 16);
+  // The bib hangs from its pins: it never quite stops swaying.
+  const sway = -3 + 0.8 * Math.sin(state.timeMs / 620);
+  const float = 2.5 * Math.sin(state.timeMs / 830);
   return (
     <>
       <div style={{ position: "absolute", left: 40, right: 40, top: 160, display: "flex", gap: 14, alignItems: "flex-start" }}>
         <Blaze />
         <h1 style={{ margin: 0, fontSize: 58, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-.02em", color: DEEP }}>La course<br />du lundi.</h1>
       </div>
-      <div style={{ position: "absolute", left: 50, top: 330, width: 440, height: 244, display: "flex", flexDirection: "column", background: CREAM, border: "2px solid #D9D6CC", borderRadius: 10, overflow: "hidden", boxShadow: "0 10px 0 rgba(110,90,60,.2)", transform: `translateY(${(1 - drop) * -14}px) rotate(-3deg)` }}>
+      <div style={{ position: "absolute", left: 50, top: 330, width: 440, height: 244, display: "flex", flexDirection: "column", background: CREAM, border: "2px solid #D9D6CC", borderRadius: 10, overflow: "hidden", boxShadow: "0 10px 0 rgba(110,90,60,.2)", transform: `translateY(${(1 - drop) * -14 + float}px) rotate(${sway}deg)` }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 44, background: FOREST, color: CREAM }}>
           <span style={mono(16, 800, { letterSpacing: ".12em" })}>DOSSARD DE LA SEMAINE</span>
         </div>
@@ -130,8 +173,8 @@ function HookChapter({ chapter, state }: { chapter: LundiChapterOf<"hook">; stat
             </div>
           </div>
         </div>
-        {[{ left: 14, top: 14 }, { right: 14, top: 14 }, { left: 14, bottom: 14 }, { right: 14, bottom: 14 }].map((position2, index) => (
-          <span key={index} style={{ position: "absolute", ...position2, width: 14, height: 14, borderRadius: "50%", background: SAND, border: "2px solid #8A917E" }} />
+        {[{ left: 14, top: 14 }, { right: 14, top: 14 }, { left: 14, bottom: 14 }, { right: 14, bottom: 14 }].map((corner, index) => (
+          <span key={index} style={{ position: "absolute", ...corner, width: 14, height: 14, borderRadius: "50%", background: SAND, border: "2px solid #8A917E" }} />
         ))}
       </div>
     </>
@@ -140,12 +183,12 @@ function HookChapter({ chapter, state }: { chapter: LundiChapterOf<"hook">; stat
 
 function WhereChapter({ chapter, state }: { chapter: LundiChapterOf<"where">; state: LundiFrameState }) {
   return (
-    <div style={column(240, 24)}>
-      <h1 style={{ margin: 0, fontSize: fitSize(chapter.name, [[14, 60], [22, 46], [34, 38]], 32), lineHeight: 1, fontWeight: 800, letterSpacing: "-.02em", color: DEEP, ...reveal(getLundiReveal(state, 0)) }}>{chapter.name}</h1>
-      <span style={{ display: "flex", alignItems: "baseline", gap: 14, ...mono(84, 800, { lineHeight: 1, color: FOREST, whiteSpace: "nowrap" }), ...reveal(getLundiReveal(state, 1)) }}>
+    <div style={column(state, 240, 24)}>
+      <Words text={chapter.name} state={state} block={0} style={{ fontSize: fitSize(chapter.name, [[14, 60], [22, 46], [34, 38]], 32), lineHeight: 1, fontWeight: 800, letterSpacing: "-.02em", color: DEEP }} />
+      <span style={{ display: "flex", alignItems: "baseline", gap: 14, ...mono(84, 800, { lineHeight: 1, color: FOREST, whiteSpace: "nowrap" }), ...slideIn(getLundiReveal(state, 1)) }}>
         {countUpLundiLabel(chapter.distance, getLundiCount(state, 1))}<span style={{ fontSize: 26, fontWeight: 700, letterSpacing: ".14em" }}>KM</span>
       </span>
-      <Plate style={reveal(getLundiReveal(state, 2))}>
+      <Plate style={slideIn(getLundiReveal(state, 2), 90)}>
         <span style={mono(fitSize(chapter.plate, [[24, 20], [32, 17]], 14), 800, { letterSpacing: ".06em", whiteSpace: "nowrap" })}>{chapter.plate}</span>
       </Plate>
     </div>
@@ -154,20 +197,28 @@ function WhereChapter({ chapter, state }: { chapter: LundiChapterOf<"where">; st
 
 function WeatherChapter({ chapter, state }: { chapter: LundiChapterOf<"weather">; state: LundiFrameState }) {
   const first = getLundiReveal(state, 0);
+  // The sun climbs for as long as the chapter lasts, and a cloud crosses the sky.
+  const sunTop = 262 - 34 * state.progress;
+  const halo = 160 + 14 * Math.sin(state.timeMs / 520);
+  const cloudX = WIDTH - ((state.timeMs / 1_000) * 46) % (WIDTH + 220);
   return (
     <>
-      <span style={{ position: "absolute", left: 346, top: 216, width: 160, height: 160, borderRadius: "50%", background: "rgba(250,248,242,.45)", opacity: first }} />
-      <span style={{ position: "absolute", left: 378, top: 248, width: 96, height: 96, borderRadius: "50%", background: CREAM, opacity: first }} />
-      <div style={column(236, 20)}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, ...reveal(first) }}>
-          <span style={mono(120, 800, { lineHeight: 1, color: DEEP, whiteSpace: "nowrap" })}>{countUpLundiLabel(chapter.temperature, getLundiCount(state, 0))}</span>
+      <span style={{ position: "absolute", left: 426 - halo / 2, top: sunTop + 48 - halo / 2, width: halo, height: halo, borderRadius: "50%", background: "rgba(250,248,242,.45)", opacity: first }} />
+      <span style={{ position: "absolute", left: 378, top: sunTop, width: 96, height: 96, borderRadius: "50%", background: CREAM, opacity: first, transform: `scale(${0.6 + 0.4 * easeOutBack(first)})` }} />
+      <div style={{ position: "absolute", left: cloudX, top: 470, opacity: 0.7 * first }}>
+        <span style={{ position: "absolute", left: 0, top: 18, width: 150, height: 34, borderRadius: 17, background: CREAM }} />
+        <span style={{ position: "absolute", left: 28, top: 0, width: 70, height: 44, borderRadius: 22, background: CREAM }} />
+      </div>
+      <div style={column(state, 236, 20)}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, ...slideIn(first) }}>
+          <span style={mono(120, 800, { lineHeight: 1, color: DEEP, whiteSpace: "nowrap", letterSpacing: "-.06em" })}>{countUpLundiLabel(chapter.temperature, getLundiCount(state, 0))}</span>
           <span style={mono(16, 800, { letterSpacing: ".1em", color: "#3F4632" })}>{chapter.caption}</span>
         </div>
-        <Plate tone="green" style={reveal(getLundiReveal(state, 1))}>
+        <Plate tone="green" style={slideIn(getLundiReveal(state, 1), 90)}>
           <span style={{ fontSize: fitSize(chapter.verdict, [[16, 28], [22, 23]], 19), fontWeight: 800, whiteSpace: "nowrap" }}>{chapter.verdict}</span>
         </Plate>
       </div>
-      <div style={mono(12, 700, { position: "absolute", left: 40, top: 600, color: "#3F4632", opacity: first })}>{chapter.attribution}</div>
+      <div style={mono(12, 700, { position: "absolute", left: 40, top: 600, color: "#3F4632", opacity: clamp01(first * 2) })}>{chapter.attribution}</div>
     </>
   );
 }
@@ -176,18 +227,24 @@ const GAUGE_COLORS = ["#B5CC9A", "#8FB06E", "#4A7A2A", DEEP];
 
 function ElevationChapter({ chapter, state }: { chapter: LundiChapterOf<"elevation">; state: LundiFrameState }) {
   const second = getLundiReveal(state, 1);
+  // The marker runs along the gauge and stops in its level; each level lights up as it is reached.
+  const travel = getLundiCount(state, 1);
+  const marker = ((chapter.level + 0.5) / GAUGE_COLORS.length) * travel;
   return (
-    <div style={column(236, 28)}>
-      <span style={{ display: "flex", alignItems: "baseline", gap: 14, ...mono(92, 800, { lineHeight: 1, color: DEEP, whiteSpace: "nowrap" }), ...reveal(getLundiReveal(state, 0)) }}>
+    <div style={column(state, 236, 28)}>
+      <span style={{ display: "flex", alignItems: "baseline", gap: 14, ...mono(92, 800, { lineHeight: 1, color: DEEP, whiteSpace: "nowrap" }), ...slideIn(getLundiReveal(state, 0)) }}>
         {countUpLundiLabel(chapter.gain, getLundiCount(state, 0))}<span style={{ fontSize: 26, fontWeight: 700, letterSpacing: ".14em", color: FOREST }}>M D+</span>
       </span>
-      <div style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, ...reveal(second) }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>
-          {GAUGE_COLORS.map((color, index) => (
-            <i key={color} style={{ display: "block", height: 18, borderRadius: 9, background: color, boxShadow: index === chapter.level ? `0 0 0 ${4 * second}px ${AMBER}` : "none" }} />
-          ))}
+      <div style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 14, ...slideIn(second, 40) }}>
+        <div style={{ position: "relative" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4,minmax(0,1fr))", gap: 8 }}>
+            {GAUGE_COLORS.map((color, index) => (
+              <i key={color} style={{ display: "block", height: 18, borderRadius: 9, background: color, opacity: marker >= index / GAUGE_COLORS.length ? 1 : 0.3 }} />
+            ))}
+          </div>
+          <span style={{ position: "absolute", left: `${marker * 100}%`, top: -7, width: 32, height: 32, marginLeft: -16, borderRadius: "50%", background: AMBER, border: `4px solid ${CREAM}`, boxSizing: "border-box" }} />
         </div>
-        <span style={mono(fitSize(chapter.support, [[24, 20], [30, 17]], 15), 800, { letterSpacing: ".08em", color: DEEP })}>{chapter.support}</span>
+        <span style={{ ...mono(fitSize(chapter.support, [[24, 20], [30, 17]], 15), 800, { letterSpacing: ".08em", color: DEEP }), opacity: clamp01((travel - 0.6) / 0.4) }}>{chapter.support}</span>
       </div>
     </div>
   );
@@ -195,10 +252,10 @@ function ElevationChapter({ chapter, state }: { chapter: LundiChapterOf<"elevati
 
 function TerrainChapter({ chapter, state }: { chapter: LundiChapterOf<"terrain">; state: LundiFrameState }) {
   return (
-    <div style={column(236, 24)}>
-      <span style={{ fontSize: fitSize(chapter.hero, [[10, 76], [18, 64], [24, 52]], 44), lineHeight: 1, fontWeight: 800, letterSpacing: "-.02em", color: DEEP, ...reveal(getLundiReveal(state, 0)) }}>{chapter.hero}</span>
+    <div style={column(state, 236, 24)}>
+      <Words text={chapter.hero} state={state} block={0} style={{ fontSize: fitSize(chapter.hero, [[10, 76], [18, 64], [24, 52]], 44), lineHeight: 1, fontWeight: 800, letterSpacing: "-.02em", color: DEEP }} />
       {chapter.plate ? (
-        <Plate style={reveal(getLundiReveal(state, 1))}>
+        <Plate style={slideIn(getLundiReveal(state, 1), 90)}>
           <span style={mono(fitSize(chapter.plate, [[22, 20], [28, 17]], 15), 800, { letterSpacing: ".06em", whiteSpace: "nowrap" })}>{chapter.plate}</span>
         </Plate>
       ) : null}
@@ -207,13 +264,24 @@ function TerrainChapter({ chapter, state }: { chapter: LundiChapterOf<"terrain">
 }
 
 function TimeChapter({ chapter, state }: { chapter: LundiChapterOf<"time">; state: LundiFrameState }) {
+  const first = getLundiReveal(state, 0);
+  // The hand of the dial turns for as long as the chapter lasts.
+  const hand = (state.timeMs / 1_000) * 150;
   return (
-    <div style={column(236, 24)}>
-      <div style={{ display: "flex", alignItems: "center", height: 128, padding: "0 64px 0 26px", background: WOOD, color: WOOD_INK, ...arrow(36), ...reveal(getLundiReveal(state, 0)) }}>
-        <span style={{ fontSize: 104, lineHeight: 1, fontWeight: 800, whiteSpace: "nowrap" }}>{countUpLundiLabel(chapter.hero, getLundiCount(state, 0))}</span>
+    <>
+      <svg aria-hidden="true" viewBox="0 0 100 100" style={{ position: "absolute", left: 396, top: 250, width: 100, height: 100, opacity: clamp01(first * 2), transform: `scale(${0.6 + 0.4 * easeOutBack(first)})` }}>
+        <circle cx="50" cy="50" r="42" fill={CREAM} stroke={DEEP} strokeWidth="6" />
+        <path d="M50 50 L50 22" fill="none" stroke={DEEP} strokeWidth="6" strokeLinecap="round" transform={`rotate(${hand / 12} 50 50)`} />
+        <path d="M50 50 L50 14" fill="none" stroke={AMBER} strokeWidth="5" strokeLinecap="round" transform={`rotate(${hand} 50 50)`} />
+        <circle cx="50" cy="50" r="5" fill={DEEP} />
+      </svg>
+      <div style={column(state, 236, 24)}>
+        <div style={{ display: "flex", alignItems: "center", height: 128, padding: "0 64px 0 26px", background: WOOD, color: WOOD_INK, ...arrow(36), ...slideIn(first, 110) }}>
+          <span style={{ fontSize: 104, lineHeight: 1, fontWeight: 800, whiteSpace: "nowrap" }}>{countUpLundiLabel(chapter.hero, getLundiCount(state, 0))}</span>
+        </div>
+        <span style={{ ...mono(fitSize(chapter.support, [[38, 18], [44, 16]], 14), 800, { letterSpacing: ".04em", color: DEEP, whiteSpace: "nowrap" }), ...slideIn(getLundiReveal(state, 1)) }}>{chapter.support}</span>
       </div>
-      <span style={{ ...mono(fitSize(chapter.support, [[38, 18], [44, 16]], 14), 800, { letterSpacing: ".04em", color: DEEP, whiteSpace: "nowrap" }), ...reveal(getLundiReveal(state, 1)) }}>{chapter.support}</span>
-    </div>
+    </>
   );
 }
 
@@ -222,11 +290,11 @@ function FinishChapter({ state }: { state: LundiFrameState }) {
   return (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element -- captured by html-to-image, which needs a plain image */}
-      <img src="/branding/pace-yourself-logo-mark-white-transparent.png" alt="Pace Yourself" width={76} height={76} style={{ position: "absolute", left: 40, top: 164, width: 76, height: 76, display: "block", opacity: first }} />
-      <div style={column(284, 24)}>
-        <h1 style={{ margin: 0, fontSize: 60, lineHeight: 1, fontWeight: 800, letterSpacing: "-.02em", color: CREAM, ...reveal(first) }}>Ton plan<br />est prêt.</h1>
-        <span style={{ fontSize: 27, fontWeight: 700, color: "#D5E2C4", ...reveal(getLundiReveal(state, 1)) }}>Dans l’appli Pace Yourself</span>
-        <Plate style={reveal(getLundiReveal(state, 2))}>
+      <img src="/branding/pace-yourself-logo-mark-white-transparent.png" alt="Pace Yourself" width={76} height={76} style={{ position: "absolute", left: 40, top: 164, width: 76, height: 76, display: "block", opacity: clamp01(first * 2), transform: `scale(${0.5 + 0.5 * easeOutBack(first)}) rotate(${(1 - easeOutCubic(first)) * -40}deg)` }} />
+      <div style={column(state, 284, 24)}>
+        <Words text="Ton plan est prêt." state={state} block={0} style={{ fontSize: 60, lineHeight: 1, fontWeight: 800, letterSpacing: "-.02em", color: CREAM, maxWidth: 330 }} />
+        <span style={{ fontSize: 27, fontWeight: 700, color: "#D5E2C4", ...slideIn(getLundiReveal(state, 1)) }}>Dans l’appli Pace Yourself</span>
+        <Plate style={slideIn(getLundiReveal(state, 2), 90)}>
           <span style={mono(22, 800, { letterSpacing: ".04em", whiteSpace: "nowrap" })}>pace-yourself.com</span>
         </Plate>
       </div>
@@ -247,26 +315,55 @@ const renderChapter = (chapter: LundiChapter, state: LundiFrameState) => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Track
+// Scenery and track
+
+const CONTOURS = [
+  { y: 556, amplitude: 14, wavelength: 300, speed: 22 },
+  { y: 578, amplitude: 10, wavelength: 220, speed: 34 },
+  { y: 598, amplitude: 16, wavelength: 360, speed: 16 },
+];
+
+/** Topographic lines that never stop drifting behind the chapters: the same motion from the first frame to the last. */
+function Contours({ state, dark }: { state: LundiFrameState; dark: number }) {
+  return (
+    <svg aria-hidden="true" viewBox={`0 0 ${WIDTH} 960`} style={{ position: "absolute", left: 0, top: 0, width: WIDTH, height: 960 }}>
+      {CONTOURS.map((line) => (
+        <path key={line.y} d={wave(line.y, line.amplitude, line.wavelength).path} fill="none" stroke={dark > 0.5 ? CREAM : FOREST} strokeWidth="2" opacity={0.11} transform={`translate(${drift(state.timeMs, line.speed, line.wavelength)} 0)`} />
+      ))}
+    </svg>
+  );
+}
 
 /** The strip of sky above the ground: hidden where the chapter already paints a sky or the night. */
 const stripSky = (id: LundiChapterId) => (id === "weather" || id === "finish" ? 0 : 1);
 
+const HILLS = [
+  { y: 116, amplitude: 34, wavelength: 380, speed: 10, light: "#8FB06E", night: "#3F6B1F", opacity: 0.5 },
+  { y: 134, amplitude: 20, wavelength: 230, speed: 26, light: "#7BA259", night: "#356018", opacity: 0.6 },
+];
+
 function Track({ snapshot, state }: { snapshot: LundiSnapshot; state: LundiFrameState }) {
   const posts = getLundiPostXs(snapshot.chapters.length);
   const finishing = state.segment.id === "finish";
-  // The track turns to its night colours as the end card fades in.
-  const dark = finishing ? state.enter : 0;
+  // The track turns to its night colours as the end card pans in.
+  const dark = finishing ? state.transition : 0;
   const post = dark > 0.5 ? "#D5E2C4" : WOOD_INK;
   const active = state.activePost >= 0 ? snapshot.chapters[state.activePost + 1] : null;
   const activeLabel = active && active.id !== "hook" && active.id !== "finish" ? LUNDI_TRACK_LABELS[active.id] : null;
   const activeX = state.activePost >= 0 ? posts[state.activePost] : 0;
-  const previousSky = stripSky(state.segment.index > 0 ? snapshot.chapters[state.segment.index - 1].id : state.segment.id);
+  const previousSky = stripSky(state.previous?.id ?? state.segment.id);
+  const pulse = 14 + 3 * Math.sin(state.timeMs / 240);
+  const flagTip = 109 + 2.5 * Math.sin(state.timeMs / 280);
+  const arrived = finishing && state.runnerX >= LUNDI_TRACK.finishX - 1;
   return (
     <>
-      <div style={{ position: "absolute", left: 0, top: TRACK_TOP, width: LUNDI_FRAME_SIZE.width, height: GROUND_Y, background: `linear-gradient(180deg,${SAND},#CFE3EE)`, opacity: previousSky + (stripSky(state.segment.id) - previousSky) * state.enter }} />
-      <svg aria-hidden="true" viewBox="0 0 540 340" style={{ position: "absolute", left: 0, top: TRACK_TOP, width: LUNDI_FRAME_SIZE.width, height: 340 }}>
-        <path d="M0 150 L0 116 Q70 92 140 108 T290 100 T430 104 T540 94 L540 150 Z" fill={dark > 0.5 ? "#3F6B1F" : "#8FB06E"} opacity={0.55 + 0.25 * dark} />
+      <div style={{ position: "absolute", left: 0, top: TRACK_TOP, width: WIDTH, height: GROUND_Y, background: `linear-gradient(180deg,${SAND},#CFE3EE)`, opacity: previousSky + (stripSky(state.segment.id) - previousSky) * state.transition }} />
+      <svg aria-hidden="true" viewBox="0 0 540 340" style={{ position: "absolute", left: 0, top: TRACK_TOP, width: WIDTH, height: 340 }}>
+        {/* Two rows of hills at their own speed: the landscape slides by while the runner goes on. */}
+        {HILLS.map((hill) => {
+          const ridge = wave(hill.y, hill.amplitude, hill.wavelength);
+          return <path key={hill.y} d={`${ridge.path} L${ridge.endX} ${GROUND_Y} L${-hill.wavelength} ${GROUND_Y} Z`} fill={dark > 0.5 ? hill.night : hill.light} opacity={hill.opacity + 0.25 * dark} transform={`translate(${drift(state.timeMs, hill.speed, hill.wavelength)} 0)`} />;
+        })}
         <rect x="0" y={GROUND_Y} width="540" height="190" fill={DEEP} />
         <path d={`M${LUNDI_TRACK.startX} ${GROUND_Y} L${LUNDI_TRACK.finishX} ${GROUND_Y}`} fill="none" stroke={AMBER} strokeWidth="4" strokeLinecap="round" strokeDasharray="1 9" />
         {state.runnerX > LUNDI_TRACK.startX ? <path d={`M${LUNDI_TRACK.startX} ${GROUND_Y} L${state.runnerX} ${GROUND_Y}`} fill="none" stroke={AMBER} strokeWidth="4" strokeLinecap="round" /> : null}
@@ -277,12 +374,13 @@ function Track({ snapshot, state }: { snapshot: LundiSnapshot; state: LundiFrame
           return (
             <g key={x}>
               <path d={`M${x} ${GROUND_Y} L${x} ${top}`} fill="none" stroke={post} strokeWidth="4" strokeLinecap="round" />
-              {isActive ? null : <rect x={x - 9} y="114" width="18" height="12" rx="2" fill={passed ? (dark > 0.5 ? OLIVE : FOREST) : "#E2CFA3"} stroke={passed ? "none" : "#8A7A5A"} strokeWidth="2" />}
+              {isActive && state.postLabel > 0.05 ? null : <rect x={x - 9} y="114" width="18" height="12" rx="2" fill={passed ? (dark > 0.5 ? OLIVE : FOREST) : "#E2CFA3"} stroke={passed ? "none" : "#8A7A5A"} strokeWidth="2" />}
             </g>
           );
         })}
         <path d={`M${LUNDI_TRACK.finishX} ${GROUND_Y} L${LUNDI_TRACK.finishX} 100`} fill="none" stroke={post} strokeWidth="4" strokeLinecap="round" />
-        <path d={`M${LUNDI_TRACK.finishX + 2} 100 L${LUNDI_TRACK.finishX + 28} 109 L${LUNDI_TRACK.finishX + 2} 118 Z`} fill={finishing && state.runnerX >= LUNDI_TRACK.finishX - 1 ? AMBER : CREAM} stroke={post} strokeWidth="2" strokeLinejoin="round" />
+        <path d={`M${LUNDI_TRACK.finishX + 2} 100 L${LUNDI_TRACK.finishX + 28} ${flagTip} L${LUNDI_TRACK.finishX + 2} 118 Z`} fill={arrived ? AMBER : CREAM} stroke={post} strokeWidth="2" strokeLinejoin="round" />
+        <circle cx={state.runnerX} cy={GROUND_Y} r={pulse} fill={AMBER} opacity={0.28} />
         <circle cx={state.runnerX} cy={GROUND_Y} r="9" fill={AMBER} stroke={CREAM} strokeWidth="3" />
       </svg>
       {activeLabel ? (
@@ -307,25 +405,38 @@ type LundiReelFrameProps = {
   subtitles?: boolean;
 };
 
+const isMiddle = (id: LundiChapterId | undefined) => id !== undefined && id !== "hook" && id !== "finish";
+
 export const LundiReelFrame = forwardRef<HTMLDivElement, LundiReelFrameProps>(function LundiReelFrame(
   { snapshot, timeline, timeMs, fontClassName, subtitles = true },
   ref,
 ) {
   const state = getLundiFrameState(timeline, timeMs);
   const { chapter } = state.segment;
-  const previous = state.segment.index > 0 ? snapshot.chapters[state.segment.index - 1] : null;
-  const dark = chapter.id === "finish";
-  const showHeader = chapter.id !== "hook" && chapter.id !== "finish";
+  const previous = state.previous;
+  const panning = previous !== null && state.transition < 1;
+  const dark = chapter.id === "finish" ? state.transition : 0;
+  // The header (blaze, race name) stays put across the middle chapters; it comes in after the hook
+  // and leaves with the end card. The race name is not repeated while it is the title (« where »).
+  const header = isMiddle(chapter.id) ? (isMiddle(previous?.id) ? 1 : state.transition) : isMiddle(previous?.id) ? 1 - state.transition : 0;
+  const label = chapter.id === "where" ? (isMiddle(previous?.id) ? 1 - state.transition : 0) : previous?.id === "where" ? state.transition : 1;
   return (
-    <div ref={ref} className={fontClassName} style={{ position: "relative", width: LUNDI_FRAME_SIZE.width, height: LUNDI_FRAME_SIZE.height, overflow: "hidden", boxSizing: "border-box", background: BACKGROUNDS[previous?.id ?? chapter.id], color: dark ? CREAM : "#1F2410", fontFamily: SANS, WebkitFontSmoothing: "antialiased" }}>
-      <div style={{ position: "absolute", inset: 0, background: BACKGROUNDS[chapter.id], opacity: state.enter }} />
-      {showHeader ? (
-        <div style={{ position: "absolute", left: 40, right: 40, top: 164, display: "flex", gap: 12, alignItems: "center" }}>
+    <div ref={ref} className={fontClassName} style={{ position: "relative", width: WIDTH, height: LUNDI_FRAME_SIZE.height, overflow: "hidden", boxSizing: "border-box", background: BACKGROUNDS[previous?.id ?? chapter.id], color: dark > 0.5 ? CREAM : "#1F2410", fontFamily: SANS, WebkitFontSmoothing: "antialiased" }}>
+      <div style={{ position: "absolute", inset: 0, background: BACKGROUNDS[chapter.id], opacity: state.transition }} />
+      <Contours state={state} dark={dark} />
+      {header > 0 ? (
+        <div style={{ position: "absolute", left: 40, right: 40, top: 164, display: "flex", gap: 12, alignItems: "center", opacity: header }}>
           <Blaze />
-          {chapter.id === "where" ? null : <div style={mono(16, 800, { letterSpacing: ".12em", color: chapter.id === "weather" ? DEEP : FOREST, opacity: previous?.id === "where" ? state.enter : 1 })}>{snapshot.raceLabel}</div>}
+          <div style={mono(16, 800, { letterSpacing: ".12em", color: chapter.id === "weather" ? DEEP : FOREST, opacity: label })}>{snapshot.raceLabel}</div>
         </div>
       ) : null}
-      <div style={{ position: "absolute", inset: 0, opacity: state.presence }}>{renderChapter(chapter, state)}</div>
+      {/* The previous chapter leaves to the left while this one arrives from the right: one move, not a cut. */}
+      {panning ? (
+        <div style={{ position: "absolute", inset: 0, opacity: 1 - clamp01(state.transition * 1.5), transform: `translateX(${-state.transition * PAN_PX}px)` }}>
+          {renderChapter(previous.chapter, getLundiSettledState(timeline, previous))}
+        </div>
+      ) : null}
+      <div style={{ position: "absolute", inset: 0, opacity: clamp01(state.transition * 1.5 - 0.25), transform: `translateX(${(1 - state.transition) * PAN_PX}px)` }}>{renderChapter(chapter, state)}</div>
       <Track snapshot={snapshot} state={state} />
       {subtitles && state.subtitle ? (
         <div style={{ position: "absolute", left: 70, right: 70, top: 806, textAlign: "center", fontSize: 23, fontWeight: 800, lineHeight: 1.25, color: CREAM }}>{state.subtitle}</div>

@@ -5,7 +5,7 @@ import { findUnprovidedNumbers, reelContentSchema } from "../reel-content";
 import { applyLundiLines, assembleLundiReelContent, checkLundiText, isFigureFree } from "./lundi-content";
 import { buildLundiChapters, buildWeatherChapter, collectLundiAllowedNumbers, describeLundiWeather, getLundiElevationLevel, toBibName, type LundiRaceFacts } from "./lundi-facts";
 import { getLundiRenderProblems, isLundiSnapshot, lundiSnapshotSchema, parseLundiSnapshot, type LundiChapter, type LundiSnapshot } from "./lundi-snapshot";
-import { buildLundiTimeline, countUpLundiLabel, getLundiFrameState, getLundiPostXs, getLundiReveal, getLundiVoiceCues, LUNDI_TRACK, LUNDI_VOICE_LEAD_MS } from "./lundi-timeline";
+import { buildLundiTimeline, countUpLundiLabel, getLundiFrameState, getLundiPostXs, getLundiReveal, getLundiSettledState, getLundiVoiceCues, LUNDI_TRACK, LUNDI_TRANSITION_MS, LUNDI_VOICE_LEAD_MS } from "./lundi-timeline";
 
 const NBSP = " ";
 
@@ -105,29 +105,53 @@ describe("lundi reel timeline", () => {
     expect(timeline.subtitles.length).toBeGreaterThan(0);
   });
 
-  it("moves the runner from post to post and ends on the flag", () => {
+  it("never stops the runner: it leaves a post when its chapter starts and reaches the next when it ends", () => {
     const timeline = buildLundiTimeline(snapshotOf(chapters));
     const posts = getLundiPostXs(chapters.length);
     expect(posts).toHaveLength(chapters.length - 2);
     expect(posts.every((x, index) => x > LUNDI_TRACK.startX && x < LUNDI_TRACK.finishX && (index === 0 || x > posts[index - 1]))).toBe(true);
 
-    expect(getLundiFrameState(timeline, 0)).toMatchObject({ runnerX: LUNDI_TRACK.startX, activePost: -1, enter: 1 });
+    expect(getLundiFrameState(timeline, 0)).toMatchObject({ runnerX: LUNDI_TRACK.startX, activePost: -1, transition: 1, previous: null });
+    // Sampled every 100 ms, the runner only moves forward and never jumps, chapter changes included.
+    const xs = Array.from({ length: Math.floor(timeline.totalMs / 100) }, (_, index) => getLundiFrameState(timeline, index * 100).runnerX);
+    const steps = xs.slice(1).map((x, index) => x - xs[index]);
+    expect(Math.min(...steps)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...steps)).toBeLessThan(12);
+    const moving = xs.slice(0, xs.findIndex((x) => x >= LUNDI_TRACK.finishX));
+    expect(moving.slice(1).every((x, index) => x > moving[index])).toBe(true);
+
     const second = timeline.segments[1];
-    const travelling = getLundiFrameState(timeline, second.startMs + 100);
-    expect(travelling.activePost).toBe(-1);
-    expect(travelling.runnerX).toBeGreaterThan(LUNDI_TRACK.startX);
-    expect(travelling.runnerX).toBeLessThan(posts[0]);
-    expect(getLundiFrameState(timeline, second.startMs + 1_000)).toMatchObject({ runnerX: posts[0], activePost: 0, passedPosts: 0 });
+    expect(getLundiFrameState(timeline, second.startMs).runnerX).toBeCloseTo(posts[0], 0);
+    const middle = getLundiFrameState(timeline, (second.startMs + second.endMs) / 2);
+    expect(middle).toMatchObject({ activePost: 0, passedPosts: 1, postLabel: 1 });
+    expect(middle.runnerX).toBeGreaterThan(posts[0]);
+    expect(middle.runnerX).toBeLessThan(posts[1]);
     const last = getLundiFrameState(timeline, timeline.totalMs + 5_000);
-    expect(last).toMatchObject({ runnerX: LUNDI_TRACK.finishX, activePost: -1, presence: 1 });
+    expect(last).toMatchObject({ runnerX: LUNDI_TRACK.finishX, activePost: -1, postLabel: 0 });
     expect(last.segment.id).toBe("finish");
   });
 
-  it("reveals the blocks one after the other and counts the figures up", () => {
+  it("pans a chapter in over the previous one, then reveals its blocks and counts the figures up", () => {
     const timeline = buildLundiTimeline(snapshotOf(chapters));
-    const state = getLundiFrameState(timeline, timeline.segments[1].startMs + 600);
-    expect(getLundiReveal(state, 0)).toBe(1);
-    expect(getLundiReveal(state, 1)).toBe(0);
+    const second = timeline.segments[1];
+    const entering = getLundiFrameState(timeline, second.startMs + 150);
+    expect(entering.previous?.id).toBe("hook");
+    expect(entering.transition).toBeGreaterThan(0);
+    expect(entering.transition).toBeLessThan(1);
+    expect(getLundiFrameState(timeline, second.startMs + LUNDI_TRANSITION_MS).transition).toBe(1);
+    // What the next chapter pans away is the previous one fully revealed.
+    const settled = getLundiSettledState(timeline, timeline.segments[0]);
+    expect(settled.segment.id).toBe("hook");
+    expect(getLundiReveal(settled, 2)).toBe(1);
+
+    // The blocks come in one after the other: the first is on its way while the second has not started.
+    const early = getLundiFrameState(timeline, second.startMs + 400);
+    expect(getLundiReveal(early, 0)).toBeGreaterThan(0);
+    expect(getLundiReveal(early, 1)).toBe(0);
+    const later = getLundiFrameState(timeline, second.startMs + 1_600);
+    expect([0, 1, 2].map((block) => getLundiReveal(later, block))).toEqual([1, 1, 1]);
+    // A staggered piece of the same block comes in later.
+    expect(getLundiReveal(getLundiFrameState(timeline, second.startMs + 500), 0, 200)).toBeLessThan(getLundiReveal(getLundiFrameState(timeline, second.startMs + 500), 0));
     expect(countUpLundiLabel(`1${NBSP}200`, 0.5)).toBe("600");
     expect(countUpLundiLabel(`1${NBSP}200`, 0.999)).toBe(`1${NBSP}199`);
     expect(countUpLundiLabel(`1${NBSP}200`, 1)).toBe(`1${NBSP}200`);
