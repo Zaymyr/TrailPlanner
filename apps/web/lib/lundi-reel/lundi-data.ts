@@ -157,29 +157,39 @@ const searchRowSchema = z.object({
   elevation_gain_m: z.coerce.number().nullable(),
   race_date: z.string().nullable(),
   race_events: z.object({ name: z.string(), location_city: z.string().nullable().optional() }).nullable().optional(),
+  edition: z.object({ start_date: z.string().nullable() }).nullable().optional(),
 });
 
 export type LundiRaceOption = { id: string; label: string; date: string; distanceKm: number; hasElevation: boolean };
 
-/** Upcoming live formats whose name or event name contains the query, soonest first. */
+/**
+ * Upcoming live formats whose name or event name contains the query, soonest first. A format is
+ * dated by its own `race_date`, else by the start of its edition (like the carousels).
+ */
 export const searchLundiRaces = async (supabase: SupabaseServiceConfig, query: string, today: string): Promise<LundiRaceOption[]> => {
   const term = query.replace(/[%,()*\\]/g, " ").trim();
   if (term.length < 2) return [];
   const pattern = encodeURIComponent(`*${term}*`);
-  const base = `races?is_live=eq.true&race_date=gte.${today}&distance_km=gt.0&order=race_date.asc&limit=40`;
-  const [byRace, byEvent] = await Promise.all([
-    read(supabase, `${base}&name=ilike.${pattern}&select=id,name,distance_km,elevation_gain_m,race_date,race_events(name,location_city)`),
-    read(supabase, `${base}&race_events.name=ilike.${pattern}&select=id,name,distance_km,elevation_gain_m,race_date,race_events!inner(name,location_city)`),
+  const columns = "id,name,distance_km,elevation_gain_m,race_date";
+  const dated = `races?is_live=eq.true&race_date=gte.${today}&distance_km=gt.0&order=race_date.asc&limit=40`;
+  const byEdition = `races?is_live=eq.true&race_date=is.null&edition.start_date=gte.${today}&distance_km=gt.0&limit=40`;
+  const edition = "edition:race_event_editions!races_edition_id_fkey!inner(start_date)";
+  const results = await Promise.all([
+    read(supabase, `${dated}&name=ilike.${pattern}&select=${columns},race_events(name,location_city)`),
+    read(supabase, `${dated}&race_events.name=ilike.${pattern}&select=${columns},race_events!inner(name,location_city)`),
+    read(supabase, `${byEdition}&name=ilike.${pattern}&select=${columns},race_events(name,location_city),${edition}`),
+    read(supabase, `${byEdition}&race_events.name=ilike.${pattern}&select=${columns},race_events!inner(name,location_city),${edition}`),
   ]);
-  const rows = [...z.array(searchRowSchema).parse(byRace), ...z.array(searchRowSchema).parse(byEvent)];
+  const rows = results.flatMap((result) => z.array(searchRowSchema).parse(result));
   const options = new Map<string, LundiRaceOption>();
   for (const row of rows) {
-    if (!row.race_date || !row.distance_km) continue;
+    const date = row.race_date ?? row.edition?.start_date ?? null;
+    if (!date || !row.distance_km) continue;
     const eventName = row.race_events?.name;
     options.set(row.id, {
       id: row.id,
       label: eventName && eventName !== row.name ? `${eventName} · ${row.name}` : row.name,
-      date: row.race_date.slice(0, 10),
+      date: date.slice(0, 10),
       distanceKm: row.distance_km,
       hasElevation: Boolean(row.elevation_gain_m && row.elevation_gain_m > 0),
     });

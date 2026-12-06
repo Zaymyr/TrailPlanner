@@ -92,21 +92,24 @@ const fitSize = (text: string, steps: Array<[number, number]>, fallback: number)
 function HookChapter({ chapter, state }: { chapter: LundiChapterOf<"hook">; state: LundiFrameState }) {
   const drop = easeOutCubic(state.localMs / 380);
   const names = chapter.ghosts.length ? [...chapter.ghosts, chapter.name] : [chapter.name];
-  // The strip passes the names a few times and stops on the last occurrence of the chosen one.
-  const rows = [...Array.from({ length: 4 }, () => names).flat(), names[0]];
+  // Instagram takes the first frame as the cover: the bib is already there and shows the race of
+  // the week. The strip then passes the names a few times and stops on the chosen one again.
+  const rows = [chapter.name, ...Array.from({ length: 4 }, () => names).flat(), names[0]];
   const finalIndex = rows.length - 2;
   const rowHeight = 30;
   const roll = easeOutCubic((state.localMs - 350) / 1_550);
   const position = finalIndex * roll;
   const settled = clamp01((state.localMs - 1_900) / 220);
-  const size = fitSize(chapter.name, [[14, 26], [18, 22], [24, 18]], 16);
+  const opening = 1 - clamp01((state.localMs - 250) / 200);
+  // Each name at the size that fits the window: a long neighbour never spills out of it.
+  const sizeOf = (name: string) => fitSize(name, [[14, 26], [18, 22], [24, 18]], 16);
   return (
     <>
       <div style={{ position: "absolute", left: 40, right: 40, top: 160, display: "flex", gap: 14, alignItems: "flex-start" }}>
         <Blaze />
         <h1 style={{ margin: 0, fontSize: 58, lineHeight: 0.98, fontWeight: 800, letterSpacing: "-.02em", color: DEEP }}>La course<br />du lundi.</h1>
       </div>
-      <div style={{ position: "absolute", left: 50, top: 330, width: 440, height: 244, display: "flex", flexDirection: "column", background: CREAM, border: "2px solid #D9D6CC", borderRadius: 10, overflow: "hidden", boxShadow: "0 10px 0 rgba(110,90,60,.2)", opacity: drop, transform: `translateY(${(1 - drop) * -70}px) rotate(-3deg)` }}>
+      <div style={{ position: "absolute", left: 50, top: 330, width: 440, height: 244, display: "flex", flexDirection: "column", background: CREAM, border: "2px solid #D9D6CC", borderRadius: 10, overflow: "hidden", boxShadow: "0 10px 0 rgba(110,90,60,.2)", transform: `translateY(${(1 - drop) * -14}px) rotate(-3deg)` }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 44, background: FOREST, color: CREAM }}>
           <span style={mono(16, 800, { letterSpacing: ".12em" })}>DOSSARD DE LA SEMAINE</span>
         </div>
@@ -115,10 +118,11 @@ function HookChapter({ chapter, state }: { chapter: LundiChapterOf<"hook">; stat
           <div style={{ position: "relative", height: 82, border: `2px solid ${DEEP}`, borderRadius: 8, background: "#F4F2EC", overflow: "hidden" }}>
             <div style={{ position: "absolute", left: 0, right: 0, top: 41 - rowHeight / 2, transform: `translateY(${-position * rowHeight}px)` }}>
               {rows.map((name, index) => {
-                const chosen = index === finalIndex;
-                const focus = chosen ? settled : 0;
+                // In focus: the chosen name once the strip has settled, and the same name on the opening frame.
+                const chosen = index === finalIndex || index === 0;
+                const focus = index === finalIndex ? settled : index === 0 ? opening : 0;
                 return (
-                  <div key={index} style={{ height: rowHeight, display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", ...mono(size, 800, { letterSpacing: ".02em", color: chosen ? DEEP : "#5C6450", opacity: chosen ? 0.55 + 0.45 * focus : 0.55 - 0.3 * settled, transform: `scale(${1 + 0.16 * focus})` }) }}>
+                  <div key={index} style={{ height: rowHeight, display: "flex", alignItems: "center", justifyContent: "center", whiteSpace: "nowrap", ...mono(sizeOf(name), 800, { letterSpacing: ".02em", color: chosen ? DEEP : "#5C6450", opacity: chosen ? 0.55 + 0.45 * focus : 0.55 - 0.3 * settled, transform: `scale(${1 + 0.16 * focus})` }) }}>
                     {name}
                   </div>
                 );

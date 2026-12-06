@@ -43,6 +43,7 @@ A short Instagram reel (about 30 s, 1080 × 1920) that presents one race in a fe
 - **Bottom track**: a flat trail with one aid-station post per middle chapter and the finish flag for the end card; the amber dot moves from post to post, so the track shows the progress of the reel. It is deliberately **not** an elevation profile (house rule of the carousels: never a fake profile). Only the chapter being told shows its name.
 - **Text budget on screen**: per chapter, one figure or word in large type and at most one support line; everything else is said by the voice. Blocks come in one after the other (`getLundiReveal`), figures count up (`countUpLundiLabel`).
 - **Pure function of time**: `LundiReelFrame` computes every style from `timeMs` (no CSS transition or animation), so the studio preview and the frame-by-frame export draw the same picture.
+- **First frame = cover**: Instagram takes the first frame as the cover (no `cover_url` is sent), so at 0 ms the bib is already in place with its number and the race name; the name line then rolls through the neighbours and settles on the race again.
 
 ## Where each chapter comes from (as implemented)
 
@@ -80,7 +81,7 @@ Measured on 2026-12-06 (local Chrome, EcoTrail Paris 80 km, real research, text 
 
 `/admin/content/course-du-lundi` (`LundiReelStudio`, sidebar entry « La course du lundi » in Contenus), routes gated by `authorizeVideoAdmin`:
 
-- `GET /api/admin/lundi-reel/races?q=`: upcoming live formats whose name or event name contains the query.
+- `GET /api/admin/lundi-reel/races?q=`: upcoming live formats whose name or event name contains the query, dated by `races.race_date`, else by the start of their edition (30 at most, soonest first).
 - `POST /api/admin/lundi-reel/prepare` `{ raceId }`: the race facts, the chapters the catalogue allows and the reasons a chapter is missing.
 - « Tout préparer » chains research (when the reel has no terrain yet), text and voice; each step also has its own button. Every on-screen label and voice line is editable; optional chapters can be removed, the terrain added by hand.
 - The preview plays the real frame with the voice at its cues; « Lancer le rendu » is enabled once every chapter has a voice clip matching its line and a caption exists.
