@@ -263,6 +263,8 @@ export type PlannerCatalog = {
   scheduledPosts: Array<{ id: string; scheduledAt: string }>;
   /** Days of the automatic carousels still waiting for their slot (they take the day). */
   carouselDates?: string[];
+  /** Posts of the automatic « course du lundi » slots: their Monday is reserved, so they take no place in the caps. */
+  lundiPostIds?: string[];
 };
 
 /** Paris calendar day of an instant. */
@@ -296,6 +298,10 @@ export const loadPlannerCatalog = async (supabase: SupabaseServiceConfig, fetche
     : [[], [], await get("social_posts?status=in.(scheduled,publishing)&scheduled_at=not.is.null&select=id,scheduled_at&limit=1000")];
   const carouselSlots = z.array(z.object({ planned_publish_date: z.string() }))
     .parse(await get("carousel_automation_items?status=in.(planned,generating,rendering,drafted)&select=planned_publish_date&limit=1000"));
+  // No table before its migration (a Preview on the live database): no Monday post to set aside.
+  const lundiResponse = await fetcher(`${supabase.supabaseUrl}/rest/v1/lundi_reel_items?social_post_id=not.is.null&select=social_post_id&limit=1000`, { headers: headers(supabase), cache: "no-store" });
+  if (!lundiResponse.ok && lundiResponse.status !== 404) throw new Error(`Unable to read the reel catalog (${lundiResponse.status}).`);
+  const lundiPosts = lundiResponse.ok ? z.array(z.object({ social_post_id: z.string() })).parse(await lundiResponse.json()) : [];
   const priorReels = [...z.array(reelRowSchema).parse(jobs), ...z.array(reelRowSchema).parse(posts)]
     .filter(isFlyoverReelRow)
     .flatMap((row) => (row.race_id ? [{ raceId: row.race_id, createdAt: row.created_at }] : []));
@@ -316,6 +322,7 @@ export const loadPlannerCatalog = async (supabase: SupabaseServiceConfig, fetche
     priorReels,
     scheduledPosts: z.array(scheduledPostSchema).parse(scheduled).flatMap((row) => (row.scheduled_at ? [{ id: row.id, scheduledAt: row.scheduled_at }] : [])),
     carouselDates: carouselSlots.map((row) => row.planned_publish_date.slice(0, 10)),
+    lundiPostIds: lundiPosts.map((row) => row.social_post_id),
   };
 };
 
@@ -398,7 +405,7 @@ export const plannerOptionsFrom = (settings: ReelAutomationSettings, today: stri
 
 /** The plan for today: catalog, prior reels, locked items and the days other scheduled posts take. */
 export const computePlan = (catalog: PlannerCatalog, items: ReelAutomationItem[], settings: ReelAutomationSettings, today: string) => {
-  const automationPosts = new Set(items.flatMap((item) => (item.social_post_id ? [item.social_post_id] : [])));
+  const automationPosts = new Set([...items.flatMap((item) => (item.social_post_id ? [item.social_post_id] : [])), ...(catalog.lundiPostIds ?? [])]);
   const occupiedDates = [
     ...catalog.scheduledPosts.filter((post) => !automationPosts.has(post.id)).map((post) => toParisDay(post.scheduledAt)),
     ...(catalog.carouselDates ?? []),

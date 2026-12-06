@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 
 import { pickPoolVoice } from "../../app/admin/video-generator/voice-pool";
+import { isoWeekNumber } from "../carousels/carousel-format";
 import { isInstagramPublishDryRun } from "../instagram/config";
 import { createReelAutomationRepository, toParisDay, type ReelAutomationSettings } from "../reel-automation";
 import { addDays, getEditionKey, getFormatDate, REEL_DUPLICATE_WINDOW_DAYS } from "../reel-planner";
@@ -152,7 +153,9 @@ export const runLundiContentStep = async (supabase: SupabaseServiceConfig, item:
   ]);
   if (!research.ok) console.warn("Lundi reel research failed", research.message);
   const found = research.ok ? research.value : null;
-  const chapters = buildLundiChapters({ race, ghostNames, forecast: weather.forecast, terrain: found ? { hero: found.hero, details: found.details } : null });
+  const chapters = buildLundiChapters({ race, ghostNames, forecast: weather.forecast, terrain: found ? { hero: found.hero, details: found.details } : null })
+    // The bib number is the week of the publication Monday: two Mondays about races of the same week never share it.
+    .map((chapter) => (chapter.id === "hook" ? { ...chapter, weekNumber: isoWeekNumber(item.planned_publish_date) } : chapter));
   const text = await writeLundiText({ race, chapters, terrainFacts: found?.facts ?? [], allowed: collectLundiAllowedNumbers(race, chapters) });
   if (!text.ok) throw new Error(text.message);
   if (text.value.problems.length) throw new Error(`Texte à revoir : ${text.value.problems.join(" ")}`);

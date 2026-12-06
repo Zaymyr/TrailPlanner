@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_REEL_AUTOMATION_SETTINGS, loadRaceReels, plannerOptionsFrom, type ReelAutomationSettings } from "../reel-automation";
+import { computePlan, DEFAULT_REEL_AUTOMATION_SETTINGS, loadRaceReels, plannerOptionsFrom, type ReelAutomationSettings } from "../reel-automation";
 import {
   advanceLundiItem,
   diffLundiPlan,
@@ -258,6 +258,16 @@ describe("lundi series and the 3D reels", () => {
   it("reserves the Monday for the series while it is on", () => {
     expect(plannerOptionsFrom(settings(), TODAY, []).blockedWeekdays).toEqual([1]);
     expect(plannerOptionsFrom(settings({ lundi_reel_enabled: false }), TODAY, []).blockedWeekdays).toEqual([]);
+  });
+
+  it("takes no place in the weekly cap of the 3D reels once its post is scheduled", () => {
+    const ultra = { raceId: uuid(60), name: "Ultra", distanceKm: 80, isLive: true, hasGpx: true, raceDate: "2026-12-26", editionStartDate: null, eventDate: null, eventId: uuid(61), editionId: uuid(62) };
+    // The Monday reel of 14 December, scheduled at 18:00 Paris, in the week the 3D reel aims at (19 December).
+    const catalog = { formats: [ultra], priorReels: [], scheduledPosts: [{ id: uuid(77), scheduledAt: "2026-12-14T17:00:00Z" }] };
+    const capped = settings({ max_per_week: 1 });
+    // Read as a post scheduled by hand, it would fill the week and push the 3D reel to the week before.
+    expect(computePlan(catalog, [], capped, TODAY).planned[0]?.plannedPublishDate).toBe("2026-12-13");
+    expect(computePlan({ ...catalog, lundiPostIds: [uuid(77)] }, [], capped, TODAY).planned[0]?.plannedPublishDate).toBe("2026-12-19");
   });
 
   it("never counts as the 3D reel of its race", async () => {

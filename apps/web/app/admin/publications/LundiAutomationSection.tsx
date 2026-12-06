@@ -18,8 +18,14 @@ export type LundiItemAction = { action: "exclude" | "include" | "unpin" } | { ac
 const isIdle = (item: LundiItemView) =>
   item.status === "planned" || item.status === "failed" || item.status === "generating" || item.status === "skipped";
 
-const isFinished = (item: LundiItemView) =>
-  item.status === "scheduled" || item.status === "failed" || (item.status === "skipped" && item.reason !== "too_late" && item.reason !== "no_candidate");
+const parisToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+// Hidden by default: what is done, and what can no longer be acted on. A failed Monday still to come
+// stays visible (it has no reel: « Changer de course » plans it again), as does a Monday without a race.
+const isFinished = (item: LundiItemView, today: string) =>
+  item.status === "scheduled"
+  || (item.status === "failed" && item.plannedPublishDate < today)
+  || (item.status === "skipped" && (item.plannedPublishDate < today || (item.reason !== "too_late" && item.reason !== "no_candidate")));
 
 /**
  * Paramètres · « La course du lundi »: the series and its own publication switch. A draft of this
@@ -172,7 +178,8 @@ export function LundiPlanList({ accessToken, data, generationEnabled, publishTim
   const [showAll, setShowAll] = useState(false);
   const [pickingId, setPickingId] = useState<string | null>(null);
   const items = data?.items ?? [];
-  const visible = showAll ? items : items.filter((item) => !isFinished(item));
+  const today = parisToday();
+  const visible = showAll ? items : items.filter((item) => !isFinished(item, today));
   // Nothing to show while the series is off and has never run.
   if (data && !data.enabled && items.length === 0) return null;
 
