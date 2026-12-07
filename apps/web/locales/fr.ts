@@ -1,6 +1,8 @@
-import type { Translations } from "./types";
-
-export const fr: Translations = {
+/**
+ * Reference dictionary: every text is written here first, and the dictionary
+ * types are derived from this object (see `types.ts`). Keep it complete.
+ */
+export const fr = {
   homeHero: {
     heading: "Bienvenue sur Pace Yourself",
     description:
@@ -108,22 +110,22 @@ export const fr: Translations = {
     cardCta: "Ouvrir le guide",
     cards: [
       {
-        slug: "trail-nutrition-planner",
+        slug: "trail-nutrition-planner" as const,
         title: "Plan nutrition trail",
         description: "Construisez un plan nutrition trail avec des cibles en glucides, eau et sodium par ravito.",
       },
       {
-        slug: "ultra-trail-fueling",
+        slug: "ultra-trail-fueling" as const,
         title: "Nutrition ultra-trail",
         description: "Prépare ta checklist ultra avec gels, vrais aliments et changements de flasques.",
       },
       {
-        slug: "ravitaillement-trail",
+        slug: "ravitaillement-trail" as const,
         title: "Ravitaillement trail",
         description: "Optimisez chaque ravito avec des volumes d'eau et d'électrolytes adaptés au profil.",
       },
       {
-        slug: "hydration-trail-running",
+        slug: "hydration-trail-running" as const,
         title: "Hydratation trail",
         description: "Équilibrez flasques, poches et sodium pour les longues sorties et la chaleur.",
       },
@@ -266,6 +268,7 @@ export const fr: Translations = {
     admin: "Admin",
     menuLabel: "Ouvrir le menu de navigation",
     premium: "Premium",
+    language: "Langue",
   },
   notFound: {
     eyebrow: "Erreur 404",

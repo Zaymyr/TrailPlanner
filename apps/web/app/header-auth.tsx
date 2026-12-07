@@ -6,7 +6,7 @@ import React, { useEffect, useRef } from "react";
 
 import { useI18n } from "./i18n-provider";
 import { useVerifiedSession } from "./hooks/useVerifiedSession";
-import { LanguageToggle } from "./language-toggle";
+import { LanguageSelect } from "./language-select";
 
 export function HeaderAuth() {
   const { t } = useI18n();
@@ -60,7 +60,7 @@ export function HeaderAuth() {
       </summary>
       <div className="absolute right-0 z-30 mt-2 w-72 space-y-2 rounded-lg border border-border-strong bg-card p-3 shadow-xl">
         <div className="grid grid-cols-1 gap-2">
-          <LanguageToggle />
+          <LanguageSelect />
         </div>
         {session ? (
           <nav className="grid gap-1 border-t border-border pt-2" aria-label={t.navigation.account} onClick={closeMenu}>
