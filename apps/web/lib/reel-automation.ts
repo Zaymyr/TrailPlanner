@@ -15,6 +15,7 @@ import {
   type ReelPlan,
 } from "./reel-planner";
 import { carouselWeekdays } from "./carousels/carousel-planner";
+import { LUNDI_WEEKDAY } from "./lundi-reel/lundi-planner";
 import { PARIS_TIME_ZONE } from "./social-posts";
 import type { SupabaseServiceConfig } from "./supabase";
 
@@ -48,6 +49,9 @@ export const reelAutomationSettingsSchema = z.object({
   plan_carousel_enabled: z.boolean().optional().default(false),
   brief_carousel_enabled: z.boolean().optional().default(false),
   week_carousel_enabled: z.boolean().optional().default(false),
+  // « La course du lundi » (docs/05-integrations/lundi-reel.md): the series, and whether its drafts are scheduled by themselves.
+  lundi_reel_enabled: z.boolean().optional().default(false),
+  lundi_reel_auto_publish: z.boolean().optional().default(false),
 });
 export type ReelAutomationSettings = z.infer<typeof reelAutomationSettingsSchema>;
 
@@ -63,6 +67,8 @@ export const DEFAULT_REEL_AUTOMATION_SETTINGS: ReelAutomationSettings = {
   plan_carousel_enabled: false,
   brief_carousel_enabled: false,
   week_carousel_enabled: false,
+  lundi_reel_enabled: false,
+  lundi_reel_auto_publish: false,
 };
 
 /** Carousel series whose switch is on. */
@@ -94,7 +100,9 @@ export const reelAutomationItemSchema = z.object({
 export type ReelAutomationItem = z.infer<typeof reelAutomationItemSchema>;
 
 const ITEM_COLUMNS = "id,race_id,edition_key,mode,planned_publish_date,status,step,attempts,error,reason,work,render_job_id,social_post_id,locked_until,created_at,updated_at,races(name)";
-const SETTINGS_COLUMNS = "generation_enabled,auto_publish_enabled,max_per_week,max_per_day,lead_days,publish_time,updated_by,updated_at,plan_carousel_enabled,brief_carousel_enabled,week_carousel_enabled";
+// The whole (single, small) row: a switch added by a migration that is not applied yet (a Preview
+// on the live database) is then simply absent and reads as off, instead of failing the read.
+const SETTINGS_COLUMNS = "*";
 
 /** "18:00:00" → "18:00". */
 export const formatPublishTime = (value: string) => value.slice(0, 5);
@@ -121,6 +129,7 @@ export const toPublicAutomation = (settings: ReelAutomationSettings, items: Reel
       brief: settings.brief_carousel_enabled,
       week: settings.week_carousel_enabled,
     },
+    lundi: { enabled: settings.lundi_reel_enabled, autoPublish: settings.lundi_reel_auto_publish },
   },
   items: items.map((item) => ({
     id: item.id,
@@ -241,7 +250,11 @@ const catalogRaceSchema = z.object({
   edition: z.object({ start_date: z.string().nullable() }).nullable().optional(),
 });
 
-const reelRowSchema = z.object({ race_id: z.string().uuid().nullable(), created_at: z.string() });
+// `series` is the marker of the reel text (`content.series`): « lundi » for a « course du lundi ».
+const reelRowSchema = z.object({ race_id: z.string().uuid().nullable(), created_at: z.string(), series: z.string().nullable().optional() });
+const REEL_ROW_SELECT = "race_id,created_at,series:content->>series";
+/** A « course du lundi » is another series: it never counts as the 3D reel of its race. */
+const isFlyoverReelRow = (row: z.infer<typeof reelRowSchema>) => row.series !== "lundi";
 const scheduledPostSchema = z.object({ id: z.string().uuid(), scheduled_at: z.string().nullable() });
 
 export type PlannerCatalog = {
@@ -250,6 +263,8 @@ export type PlannerCatalog = {
   scheduledPosts: Array<{ id: string; scheduledAt: string }>;
   /** Days of the automatic carousels still waiting for their slot (they take the day). */
   carouselDates?: string[];
+  /** Posts of the automatic « course du lundi » slots: their Monday is reserved, so they take no place in the caps. */
+  lundiPostIds?: string[];
 };
 
 /** Paris calendar day of an instant. */
@@ -275,15 +290,20 @@ export const loadPlannerCatalog = async (supabase: SupabaseServiceConfig, fetche
   const inIds = `race_id=in.(${ids.join(",")})`;
   const [jobs, posts, scheduled] = ids.length
     ? await Promise.all([
-      get(`video_render_jobs?${inIds}&status=neq.failed&select=race_id,created_at&limit=5000`),
+      get(`video_render_jobs?${inIds}&status=neq.failed&select=${REEL_ROW_SELECT}&limit=5000`),
       // A carousel of the race is not a reel: it never blocks its reel.
-      get(`social_posts?${inIds}&status=neq.failed&media_type=eq.reel&select=race_id,created_at&limit=5000`),
+      get(`social_posts?${inIds}&status=neq.failed&media_type=eq.reel&select=${REEL_ROW_SELECT}&limit=5000`),
       get("social_posts?status=in.(scheduled,publishing)&scheduled_at=not.is.null&select=id,scheduled_at&limit=1000"),
     ])
     : [[], [], await get("social_posts?status=in.(scheduled,publishing)&scheduled_at=not.is.null&select=id,scheduled_at&limit=1000")];
   const carouselSlots = z.array(z.object({ planned_publish_date: z.string() }))
     .parse(await get("carousel_automation_items?status=in.(planned,generating,rendering,drafted)&select=planned_publish_date&limit=1000"));
+  // No table before its migration (a Preview on the live database): no Monday post to set aside.
+  const lundiResponse = await fetcher(`${supabase.supabaseUrl}/rest/v1/lundi_reel_items?social_post_id=not.is.null&select=social_post_id&limit=1000`, { headers: headers(supabase), cache: "no-store" });
+  if (!lundiResponse.ok && lundiResponse.status !== 404) throw new Error(`Unable to read the reel catalog (${lundiResponse.status}).`);
+  const lundiPosts = lundiResponse.ok ? z.array(z.object({ social_post_id: z.string() })).parse(await lundiResponse.json()) : [];
   const priorReels = [...z.array(reelRowSchema).parse(jobs), ...z.array(reelRowSchema).parse(posts)]
+    .filter(isFlyoverReelRow)
     .flatMap((row) => (row.race_id ? [{ raceId: row.race_id, createdAt: row.created_at }] : []));
   return {
     formats: races.map((race) => ({
@@ -302,6 +322,7 @@ export const loadPlannerCatalog = async (supabase: SupabaseServiceConfig, fetche
     priorReels,
     scheduledPosts: z.array(scheduledPostSchema).parse(scheduled).flatMap((row) => (row.scheduled_at ? [{ id: row.id, scheduledAt: row.scheduled_at }] : [])),
     carouselDates: carouselSlots.map((row) => row.planned_publish_date.slice(0, 10)),
+    lundiPostIds: lundiPosts.map((row) => row.social_post_id),
   };
 };
 
@@ -314,14 +335,14 @@ export const loadRaceReels = async (
 ): Promise<PlannerPriorReel[]> => {
   const read = async (table: string, ownId: string | null) => {
     const response = await fetcher(
-      `${supabase.supabaseUrl}/rest/v1/${table}?race_id=eq.${raceId}&status=neq.failed${table === "social_posts" ? "&media_type=eq.reel" : ""}${ownId ? `&id=neq.${ownId}` : ""}&select=race_id,created_at&limit=100`,
+      `${supabase.supabaseUrl}/rest/v1/${table}?race_id=eq.${raceId}&status=neq.failed${table === "social_posts" ? "&media_type=eq.reel" : ""}${ownId ? `&id=neq.${ownId}` : ""}&select=${REEL_ROW_SELECT}&limit=100`,
       { headers: headers(supabase), cache: "no-store" },
     );
     if (!response.ok) throw new Error(`Unable to read the reels of a race (${response.status}).`);
     return z.array(reelRowSchema).parse(await response.json());
   };
   const [jobs, posts] = await Promise.all([read("video_render_jobs", own.renderJobId), read("social_posts", own.socialPostId)]);
-  return [...jobs, ...posts].map((row) => ({ raceId, createdAt: row.created_at }));
+  return [...jobs, ...posts].filter(isFlyoverReelRow).map((row) => ({ raceId, createdAt: row.created_at }));
 };
 
 // -- Plan refresh (pure diff) --------------------------------------------------------------------
@@ -372,19 +393,19 @@ export const diffPlan = (items: ReelAutomationItem[], plan: ReelPlan): PlanChang
   return changes;
 };
 
-/** Planner caps and lead time from the settings; reels avoid the weekdays of the enabled carousel series. */
+/** Planner caps and lead time from the settings; reels avoid the weekdays of the enabled carousel series and the Monday of « La course du lundi ». */
 export const plannerOptionsFrom = (settings: ReelAutomationSettings, today: string, occupiedDates: string[]) => ({
   today,
   leadDays: settings.lead_days,
   maxPerWeek: settings.max_per_week,
   maxPerDay: settings.max_per_day,
   occupiedDates,
-  blockedWeekdays: carouselWeekdays(enabledCarouselSeries(settings)),
+  blockedWeekdays: [...carouselWeekdays(enabledCarouselSeries(settings)), ...(settings.lundi_reel_enabled ? [LUNDI_WEEKDAY] : [])],
 });
 
 /** The plan for today: catalog, prior reels, locked items and the days other scheduled posts take. */
 export const computePlan = (catalog: PlannerCatalog, items: ReelAutomationItem[], settings: ReelAutomationSettings, today: string) => {
-  const automationPosts = new Set(items.flatMap((item) => (item.social_post_id ? [item.social_post_id] : [])));
+  const automationPosts = new Set([...items.flatMap((item) => (item.social_post_id ? [item.social_post_id] : [])), ...(catalog.lundiPostIds ?? [])]);
   const occupiedDates = [
     ...catalog.scheduledPosts.filter((post) => !automationPosts.has(post.id)).map((post) => toParisDay(post.scheduledAt)),
     ...(catalog.carouselDates ?? []),

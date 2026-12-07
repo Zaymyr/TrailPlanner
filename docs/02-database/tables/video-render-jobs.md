@@ -76,3 +76,9 @@ The admin render queue (`GET /api/admin/renders`) reads the light columns of thi
 ## Admin audit journal (lot 7)
 
 `app/api/admin/video-generator/render-jobs/[id]/start/route.ts`, `app/api/admin/video-generator/render-jobs/route.ts` now export their write handlers through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`render.start`, `render.create`) to the admin action journal ([`admin_audit_log`](./admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+## « La course du lundi » renders (2026-12-06)
+
+A [« La course du lundi » reel](../../05-integrations/lundi-reel.md) is a row of this table like any reel (1080 × 1920, `race_id` set, `auto_draft = true`). No column tells it apart: its `content` carries `series: "lundi"` (`reelContentSchema`), which the reel planner selects as `series:content->>series` so the row is not counted as the 3D reel of its race, and which the lundi planner filters on (`content->>series=eq.lundi`) for its own duplicate guard. `lundi_reel_items.render_job_id` references the job of an automatic Monday (on delete set null); the render queue reads those links with the reel plan items, so the job shows as automatic with a link to its slot.
+
+The server-side launch (job row, composition upload, Cloud Run start, job marked failed when the launch fails) is `launchSnapshotRender` in `apps/web/lib/video-render.ts` since 2026-12-06; `launchReelRender` (`apps/web/lib/reel-generation.ts`) builds its 3D composition and calls it, with the same requests as before.

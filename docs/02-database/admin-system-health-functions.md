@@ -39,7 +39,7 @@ The job `command` is never returned: `push-reminders-daily` and `organizer-impor
 
 `purge_cron_job_run_details()` (same migration, `SECURITY DEFINER`, empty search path, service role only) deletes `cron.job_run_details` rows older than 7 days; the pg_cron job `cron-job-run-details-purge` (`41 4 * * *`) runs it daily, because Supabase never purges that table and `admin_cron_job_status()` reads it on every badge refresh.
 
-Jobs created by the migrations (names are the console's catalog, `SCHEDULED_TASKS` in `lib/admin-system-health.ts`): `push-reminders-daily` (`0 9 * * *`, Edge Function), `organizer-import-cleanup-hourly` (`17 * * * *`), `social-posts-publish` (`*/5 * * * *`), `reel-automation` (`17 * * * *`), `carousel-automation` (`47 * * * *`), `demo-race-refresh` (`5 * * * *`), `flyover-orders` (`*/10 * * * *`), `course-terrain` (`3-59/10 * * * *`, « Terrain des parcours », no manual run yet), `transactional-email-log-purge` (`23 4 * * *`). Schedules are UTC.
+Jobs created by the migrations (names are the console's catalog, `SCHEDULED_TASKS` in `lib/admin-system-health.ts`): `push-reminders-daily` (`0 9 * * *`, Edge Function), `organizer-import-cleanup-hourly` (`17 * * * *`), `social-posts-publish` (`*/5 * * * *`), `reel-automation` (`17 * * * *`), `carousel-automation` (`47 * * * *`), `lundi-reel-automation` (`32 * * * *`, « La course du lundi », since 2026-12-06), `demo-race-refresh` (`5 * * * *`), `flyover-orders` (`*/10 * * * *`), `course-terrain` (`3-59/10 * * * *`, « Terrain des parcours », no manual run yet), `transactional-email-log-purge` (`23 4 * * *`). Schedules are UTC.
 
 ## `public.admin_pg_net_response_summary()`
 

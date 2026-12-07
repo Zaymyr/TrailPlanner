@@ -36,8 +36,11 @@ export type ExportProgress = {
  */
 export type ExportFrameDriver = {
   renderFrame: (timeMs: number) => Promise<void>;
-  /** The Mapbox canvas, created with `preserveDrawingBuffer` so it can be read after rendering. */
-  mapCanvas: () => HTMLCanvasElement;
+  /**
+   * The Mapbox canvas, created with `preserveDrawingBuffer` so it can be read after rendering.
+   * Absent for a video drawn in the DOM only (« La course du lundi »): the frame is then the whole picture.
+   */
+  mapCanvas?: () => HTMLCanvasElement;
   /** The preview frame: overlay, markers and Mapbox logo; its own canvas is skipped. */
   frameElement: () => HTMLElement;
 };
@@ -201,7 +204,8 @@ export const exportVideo = async ({ width, height, fps, totalMs, driver, narrati
       if (signal.aborted) throw new DOMException("Export annulé.", "AbortError");
       await driver.renderFrame((frame * 1_000) / fps);
       context.clearRect(0, 0, width, height);
-      context.drawImage(driver.mapCanvas(), 0, 0, width, height);
+      const map = driver.mapCanvas?.();
+      if (map) context.drawImage(map, 0, 0, width, height);
       const overlay = await toCanvas(driver.frameElement(), {
         canvasWidth: width,
         canvasHeight: height,

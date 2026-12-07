@@ -50,17 +50,10 @@ import type { SupabaseServiceConfig } from "./supabase";
 import { loadVideoGeneratorDetail } from "./video-generator-race";
 import { readNarration, saveNarration } from "./video-narrations";
 import {
-  buildRenderUrl,
-  createRenderToken,
-  getGoogleAccessToken,
-  getRenderInputObject,
   getRenderJob,
   getVideoRenderConfig,
-  insertRenderJob,
   isRenderJobStale,
-  runRenderJob,
-  signStorageUrl,
-  updateRenderJob,
+  launchSnapshotRender,
   VIDEO_RENDER_JOB_COLUMNS,
   videoRenderJobRowSchema,
 } from "./video-render";
@@ -265,27 +258,7 @@ export const launchReelRender = async ({ supabase, request, detail, work, clips,
     voiceClips: clips,
   });
   const size = getReelVideoSize(work.settings);
-  const job = await insertRenderJob(supabase, {
-    ...jobFields,
-    race_title: jobFields.race_title.slice(0, 200),
-    width: size.width,
-    height: size.height,
-    status: "uploading",
-  });
-  try {
-    const accessToken = await getGoogleAccessToken(config, request);
-    const uploadUrl = await signStorageUrl({ config, accessToken, method: "PUT", objectName: getRenderInputObject(job.id), expiresSeconds: 15 * 60 });
-    const uploaded = await fetch(uploadUrl, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(snapshot), cache: "no-store" });
-    if (!uploaded.ok) throw new Error(`L’envoi de la composition a échoué (${uploaded.status}).`);
-    const execution = await runRenderJob(config, accessToken, buildRenderUrl(new URL(request.url).origin, job, createRenderToken(config.tokenSecret, job.id)));
-    await updateRenderJob(supabase, job.id, { status: "queued", cloud_run_execution: execution }, ["uploading"]);
-    return job.id;
-  } catch (error) {
-    // A failed launch never leaves an active job behind (it would count as a reel of the race).
-    const message = (error instanceof Error ? error.message : "Le rendu n’a pas pu démarrer.").slice(0, 500);
-    await updateRenderJob(supabase, job.id, { status: "failed", message, finished_at: new Date().toISOString() }, ["uploading"]).catch(() => null);
-    throw error;
-  }
+  return launchSnapshotRender({ supabase, config, request, snapshot, job: { ...jobFields, width: size.width, height: size.height } });
 };
 
 /** Step 3: the render of the saved narration, with its automatic draft. */

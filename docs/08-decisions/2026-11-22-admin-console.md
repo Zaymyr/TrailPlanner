@@ -129,6 +129,7 @@ Pace Yourself · Admin                      [⌘K Rechercher…]  [● Instagram
 ├─ CONTENUS
 │  ├─ Calendrier                 /admin/content        ← agenda + calendrier éditorial
 │  ├─ Studio vidéo               /admin/content/studio
+│  ├─ La course du lundi         /admin/content/course-du-lundi ← reel en chapitres, sans GPX (2026-12-06)
 │  ├─ Publications               /admin/content/posts  ← reels, carrousels, publiées (filtres)
 │  ├─ Rendus                     /admin/content/renders← UNE seule file de rendus
 │  └─ Vidéos de survol           /admin/content/flyovers
@@ -234,6 +235,7 @@ Chaque lot = une PR, sans casser l'existant (anciennes URL redirigées).
 | `/admin/catalog/partners` | `AdminPartnerLinksTab` | `/admin?onglet=partenaires` |
 | `/admin/content` | `PublicationsAgenda` (à surveiller + calendrier) | `/admin/publications`, `?onglet=agenda` |
 | `/admin/content/studio` | `VideoGeneratorStudio` | `/admin/video-generator` |
+| `/admin/content/course-du-lundi` | `LundiReelStudio` (2026-12-06, [« La course du lundi » Reel](../05-integrations/lundi-reel.md)) | — |
 | `/admin/content/posts` (`?onglet=carousels\|templates\|published`, `?post=`, `?element=` ; `templates` = « Carrousel manuel ») | `ReelsPanel`, `CarouselsPanel`, `PublishedPanel`, `AdminSocialTemplatesSection` | `/admin/publications?onglet=reels\|carousels\|published`, `/admin?onglet=templates` |
 | `/admin/content/renders` (`?periode`, `?type`, `?statut`, `?page`, `?rendu`) | Lot 6 : `RendersQueue` + `RenderDrawer` (file unique) | — |
 | `/admin/content/flyovers` (`?commande=<id>`) | `FlyoverOrdersCard` | `/admin/publications?onglet=flyovers` |
@@ -273,3 +275,7 @@ Le merge dans `main` déclenche `release.yml` (migrations, web de production, OT
 3. **Vérifier les jobs** : `select jobname, schedule, active from cron.job where jobname in ('transactional-email-log-purge', 'cron-job-run-details-purge', 'admin-audit-log-purge');` doit renvoyer trois lignes actives (la purge de `cron.job_run_details` à 7 jours a été ajoutée après la revue).
 4. **Premier passage** : faire une modification sans risque (par exemple le mode de simulation des droits) et la retrouver dans `/admin/system/audit`.
 5. **Variables** : aucune nouvelle ; `ADMIN_AUDIT_LOG_DISABLED` ne doit pas être définie en production.
+
+## Follow-up (2026-12-06): « La course du lundi » in the automations
+
+The series gets its switches on `/admin/system/automation`, its Mondays in the Reels tab of `/admin/content/posts` and on the calendar of `/admin/content`, its cron in the scheduled tasks of `/admin/system` (`lundi-reel-automation`, manual run included) and its automatic renders linked to their slot in `/admin/content/renders` (`admin-renders-server.ts` reads `lundi_reel_items` with the reel plan items). No route of the console changes. See [« La course du lundi » Reel](../05-integrations/lundi-reel.md).

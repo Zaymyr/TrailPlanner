@@ -31,6 +31,7 @@ import { loadRecentAdminActions } from "./admin-audit-server";
 import { IMPORTANT_AUDIT_ACTIONS } from "./admin-audit";
 import { loadSystemHealth } from "./admin-system-health-server";
 import { createCarouselItemRepository, type CarouselItem } from "./carousels/carousel-automation";
+import { createLundiItemRepository, type LundiItem } from "./lundi-reel/lundi-automation";
 import { createFlyoverOrderRepository } from "./flyover-orders";
 import { getInstagramCredentials, isInstagramPublishDryRun } from "./instagram/config";
 import { createInstagramGraphClient, InstagramGraphError } from "./instagram/graph";
@@ -171,6 +172,8 @@ export const loadAdminOverview = async (
   const currentGrowthPromise = loadGrowth(supabase, range.start, range.end);
   const systemHealthPromise = settle(loadSystemHealth(supabase, now));
   const adminActionsPromise = settle(loadRecentAdminActions(supabase, IMPORTANT_AUDIT_ACTIONS, MAX_FEED_ADMIN_ACTIONS));
+  // The Mondays of « La course du lundi »: an unreadable list only leaves them out (no table before its migration).
+  const lundiItemsPromise = settle<LundiItem[]>(createLundiItemRepository(supabase).list());
   const [
     currentGrowth,
     previousGrowth,
@@ -260,6 +263,9 @@ export const loadAdminOverview = async (
       }),
     };
 
+  const lundiItems = await lundiItemsPromise;
+  const lundiSlots = lundiItems.ok ? lundiItems.value : [];
+
   // Agenda: each source on its own; a failing one is named in `errors`.
   const agendaErrors: string[] = [];
   const windowEnd = addDays(today, AGENDA_DAYS - 1);
@@ -273,6 +279,8 @@ export const loadAdminOverview = async (
     carouselItems.value.filter((item) => PLANNED_STATUSES.has(item.status) && inWindow(item.planned_publish_date))
       .forEach((item) => planned.push({ id: item.id, kind: "carousel", plannedDate: item.planned_publish_date, title: carouselTitle(item) }));
   } else agendaErrors.push("carrousels automatiques");
+  lundiSlots.filter((item) => PLANNED_STATUSES.has(item.status) && inWindow(item.planned_publish_date))
+    .forEach((item) => planned.push({ id: item.id, kind: "reel", plannedDate: item.planned_publish_date, title: `La course du lundi · ${item.races?.name ?? "course à choisir"}` }));
   if (!scheduledPosts.ok) agendaErrors.push("publications programmées");
   if (!organizerRaces.ok) agendaErrors.push("courses des organisateurs");
   const publishTime = settings.ok ? formatPublishTime(settings.value.publish_time) : null;
@@ -301,7 +309,7 @@ export const loadAdminOverview = async (
         publishTime: formatPublishTime(settings.value.publish_time),
         nextReel: nextReel ? { date: nextReel.planned_publish_date, title: nextReel.races?.name ?? "Reel" } : null,
         nextCarousel: nextCarousel ? { date: nextCarousel.planned_publish_date, title: carouselTitle(nextCarousel) } : null,
-        failedItems: [...reelItems.value, ...carouselItems.value].filter((item) => item.status === "failed" && item.planned_publish_date >= today).length,
+        failedItems: [...reelItems.value, ...carouselItems.value, ...lundiSlots].filter((item) => item.status === "failed" && item.planned_publish_date >= today).length,
         updatedAt: settings.value.updated_at,
       });
     })()

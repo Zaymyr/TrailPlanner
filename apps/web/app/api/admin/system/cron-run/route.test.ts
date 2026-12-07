@@ -19,6 +19,7 @@ vi.mock("../../../../../lib/http", async () => {
 vi.mock("../../../cron/demo-race-refresh/route", () => ({ GET: mocks.demo }));
 vi.mock("../../../cron/reel-automation/route", () => ({ GET: mocks.reel }));
 vi.mock("../../../cron/carousel-automation/route", () => ({ GET: vi.fn() }));
+vi.mock("../../../cron/lundi-reel-automation/route", () => ({ GET: vi.fn() }));
 vi.mock("../../../cron/flyover-orders/route", () => ({ GET: vi.fn() }));
 vi.mock("../../../cron/organizer-import-cleanup/route", () => ({ GET: vi.fn() }));
 vi.mock("../../../cron/social-posts-publish/route", () => ({ GET: vi.fn() }));

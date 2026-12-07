@@ -18,6 +18,7 @@ export type AdminNavIcon =
   | "partners"
   | "calendar"
   | "studio"
+  | "bib"
   | "posts"
   | "renders"
   | "flyovers"
@@ -75,6 +76,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
     items: [
       { href: "/admin/content", label: "Calendrier", icon: "calendar", keywords: ["agenda", "à surveiller"] },
       { href: "/admin/content/studio", label: "Studio vidéo", icon: "studio", keywords: ["générateur vidéo", "3d", "reel"] },
+      { href: "/admin/content/course-du-lundi", label: "La course du lundi", icon: "bib", keywords: ["reel", "lundi", "dossard", "sans gpx"] },
       { href: "/admin/content/posts", label: "Publications", icon: "posts", keywords: ["reels", "carrousels", "instagram", "templates sociaux"] },
       { href: "/admin/content/renders", label: "Rendus", icon: "renders", keywords: ["cloud run", "rendus en cours"] },
       { href: "/admin/content/flyovers", label: "Vidéos de survol", icon: "flyovers", keywords: ["survols", "commandes"] },

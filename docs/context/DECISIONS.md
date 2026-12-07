@@ -4,6 +4,22 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-06 — « La course du lundi » planifiée chaque lundi, brouillon à relire par défaut
+
+**Contexte.** La première version du reel se lançait à la main. Le fondateur veut la série « dans le planning avec les autres » : une course chaque lundi.
+
+**Décision.** Un créneau par lundi (`lundi_reel_items`), calculé et exécuté comme les carrousels (cron horaire, texte puis voix et rendu, brouillon automatique). La course est celle de la semaine qui commence (France d'abord, événement au plus grand nombre de formats, format le plus long), à défaut une des cinq semaines suivantes ; jamais deux fois la même édition. Le catalogue n'a pas de signal fiable de notoriété : le choix automatique est donc une approximation, et l'admin peut changer la course d'un lundi (« Changer de course »). La série a son propre interrupteur de publication, éteint par défaut : même quand la publication automatique générale est allumée, le reel du lundi reste un brouillon, parce que ses mots sur le terrain viennent d'une recherche web. Le lundi est réservé à la série : les reels 3D l'évitent.
+
+**Conséquence.** Une table et deux colonnes de réglages ; aucune colonne sur `video_render_jobs` ni `social_posts` : le texte stocké du reel porte `series: "lundi"`, que le planificateur des reels 3D lit pour ne plus compter ce reel comme celui de la course. Un texte qui garde un problème après sa révision (chiffre absent des données) fait échouer le créneau plutôt que de produire un brouillon douteux. Non fait : liste de courses « connues », publication Facebook. Détail : `docs/05-integrations/lundi-reel.md` (« Planning »).
+
+## 2026-12-06 — Reel « La course du lundi » : en chapitres, sans GPX, lancé à la main
+
+**Contexte.** Le fondateur veut une série de reels courts qui présente une course par semaine (où et quand, météo, dénivelé, terrain, temps), dans la DA des carrousels, avec animation et voix. Les reels de survol exigent un GPX, que très peu de courses à venir ont.
+
+**Décision.** Un seul format, sans GPX, pour toute course datée avec une distance : accroche « dossard de la semaine » dont le nom défile, puis des chapitres très courts, un chiffre ou un mot en grand et une ligne d'appui au plus, le reste à la voix. Le bas de l'écran est une piste dont les poteaux de ravito sont les chapitres et le drapeau la fin ; ce n'est pas un profil. Les chiffres viennent du catalogue et du moteur d'estimation, jamais du web : la recherche web par l'API Claude ne fournit que des mots sur le terrain, relus par l'admin avec leurs sources. Un chapitre sans donnée est omis (pas de météo au-delà de 9 jours, ni dénivelé ni temps sans D+). Version 1 manuelle, depuis `/admin/content/course-du-lundi`, qui crée un brouillon Instagram.
+
+**Conséquence.** Aucune migration ni changement du worker : le rendu passe par la file des reels 3D, la page de rendu choisit selon le type de la composition. Le rendu porte l'identifiant de la course : le reel de survol automatique de la même course est donc sauté pendant 180 jours, à séparer plus tard par une colonne dédiée. Non faits : publication Facebook, planification hebdomadaire, liste de courses « connues », tirage réel. Voir [« La course du lundi » Reel](../05-integrations/lundi-reel.md).
+
 ## 2026-12-04 — Langues : un registre unique, le français comme référence, l'admin reste en français
 
 **Contexte.** Le fondateur veut proposer le produit à des organisateurs étrangers : choisir la langue, donc tout traduire, en anglais d'abord, et pouvoir ajouter d'autres langues simplement. Audit du 2026-12-04 : le parcours coureur est bilingue pour l'essentiel, le parcours organisateur est en français en dur (environ 1 250 textes), et le système était construit pour deux langues exactement (bascule FR/EN, liste `"fr" | "en"` recopiée, types de dictionnaire écrits à la main, aucune langue partielle possible).
