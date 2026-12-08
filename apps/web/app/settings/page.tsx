@@ -11,16 +11,19 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
+import { BrandName, BrandPromoBadge, BrandPromoNotice, useBrandPromos } from "../../components/products/BrandPromo";
 import { FuelTypeBadge, getFuelTypeLabel } from "../../components/products/FuelTypeBadge";
 import { isVerifiedProduct, VerifiedProductBadge } from "../../components/products/VerifiedProductBadge";
 import { readStoredSession } from "../../lib/auth-storage";
 import { defaultEntitlements, fetchEntitlements } from "../../lib/entitlements-client";
 import { defaultFuelType, fuelTypeSchema, fuelTypeValues } from "../../lib/fuel-types";
 import { readLocalProducts, upsertLocalProduct } from "../../lib/local-products";
+import type { PublicBrandPromo } from "../../lib/brand-promos";
 import { fuelProductSchema, type FuelProduct } from "../../lib/product-types";
 import { fetchUserProfile, updateUserProfile } from "../../lib/profile-client";
 import { mapProductToSelection } from "../../lib/product-preferences";
 import { useProductSelection } from "../hooks/useProductSelection";
+import type { ProductSettingsTranslations } from "../../locales/types";
 import { useI18n } from "../i18n-provider";
 
 const productListSchema = z.object({ products: z.array(fuelProductSchema) });
@@ -70,6 +73,8 @@ export default function SettingsPage() {
   const [visibleCount, setVisibleCount] = useState(PRODUCT_PAGE_SIZE);
   const [warningDraft, setWarningDraft] = useState<{ values: ProductFormValues; zeroFields: string[] } | null>(null);
   const queryClient = useQueryClient();
+  const { findPromo } = useBrandPromos();
+  const [promoNotice, setPromoNotice] = useState<PublicBrandPromo | null>(null);
 
   useEffect(() => {
     setSession(readStoredSession());
@@ -312,6 +317,10 @@ export default function SettingsPage() {
 
     const previousSelection = selectedProducts;
     replaceSelection(nextSelection);
+    if (!isSelected) {
+      const promo = findPromo(product.brand);
+      if (promo) setPromoNotice(promo);
+    }
 
     if (session?.accessToken) {
       updateFavoritesMutation.mutate(nextSelection.map((item) => item.id), {
@@ -488,6 +497,9 @@ export default function SettingsPage() {
             </div>
           </div>
 
+          {promoNotice ? (
+            <BrandPromoNotice promo={promoNotice} copy={t.productSettings.promo} onClose={() => setPromoNotice(null)} />
+          ) : null}
           {selectionError && <FieldError>{selectionError}</FieldError>}
           {favoritesLoadError && <FieldError>{favoritesLoadError}</FieldError>}
           {productLoadError && <FieldError>{productLoadError}</FieldError>}
@@ -504,9 +516,23 @@ export default function SettingsPage() {
                 const isSelected = selectedProducts.some((item) => item.id === product.id);
                 return (
                   <li key={product.id} className="flex items-center gap-3 py-3">
-                    <ProductThumb product={product} locale={locale} />
+                    <ProductThumb
+                      product={product}
+                      locale={locale}
+                      promo={findPromo(product.brand)}
+                      promoCopy={t.productSettings.promo}
+                      onPromo={setPromoNotice}
+                    />
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-sm font-semibold leading-snug text-foreground">{product.name}</p>
+                      {product.brand ? (
+                        <BrandName
+                          brand={product.brand}
+                          promo={findPromo(product.brand)}
+                          copy={t.productSettings.promo}
+                          className="text-xs text-muted-foreground"
+                        />
+                      ) : null}
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                         <FuelTypeBadge fuelType={product.fuelType} locale={locale} />
                         <span className="tabular-nums">
@@ -552,7 +578,13 @@ export default function SettingsPage() {
                       </TableCell>
                       <TableCell className="font-semibold text-foreground">
                         <div className="flex min-w-[180px] items-center gap-3">
-                          <ProductThumb product={product} locale={locale} />
+                          <ProductThumb
+                            product={product}
+                            locale={locale}
+                            promo={findPromo(product.brand)}
+                            promoCopy={t.productSettings.promo}
+                            onPromo={setPromoNotice}
+                          />
                           <div className="min-w-0 space-y-1">
                             {product.productUrl ? (
                               <a href={product.productUrl} target="_blank" rel="noreferrer noopener" className="block text-brand hover:underline">
@@ -561,6 +593,14 @@ export default function SettingsPage() {
                             ) : (
                               <span className="block">{product.name}</span>
                             )}
+                            {product.brand ? (
+                              <BrandName
+                                brand={product.brand}
+                                promo={findPromo(product.brand)}
+                                copy={t.productSettings.promo}
+                                className="block text-xs font-normal text-muted-foreground"
+                              />
+                            ) : null}
                             <FuelTypeBadge fuelType={product.fuelType} locale={locale} />
                           </div>
                         </div>
@@ -727,10 +767,25 @@ function FavoriteButton({ selected, label, onClick }: { selected: boolean; label
   );
 }
 
-function ProductThumb({ product, locale }: { product: FuelProduct; locale: "fr" | "en" }) {
+function ProductThumb({
+  product,
+  locale,
+  promo,
+  promoCopy,
+  onPromo,
+}: {
+  product: FuelProduct;
+  locale: "fr" | "en";
+  promo: PublicBrandPromo | null;
+  promoCopy: ProductSettingsTranslations["promo"];
+  onPromo: (promo: PublicBrandPromo) => void;
+}) {
   return (
     <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
       {isVerifiedProduct(product) ? <VerifiedProductBadge locale={locale} className="absolute right-0.5 top-0.5 h-5 w-5" /> : null}
+      {promo ? (
+        <BrandPromoBadge promo={promo} copy={promoCopy} onClick={() => onPromo(promo)} className="absolute left-0.5 top-0.5 z-10" />
+      ) : null}
       {product.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element -- remote product images, not optimized by Next.
         <img src={product.imageUrl} alt="" width={44} height={44} loading="lazy" className="h-full w-full object-contain p-1.5" />

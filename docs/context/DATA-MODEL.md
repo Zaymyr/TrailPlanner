@@ -52,6 +52,11 @@ Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
 - Key columns: `slug`, `sku`, `name`, `brand`, `official_name`, `is_official`, `fuel_type`, `calories_kcal`, `carbs_g`, `protein_g`, `fat_g`, `sodium_mg`, `product_url`, `image_url`, `created_by`, `is_live`, `is_archived`.
 - RLS: anon and authenticated read `is_live = true and is_archived = false`; creators also read their own rows.
 
+## Brand promo codes — [doc](../02-database/tables/brand-promo-codes.md)
+- Purpose: one partner promo code per product brand (e.g. 1DEFY), shown in the web and mobile product catalogs.
+- Key columns: `brand` (PK, unique on `lower(brand)`, matched against `products.brand`), `promo_code`, `discount_label`, `description`, `website_url` (HTTPS), `is_active`, `expires_at`, `updated_by`.
+- RLS: service role only; admin route `/api/admin/brand-promos`, public live codes through `/api/brand-promos` (CDN 5 min).
+
 ## User profiles — [doc](../02-database/tables/user-profiles.md)
 - Purpose: app profile, one row per user (`user_id` PK).
 - Key columns: `full_name`, `birth_date`, `water_bag_liters`, `weight_kg`, `height_cm`, `utmb_index`, `comfortable_flat_pace_min_per_km`, `default_carbs_g_per_hour`, `default_water_ml_per_hour`, `default_sodium_mg_per_hour`, trial fields, sign-in metrics, `plan_/racebook_/supporter_onboarding_status`, `role` (not authoritative).

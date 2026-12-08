@@ -379,3 +379,5 @@ Livret polish (2026-11-29): shared themed components stay export-compatible (the
 A list row shows its favorite heart only when its id is a real event uuid (`isFavoritableEventId` in `lib/raceFavorites.ts`): synthetic groups such as the catalog's `__orphans__` pass no `onToggleFavorite`.
 
 Phone review of PR #950 (2026-11-29): the Material tab shows the organizer's notes before the affiliate card (always last) and the plan offer is hidden during the « Sac prêt ! » celebration; the Terms of Use label carries « (EULA) » on iOS only (`resolveTermsOfUseLabel`); the Livret supporter share message names the event then the format in brackets when it adds something (`resolveShareRaceLabel`); the sign-up and sign-in fields use example placeholders (`auth.firstNamePlaceholder`, `auth.emailPlaceholder`).
+
+Brand promo codes (2026-12-08): the Nutrition tab catalog rows reuse `components/nutrition/BrandPromo.tsx` (corner badge, promo pill, Alert prompt) instead of ad-hoc badges; a link to an external shop goes through `Linking.openURL` with an Alert fallback. See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).

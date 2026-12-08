@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -25,6 +25,9 @@ import { Colors } from '../../constants/colors';
 import { FUEL_FILTERS, FUEL_TYPE_LABELS } from './nutritionConstants';
 import { NutritionCreateProductModal } from './NutritionCreateProductModal';
 import { ProductDetailModal } from './ProductDetailModal';
+import { PromoCornerBadge, PromoPill, showBrandPromoPrompt } from './BrandPromo';
+import { useBrandPromos } from '../../hooks/useBrandPromos';
+import type { BrandPromo } from '../../lib/brandPromos';
 import type { FavoriteRow, FuelType, Product, ProductEditDraft, ProductFavoriteUsage } from './types';
 import { formatProductDisplayName } from '../../lib/productDisplayName';
 
@@ -342,6 +345,24 @@ export const NutritionContent = memo(function NutritionContent({
   onDeleteSelectedProduct,
 }: NutritionContentProps) {
   const [expandedCatalogBrands, setExpandedCatalogBrands] = useState<Set<string>>(() => new Set());
+  const { findPromo } = useBrandPromos();
+  const promptedPromoBrands = useRef(new Set<string>());
+  // Selecting a product of a brand with a promo code proposes the code once per brand and session.
+  const handleToggleFavorite = useCallback(
+    (productId: string, product: Product, brandLabel: string) => {
+      const adding = !favoriteIds.has(productId);
+      onToggleFavorite(productId, product);
+      const promo = adding ? findPromo(brandLabel) : null;
+      if (promo && !promptedPromoBrands.current.has(promo.brand)) {
+        promptedPromoBrands.current.add(promo.brand);
+        showBrandPromoPrompt(promo);
+      }
+    },
+    [favoriteIds, findPromo, onToggleFavorite],
+  );
+  const selectedProductPromo = selectedProduct
+    ? findPromo(inferNutritionBrand(selectedProduct, otherBrandsLabel))
+    : null;
   const flatCatalogActive = catalogSearch.trim().length > 0 || fuelFilter !== 'all';
   const favoriteGroups = useMemo(
     () => groupItemsByBrand(favorites, (favorite) => favorite.products, otherBrandsLabel),
@@ -406,6 +427,7 @@ export const NutritionContent = memo(function NutritionContent({
                     {group.items.some((favorite) => isVerifiedProduct(favorite.products)) ? (
                       <StatusPill label={verifiedLabel} tone="success" />
                     ) : null}
+                    {findPromo(group.brandLabel) ? <PromoPill promo={findPromo(group.brandLabel) as BrandPromo} /> : null}
                     <View style={styles.brandHeaderActions}>
                       <StatusPill label={String(group.items.length)} />
                     </View>
@@ -420,6 +442,7 @@ export const NutritionContent = memo(function NutritionContent({
                         onPress={() => onOpenProductDetail(favorite.products)}
                         onToggleFavorite={() => onToggleFavorite(favorite.product_id)}
                         product={favorite.products}
+                        promo={findPromo(group.brandLabel)}
                       />
                     ))}
                   </View>
@@ -471,6 +494,7 @@ export const NutritionContent = memo(function NutritionContent({
       favoriteGroups,
       favorites.length,
       favoritesExpanded,
+      findPromo,
       fuelFilter,
       onChangeCatalogSearch,
       onChangeFuelFilter,
@@ -502,8 +526,9 @@ export const NutritionContent = memo(function NutritionContent({
             style={styles.brandHeaderButton}
             title={item.brandLabel}
             trailing={
-              item.hasVerifiedProduct || item.brandImageUrl ? (
+              item.hasVerifiedProduct || item.brandImageUrl || findPromo(item.brandLabel) ? (
                 <View style={styles.brandHeaderActions}>
+                  {findPromo(item.brandLabel) ? <PromoPill promo={findPromo(item.brandLabel) as BrandPromo} /> : null}
                   {item.hasVerifiedProduct ? <StatusPill label={verifiedLabel} style={styles.verifiedPill} tone="success" /> : null}
                   {item.brandImageUrl ? (
                     <Image source={{ uri: item.brandImageUrl }} style={styles.brandImage} />
@@ -520,9 +545,10 @@ export const NutritionContent = memo(function NutritionContent({
           isFavorite={favoriteIds.has(item.product.id)}
           isOwnedByUser={item.product.created_by === userId}
           onPress={() => onOpenProductDetail(item.product)}
-          onToggleFavorite={() => onToggleFavorite(item.product.id)}
+          onToggleFavorite={() => handleToggleFavorite(item.product.id, item.product, item.brandLabel ?? inferNutritionBrand(item.product, otherBrandsLabel))}
           product={item.product}
           brandLabel={item.brandLabel}
+          promo={findPromo(item.brandLabel ?? inferNutritionBrand(item.product, otherBrandsLabel))}
         />
       );
       // Grouped catalogue: products hang from the brand's open trail.
@@ -531,8 +557,10 @@ export const NutritionContent = memo(function NutritionContent({
     [
       flatCatalogActive,
       favoriteIds,
+      findPromo,
+      handleToggleFavorite,
       onOpenProductDetail,
-      onToggleFavorite,
+      otherBrandsLabel,
       toggleCatalogBrand,
       userId,
       verifiedLabel,
@@ -619,6 +647,7 @@ export const NutritionContent = memo(function NutritionContent({
           }
         }}
         product={selectedProduct}
+        promo={selectedProductPromo}
         saving={savingProduct}
         visible={selectedProduct !== null}
       />
@@ -633,6 +662,7 @@ function ProductCard({
   onPress,
   onToggleFavorite,
   brandLabel,
+  promo,
 }: {
   product: Product;
   isFavorite: boolean;
@@ -640,6 +670,7 @@ function ProductCard({
   onPress: () => void;
   onToggleFavorite: () => void;
   brandLabel?: string;
+  promo?: BrandPromo | null;
 }) {
   const isVerified = isVerifiedProduct(product);
   const nutritionStats = [
@@ -667,6 +698,7 @@ function ProductCard({
             <Image source={verifiedProductIcon} style={styles.verifiedIconImage} />
           </View>
         ) : null}
+        {promo ? <PromoCornerBadge style={styles.promoCornerBadge} /> : null}
       </View>
       <View style={styles.productInfo}>
         <View style={styles.productNameRow}>
@@ -906,6 +938,11 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 2,
     elevation: 2,
+  },
+  promoCornerBadge: {
+    position: 'absolute',
+    top: -5,
+    left: -5,
   },
   verifiedIconImage: {
     width: '100%',

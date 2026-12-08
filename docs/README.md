@@ -107,6 +107,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [runner_launch_cohorts](02-database/tables/runner-launch-cohorts.md)
 - [Runner Support Purchase Tables](02-database/tables/runner-support-purchases.md)
 - [partner_link_settings](02-database/tables/partner-link-settings.md)
+- [brand_promo_codes](02-database/tables/brand-promo-codes.md)
 - [racebook_publication_states](02-database/tables/racebook-publication-states.md)
 - [racebook_publications](02-database/tables/racebook-publications.md)
 - [racebook_publication_assets](02-database/tables/racebook-publication-assets.md)

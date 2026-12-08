@@ -181,3 +181,5 @@ Locale verification (2026-11-23): the `apps/web/locales/fr.ts` / `en.ts` change 
 Display only (2026-11-29): the Material affiliate card is shown below the checklist, never as the first block, and disappears once every item is ticked; a lodging-only "Séjour" tab of the Livret supporter is merged at the end of "Pratique". Redirects, counted clicks, slots and impressions are unchanged.
 
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
+
+Brand promo codes (2026-12-08): the `productSettings.promo` locale keys belong to the partner brand promo codes of the product catalogs ([brand_promo_codes](../02-database/tables/brand-promo-codes.md)), managed on the same `/admin/catalog/partners` page under the Booking/Decathlon cards. They are a separate table and route (`/api/brand-promos`) and never share the partner-link atomic upsert, destinations or disclosure.
