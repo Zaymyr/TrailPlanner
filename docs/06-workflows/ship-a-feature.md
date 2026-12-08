@@ -1,7 +1,7 @@
 ---
 title: Ship a Feature
 scope: workflow
-last_verified: 2026-11-18
+last_verified: 2026-12-08
 ai_priority: medium
 related_files:
   - package.json
@@ -77,7 +77,7 @@ npm run verify
    Browser media dependencies (for example the admin MP4 export libraries) stay imported by the route that needs them only, pinned to a release that has been out for at least two weeks.
    Paid server-side AI or voice providers (Anthropic, ElevenLabs) stay behind admin-only routes with server-only keys listed in `apps/web/.env.example`, and must answer with an explicit message when their key is missing.
    Server image changes must also exercise a real decode/resize test and a clean production build so Sharp's platform-specific binary is present in the deployed web workspace.
-   Open the task's pull request into `main` early and keep pushing to it. Validate web changes on the PR's Vercel Preview (URL in Vercel's PR comment) and mobile changes in Pace Yourself Dev after the PR's `dev-ota` job; the PR status comment links both. Merge only when the task is validated: the merge is the production release.
+   Open the task's pull request into `main` early and keep pushing to it. Validate web changes on the PR's Vercel Preview (URL in the « Preview web » PR comment; the Preview is built by Web CI's `preview` job, not by Vercel) and mobile changes in Pace Yourself Dev after the PR's `dev-ota` job; the PR status comment links both. Merge only when the task is validated: the merge is the production release.
 9. For mobile native changes, use the EAS/dev-client path.
 10. For Supabase changes, verify RLS and service-role behavior separately.
 11. For mobile dependency changes, keep both the root workspace lockfile and `apps/mobile/package-lock.json` aligned when both are present.
@@ -98,7 +98,7 @@ git log --branches --not --remotes --oneline
 
 The web CI workflow runs on pull requests and on `main`; it also accepts a manual dispatch. It fetches Git history and runs `npm run docs:check` against the pull-request base commit or the previous `main` commit, then runs lint, typecheck, the complete web Vitest suite, and the production build. The mobile pre-check runs on pull requests and on `main` when mobile code, shared packages, workspace manifests, the lockfile, Turbo configuration, or its workflow changes. It blocks on mobile lint, typecheck, unit tests, and Expo dependency compatibility. Keep targeted local tests for fast feedback, but do not remove these full gates from CI.
 
-For delivery, follow [Release Flow](release-flow.md): one PR into `main` per task, validated on its own Preview and `development` OTA, then merged. The release workflow deploys only what the merged range contains, in order (migrations, web, OTA), and reports on the PR. The Vercel ignored-build command still skips Preview builds of commits that cannot affect web.
+For delivery, follow [Release Flow](release-flow.md): one PR into `main` per task, validated on its own Preview and `development` OTA, then merged. The release workflow deploys only what the merged range contains, in order (migrations, web, OTA), and reports on the PR. Vercel's Git integration builds nothing (`git.deploymentEnabled: false`): Previews and production are built in GitHub Actions and uploaded prebuilt, so Vercel bills no build minutes.
 
 pg_cron (through pg_net and the Vault `web_app_url` / `cron_secret`) invokes the daily RevenueCat subscription reconciliation and Trace de Trail catalog enrichment; `vercel.json` declares no crons because Vercel never called them. Both routes require `CRON_SECRET`; Trace de Trail additionally requires its distinct server-only `TRACEDETRAIL_ENRICHMENT_SECRET`, while RevenueCat needs its provider configuration. Merging code alone does not create provider integrations or deployment secrets.
 

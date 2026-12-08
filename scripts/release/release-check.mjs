@@ -191,7 +191,7 @@ export function renderPrReport(analysis, guards, env = {}) {
   const lines = [COMMENT_MARKER_PR, "## État de la PR", ""];
   lines.push(
     analysis.areas.web
-      ? "- **Web** : modifié · Preview Vercel dans le commentaire Vercel de cette PR"
+      ? "- **Web** : modifié · Preview Vercel dans le commentaire « Preview web » de cette PR"
       : "- **Web** : non modifié",
   );
   if (!analysis.areas.mobile) {
