@@ -440,12 +440,16 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   cap (forest when active, grey when idle, amber with `tone="climb"`), figure in
   JetBrains Mono and unit in spaced capitals split from the label;
   `kind="favorite"` paints a heart. `MilestoneCompassButton` opens all filters.
+  `variant="pill"` (2026-12-08) is a flat 36-point rounded chip (forest fill
+  when selected, 4-point hit slop) for dense rows above a list; the Courses tab
+  uses it for « Filtres » and its quick filters instead of milestones.
 - `StatusPill` is a control wristband (24 points, coloured tab with a dotted
   tear line, mono capitals, danger tab in tape stripes), straight since
   2026-11-30 (`trailVariation.bracelet` is 0); it is never pressable.
 - `Field` is a road notebook: cardboard label tab, faint IGN grid, unit as a
   cote (`unit`), green tab plus `TrailBlaze` on focus, closed-trail tape strip
-  on error, and `variant="search"` with a compass ring. State is never carried
+  on error, and `variant="search"` with a compass ring (`compact` gives a
+  48-point search shell; the Courses tab passes a magnifier as `leading`). State is never carried
   by colour alone; the input keeps a 48-point minimum height.
 - `RaceWorkspaceSwitch` (Livret / plan, 56 points, `RACE_WORKSPACE_SWITCH_HEIGHT`)
   shows the active view as a white bib pinned by two safety pins with one bold

@@ -45,7 +45,6 @@ import { Field } from '../../components/themed/Field';
 import { IconAction } from '../../components/themed/IconAction';
 import { SheetHeader } from '../../components/themed/SheetHeader';
 import { StatusPill } from '../../components/themed/StatusPill';
-import { MilestoneCompassButton } from '../../components/themed/trail/MilestoneGlyphs';
 import { Colors } from '../../constants/colors';
 import { isAnonymousSession } from '../../lib/appSession';
 import {
@@ -1029,13 +1028,14 @@ export default function CatalogScreen() {
     [eventUpdateRefs, readUpdateIds],
   );
 
-  const activeFiltersCount = useMemo(
+  const advancedFiltersCount = useMemo(
     () =>
       [distanceMinFilter, distanceMaxFilter, dateMinFilter, dateMaxFilter].filter(
         (value) => value.trim().length > 0,
-      ).length + (quickFilter === 'all' ? 0 : 1),
-    [dateMaxFilter, dateMinFilter, distanceMaxFilter, distanceMinFilter, quickFilter],
+      ).length,
+    [dateMaxFilter, dateMinFilter, distanceMaxFilter, distanceMinFilter],
   );
+  const activeFiltersCount = advancedFiltersCount + (quickFilter === 'all' ? 0 : 1);
   const listContentStyle = useMemo(
     () => [
       styles.list,
@@ -1371,7 +1371,9 @@ export default function CatalogScreen() {
             <View style={styles.filtersCard}>
               <Field
                 variant="search"
+                compact
                 accessibilityLabel={t.catalog.searchPlaceholder}
+                leading={<Ionicons name="search" size={18} color={Colors.textMuted} />}
                 value={nameFilter}
                 onChangeText={(value) => {
                   setNameFilter(value);
@@ -1388,38 +1390,47 @@ export default function CatalogScreen() {
                     onPress={() => setNameFilter('')}
                     style={styles.clearSearchButton}
                   >
-                    <Ionicons name="close-circle" size={22} color={Colors.textMuted} />
+                    <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
                   </TouchableOpacity>
                 ) : null}
               />
-              <View style={styles.filterActionsRow}>
-                <MilestoneCompassButton
-                  accessibilityLabel={activeFiltersCount > 0
-                    ? `${t.catalog.filters} (${activeFiltersCount})`
+              <ScrollView
+                horizontal
+                contentContainerStyle={styles.quickFiltersContent}
+                showsHorizontalScrollIndicator={false}
+              >
+                <ChoiceChip
+                  variant="pill"
+                  accessibilityLabel={advancedFiltersCount > 0
+                    ? `${t.catalog.filters} (${advancedFiltersCount})`
                     : t.catalog.filters}
-                  activeCount={activeFiltersCount}
+                  icon={(
+                    <Ionicons
+                      name="options-outline"
+                      size={15}
+                      color={advancedFiltersCount > 0 ? Colors.textOnBrand : Colors.textSecondary}
+                    />
+                  )}
+                  label={advancedFiltersCount > 0
+                    ? `${t.catalog.filters} (${advancedFiltersCount})`
+                    : t.catalog.filters}
                   onPress={() => setFiltersOpen(true)}
+                  selected={advancedFiltersCount > 0}
                 />
-                <ScrollView
-                  horizontal
-                  contentContainerStyle={styles.quickFiltersContent}
-                  showsHorizontalScrollIndicator={false}
-                  style={styles.quickFilters}
-                >
-                  {QUICK_CATALOG_FILTERS.map((filter) => {
-                    const active = quickFilter === filter.key;
-                    return (
-                      <ChoiceChip
-                        key={filter.key}
-                        kind={filter.key === 'favorites' ? 'favorite' : 'value'}
-                        label={locale === 'fr' ? filter.fr : filter.en}
-                        onPress={() => setQuickFilter(active ? 'all' : filter.key)}
-                        selected={active}
-                      />
-                    );
-                  })}
-                </ScrollView>
-              </View>
+                {QUICK_CATALOG_FILTERS.map((filter) => {
+                  const active = quickFilter === filter.key;
+                  return (
+                    <ChoiceChip
+                      variant="pill"
+                      key={filter.key}
+                      kind={filter.key === 'favorites' ? 'favorite' : 'value'}
+                      label={locale === 'fr' ? filter.fr : filter.en}
+                      onPress={() => setQuickFilter(active ? 'all' : filter.key)}
+                      selected={active}
+                    />
+                  );
+                })}
+              </ScrollView>
             </View>
 
           </Animated.View>
@@ -1881,11 +1892,11 @@ const styles = StyleSheet.create({
   },
   filtersCard: {
     backgroundColor: Colors.background,
-    gap: 10,
+    gap: 8,
   },
   clearSearchButton: {
-    width: 44,
-    height: 44,
+    width: 40,
+    height: 40,
     marginRight: -10,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1907,17 +1918,10 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-  filterActionsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  quickFilters: {
-    flex: 1,
-  },
   quickFiltersContent: {
-    alignItems: 'flex-end',
-    gap: 8,
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 2,
     paddingRight: 4,
   },
   // The list paints the screen background itself: a short empty state must not reveal the navigator's grey.
