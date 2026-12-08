@@ -2,6 +2,7 @@
 title: Design Tokens
 scope: design-system
 last_verified: 2026-11-30
+# Journey animations (2026-12-08): app/globals.css adds the journey-* animation classes (step-in, grow, pop, pulse, runner, trail-dash) of the planner estimate thread; they use the brand token and are disabled under prefers-reduced-motion. No token change.
 ai_priority: medium
 related_files:
   - packages/design-system/src/tokens/colors.ts

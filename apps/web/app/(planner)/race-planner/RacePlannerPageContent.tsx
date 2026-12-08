@@ -66,6 +66,7 @@ import { trackPlanExported, trackRunnerCheckoutStarted } from "../../../lib/prod
 import type { RunnerPlanAccess } from "../../../lib/runner-access";
 import { RunnerProfileStep } from "./components/RunnerProfileStep";
 import { QuickRaceEstimate } from "./components/QuickRaceEstimate";
+import { EstimateJourney, type EstimateJourneyStep } from "./components/EstimateJourney";
 import {
   PLAN_SAMPLE_EDITABLE_ITEM_COUNT,
   PlanSampleBanner,
@@ -2301,12 +2302,26 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
               <li aria-current="page" className="font-medium text-foreground">{pagePlanTitle}</li>
             </ol>
           </nav>
-          <h1 className={isQuickEstimateEntry ? "sr-only" : "text-3xl font-semibold tracking-tight text-foreground dark:text-slate-50"}>
+          <h1 className={isQuickEstimateEntry || isVisitor ? "sr-only" : "text-3xl font-semibold tracking-tight text-foreground dark:text-slate-50"}>
             {pagePlanTitle}
           </h1>
         </div>
         {runnerEnabled === false ? <GuestSaveBanner isAuthed={isAuthed} /> : null}
         {runnerEnabled === null ? <p role="status">{locale === "fr" ? "Chargement des accès…" : "Loading access…"}</p> : sampleAudience === "visitor" ? (
+          <div className="space-y-6">
+          <EstimateJourney
+            current={4}
+            className="journey-step-in"
+            onStepClick={(step: EstimateJourneyStep) => {
+              if (step === 1) {
+                setIsRaceCatalogOpen(true);
+                return;
+              }
+              // Back to the estimate (allure prefilled from this session).
+              setVisitorPlanOpen(false);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
           <RacePlannerLayout
             className="space-y-6 pb-24"
             planContent={planPrimaryContent}
@@ -2337,9 +2352,11 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
             collapseSettingsLabel={racePlannerCopy.sections.layout.collapsePanel}
             expandSettingsLabel={racePlannerCopy.sections.layout.expandPanel}
           />
+          </div>
         ) : isQuickEstimateEntry ? (
           <QuickRaceEstimate
             race={pendingCatalogRace}
+            onChangeRace={() => setIsRaceCatalogOpen(true)}
             onOpenPlan={(flatPaceMinPerKm) => void handleOpenVisitorPlan(flatPaceMinPerKm)}
             isOpeningPlan={isOpeningVisitorPlan}
           />
@@ -2395,6 +2412,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
             />
             {importError ? <p className="mb-4 text-sm text-red-600" role="alert">{importError}</p> : null}
             <PlannerLanding
+              showJourney={isVisitor}
               onBrowseRaces={() => setIsRaceCatalogOpen(true)}
               onImportGpx={() => fileInputRef.current?.click()}
             />
