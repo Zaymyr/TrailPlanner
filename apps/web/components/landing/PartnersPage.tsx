@@ -14,6 +14,9 @@ type PartnersPageProps = {
 type IconProps = SVGProps<SVGSVGElement>;
 
 const MULEBAR_LOGO_SRC = "/landing/mulebar-logo.jpg";
+// Hosted by the brand: the 1DEFY site cannot be downloaded from the build
+// environment. Replace with a /landing asset once the brand sends its logo file.
+const DEFY_LOGO_SRC = "https://www.1defy.fr/wp-content/themes/1defy-sept26/assets/images/logo.png";
 const listedBrandsByLocale = {
   fr: [
     {
@@ -22,6 +25,14 @@ const listedBrandsByLocale = {
       description: "Barres protéinées caféinées : 3 saveurs, 100 mg de caféine par barre.",
       href: "https://statbar.com",
       cta: "Découvrir STAT",
+    },
+    {
+      name: "1DEFY",
+      status: "Catalogue intégré",
+      description: "Nutrition sportive made in Bourgogne : gels, boissons d'effort et barre énergétique.",
+      href: "https://www.1defy.fr",
+      cta: "Découvrir 1DEFY",
+      logoSrc: DEFY_LOGO_SRC,
     },
   ],
   en: [
@@ -32,6 +43,14 @@ const listedBrandsByLocale = {
       href: "https://statbar.com",
       cta: "Visit STAT",
     },
+    {
+      name: "1DEFY",
+      status: "Integrated catalog",
+      description: "Sports nutrition made in Burgundy, France: gels, effort drinks and an energy bar.",
+      href: "https://www.1defy.fr",
+      cta: "Visit 1DEFY",
+      logoSrc: DEFY_LOGO_SRC,
+    },
   ],
 } satisfies Record<
   Locale,
@@ -41,6 +60,7 @@ const listedBrandsByLocale = {
     description: string;
     href: string;
     cta: string;
+    logoSrc?: string;
   }[]
 >;
 
@@ -534,6 +554,15 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
                 className="flex min-h-24 flex-col justify-between gap-3 rounded-2xl border border-brand-border bg-brand-surface p-4 shadow-sm dark:border-emerald-400/30 dark:bg-emerald-400/5"
               >
                 <div className="space-y-1">
+                  {"logoSrc" in brand && brand.logoSrc ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={brand.logoSrc}
+                      alt={`${brand.name} logo`}
+                      loading="lazy"
+                      className="mb-2 h-10 w-auto max-w-[140px] rounded-md bg-white object-contain p-1"
+                    />
+                  ) : null}
                   <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand dark:text-emerald-200">
                     {brand.status}
                   </p>
