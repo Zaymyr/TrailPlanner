@@ -11,6 +11,8 @@ import {
   isAdminUser,
 } from "../../../../../lib/supabase";
 import { invalidatePublicRaceCache } from "../../../../../lib/public-race-cache";
+import { getPublicRaceDetail } from "../../../../../lib/public-race-detail";
+import { getPublicRaces } from "../../../../../lib/public-races";
 
 const paramsSchema = z.object({ id: z.string().uuid() });
 
@@ -69,11 +71,34 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     }
 
     const rows = z.array(aidStationRowSchema).parse(await response.json());
+    if (rows.length > 0) return withSecurityHeaders(NextResponse.json({ aidStations: rows }));
 
-    return withSecurityHeaders(NextResponse.json({ aidStations: rows }));
+    // The anon read only sees the stations of a live Livret coureur. A web-public course page still shows
+    // its ravitos (summary), and the account-free estimate counts them: serve that same public summary so a
+    // visitor's free plan preview gets the ravitos of the estimate instead of a departure → finish plan.
+    return withSecurityHeaders(NextResponse.json({ aidStations: await loadPublicAidStationSummary(parsedParams.data.id) }));
   } catch (error) {
     console.error("Unexpected error while loading race catalog aid stations", error);
     return withSecurityHeaders(NextResponse.json({ message: "Unable to load aid stations." }, { status: 500 }));
+  }
+}
+
+/** Aid stations of a web-public catalog race as its course page shows them (name, km, water / solid), or []. */
+async function loadPublicAidStationSummary(raceId: string) {
+  try {
+    const race = (await getPublicRaces()).find((candidate) => candidate.id === raceId);
+    const detail = race ? await getPublicRaceDetail(race) : null;
+    return (detail?.aidStations ?? []).map((station, index) => ({
+      id: station.id,
+      name: station.name,
+      km: station.distanceKm,
+      water_available: station.waterAvailable,
+      solid_available: station.solidAvailable,
+      order_index: index,
+    }));
+  } catch (error) {
+    console.error("Unable to load public race aid stations", error);
+    return [];
   }
 }
 
