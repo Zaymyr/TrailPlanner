@@ -279,3 +279,7 @@ Le merge dans `main` déclenche `release.yml` (migrations, web de production, OT
 ## Follow-up (2026-12-06): « La course du lundi » in the automations
 
 The series gets its switches on `/admin/system/automation`, its Mondays in the Reels tab of `/admin/content/posts` and on the calendar of `/admin/content`, its cron in the scheduled tasks of `/admin/system` (`lundi-reel-automation`, manual run included) and its automatic renders linked to their slot in `/admin/content/renders` (`admin-renders-server.ts` reads `lundi_reel_items` with the reel plan items). No route of the console changes. See [« La course du lundi » Reel](../05-integrations/lundi-reel.md).
+
+## Follow-up (2026-12-08): brand promo codes on the partners page
+
+`/admin/catalog/partners` gains a « Codes promo des marques » section (`AdminBrandPromosSection`) under the Booking/Decathlon cards, with no new route in the navigation. Its writes are journaled as `partner.brand-promo` and `partner.brand-promo-delete`. See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
