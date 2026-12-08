@@ -2,7 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-11-30
-# Partners page brands (2026-12-08): /partenaires and /en/partners keep Mulebar as the featured integrated brand and list other integrated brands (STAT) as compact cards in the side column; empty placeholders fill the remaining 3 slots.
+# Partners page brands (2026-12-08): /partenaires and /en/partners keep Mulebar as the featured integrated brand and list other integrated brands (STAT, 1DEFY) as compact cards in the side column, with an optional brand-hosted logo (`logoSrc`, plain img); empty placeholders fill the remaining 3 slots.
 # Thin catalogue races (2026-12-04): course pages without D+, GPX or aid station are noindex and out of the sitemap; descriptions only promise what the page shows.
 # Event hubs and landing pages (2026-11-22): /courses/evenements/<event-slug> is the permanent indexable hub (edition pages canonicalize to it), distance/region/month landing pages are paginated under /page/<n>, list upcoming formats only and emit ItemList; the sitemap lists hubs instead of edition URLs.
 # Reel caption voice (2026-11-20): the reel caption is written for reading (lively tone, a hook line, a question, 2-8 emojis) and may not copy 7 words of the voice-over (reel-content.ts checks).
