@@ -151,6 +151,8 @@ related_tables:
 
 `20261105082511_enrich_saintelyon_2026_formats.sql` reconciles the official 2026 SaintéLyon event and its ten formats without changing schema or RLS. It stores schedule, access and bib-pickup data in the existing structured organizer JSON, seeds 34 official course aid stations and six relay handovers, and attaches six verified GPX objects to the nine formats for which the organizer publishes a downloadable trace. SaintéGones keeps a null GPX because its official page exposes no downloadable file.
 
+`20261208100000_add_stat_energy_bar_products.sql` adds a `STAT` case to the canonical product-brand function and upserts the three official STAT Energy bars (52 g, per-bar values from statbar.com, carbs without fiber). Data only, idempotent by slug, user-owned rows untouched.
+
 `20261101120000_normalize_decathlon_product_brand_aliases.sql` extends the canonical product-brand function with Decathlon aliases and backfills only curated catalog rows. The pre-migration read-only review on 2026-11-01 found 187 visible active products and no current official row requiring an alias, null-brand, or uppercase-name correction. Production application remains maintainer-gated; user-owned products are never rewritten by this migration.
 
 `20261029090122_link_racebook_plans.sql` enforces one linked plan per `(user_id, race_id)` with a partial unique index. Before creating the index it keeps the most recently updated duplicate linked and safely detaches older duplicates by setting `race_id = null`; no plan content is deleted. `supabase/tests/race_plan_race_uniqueness_checks.sql` verifies the index columns, uniqueness, and null-only predicate.

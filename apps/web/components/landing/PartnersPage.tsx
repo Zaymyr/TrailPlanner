@@ -14,6 +14,38 @@ type PartnersPageProps = {
 type IconProps = SVGProps<SVGSVGElement>;
 
 const MULEBAR_LOGO_SRC = "/landing/mulebar-logo.jpg";
+const listedBrandsByLocale = {
+  fr: [
+    {
+      name: "STAT",
+      status: "Catalogue intégré",
+      description: "Barres protéinées caféinées : 3 saveurs, 100 mg de caféine par barre.",
+      href: "https://statbar.com",
+      cta: "Découvrir STAT",
+    },
+  ],
+  en: [
+    {
+      name: "STAT",
+      status: "Integrated catalog",
+      description: "Caffeinated protein bars: 3 flavors, 100 mg caffeine per bar.",
+      href: "https://statbar.com",
+      cta: "Visit STAT",
+    },
+  ],
+} satisfies Record<
+  Locale,
+  {
+    name: string;
+    status: string;
+    description: string;
+    href: string;
+    cta: string;
+  }[]
+>;
+
+const BRAND_SLOT_COUNT = 3;
+
 const PRODUCT_DETAIL_IMAGE_BY_LOCALE: Record<Locale, string> = {
   fr: "/landing/partners-product-detail-fr.svg",
   en: "/landing/partners-product-detail-en.svg",
@@ -266,6 +298,7 @@ function ProductDetailShowcase({ locale, className = "" }: ProductDetailShowcase
 export function PartnersPage({ copy, locale }: PartnersPageProps) {
   const mailtoHref = mailtoByLocale[locale];
   const integratedBrand = integratedBrandByLocale[locale];
+  const listedBrands = listedBrandsByLocale[locale];
   const pillars = [
     {
       Icon: IconEye,
@@ -495,7 +528,30 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
             </div>
           </article>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-            {Array.from({ length: 3 }, (_, index) => (
+            {listedBrands.map((brand) => (
+              <article
+                key={brand.name}
+                className="flex min-h-24 flex-col justify-between gap-3 rounded-2xl border border-brand-border bg-brand-surface p-4 shadow-sm dark:border-emerald-400/30 dark:bg-emerald-400/5"
+              >
+                <div className="space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand dark:text-emerald-200">
+                    {brand.status}
+                  </p>
+                  <h3 className="text-lg font-black tracking-[0.12em] text-foreground">{brand.name}</h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">{brand.description}</p>
+                </div>
+                <a
+                  href={brand.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
+                >
+                  {brand.cta}
+                  <IconArrowRight className="h-3.5 w-3.5" />
+                </a>
+              </article>
+            ))}
+            {Array.from({ length: Math.max(0, BRAND_SLOT_COUNT - listedBrands.length) }, (_, index) => (
               <div
                 key={index}
                 className="flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-border bg-card/40"

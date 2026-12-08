@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-11-30
+# Partners page brands (2026-12-08): /partenaires and /en/partners keep Mulebar as the featured integrated brand and list other integrated brands (STAT) as compact cards in the side column; empty placeholders fill the remaining 3 slots.
 # Thin catalogue races (2026-12-04): course pages without D+, GPX or aid station are noindex and out of the sitemap; descriptions only promise what the page shows.
 # Event hubs and landing pages (2026-11-22): /courses/evenements/<event-slug> is the permanent indexable hub (edition pages canonicalize to it), distance/region/month landing pages are paginated under /page/<n>, list upcoming formats only and emit ItemList; the sitemap lists hubs instead of edition URLs.
 # Reel caption voice (2026-11-20): the reel caption is written for reading (lively tone, a hook line, a question, 2-8 emojis) and may not copy 7 words of the voice-over (reel-content.ts checks).
@@ -842,6 +843,8 @@ Runner-created private races are retired. `GET /api/races` returns only public l
 The canonical homepage is French-first even though the product name is English. Its server-rendered metadata advertises `fr-FR` plus an `x-default` pointing to the same canonical URL, and the client locale helper must not replace the homepage title, description, or canonical after hydration. This keeps crawler-visible language signals stable until a genuine server-rendered English homepage has its own URL.
 
 `/support` is a French canonical route with stable French server metadata; the client locale switch no longer mutates its canonical or metadata after hydration. The French `/partenaires` and English `/en/partners` routes publish reciprocal `fr-FR`/`en-US` hreflang entries plus the French `x-default`, and their content roots carry the matching `lang`. The `/en/*` response header adds the server-visible English signal while the shared root layout remains static.
+
+The partners page « marques » section (`PartnersPage.tsx`) shows Mulebar as the featured card (`integratedBrandByLocale`) and every other brand of the official catalog from `listedBrandsByLocale` as a compact card in the side column, with dashed placeholders up to `BRAND_SLOT_COUNT` (3). Adding a brand there is copy only; its products come from the `products` catalog migrations.
 
 Public metadata uses the optimized 1200 x 630 `/branding/social-preview-v2.png` as the shared Open Graph/Twitter fallback. Routes with their own course or article image keep that specific asset; public landing pages and image-less races use the shared fallback instead of emitting an image-less social card. The global header logo now goes through Next image optimization, while its dedicated favicon and Apple/structured-data icon variants retain purpose-sized raster dimensions.
 
