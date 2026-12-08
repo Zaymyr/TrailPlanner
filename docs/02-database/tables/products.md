@@ -16,6 +16,7 @@ related_files:
   - supabase/migrations/20260526120000_add_meltonic_products.sql
   - supabase/migrations/20260526135521_add_meltonic_product_images.sql
   - supabase/migrations/20261208100000_add_stat_energy_bar_products.sql
+  - supabase/migrations/20261208120000_add_products_serving_size_g.sql
   - apps/web/app/api/admin/products/route.ts
   - apps/web/app/api/products/route.ts
   - apps/web/app/api/products/[productId]/route.ts
@@ -71,6 +72,7 @@ related_tables:
 | `sodium_mg` | `numeric` | not null, default `0` | Sodium per unit. |
 | `protein_g` | `numeric` | not null, default `0` | Protein per unit. |
 | `fat_g` | `numeric` | not null, default `0` | Fat per unit. |
+| `serving_size_g` | `numeric` | nullable, check `> 0` | Powder weight of one label serving (drink mixes, electrolytes). When set, plans can dose the powder by weight; nutrients stay per serving. Added 2026-12-08, not yet filled for catalog rows. |
 | `is_official` | `boolean` | not null, default `false` | Explicit flag for official/shared catalog products. |
 | `is_live` | `boolean` | not null, default `false` | Visibility flag. |
 | `is_archived` | `boolean` | not null, default `false` | Archive flag. |
@@ -121,6 +123,7 @@ The maintenance-only `product_brand_review` view uses `security_invoker = true`,
   - carb sources such as gels/drink mixes next;
   - `capsule` last for sodium top-up.
 - Product rows store nutrition per unit only. Water is a plan/carry context handled by planner logic.
+- `serving_size_g` never changes the stored per-serving nutrients: a plan dose scales them at read time (see `docs/03-business-rules/nutrition-algorithm.md` § "Powder dosing by weight"). The public product API returns it as `servingSizeGrams`.
 - For official imports, `official_name` keeps the source label while `name` is the harmonized display label used in app UI and search.
 - Official catalog image backfills store the public product visual in `image_url` and must not change product ownership, visibility, or nutrition values.
 - Product image uploads are decoded server-side, bounded to 1024 px, encoded as WebP, and stored under a versioned public URL with `cacheControl: max-age=31536000` metadata. The reference-based maintenance script updates only current `products.image_url` rows and retains prior Storage objects for rollback.

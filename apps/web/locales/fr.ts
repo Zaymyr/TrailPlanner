@@ -449,6 +449,14 @@ export const fr = {
         courseTitle: "Parcours",
         pacingTitle: "Allure & nutrition",
         nutritionTitle: "Cibles nutritionnelles",
+        powderDoses: {
+          title: "Dosage des poudres",
+          description: "Grammes de poudre par flasque. Les glucides, le sodium et les kcal suivent la dose.",
+          labelServing: "Dose étiquette : {grams} g",
+          perUnit: "{carbs} g glucides · {sodium} mg sodium par flasque",
+          reset: "Dose étiquette",
+          inputLabel: "Dose de {product} (g)",
+        },
         fields: {
           raceDistance: "Distance de course (km)",
           elevationGain: "D+ (m)",

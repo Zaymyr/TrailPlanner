@@ -139,7 +139,7 @@ function usePlanListProductMap(sections: RaceSection[]): Record<string, Readines
     void (async () => {
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, fuel_type, carbs_g, sodium_mg')
+        .select('id, name, fuel_type, carbs_g, sodium_mg, serving_size_g')
         .in('id', missing);
       if (cancelled || error) return;
       ((data ?? []) as ReadinessProduct[]).forEach((product) => productNutritionCache.set(product.id, product));

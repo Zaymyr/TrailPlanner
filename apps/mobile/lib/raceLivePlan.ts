@@ -11,6 +11,7 @@ import {
   WATER_ONLY_REMINDER_INTERVALS,
   type WaterOnlyReminderIntervalMinutes,
 } from './continuousNutrition';
+import { applyPlanProductPowderDoses } from './powderDosing';
 
 export { DEFAULT_WATER_ONLY_REMINDER_INTERVAL_MIN, WATER_ONLY_REMINDER_INTERVALS };
 export type { WaterOnlyReminderIntervalMinutes };
@@ -141,6 +142,7 @@ export function normalizeStoredPlanValues(plan: StoredRacePlan): PlanFormValues 
     startSupplies: getStoredStartSupplies(plannerValues.startSupplies),
     aidStations: getStoredAidStations(plannerValues.aidStations),
     sectionSegments: plannerValues.sectionSegments ?? plannerValues.segments,
+    powderDoses: plannerValues.powderDoses,
   });
 }
 
@@ -150,6 +152,7 @@ export function buildLiveRaceSections(
   options: LiveRacePlanOptions = {},
 ): LiveRaceSection[] {
   const values = normalizeStoredPlanValues(plan);
+  productMap = applyPlanProductPowderDoses(productMap, values.powderDoses);
   const elevationProfile = plan.elevationProfile ?? [];
   const baseSpeedKph = getBaseSpeedKph(values);
   const continuousSections = buildContinuousSections({ values, elevationProfile });

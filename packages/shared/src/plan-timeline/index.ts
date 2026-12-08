@@ -8,3 +8,4 @@ export * from './section-summary';
 export * from './plan-values';
 export * from './continuous-nutrition';
 export * from './presentation';
+export * from './powder-dosing';

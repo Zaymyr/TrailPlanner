@@ -2,6 +2,7 @@
 title: Design Components
 scope: design-system
 last_verified: 2026-11-30
+# Powder dosing (2026-12-08): plan readiness applies stored powder doses to the products it checks; no component or visual status change.
 # Organizer headers (2026-11-13): `SectionHeader` receives a section-specific icon, supports two-line titles, and no longer supplies a generic arrow fallback.
 ai_priority: medium
 related_files:

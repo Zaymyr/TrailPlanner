@@ -81,6 +81,8 @@ export function buildPersistedPlannerValues(values: PlanFormValues) {
     segments: normalized.sectionSegments,
     sectionSegments: normalized.sectionSegments,
     aidStations: normalized.aidStations,
+    // Only written when the runner changed a dose, so plans without doses keep their former shape.
+    ...(normalized.powderDoses ? { powderDoses: normalized.powderDoses } : {}),
   };
 }
 

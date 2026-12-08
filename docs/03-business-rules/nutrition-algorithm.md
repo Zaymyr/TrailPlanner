@@ -87,6 +87,16 @@ related_files:
   - apps/mobile/lib/planShareLinks.test.ts
   - apps/mobile/app/(app)/training-live.tsx
   - apps/mobile/lib/onboardingDemoPlan.ts
+  - packages/shared/src/plan-timeline/powder-dosing.ts
+  - apps/web/lib/powder-dosing.ts
+  - apps/web/lib/powder-dosing.test.ts
+  - apps/web/app/(planner)/race-planner/components/PowderDosesPanel.tsx
+  - apps/mobile/lib/powderDosing.ts
+  - apps/mobile/lib/powderDosing.test.ts
+  - apps/mobile/components/plan-form/PowderDosesControls.tsx
+  - apps/mobile/components/plan-form/PlanBasicsSection.tsx
+  - apps/mobile/lib/planPersistence.ts
+  - apps/mobile/lib/planReadiness.ts
 related_tables:
   - products
   - race_plans
@@ -189,6 +199,17 @@ They are not part of the auto-fill candidate pool by default. Web auto-fill expo
 
 Mobile has no organizer-specific UI in v1.
 
+## Powder dosing by weight (2026-12-08)
+
+Drink mixes and electrolytes (`POWDER_FUEL_TYPES`) can be over- or under-dosed when their label serving weight `products.serving_size_g` is known. The rule lives in `packages/shared/src/plan-timeline/powder-dosing.ts`:
+
+- A plan stores `planner_values.powderDoses`: grams of powder per unit (one flask / sachet), by product id. A missing entry means the label serving; a dose equal to the label serving is removed, so plans without doses keep their former shape.
+- One unit's carbs, sodium and kcal (and protein/fat on web) are the label values multiplied by `dose / serving_size_g`. Doses are clamped on read to `0.25×..3×` the serving <!-- TODO: verify with maintainer: guard range is a first guess -->.
+- The dose is applied to the product list **before** any computation, so carryover, auto-fill, gauges, chronology, recap, share snapshot, live alerts and plan readiness all read dosed products. Units stay whole: one flask mixed at the chosen dose is consumed entirely, and still occupies `DEFAULT_FLUID_PRODUCT_VOLUME_ML`.
+- Web: `RacePlannerPageContent` builds `undosedFuelProducts` then `mergedFuelProducts = applyFuelProductPowderDoses(...)`; the dose input is `PowderDosesPanel` in the "Cibles nutritionnelles" setup step (committed on blur/Enter).
+- Mobile: `usePlanProducts` returns the dosed `productMap` plus `labelProductMap`; `buildLiveRaceSections`, `buildPlanSummary` and `areNutritionTargetsMet` apply the stored doses to the maps they receive. `applyPlanProductPowderDoses` is idempotent (`applied_powder_dose_g`), so an already dosed map is never scaled twice. The 5 g stepper is `PowderDosesControls`, in both nutrition blocks of `PlanBasicsSection`.
+- Only powders used in the plan supplies or favorited, with a known serving weight, are listed. Until catalog rows get `serving_size_g`, the controls stay hidden.
+
 ## Free plan preview (2026-11-23)
 
 The planner free preview reuses the same computation for every section; it only makes the points after the first aid station inert. Needs, carryover and auto-fill results are unchanged. The auto-fill button is still not an action in the preview (it scrolls to the unlock CTA), but since the conversion audit (2026-11-23) the planner runs the automatic fill once, by itself, when the visitor preview opens: a `RacePlannerPageContent` effect (the `pendingNewPlanFill` state, see "New plan opens result first" below) waits until the course segments and the product list exist, then calls `handleAutomaticFill()` with no options, and only when no supply exists yet (departure and every aid station empty), so a draft the visitor already filled is never overwritten. It is the same carryover-based fill as everywhere else, with the default candidate pool: organizer ravito products stay out (the opt-in `useOrganizerProducts` is not set) and no organizer products are loaded for a visitor. Result: the departure and the first aid station arrive pre-filled for the visitor's pace, the rest of the timeline is blurred behind the locked CTA, and the setup steps are folded after the plan (`PlanPrimaryContent` `setupAfterPlan`). The same effect now also serves new account plans (see below); it never runs on the load of an existing saved plan. The floating feedback bubble of the planner (bottom left, the only entry to its feedback form) was removed on the same day.
@@ -204,7 +225,7 @@ For each outgoing section, the simulator uses the checkpoint at the start of tha
 3. Consume whole product units from inventory until the cumulative carb/sodium deficit is covered, or until inventory cannot cover it.
 4. Carry forward both remaining product units and any nutrient surplus created by whole-unit consumption.
 
-Product units are indivisible. A gel, capsule, bar, drink mix serving, or food item is either unconsumed or fully consumed. If a 25 g gel is consumed to cover a 20 g carb gap just before an aid station, the extra 5 g remains as positive nutrition balance for the next section. The runner may still pick up more inventory at the aid station, but the planner should not require another immediate gel if the nutrition balance already covers the outgoing section.
+Product units are indivisible. A gel, capsule, bar, drink mix serving (at the plan's powder dose, see "Powder dosing by weight"), or food item is either unconsumed or fully consumed. If a 25 g gel is consumed to cover a 20 g carb gap just before an aid station, the extra 5 g remains as positive nutrition balance for the next section. The runner may still pick up more inventory at the aid station, but the planner should not require another immediate gel if the nutrition balance already covers the outgoing section.
 
 When a remaining deficit is smaller than one product unit, the simulator still consumes the best available product that contributes to that deficit. The resulting overshoot is intentional whole-unit surplus and must be reflected in coverage gauges.
 

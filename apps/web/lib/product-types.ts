@@ -17,6 +17,8 @@ export const fuelProductSchema = z.object({
   proteinGrams: z.number(),
   fatGrams: z.number(),
   waterMl: z.number().optional(),
+  /** Powder weight of one label serving (drink mixes, electrolytes); enables weight dosing. */
+  servingSizeGrams: z.number().positive().optional().nullable(),
   createdBy: z.string().uuid().optional().nullable(),
   isOfficial: z.boolean().optional(),
 });

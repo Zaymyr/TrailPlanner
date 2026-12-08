@@ -49,7 +49,7 @@ Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
 
 ## Products — [doc](../02-database/tables/products.md)
 - Purpose: nutrition product catalog plus user-created products.
-- Key columns: `slug`, `sku`, `name`, `brand`, `official_name`, `is_official`, `fuel_type`, `calories_kcal`, `carbs_g`, `protein_g`, `fat_g`, `sodium_mg`, `product_url`, `image_url`, `created_by`, `is_live`, `is_archived`.
+- Key columns: `slug`, `sku`, `name`, `brand`, `official_name`, `is_official`, `fuel_type`, `calories_kcal`, `carbs_g`, `protein_g`, `fat_g`, `sodium_mg`, `serving_size_g` (powder weight of one label serving, nullable; enables weight dosing), `product_url`, `image_url`, `created_by`, `is_live`, `is_archived`.
 - RLS: anon and authenticated read `is_live = true and is_archived = false`; creators also read their own rows.
 
 ## User profiles — [doc](../02-database/tables/user-profiles.md)

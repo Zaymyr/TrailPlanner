@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-08 — Poudres dosées au poids : une dose en grammes par produit et par plan
+
+**Contexte.** Mise en œuvre de la décision « Poudres de nutrition calculées au poids » (plus bas, sans date). La base ne stockait que des valeurs par portion, sans le poids de cette portion.
+
+**Décision.** Nouvelle colonne `products.serving_size_g` (poids de poudre d'une portion étiquette, facultative). Une boisson d'effort ou un électrolyte dont ce poids est connu peut être dosé au poids : le plan garde une dose en grammes par produit (`planner_values.powderDoses`), et chaque flasque compte les nutriments de l'étiquette multipliés par dose ÷ portion. Une flasque reste une unité entière (règle du report inchangée) et occupe toujours 500 ml. Dose bornée entre 0,25× et 3× la portion (garde-fou contre les fautes de frappe, à confirmer).
+
+**Conséquence.** Une règle unique dans `packages/shared/src/plan-timeline/powder-dosing.ts`, appliquée à la liste de produits avant tout calcul (web : planificateur ; mobile : éditeur, récap, partage, mode course, état « prêt »). Réglage dans les cibles nutritionnelles, web et mobile. Les poudres du catalogue n'ont pas encore de `serving_size_g` : la fonction reste invisible tant qu'il n'est pas renseigné. Non faits : saisie du poids de portion dans les formulaires produit, dose affichée à côté de chaque ravito. Voir [nutrition-algorithm.md](../03-business-rules/nutrition-algorithm.md) § « Powder dosing by weight ».
+
 ## 2026-12-06 — « La course du lundi » planifiée chaque lundi, brouillon à relire par défaut
 
 **Contexte.** La première version du reel se lançait à la main. Le fondateur veut la série « dans le planning avec les autres » : une course chaque lundi.

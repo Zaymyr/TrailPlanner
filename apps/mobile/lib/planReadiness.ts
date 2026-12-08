@@ -13,6 +13,7 @@ import { buildGaugeMetrics, getGaugeColor } from '../components/plan-form/metric
 import type { ElevationPoint } from '../components/plan-form/profile-utils';
 import { buildPlanSectionSummary, getBaseSpeedKph } from '../components/plan-form/section-summary';
 import { getIntermediateAidStationCount } from './planPersistence';
+import { applyPlanProductPowderDoses } from './powderDosing';
 
 /**
  * Plan status shown on the "Mes courses" wristband.
@@ -53,7 +54,9 @@ export type StoredPlannerValues = {
   }> | null;
 };
 
-export type ReadinessProduct = Pick<PlanProduct, 'id' | 'fuel_type' | 'carbs_g' | 'sodium_mg'> & { name?: string };
+export type ReadinessProduct = Pick<PlanProduct, 'id' | 'fuel_type' | 'carbs_g' | 'sodium_mg' | 'serving_size_g'> & {
+  name?: string;
+};
 
 /** Gauge fills the plan editor paints red or empty (metrics.getGaugeColor). */
 const GAUGE_RED = getGaugeColor('carbs', 0.5);
@@ -139,7 +142,7 @@ export function areNutritionTargetsMet(
     .filter((summary): summary is SectionSummary => summary !== null);
   if (summaries.length === 0) return false;
 
-  const products = productMap as Record<string, PlanProduct>;
+  const products = applyPlanProductPowderDoses(productMap as Record<string, PlanProduct>, values.powderDoses);
   const getSupplies = (target: PlanTarget): Supply[] => {
     if (target === 'start') return values.startSupplies ?? [];
     if (values.aidStations[target]?.assistanceAllowed === false) return [];
