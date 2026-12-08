@@ -94,6 +94,16 @@ describe("organizer landing TST discovery", () => {
     expect(source).toContain('name: "Google Play"');
   });
 
+  it("compares the offers in one table with a check per included feature", () => {
+    expect(source).toContain("<table");
+    expect(source).toContain("Comparatif des offres Essentiel, Complet et Signature");
+    expect(source).toContain("offerComparison.map");
+    expect(source).toContain("isIncludedIn(feature.from, offer.tier)");
+    expect(source).toContain('<span className="sr-only">Inclus</span>');
+    expect(source).toContain('<span className="sr-only">Non inclus</span>');
+    expect(source).not.toContain("offer.features.map");
+  });
+
   it("gives every pricing card a CTA, flags Complet as recommended and avoids jargon", () => {
     expect(source).toContain("ORGANIZER_TIER_PRICE_EUR.essential");
     expect(source).toContain("ORGANIZER_TIER_PRICE_EUR.complete");
