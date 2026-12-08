@@ -12,6 +12,14 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** Aucun changement de données, d'API ni d'événement analytics. Non faits : fil pour le parcours connecté (profil coureur) et pour l'import GPX. Détail : [web-app.md](../01-architecture/web-app.md) (« Guided estimate journey »).
 
+## 2026-12-08 — Codes promo des marques partenaires dans le catalogue produits
+
+**Contexte.** Des marques partenaires (1DEFY d'abord) donnent un code promo : le coureur a une réduction et Pace Yourself touche une part des achats faits avec le code. Le fondateur veut gérer ces codes depuis l'admin et les montrer dans l'appli et sur le web.
+
+**Décision.** Une table `brand_promo_codes`, un code par marque (même orthographe que `products.brand`), lue seulement par le serveur ; l'admin les gère dans « Liens partenaires ». Un code actif et non expiré ajoute un petit « % » sur la photo des produits de la marque, rend le nom de la marque cliquable vers son site, et le code est proposé quand on sélectionne un produit (favori) ou ouvre sa fiche. Pas de comptage des clics : la marque attribue les ventes par le code.
+
+**Conséquence.** Aucun module natif ajouté (pas de presse-papiers sur mobile : code sélectionnable), donc livrable par OTA. Pas encore dans les sélecteurs de produits du planificateur. Voir [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
+
 ## 2026-12-08 — Poudres dosées au poids : une dose en grammes par produit et par plan
 
 **Contexte.** Mise en œuvre de la décision « Poudres de nutrition calculées au poids » (plus bas, sans date). La base ne stockait que des valeurs par portion, sans le poids de cette portion.

@@ -100,3 +100,7 @@ where status = 'error' and created_at > now() - interval '7 days' order by creat
 - [transactional_email_log](transactional-email-log.md)
 - [Schema Overview](../schema-overview.md)
 - [Web App Architecture](../../01-architecture/web-app.md)
+
+## Brand promo codes (2026-12-08)
+
+`app/api/admin/brand-promos/route.ts` writes `partner.brand-promo` (PUT, target = the brand) and `partner.brand-promo-delete` (DELETE) lines, family `partner`, both declared in `apps/web/lib/admin-audit.ts` and linked to `/admin/catalog/partners`. See [brand_promo_codes](./brand-promo-codes.md).

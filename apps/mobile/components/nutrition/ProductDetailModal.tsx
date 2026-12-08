@@ -23,6 +23,8 @@ import { SheetHeader } from '../themed/SheetHeader';
 import { StatusPill } from '../themed/StatusPill';
 import { HeartMark } from '../themed/trail/HeartMark';
 import { Text } from '../themed/Text';
+import type { BrandPromo } from '../../lib/brandPromos';
+import { BrandLink, BrandPromoCard, PromoCornerBadge } from './BrandPromo';
 import { FUEL_TYPE_LABELS, FUEL_TYPE_OPTIONS } from './nutritionConstants';
 import type { FuelType, Product, ProductEditDraft, ProductFavoriteUsage, ProductImageDraft } from './types';
 
@@ -34,6 +36,8 @@ type ProductDetailModalProps = {
   favoriteUsage?: ProductFavoriteUsage | null;
   isFavorite: boolean;
   product: Product | null;
+  /** Active promo code of the product's brand, if any. */
+  promo?: BrandPromo | null;
   saving: boolean;
   visible: boolean;
   onClose: () => void;
@@ -52,6 +56,7 @@ export const ProductDetailModal = memo(function ProductDetailModal({
   favoriteUsage,
   isFavorite,
   product,
+  promo = null,
   saving,
   visible,
   onClose,
@@ -218,6 +223,7 @@ export const ProductDetailModal = memo(function ProductDetailModal({
                   <Image source={verifiedProductIcon} style={styles.verifiedImageBadgeIcon} />
                 </View>
               ) : null}
+              {promo ? <PromoCornerBadge size="large" style={styles.promoImageBadge} /> : null}
             </View>
 
             {editable ? (
@@ -254,6 +260,7 @@ export const ProductDetailModal = memo(function ProductDetailModal({
                 placeholder="Marque"
                 value={brand}
               />
+              {promo && !isEditing ? <BrandLink label={`Voir le site ${promo.brand}`} promo={promo} /> : null}
             </View>
 
             <View style={styles.fieldGroup}>
@@ -353,6 +360,8 @@ export const ProductDetailModal = memo(function ProductDetailModal({
                 </View>
               </View>
             ) : null}
+
+            {promo && !isEditing ? <BrandPromoCard promo={promo} /> : null}
 
             <View style={styles.favoriteAction}>
               <IconAction
@@ -460,6 +469,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  promoImageBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
   },
   verifiedImageBadge: {
     position: 'absolute',

@@ -123,6 +123,7 @@ You modify `apps/web/lib/auth/session.ts`, which is referenced by `docs/04-auth-
 | Course terrain (OpenStreetMap, `/api/race-terrain`, organizer overrides, cron) | `docs/03-business-rules/course-terrain.md` + `docs/02-database/tables/race-course-terrain.md` + `docs/01-architecture/packages.md` |
 | Course weather (MET Norway, `/api/race-weather`) | `docs/05-integrations/met-norway-weather.md` + `docs/02-database/tables/race-start-waves.md` + `docs/01-architecture/packages.md` |
 | Booking / Decathlon partner links | `docs/05-integrations/affiliate-partner-links.md` + `docs/02-database/tables/partner-link-settings.md` |
+| Partner brand promo codes (catalog « % » badges) | `docs/02-database/tables/brand-promo-codes.md` + `docs/02-database/tables/products.md` |
 | Organizer assisted import (AI extraction, allowance) | `docs/05-integrations/organizer-assisted-import.md` + `docs/03-business-rules/organizer-race-management.md` + `docs/02-database/tables/organizer-import-sessions.md` + `docs/02-database/tables/organizer-import-usage.md` |
 | Mobile-specific work | `docs/01-architecture/mobile-app.md` + `docs/06-workflows/add-new-screen-mobile.md` |
 | Mobile offline access (device copies, offline launch) | `docs/03-business-rules/mobile-offline-access.md` + `docs/01-architecture/mobile-app.md` + `docs/04-auth-and-security/auth-flows.md` |
