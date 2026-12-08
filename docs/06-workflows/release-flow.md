@@ -1,10 +1,11 @@
 ---
 title: Release Flow (one PR per task, merge = production)
 scope: workflow
-last_verified: 2026-11-21
+last_verified: 2026-12-08
 ai_priority: high
 related_files:
   - .github/workflows/pull-request.yml
+  - .github/workflows/web-ci.yml
   - .github/workflows/release.yml
   - .github/workflows/db-migrate.yml
   - .github/workflows/eas-update-production.yml
@@ -32,7 +33,7 @@ The PR answers « where am I? »: open = being tested, merged = in production. O
 | `dev-ota` | When the mobile app changed: lint, typecheck, unit tests, Expo dependency check, then `eas update --channel development` (installed in **Pace Yourself Dev**). Uses the GitHub `Preview` environment only because it stores `EXPO_TOKEN`. |
 | `status-comment` | Creates or updates the single status comment: web Preview, dev OTA link, migrations, native verdict, and what the merge will deploy. |
 
-The web Preview is the ordinary Vercel Git deployment of the PR branch; its URL is in Vercel's own PR comment. The existing `web` (Web CI), `static-migration-checks` (DB Verify) and mobile pre-check workflows still run on the PR.
+The web Preview is built by GitHub CI, not by Vercel: the `preview` job of `web-ci.yml` (GitHub `Preview` environment, secret `VERCEL_TOKEN`) runs `vercel pull` + `vercel build` and uploads the output with `vercel deploy --prebuilt`, then keeps one « Preview web » comment (`<!-- vercel-preview:pr -->`) with the URL on the PR. Vercel's Git integration builds no branch at all (`git.deploymentEnabled: false`), because Vercel bills build CPU minutes. Pull requests from forks get no Preview. The existing `web` (Web CI), `static-migration-checks` (DB Verify) and mobile pre-check workflows still run on the PR.
 
 The `development` channel is shared: it always holds the **last PR pushed**. Testing two PRs at once on the device means re-pushing (or re-running `dev-ota` on) the one you want to see.
 
@@ -42,13 +43,13 @@ The `development` channel is shared: it always holds the **last PR pushed**. Tes
 
 1. `plan` resolves the **released range**: from the head SHA of the last successful `Release` run that is an ancestor of `HEAD`, to `HEAD`. A failed, cancelled or skipped release is therefore included in the next one. Without any previous successful run it releases `HEAD^..HEAD`. It analyses the range, finds the merged PR and its labels, and evaluates the guards.
 2. `migrate` (only when the range contains `supabase/migrations/*.sql`) calls `db-migrate.yml` with the exact SHA: drift check, validation of every pending migration, dry run, session inspection, `supabase db push --include-all`. A remote-only version still blocks the job.
-3. `web` (only when web inputs changed, and only if `migrate` succeeded or was skipped) deploys with `vercel@65.9.0 deploy --prod --archive=tgz` from the repository root; the project root directory `apps/web` and `vercel.json` apply as for Git deployments. It needs the `VERCEL_TOKEN` secret of the `Production` environment.
+3. `web` (only when web inputs changed, and only if `migrate` succeeded or was skipped) builds the site in GitHub Actions (`vercel@68.6.0 pull` then `build --prod`, after copying the root `vercel.json` into `apps/web`, where `vercel build` reads it) and uploads it with `deploy --prebuilt --prod --archive=tgz --regions cdg1`, so Vercel bills no build minutes. It needs the `VERCEL_TOKEN` secret of the `Production` environment.
 4. `ota` (only when the mobile app changed and the guards allow it, and only if `migrate` succeeded or was skipped) calls `eas-update-production.yml`: lint, typecheck, tests, Expo check, `eas update --branch production`.
 5. `report` posts the release comment on the merged PR (and the job summary): each step's result, the deployment URL, and, when native code changed, the exact store-candidate commands for that SHA.
 
 Web inputs are `apps/web/`, `packages/`, root `package.json` / `package-lock.json`, `turbo.json` and `vercel.json`. Mobile inputs are `apps/mobile/` (excluding `apps/mobile/.eas/` and Markdown), `packages/`, root `package.json` / `package-lock.json`.
 
-`vercel.json` sets `git.deploymentEnabled.main` to `false`: Vercel no longer deploys `main` by itself, so production web can never run ahead of the migrations. It declares no crons (every scheduled web task is a pg_cron job, shipped by the migrations of the same release). Preview deployments of other branches are unchanged.
+`vercel.json` sets `git.deploymentEnabled` to `false`: Vercel no longer deploys any branch by itself, `main` included, so production web can never run ahead of the migrations. It declares no crons (every scheduled web task is a pg_cron job, shipped by the migrations of the same release). Previews come from Web CI (see above).
 
 ## Guards
 
@@ -81,7 +82,7 @@ Check `Using workflow file … at <sha>` before approving the EAS gate. Bump `ve
 
 ## Setup (one-time, outside the repository)
 
-- `VERCEL_TOKEN` secret in the GitHub `Production` environment (a Vercel token with access to the `zaymyrs-projects` team).
+- `VERCEL_TOKEN` secret in the GitHub `Production` environment and in the GitHub `Preview` environment (a Vercel token with access to the `zaymyrs-projects` team).
 - No required reviewer on the GitHub `Production` environment; otherwise every release waits for an approval.
 - `release-guards` added to the required status checks of the `Protect Main` ruleset.
 - Labels `migration-destructive-ok` and `native-ota-safe`.

@@ -4,7 +4,7 @@ name: Pull Request
 #   - checks the release guards (destructive migrations, native changes without a new runtime),
 #   - publishes the mobile app to the shared EAS `development` channel (Pace Yourself Dev),
 #   - keeps one status comment up to date on the PR.
-# The web Preview comes from the Vercel Git integration on the PR branch.
+# The web Preview is built and deployed by the `preview` job of web-ci.yml.
 on:
   pull_request:
     branches: [main]

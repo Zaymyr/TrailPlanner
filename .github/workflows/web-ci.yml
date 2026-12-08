@@ -54,5 +54,77 @@ jobs:
       - name: Test
         run: npm run test:web
 
+      # Pull requests from this repository are built by the `preview` job below, which
+      # deploys that same build to Vercel. Build here only when no preview job runs.
       - name: Build
+        if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || startsWith(github.head_ref, 'dependabot/') }}
         run: npm run build:web
+
+  # Web Preview of the PR. Vercel's Git integration no longer builds branches
+  # (vercel.json `git.deploymentEnabled: false`): build CPU minutes on Vercel were the
+  # main cost of previews. The site is built here with `vercel build` and only the
+  # output is uploaded (`vercel deploy --prebuilt`), so Vercel bills no build.
+  preview:
+    # Dependabot PRs get no Preview (no access to environment secrets); the web job builds them.
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && !startsWith(github.head_ref, 'dependabot/') }}
+    runs-on: ubuntu-latest
+    # VERCEL_TOKEN for previews lives in this environment (EXPO_TOKEN already does).
+    environment: Preview
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      # Not secrets: they identify the trail-planner project (root directory apps/web).
+      VERCEL_ORG_ID: team_FZrrQ48P2HuYdcOgyfya4ZlQ
+      VERCEL_PROJECT_ID: prj_2SqLAGtqQzAHN87EDM3rqUIUYfag
+      VERCEL_CLI: vercel@68.6.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v7
+        with:
+          # Same major as the Vercel project (Node.js 24.x).
+          node-version: 24
+          cache: "npm"
+
+      - name: Build and deploy the Vercel Preview
+        id: deploy
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${VERCEL_TOKEN:-}" ]; then
+            echo "::error::VERCEL_TOKEN is missing from the GitHub Preview environment: no web Preview for this PR."
+            exit 1
+          fi
+          # `vercel build` reads vercel.json from the project root directory (apps/web), while
+          # the repository keeps it at the root for Git builds: copy it there for this build.
+          cp vercel.json apps/web/vercel.json
+          npx --yes "$VERCEL_CLI" pull --yes --environment=preview --git-branch="$GITHUB_HEAD_REF" --token "$VERCEL_TOKEN"
+          npx --yes "$VERCEL_CLI" build --yes --token "$VERCEL_TOKEN"
+          url="$(npx --yes "$VERCEL_CLI" deploy --prebuilt --archive=tgz --regions cdg1 --yes --token "$VERCEL_TOKEN" \
+            --meta githubCommitSha="${{ github.event.pull_request.head.sha }}" --meta githubCommitRef="$GITHUB_HEAD_REF" \
+            --meta githubPrId="${{ github.event.pull_request.number }}")"
+          echo "Deployed $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Web Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comment the Preview URL on the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_URL: ${{ steps.deploy.outputs.url }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker='<!-- vercel-preview:pr -->'
+          body="$(printf '%s\n**Preview web** : %s\n\n<sub>Commit `%s`, construit par GitHub CI puis envoyé à Vercel.</sub>\n' "$marker" "$PREVIEW_URL" "${HEAD_SHA:0:8}")"
+          existing="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments?per_page=100" \
+            --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")"
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+          fi

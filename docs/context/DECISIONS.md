@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-08 — Le site est construit par GitHub CI, plus par Vercel
+
+**Contexte.** Le compte Vercel (Pro) a consommé environ 50 h de « build CPU minutes » sur le cycle de novembre. Un build web dure environ 3 min sur une machine Standard à 4 cœurs, et environ 2 déploiements sur 3 sont des previews (un build à chaque push de branche). La vérification des types de `next build` en prenait environ 110 s, alors que GitHub CI la fait déjà.
+
+**Décision.** Vercel ne construit plus rien : `git.deploymentEnabled: false` pour toutes les branches. La preview de chaque PR est construite par le job `preview` de `web-ci.yml` (`vercel build`, puis `vercel deploy --prebuilt`), et la prod par le job `web` de `release.yml`, de la même façon. En plus, `next.config.mjs` saute la vérification des types quand `VERCEL=1`, la CI la faisant déjà.
+
+**Conséquence.** Presque plus de minutes de build Vercel. La CI GitHub ne construit pas plus qu'avant, car le job de preview remplace son étape de build. Il faut le secret `VERCEL_TOKEN` dans l'environnement GitHub `Preview` ; sans lui, une PR n'a pas de preview et sa CI échoue. Les PR Dependabot et celles des forks n'ont pas de preview. Détail : [release-flow.md](../06-workflows/release-flow.md), [infrastructure.md](../01-architecture/infrastructure.md).
+
 ## 2026-12-08 — Estimation web : un parcours guidé en 4 étapes, une action par écran
 
 **Contexte.** Sur `/race-planner`, le visiteur ne voyait pas clairement les étapes pour obtenir son estimation : page d'accueil chargée, formulaire et résultat sur le même écran, plan ouvert sans repère.

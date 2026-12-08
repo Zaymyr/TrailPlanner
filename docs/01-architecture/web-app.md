@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-12-08
+# Vercel build minutes (2026-12-08): Vercel builds (VERCEL=1) skip next build's type check, already run by GitHub CI; local and CI builds still type-check.
 # Partners page brands (2026-12-08): /partenaires and /en/partners keep Mulebar as the featured integrated brand and list other integrated brands (STAT, 1DEFY) as compact cards in the side column, with an optional brand-hosted logo (`logoSrc`, plain img); empty placeholders fill the remaining 3 slots.
 # Thin catalogue races (2026-12-04): course pages without D+, GPX or aid station are noindex and out of the sitemap; descriptions only promise what the page shows.
 # Event hubs and landing pages (2026-11-22): /courses/evenements/<event-slug> is the permanent indexable hub (edition pages canonicalize to it), distance/region/month landing pages are paginated under /page/<n>, list upcoming formats only and emit ItemList; the sitemap lists hubs instead of edition URLs.
@@ -756,6 +757,7 @@ The production web TypeScript project excludes `*.test.ts` and `*.test.tsx` file
 - optional MDX page support when MDX dependencies are available;
 - `experimental.typedRoutes = true`;
 - `eslint.ignoreDuringBuilds = true`;
+- `typescript.ignoreBuildErrors` only on Vercel (`VERCEL=1`): Vercel builds skip the type check, which took about 110 s of a 3-minute build billed in build CPU minutes, because GitHub CI (`web-ci.yml`) already runs `npm run typecheck` on every PR and on `main`; local and CI `next build` still type-check;
 - transpilation of `@trailplanner/shared` and `@pace-yourself/design-system`;
 - custom SVG handling through SVGR for component imports.
 - a route-scoped `Content-Language: en` response header for `/en/*` without reading request headers in the root layout.

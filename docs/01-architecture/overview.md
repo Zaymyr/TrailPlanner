@@ -1,7 +1,7 @@
 ---
 title: Architecture Overview
 scope: architecture
-last_verified: 2026-11-23
+last_verified: 2026-12-08
 ai_priority: high
 related_files:
   - package.json
@@ -50,7 +50,7 @@ The root scripts expose reproducible quality gates: `docs:check` enforces docume
 The web app is a Next.js 14 app:
 
 - Source: `apps/web`
-- Config: `apps/web/next.config.mjs`
+- Config: `apps/web/next.config.mjs` (on Vercel, `VERCEL=1`, `next build` skips its type check; GitHub CI runs `npm run typecheck`)
 - Framework dependency: `next ^14.2.5`
 - React dependency: `react ^18.3.1`
 - Supabase dependencies: `@supabase/supabase-js ^2.45.4`, `@supabase/ssr ^0.5.0`
@@ -113,7 +113,7 @@ The web app is configured for Vercel in `vercel.json`. It declares:
 - `installCommand: "npm install --workspace @trailplanner/web --legacy-peer-deps --prefer-offline --no-audit --no-fund"`, which installs only the web workspace dependency graph, preserves Vercel's restored `node_modules` cache, and avoids unrelated Expo/mobile packages and install-time audit requests
 - `outputDirectory: ".next"`
 - `regions: ["cdg1"]`, so functions run in Paris next to the Supabase `eu-west-3` database (see `infrastructure.md` for the Fluid compute budget rationale)
-- a Git deployment filter that disables Git deployments of `main` and of `dependabot/**` branches, backed by an ignored-build fallback; other Preview deployments are skipped when `apps/web`, shared packages, workspace manifests, the lockfile, Turbo configuration, and Vercel configuration are unchanged. Production is deployed by `.github/workflows/release.yml` after the merged migrations (see [Release Flow](../06-workflows/release-flow.md))
+- Git deployments disabled for every branch (`git.deploymentEnabled: false`): PR Previews are built by the `preview` job of `.github/workflows/web-ci.yml` and uploaded prebuilt; an ignored-build fallback (only used if Git deployments are re-enabled) skips `dependabot/**` and commits where `apps/web`, shared packages, workspace manifests, the lockfile, Turbo configuration, and Vercel configuration are unchanged. Production is deployed by `.github/workflows/release.yml` after the merged migrations (see [Release Flow](../06-workflows/release-flow.md))
 - permanent redirects from `www.pace-yourself.com`, `trailplanner.app`, and `trail-planner.vercel.app` to `https://pace-yourself.com/:path*`
 - no crons: no Vercel Cron call was observed in production from 2026-11-17 to 2026-11-21, so every scheduled web task runs on pg_cron + pg_net (demo refresh since 2026-11-21; daily RevenueCat reconciliation and reviewed Trace de Trail catalog enrichment since 2026-11-23, see `infrastructure.md`). The Trace de Trail job calls the separately authenticated internal import service and allowlists ten reviewed 2027 formats (Trace des Maquisards and Trail de la Galinette)
 

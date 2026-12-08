@@ -142,8 +142,11 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          # Same major as the Vercel project (Node.js 24.x).
+          node-version: 24
+          cache: npm
 
+      # Built here and uploaded prebuilt: Vercel bills no build CPU minutes.
       - name: Deploy to Vercel production
         id: deploy
         env:
@@ -155,7 +158,12 @@ jobs:
             echo "::error::VERCEL_TOKEN is missing from the Production environment secrets."
             exit 1
           fi
-          url="$(npx --yes vercel@65.9.0 deploy --prod --yes --archive=tgz --token "$VERCEL_TOKEN" \
+          # `vercel build` reads vercel.json from the project root directory (apps/web), while
+          # the repository keeps it at the root for Git builds: copy it there for this build.
+          cp vercel.json apps/web/vercel.json
+          npx --yes vercel@68.6.0 pull --yes --environment=production --token "$VERCEL_TOKEN"
+          npx --yes vercel@68.6.0 build --prod --yes --token "$VERCEL_TOKEN"
+          url="$(npx --yes vercel@68.6.0 deploy --prebuilt --prod --yes --archive=tgz --regions cdg1 --token "$VERCEL_TOKEN" \
             --meta githubCommitSha="$GITHUB_SHA" --meta githubCommitRef=main)"
           echo "Deployed $url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
