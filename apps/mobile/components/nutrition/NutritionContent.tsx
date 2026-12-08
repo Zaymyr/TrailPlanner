@@ -61,6 +61,8 @@ const KNOWN_BRAND_PREFIXES: { match: string; label: string }[] = [
   { match: 'science in sport', label: 'SiS' },
   { match: 'tailwind nutrition', label: 'Tailwind' },
   { match: 'huma chia', label: 'Huma' },
+  { match: '1defy', label: '1DEFY' },
+  { match: '226ers', label: '226ERS' },
   { match: 'naak', label: 'NAAK' },
   { match: 'maurten', label: 'Maurten' },
   { match: 'neversecond', label: 'Neversecond' },
@@ -109,6 +111,10 @@ const GENERIC_BRAND_TOKENS = new Set([
   'product',
 ]);
 
+// A quantity such as "40g", "500ml" or "2x" betrays a product name stored as a brand.
+// Brands that merely start with a digit (1DEFY, 226ERS, 4endurance) are real brands.
+const QUANTITY_TOKEN_PATTERN = /^\d+(?:[.,]\d+)?(?:g|mg|kg|ml|cl|l|x)?$/;
+
 function normalizeBrandSource(value: string) {
   return value
     .normalize('NFD')
@@ -146,7 +152,7 @@ function inferNutritionBrand(product: Pick<Product, 'name' | 'brand'>, fallbackL
     const looksLikeProductName =
       explicitTokens.length > 3 ||
       explicitTokens.some(
-        (token) => GENERIC_BRAND_TOKENS.has(token) || /^\d/.test(token),
+        (token) => GENERIC_BRAND_TOKENS.has(token) || QUANTITY_TOKEN_PATTERN.test(token),
       );
 
     if (!looksLikeProductName) {
