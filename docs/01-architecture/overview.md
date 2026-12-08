@@ -1,7 +1,7 @@
 ---
 title: Architecture Overview
 scope: architecture
-last_verified: 2026-11-23
+last_verified: 2026-12-08
 ai_priority: high
 related_files:
   - package.json
@@ -50,7 +50,7 @@ The root scripts expose reproducible quality gates: `docs:check` enforces docume
 The web app is a Next.js 14 app:
 
 - Source: `apps/web`
-- Config: `apps/web/next.config.mjs`
+- Config: `apps/web/next.config.mjs` (on Vercel, `VERCEL=1`, `next build` skips its type check; GitHub CI runs `npm run typecheck`)
 - Framework dependency: `next ^14.2.5`
 - React dependency: `react ^18.3.1`
 - Supabase dependencies: `@supabase/supabase-js ^2.45.4`, `@supabase/ssr ^0.5.0`

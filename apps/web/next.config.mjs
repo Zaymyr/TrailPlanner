@@ -97,6 +97,12 @@ const createConfig = async () => {
     eslint: {
       ignoreDuringBuilds: true,
     },
+    // Vercel bills build CPU minutes, and `next build`'s type check took about 110 s of a
+    // 3-minute build. GitHub CI already runs `npm run typecheck` on every PR and on main,
+    // so Vercel builds (VERCEL=1) skip it. Local and CI `next build` still type-check.
+    typescript: {
+      ignoreBuildErrors: process.env.VERCEL === '1',
+    },
     transpilePackages: ['@trailplanner/shared', '@pace-yourself/design-system'],
     pageExtensions: ['ts', 'tsx', ...(mdxEnabled ? ['mdx'] : [])],
     async redirects() {

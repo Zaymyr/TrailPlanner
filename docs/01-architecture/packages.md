@@ -1,7 +1,7 @@
 ---
 title: Packages Architecture
 scope: architecture
-last_verified: 2026-12-04
+last_verified: 2026-12-08
 # Crew follow UX (2026-11-17): passed checkpoints collapse, confirmed passages can be corrected or undone, the crew handover is a device-local checklist, aid-station directions match supporter points by place name within 2 km, and phones without the app get an app-first gate on the public page; no column, RLS or crew_state shape change.
 ai_priority: medium
 related_files:
@@ -154,7 +154,7 @@ Keep logic inside an app when:
 
 ## Gotchas
 
-- When editing `apps/web/next.config.mjs`, preserve both shared-package transpilation and the browser/locale header rules. The initial CSP is deliberately report-only and is not an authorization to remove required service origins before observing production reports.
+- When editing `apps/web/next.config.mjs`, preserve both shared-package transpilation and the browser/locale header rules. Vercel builds skip the type check (`typescript.ignoreBuildErrors` when `VERCEL=1`), so type errors in shared packages are caught by GitHub CI's `npm run typecheck`, not by the Vercel deployment. The initial CSP is deliberately report-only and is not an authorization to remove required service origins before observing production reports.
 
 - `packages/shared/src/plan-timeline/` is bundled into the Expo app: keep it free of React, React Native, DOM, Node and network imports, never import the package root (`src/index.ts`) from it or from mobile, and remember any change ships to mobile as an OTA on merge. Mobile golden snapshots (`apps/mobile/lib/continuousNutrition.test.ts`) must change only deliberately.
 - In a parallel-agent worktree whose `node_modules` is a junction to the primary checkout, `@trailplanner/shared` resolves to the primary checkout's `packages/shared`: new shared exports then fail web `tsc`/vitest locally until merged or aliased; CI and fresh installs are unaffected.

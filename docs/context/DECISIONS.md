@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-08 — Builds Vercel sans vérification des types
+
+**Contexte.** Le compte Vercel (Pro) consomme environ 50 h de « build CPU minutes » par mois. Un build web dure environ 3 min sur une machine Standard à 4 cœurs, et la vérification des types de `next build` en prend environ 110 s. GitHub CI (`web-ci.yml`) lance déjà `npm run typecheck` sur chaque PR et sur `main`.
+
+**Décision.** `next.config.mjs` passe `typescript.ignoreBuildErrors` à vrai seulement quand `VERCEL=1` (previews et production). Les builds locaux et CI vérifient toujours les types.
+
+**Conséquence.** Environ moitié moins de minutes de build par déploiement Vercel. Une erreur de type n'est plus bloquée par Vercel : elle doit l'être par la CI de la PR avant le merge. Détail : [web-app.md](../01-architecture/web-app.md).
+
 ## 2026-12-08 — Estimation web : un parcours guidé en 4 étapes, une action par écran
 
 **Contexte.** Sur `/race-planner`, le visiteur ne voyait pas clairement les étapes pour obtenir son estimation : page d'accueil chargée, formulaire et résultat sur le même écran, plan ouvert sans repère.
