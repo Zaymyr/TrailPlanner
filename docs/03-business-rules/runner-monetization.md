@@ -2,6 +2,7 @@
 title: Runner Monetization
 scope: business-rule
 last_verified: 2026-11-23
+# Guided estimate journey (2026-12-08): QuickRaceEstimate now shows the free scope (departure + first ravito, full plan unlocked later) on its step 3 « Dernière étape » card; offer, prices and lock rules unchanged.
 ai_priority: high
 related_files:
   - apps/mobile/components/plan-workspace/LockedPlanContent.tsx

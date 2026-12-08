@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-08 — Estimation web : un parcours guidé en 4 étapes, une action par écran
+
+**Contexte.** Sur `/race-planner`, le visiteur ne voyait pas clairement les étapes pour obtenir son estimation : page d'accueil chargée, formulaire et résultat sur le même écran, plan ouvert sans repère.
+
+**Décision.** Un fil conducteur commun « Étape N sur 4 » (Ta course → Ton allure → Ton temps → Ton plan) sur chaque écran du visiteur, avec une seule action principale par écran et des animations sobres (entrée d'étape, calcul, temps qui défile, ravitos posés sur la trace), coupées si l'utilisateur réduit les animations. Les comptes connectés gardent leur parcours (course → plan directement).
+
+**Conséquence.** Aucun changement de données, d'API ni d'événement analytics. Non faits : fil pour le parcours connecté (profil coureur) et pour l'import GPX. Détail : [web-app.md](../01-architecture/web-app.md) (« Guided estimate journey »).
+
 ## 2026-12-08 — Codes promo des marques partenaires dans le catalogue produits
 
 **Contexte.** Des marques partenaires (1DEFY d'abord) donnent un code promo : le coureur a une réduction et Pace Yourself touche une part des achats faits avec le code. Le fondateur veut gérer ces codes depuis l'admin et les montrer dans l'appli et sur le web.
