@@ -2,6 +2,7 @@
 title: organizer_social_proofs
 scope: database
 last_verified: 2026-11-29
+# Organizer offers comparison (2026-12-08): /organisateurs shows Essentiel, Complet and Signature as one accessible comparison table (check per included feature, dash otherwise) instead of three cards; presentation only, no data, analytics event or offer change.
 # Organizer hero note (2026-11-16): /organisateurs now presents the Livret coureur and the Livret supporter side by side (hero cards, illustrative supporter preview, metadata title); presentation only, no data, analytics event or offer change.
 ai_priority: high
 related_files:
