@@ -68,6 +68,8 @@ related_tables:
 
 Saved catalog plans are grouped by the top-level `race_id` returned by the plans API. The web mapper keeps a defensive legacy fallback to `planner_values.catalogRaceId`; it must not classify a valid catalog-linked plan as “Sans course”.
 
+Powder doses (2026-12-08) are stored in `planner_values.powderDoses` (`{ [productId]: grams per unit }`), written by web save and mobile `buildPersistedPlannerValues` only when at least one dose differs from the label serving. Read paths sanitize it (`sanitizePowderDoses`: finite positive whole grams) and older plans without the key keep the label serving. See [Nutrition Algorithm](nutrition-algorithm.md#powder-dosing-by-weight-2026-12-08).
+
 The plan unlock badge is derived from the access response at runtime; nothing is added to `planner_values` or the saved plan row.
 
 The plan workspace header now reports its measured expanded height (lot 10); offsets are local UI state and nothing is added to `planner_values` or the saved row.

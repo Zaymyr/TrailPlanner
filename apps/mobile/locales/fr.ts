@@ -328,6 +328,16 @@ export const fr: MobileTranslations = {
     distributeProductsPremium: 'Premium · Répartir mes produits',
     distributeProductsAccessibility: 'Répartir mes produits automatiquement',
   },
+  powderDoses: {
+    title: 'Dosage des poudres',
+    help: 'Grammes de poudre par flasque. Glucides, sodium et kcal suivent la dose.',
+    labelServing: 'Dose étiquette : {grams} g',
+    perUnit: '{carbs} g glucides · {sodium} mg sodium par flasque',
+    reset: 'Dose étiquette',
+    decrease: 'Diminuer la dose de {product}',
+    increase: 'Augmenter la dose de {product}',
+    accessibilityValue: 'Dose de {product} : {grams} grammes',
+  },
   autoFillLimits: {
     preview: 'Aperçu', title: 'Produits à répartir', help: 'Fixe un maximum pour les produits que tu as en quantité limitée.', close: 'Fermer',
     units: 'unités', products: 'produits', points: 'points', changedPoints: '{count} point(s) modifié(s)', needsCovered: 'Besoins couverts',

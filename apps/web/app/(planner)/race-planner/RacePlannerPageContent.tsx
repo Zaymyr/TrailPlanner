@@ -78,6 +78,8 @@ import { useRunnerPrice } from "../../hooks/useRunnerPrice";
 import { trackGoogleAnalyticsEvent } from "../../../lib/google-analytics";
 import { buildAuthHref, rememberRunnerReturnPath } from "../../../lib/organizer-acquisition";
 import { RunnerAppBridge } from "../../courses/_components/RunnerAppBridge";
+import { applyFuelProductPowderDoses } from "../../../lib/powder-dosing";
+import { PowderDosesPanel } from "./components/PowderDosesPanel";
 
 type CatalogRaceSummary = {
   id: string;
@@ -233,6 +235,7 @@ const createFormSchema = (copy: RacePlannerTranslations) =>
       organizerAidStationProducts: z
         .record(z.array(z.custom<OrganizerAidStationProductSuggestion>()))
         .optional(),
+      powderDoses: z.record(z.number().positive()).optional(),
     })
     .superRefine((values, ctx) => {
       if (values.paceType === "pace" && values.paceMinutes === 0 && values.paceSeconds === 0) {
@@ -1177,7 +1180,9 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     return `${safeMinutes}:${String(safeSeconds).padStart(2, "0")}/km`;
   };
 
-  const mergedFuelProducts = useMemo(() => {
+  const powderDosesValue = form.watch("powderDoses");
+
+  const undosedFuelProducts = useMemo(() => {
     const productsById = new Map<string, FuelProduct>();
     fuelProducts.forEach((product) => productsById.set(product.id, product));
 
@@ -1210,6 +1215,24 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
 
     return Array.from(productsById.values());
   }, [fuelProducts, organizerAidStationProducts, selectedProducts]);
+
+  // Powders the runner may want to dose: those already in the plan supplies, then favorites.
+  const powderDoseCandidateIds = useMemo(() => {
+    const stationSupplyIds = (watchedValues.aidStations ?? []).flatMap((station) =>
+      (station.supplies ?? []).map((supply) => supply.productId)
+    );
+    return [
+      ...(watchedValues.startSupplies ?? []).map((supply) => supply.productId),
+      ...stationSupplyIds,
+      ...selectedProducts.map((product) => product.id),
+    ].filter((id): id is string => typeof id === "string");
+  }, [selectedProducts, watchedValues.aidStations, watchedValues.startSupplies]);
+
+  // Every nutrition computation below reads the products at the plan's powder doses.
+  const mergedFuelProducts = useMemo(
+    () => applyFuelProductPowderDoses(undosedFuelProducts, powderDosesValue),
+    [powderDosesValue, undosedFuelProducts]
+  );
 
   const organizerProductIds = useMemo(() => {
     const ids = new Set<string>();
@@ -1996,6 +2019,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
           title: racePlannerCopy.sections.raceInputs.nutritionTitle,
           summary: nutritionStepSummary,
           content: (
+            <>
             <CommandCenter
               copy={racePlannerCopy}
               sectionIds={{ pacing: sectionIds.pacing, intake: sectionIds.intake }}
@@ -2014,6 +2038,14 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
               onSpeedChange={handleSpeedUpdate}
               formatDuration={(totalMinutes) => formatMinutes(totalMinutes, racePlannerCopy.units)}
             />
+            <PowderDosesPanel
+              copy={racePlannerCopy.sections.raceInputs.powderDoses}
+              products={undosedFuelProducts}
+              relevantProductIds={powderDoseCandidateIds}
+              doses={powderDosesValue}
+              onChange={(next) => form.setValue("powderDoses", next, { shouldDirty: true })}
+            />
+            </>
           ),
         },
       ]}

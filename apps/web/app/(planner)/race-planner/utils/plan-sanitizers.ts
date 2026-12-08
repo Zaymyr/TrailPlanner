@@ -1,3 +1,5 @@
+import { sanitizePowderDoses } from "@trailplanner/shared";
+
 import { buildSectionKey } from "./section-segments";
 import type { AidStation, ElevationPoint, FormValues, SectionSegment, SegmentPlan, StationSupply } from "../types";
 
@@ -198,6 +200,7 @@ export function sanitizePlannerValues(values?: Partial<FormValues>): Partial<For
     finishPlan,
     segments: sectionSegments,
     sectionSegments,
+    powderDoses: sanitizePowderDoses(values.powderDoses),
   };
 }
 

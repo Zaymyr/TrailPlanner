@@ -52,6 +52,7 @@ import {
 } from './plan-form/metrics';
 import { NumberInput } from './plan-form/NumberInput';
 import { PlanBasicsSection } from './plan-form/PlanBasicsSection';
+import { PowderDosesControls } from './plan-form/PowderDosesControls';
 import { ProductPickerModal, type PickerProduct } from './plan-form/ProductPickerModal';
 import { PremiumUpsellModal, type PremiumPaywallPlacement } from './premium/PremiumUpsellModal';
 import { buildCarryoverCoverages } from './plan-form/carryover';
@@ -399,6 +400,7 @@ export default function PlanForm({
 
   const {
     productMap,
+    labelProductMap,
     allProducts,
     favoriteProductIds,
     setFavoriteProductIds,
@@ -414,6 +416,16 @@ export default function PlanForm({
     currentSupplyIds,
     openPicker,
   } = usePlanProducts({ values, initialData: productData });
+
+  // Powders the runner may dose: those already in the plan supplies, then favorites.
+  const powderDoseCandidateIds = useMemo(
+    () => [
+      ...(values.startSupplies ?? []).map((supply) => supply.productId),
+      ...values.aidStations.flatMap((station) => (station.supplies ?? []).map((supply) => supply.productId)),
+      ...Array.from(favoriteProductIds),
+    ],
+    [favoriteProductIds, values.aidStations, values.startSupplies],
+  );
 
   const {
     updateAidStation,
@@ -1020,6 +1032,14 @@ export default function PlanForm({
                 onCustomWaterBagFocus={handleCustomWaterBagFocus}
                 inline
                 isLinkedRace={isLinkedRace}
+                powderDosesContent={
+                  <PowderDosesControls
+                    labelProductMap={labelProductMap}
+                    candidateProductIds={powderDoseCandidateIds}
+                    doses={values.powderDoses}
+                    onChange={(next) => update('powderDoses', next)}
+                  />
+                }
               />}
             </View>
           </TutorialTarget>

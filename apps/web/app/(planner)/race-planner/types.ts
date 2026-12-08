@@ -68,6 +68,8 @@ export type FormValues = {
   segments?: Record<string, SectionSegment[]>;
   sectionSegments?: Record<string, SectionSegment[]>;
   organizerAidStationProducts?: Record<string, OrganizerAidStationProductSuggestion[]>;
+  /** Grams of powder per unit, by product id (weight dosing of drink mixes / electrolytes). */
+  powderDoses?: Record<string, number>;
 };
 
 export type Segment = {

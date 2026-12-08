@@ -435,6 +435,14 @@ export const en: Translations = {
         courseTitle: "Course",
         pacingTitle: "Pacing & fueling",
         nutritionTitle: "Nutrition targets",
+        powderDoses: {
+          title: "Powder dosing",
+          description: "Grams of powder per flask. Carbs, sodium and kcal follow the dose.",
+          labelServing: "Label serving: {grams} g",
+          perUnit: "{carbs} g carbs · {sodium} mg sodium per flask",
+          reset: "Label serving",
+          inputLabel: "{product} dose (g)",
+        },
         fields: {
           raceDistance: "Race distance (km)",
           elevationGain: "D+ (m)",

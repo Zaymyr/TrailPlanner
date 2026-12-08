@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { PlanFormValues, PlanProduct, PlanTarget } from './contracts';
+import { applyPlanProductPowderDoses } from '../../lib/powderDosing';
 
 export type PlanProductsBootstrap = {
   allProducts: PlanProduct[];
@@ -23,7 +24,7 @@ export async function loadPlanProductsBootstrap(userId: string | null | undefine
   const [productsResult, favoriteRowsResult] = await Promise.all([
     supabase
       .from('products')
-      .select('id, name, brand, image_url, fuel_type, carbs_g, sodium_mg, calories_kcal, created_by, is_official')
+      .select('id, name, brand, image_url, fuel_type, carbs_g, sodium_mg, calories_kcal, created_by, is_official, serving_size_g')
       .eq('is_live', true)
       .eq('is_archived', false)
       .order('name'),
@@ -135,8 +136,16 @@ export function usePlanProducts({ values, initialData }: Args) {
     setPickerTarget(target);
   };
 
+  // Nutrition computations read products at the plan's powder doses; `labelProductMap` keeps
+  // the label-serving values for the dose controls.
+  const dosedProductMap = useMemo(
+    () => applyPlanProductPowderDoses(productMap, values.powderDoses),
+    [productMap, values.powderDoses],
+  );
+
   return {
-    productMap,
+    productMap: dosedProductMap,
+    labelProductMap: productMap,
     allProducts,
     favoriteProductIds,
     setFavoriteProductIds,
