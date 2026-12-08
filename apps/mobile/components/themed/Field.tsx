@@ -28,6 +28,8 @@ type Props = TextInputProps & {
   unit?: string;
   /** `search` = rounded field led by a compass, label above in plain text. */
   variant?: FieldVariant;
+  /** Search only: 48-point shell instead of 56, for headers above a list. */
+  compact?: boolean;
 };
 
 /** Notebook edge and search ring colors (mockup values; token candidates). */
@@ -53,6 +55,7 @@ export const Field = forwardRef<TextInput, Props>(function Field(
     containerStyle,
     unit,
     variant = 'notebook',
+    compact = false,
     editable = true,
     placeholderTextColor = colors.text.tertiary,
     style,
@@ -103,6 +106,7 @@ export const Field = forwardRef<TextInput, Props>(function Field(
             styles.shell,
             hasTab && styles.tabbedCorner,
             isSearch && styles.searchShell,
+            isSearch && compact && styles.searchShellCompact,
             focused && styles.shellFocused,
             hasError && styles.shellError,
             hasError && !isSearch && styles.shellWithTape,
@@ -192,6 +196,12 @@ const styles = StyleSheet.create({
     paddingLeft: 6,
     paddingRight: spacing[4],
     gap: spacing[3],
+  },
+  searchShellCompact: {
+    minHeight: mobileComponents.input.minHeight,
+    borderRadius: mobileComponents.input.minHeight / 2,
+    paddingLeft: spacing[3],
+    gap: spacing[2],
   },
   shellFocused: { borderColor: colors.brand.forest, borderWidth: 2 },
   shellError: { borderColor: colors.semantic.danger, borderWidth: 1.5 },

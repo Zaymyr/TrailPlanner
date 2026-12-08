@@ -3,6 +3,7 @@ title: Mobile App Architecture
 scope: architecture
 last_verified: 2026-12-08
 # Nutrition without a plan (2026-12-08): Profil > Infos perso shows a « Ma nutrition » card (`ProfilePlanToolsSection`, copy `profile.nutritionShortcut*`) opening `/(app)/nutrition`; the « Pour mon plan » card of Mon plan keeps only free training. Mes courses « Consultées récemment » shows 3 races instead of 5.
+# Courses search header (2026-12-08): the Courses tab header is lighter: a compact search `Field` (48 points, magnifier) and one row of flat `ChoiceChip variant="pill"` chips (« Filtres » with the advanced-filter count, Favoris, < 30 km, 30–60 km, 60+ km) replace the compass button and the 56-point milestone chips.
 # Digit-leading brands (2026-12-08): the Nutrition catalog (`NutritionContent.tsx`) only distrusts a stored brand whose token is a quantity (`40g`, `500ml`, `2x`); brands such as 1DEFY, 226ERS or 4endurance keep their own group instead of falling into « Autres marques ».
 # Powder dosing (2026-12-08): the plan editor nutrition settings gain a « Dosage des poudres » 5 g stepper (PowderDosesControls, copy block powderDoses fr/en/types); plan product selects add products.serving_size_g. Rule: nutrition-algorithm.md.
 # Supporter onboarding (2026-11-18): the welcome chooser asks « Je cours » / « J’accompagne un coureur » and routes to the Livret coureur or the Livret supporter; a new `supporter` tour (status `user_profiles.supporter_onboarding_status`, migration 20261118200000) runs a spotlight tour on the Livret supporter.

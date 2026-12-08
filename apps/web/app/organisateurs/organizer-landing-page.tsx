@@ -102,32 +102,68 @@ const notificationExamples = [
   { topic: "Matériel", message: "La veste imperméable devient obligatoire ce dimanche." },
 ] as const;
 
+type OfferTier = "essential" | "complete" | "signature";
+
+const OFFER_TIER_RANK: Record<OfferTier, number> = { essential: 1, complete: 2, signature: 3 };
+
 const organizerOffers = [
   {
+    tier: "essential",
     name: "Essentiel",
     price: formatPriceEur(ORGANIZER_TIER_PRICE_EUR.essential),
     description: "Livret coureur et Livret supporter, l’essentiel",
-    features: ["Livret coureur et Livret supporter", "Course et GPX", "Matériel et dossard", "Accès principal et ravitos simples"],
     recommended: false,
     cta: { label: "Créer mon Livret coureur", kind: "create" },
   },
   {
+    tier: "complete",
     name: "Complet",
     price: formatPriceEur(ORGANIZER_TIER_PRICE_EUR.complete),
     description: "La logistique avancée",
-    features: ["Tout Essentiel", "Vagues de départ (SAS) et barrières horaires", "Services et navettes", "Podiums et notifications"],
     recommended: true,
     cta: { label: "Créer mon Livret coureur", kind: "create" },
   },
   {
+    tier: "signature",
     name: "Signature",
     price: formatPriceEur(ORGANIZER_TIER_PRICE_EUR.signature),
     description: "L’expérience personnalisée",
-    features: ["Tout Complet", "Relais et produits officiels", "Partenaires et statistiques de clics", "Rapport partenaires", "Identité visuelle et import assisté"],
     recommended: false,
     cta: { label: "Parler de Signature", kind: "talk" },
   },
 ] as const;
+
+/** Comparison rows: each feature is included from its tier upward. */
+const offerComparison = [
+  {
+    group: "Les deux livrets",
+    features: [
+      { label: "Livret coureur et Livret supporter", from: "essential" },
+      { label: "Course et GPX", from: "essential" },
+      { label: "Matériel et dossard", from: "essential" },
+      { label: "Accès principal et ravitos simples", from: "essential" },
+    ],
+  },
+  {
+    group: "Logistique avancée",
+    features: [
+      { label: "Vagues de départ (SAS) et barrières horaires", from: "complete" },
+      { label: "Services et navettes", from: "complete" },
+      { label: "Podiums et notifications", from: "complete" },
+    ],
+  },
+  {
+    group: "Expérience personnalisée",
+    features: [
+      { label: "Relais et produits officiels", from: "signature" },
+      { label: "Partenaires et statistiques de clics", from: "signature" },
+      { label: "Rapport partenaires", from: "signature" },
+      { label: "Identité visuelle et import assisté", from: "signature" },
+    ],
+  },
+] as const;
+
+const isIncludedIn = (from: OfferTier, tier: OfferTier) => OFFER_TIER_RANK[tier] >= OFFER_TIER_RANK[from];
 
 const ArrowIcon = (props: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden {...props}>
@@ -186,6 +222,16 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
         </a>
       ))}
     </div>
+  );
+
+  const signatureCta = () => (
+    <a
+      href="#demande-demo"
+      onClick={() => trackCta("secondary", "pricing", "#demande-demo")}
+      className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-brand-border bg-card px-5 py-3 text-center text-sm font-semibold text-brand transition hover:bg-brand-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      Parler de Signature
+    </a>
   );
 
   const demoCta = () => (
@@ -523,40 +569,80 @@ export function OrganizerLandingPage({ attribution, creationHref, socialProofs }
           <h2 id="offers-title" className="text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">Activez seulement les sections dont vous avez besoin</h2>
           <p className="text-base leading-7 text-muted-foreground sm:text-lg">Prix HT par édition, sans abonnement, quel que soit le nombre de formats ou de participants. La présence au catalogue reste gratuite.</p>
         </Reveal>
-        <div className="grid gap-4 lg:grid-cols-3 lg:items-stretch">
-          {organizerOffers.map((offer, index) => (
-            <Reveal
-              as="article"
-              key={offer.name}
-              delay={index * 120}
-              className={`flex flex-col rounded-3xl border bg-card p-6 shadow-sm sm:p-8 ${offer.recommended ? "border-brand shadow-[0_24px_60px_rgba(45,80,22,0.16)] lg:-my-3 lg:py-11" : "border-border"}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-base font-semibold text-brand">{offer.name}</p>
-                {offer.recommended ? (
-                  <span className="rounded-full bg-brand px-2.5 py-1 text-xs font-semibold text-brand-foreground">Recommandé</span>
-                ) : null}
-              </div>
-              <p className="mt-3 text-4xl font-semibold tracking-tight text-foreground">{offer.price} <span className="text-sm font-normal tracking-normal text-muted-foreground">HT / édition</span></p>
-              <p className="mt-2 text-sm text-muted-foreground">{offer.description}</p>
-              <ul className="mt-6 flex-1 space-y-2.5 text-sm text-foreground">
-                {offer.features.map((feature) => <li key={feature} className="flex gap-2"><CheckIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand" />{feature}</li>)}
-              </ul>
-              <div className="mt-7 flex">
-                {offer.cta.kind === "create" ? (
-                  primaryCta("pricing", offer.cta.label, "w-full")
-                ) : (
-                  <a
-                    href="#demande-demo"
-                    onClick={() => trackCta("secondary", "pricing", "#demande-demo")}
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-brand-border bg-card px-5 py-3 text-center text-sm font-semibold text-brand transition hover:bg-brand-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  >
-                    {offer.cta.label}
-                  </a>
-                )}
-              </div>
-            </Reveal>
-          ))}
+        <Reveal className="overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+          <table className="w-full table-fixed border-collapse text-left text-sm">
+            <caption className="sr-only">Comparatif des offres Essentiel, Complet et Signature</caption>
+            <colgroup>
+              <col className="w-[34%]" />
+              {organizerOffers.map((offer) => <col key={offer.tier} className={offer.recommended ? "bg-brand-surface/70" : undefined} />)}
+            </colgroup>
+            <thead>
+              <tr className="border-b border-border align-top">
+                <th scope="col" className="p-3 sm:p-6">
+                  <span className="sr-only">Contenu</span>
+                  <span aria-hidden className="hidden text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:block">Ce qui est inclus</span>
+                </th>
+                {organizerOffers.map((offer) => (
+                  <th key={offer.tier} scope="col" className={`px-1.5 py-3 text-center font-normal sm:p-6 ${offer.recommended ? "border-x border-t-4 border-x-brand-border border-t-brand" : ""}`}>
+                    {offer.recommended ? (
+                      <span className="mb-2 inline-block whitespace-nowrap rounded-full bg-brand px-1.5 py-0.5 text-[9px] font-semibold text-brand-foreground sm:px-2.5 sm:py-1 sm:text-xs">Recommandé</span>
+                    ) : null}
+                    <span className="block text-[13px] font-semibold text-brand sm:text-base">{offer.name}</span>
+                    <span className="mt-1 block whitespace-nowrap text-lg font-semibold tracking-tight text-foreground sm:mt-2 sm:text-4xl">{offer.price}</span>
+                    <span className="block whitespace-nowrap text-[10px] text-muted-foreground sm:text-xs">HT / édition</span>
+                    <span className="mt-2 hidden text-sm text-muted-foreground sm:block">{offer.description}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {offerComparison.map((section) => (
+              <tbody key={section.group}>
+                <tr>
+                  <th colSpan={organizerOffers.length + 1} scope="colgroup" className="bg-muted/60 px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground sm:px-6">
+                    {section.group}
+                  </th>
+                </tr>
+                {section.features.map((feature) => (
+                  <tr key={feature.label} className="border-t border-border">
+                    <th scope="row" className="p-3 text-[13px] font-medium leading-5 sm:text-sm text-foreground sm:px-6 sm:py-4">{feature.label}</th>
+                    {organizerOffers.map((offer) => (
+                      <td key={offer.tier} className={`px-1.5 py-3 text-center sm:py-4 ${offer.recommended ? "border-x border-brand-border" : ""}`}>
+                        {isIncludedIn(feature.from, offer.tier) ? (
+                          <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand text-brand-foreground">
+                            <CheckIcon className="h-4 w-4" strokeWidth={2.5} />
+                            <span className="sr-only">Inclus</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground/50">
+                            <span aria-hidden className="block h-0.5 w-3 rounded-full bg-current" />
+                            <span className="sr-only">Non inclus</span>
+                          </span>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+            <tfoot className="hidden lg:table-footer-group">
+              <tr className="border-t border-border">
+                <td className="p-6" />
+                {organizerOffers.map((offer) => (
+                  <td key={offer.tier} className={`p-4 lg:p-6 ${offer.recommended ? "border-x border-b-4 border-x-brand-border border-b-brand" : ""}`}>
+                    {offer.cta.kind === "create" ? (
+                      primaryCta("pricing", offer.cta.label, "w-full")
+                    ) : (
+                      signatureCta()
+                    )}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          </table>
+        </Reveal>
+        <div className="grid gap-3 sm:grid-cols-2 lg:hidden">
+          {primaryCta("pricing", "Créer mon Livret coureur", "w-full")}
+          {signatureCta()}
         </div>
       </section>
 
