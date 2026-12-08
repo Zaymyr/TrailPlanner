@@ -3,7 +3,7 @@ title: Organizer Race Management
 scope: business-rule
 
 # Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
-last_verified: 2026-11-30
+last_verified: 2026-12-08
 # Guided estimate journey (2026-12-08): the visitor estimate gains a 4-step thread (EstimateJourney) and step-by-step screens with journey-* animations; no change to this document's subject.
 # Supporter onboarding (2026-11-18): the mobile guided catalog gains a `supporter` mode over the same public event list; no read, table or RLS change here (the only schema change is `user_profiles.supporter_onboarding_status`).
 # Inbox push badge (2026-11-18): apps/web/lib/push.ts adds an iOS badge only to admin inbox pushes (unread user_notifications count); race event update pushes, schema and RLS are unchanged.

@@ -11,6 +11,8 @@ import { splitMilestoneLabel } from './trail/MilestoneLabel';
 export type ChoiceChipTone = 'distance' | 'climb';
 /** `value` engraves the figure and unit; `favorite` paints a heart instead. */
 export type ChoiceChipKind = 'value' | 'favorite';
+/** `milestone` = kilometre borne (default); `pill` = flat rounded chip for dense rows. */
+export type ChoiceChipVariant = 'milestone' | 'pill';
 
 type Props = Omit<PressableProps, 'children' | 'style'> & {
   label: string;
@@ -24,6 +26,7 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
   kind?: ChoiceChipKind;
   /** Short caption under the heart of a `favorite` milestone (defaults to the label). */
   caption?: string;
+  variant?: ChoiceChipVariant;
 };
 
 type Palette = { cap: string; border: string; ink: string; plinth: string };
@@ -54,6 +57,9 @@ const MILESTONE = {
   minWidth: 64,
 } as const;
 
+/** Flat pill height; `hitSlop` brings the touch target to 44 points. */
+const PILL_HEIGHT = 36;
+
 /**
  * Filter chip drawn as a kilometre milestone (borne): rounded top with a
  * painted cap, figure in JetBrains Mono and unit in spaced capitals. The cap
@@ -74,8 +80,36 @@ export function ChoiceChip({
   tone = 'distance',
   kind = 'value',
   caption,
+  variant = 'milestone',
   ...props
 }: Props) {
+  if (variant === 'pill') {
+    const ink = selected ? colors.text.inverse : colors.text.secondary;
+    return (
+      <Pressable
+        {...props}
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityRole={props.accessibilityRole ?? 'button'}
+        accessibilityState={{ ...accessibilityState, selected, disabled: Boolean(disabled) }}
+        disabled={disabled}
+        hitSlop={props.hitSlop ?? 4}
+        style={({ pressed }) => [
+          styles.pill,
+          selected && styles.pillSelected,
+          pressed && !disabled && styles.pressed,
+          disabled && styles.disabled,
+          style,
+        ]}
+      >
+        {kind === 'favorite' ? icon ?? <MilestoneHeart color={ink} filled={selected} size={14} /> : icon}
+        <Text numberOfLines={1} size="sm" weight="bold" style={{ color: ink }}>
+          {label}
+        </Text>
+        {trailing}
+      </Pressable>
+    );
+  }
+
   const palette = selected ? activeByTone[tone] : idle;
   const parts = splitMilestoneLabel(label, unit);
 
@@ -184,6 +218,21 @@ const styles = StyleSheet.create({
   figure: { fontSize: 15, lineHeight: 18 },
   unit: { fontSize: 10, lineHeight: 12, letterSpacing: 1.6 },
   caption: { letterSpacing: 1.2 },
+  pill: {
+    minHeight: PILL_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
+    paddingHorizontal: spacing[3],
+    borderRadius: PILL_HEIGHT / 2,
+    borderWidth: 1,
+    borderColor: colors.border.strong,
+    backgroundColor: colors.surface.white,
+  },
+  pillSelected: {
+    borderColor: colors.brand.forest,
+    backgroundColor: colors.brand.forest,
+  },
   pressed: { opacity: 0.86 },
   disabled: { opacity: 0.5 },
 });
