@@ -27,12 +27,12 @@ describe('recentRaces', () => {
     store.clear();
   });
 
-  it('lists the most recent race first and defaults to 5 entries', async () => {
+  it('lists the most recent race first and defaults to 3 entries', async () => {
     for (let i = 1; i <= 7; i += 1) {
       await recordRecentRace({ raceId: `r${i}`, name: `Race ${i}` }, i * 1000);
     }
     const list = await listRecentRaces();
-    expect(list.map((race) => race.raceId)).toEqual(['r7', 'r6', 'r5', 'r4', 'r3']);
+    expect(list.map((race) => race.raceId)).toEqual(['r7', 'r6', 'r5']);
     expect((await listRecentRaces(2)).map((race) => race.raceId)).toEqual(['r7', 'r6']);
   });
 

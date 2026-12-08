@@ -10,7 +10,8 @@ export type RecentRace = {
 
 export const RECENT_RACES_STORAGE_KEY = 'pace.recentRaces.v1';
 export const RECENT_RACES_MAX = 10;
-const DEFAULT_LIMIT = 5;
+/** « Consultées récemment » in Mes courses shows the 3 latest races. */
+export const RECENT_RACES_VISIBLE = 3;
 
 function isRecentRace(value: unknown): value is RecentRace {
   if (!value || typeof value !== 'object') return false;
@@ -46,7 +47,7 @@ export async function recordRecentRace(race: Omit<RecentRace, 'openedAt'>, now: 
 }
 
 /** Most recent first. */
-export async function listRecentRaces(limit: number = DEFAULT_LIMIT): Promise<RecentRace[]> {
+export async function listRecentRaces(limit: number = RECENT_RACES_VISIBLE): Promise<RecentRace[]> {
   return (await readAll()).slice(0, Math.max(0, limit));
 }
 

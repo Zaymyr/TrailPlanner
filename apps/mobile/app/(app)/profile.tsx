@@ -366,13 +366,6 @@ export default function ProfileScreen() {
         subtitle={t.profile.planToolsSubtitle}
         rows={[
           {
-            key: 'products',
-            icon: 'nutrition-outline',
-            label: t.profile.planToolsProducts,
-            hint: t.profile.planToolsProductsHint,
-            onPress: () => router.push('/(app)/nutrition'),
-          },
-          {
             key: 'training',
             icon: 'walk-outline',
             label: t.profile.planToolsTraining,
@@ -567,6 +560,23 @@ export default function ProfileScreen() {
               onChangeHeightCm={handleChangeHeightCm}
             />
           </TutorialTarget>
+        ) : null}
+
+        {activeProfileTab === 'personal' ? (
+          // Nutrition stays reachable without creating or opening a plan.
+          <ProfilePlanToolsSection
+            title={t.profile.nutritionShortcutTitle}
+            subtitle={t.profile.nutritionShortcutSubtitle}
+            rows={[
+              {
+                key: 'products',
+                icon: 'nutrition-outline',
+                label: t.profile.nutritionShortcutProducts,
+                hint: t.profile.nutritionShortcutProductsHint,
+                onPress: () => router.push('/(app)/nutrition'),
+              },
+            ]}
+          />
         ) : null}
 
         {activeProfileTab === 'performance' && !isAnonymousAccount ? planSettingsContent : null}

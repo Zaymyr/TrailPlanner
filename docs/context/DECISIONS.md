@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-08 — Appli : la nutrition accessible sans plan, 3 courses récentes
+
+**Contexte.** Dans l'appli, « Mes produits » n'était atteignable que par Profil > Mon plan (carte « Pour mon plan », pliée pour les invités) ou depuis un plan : un coureur sans plan ne trouvait pas sa nutrition. La liste « Consultées récemment » de Mes courses affichait 5 courses.
+
+**Décision.** Une carte « Ma nutrition » sur le premier onglet de Profil (Infos perso), pour tous, ouvre l'écran Nutrition ; elle remplace l'entrée « Mes produits » de « Pour mon plan », qui garde l'entraînement libre. « Consultées récemment » affiche les 3 dernières courses (l'appareil en garde toujours 10).
+
+**Conséquence.** Changement d'interface seulement, livrable par OTA. Détail : [mobile-app.md](../01-architecture/mobile-app.md).
+
 ## 2026-12-08 — Le site est construit par GitHub CI, plus par Vercel
 
 **Contexte.** Le compte Vercel (Pro) a consommé environ 50 h de « build CPU minutes » sur le cycle de novembre. Un build web dure environ 3 min sur une machine Standard à 4 cœurs, et environ 2 déploiements sur 3 sont des previews (un build à chaque push de branche). La vérification des types de `next build` en prenait environ 110 s, alors que GitHub CI la fait déjà.

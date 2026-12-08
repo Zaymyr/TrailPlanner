@@ -15,8 +15,8 @@ type Row = {
 };
 
 /**
- * Entry points for optional plan tooling that no longer lives in the root tabs
- * (product catalog, free training). Introduces the plan-only settings below.
+ * Entry points for tools that no longer live in the root tabs (nutrition
+ * products in Infos perso, free training in Mon plan).
  */
 export function ProfilePlanToolsSection({
   title,

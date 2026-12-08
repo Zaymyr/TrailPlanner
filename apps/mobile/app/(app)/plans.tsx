@@ -38,7 +38,7 @@ export default function PlansScreen() {
   const [recentRaces, setRecentRaces] = useState<RecentRace[]>([]);
   useFocusEffect(useCallback(() => {
     let active = true;
-    void listRecentRaces(5).then((races) => {
+    void listRecentRaces().then((races) => {
       if (active) setRecentRaces(races);
     });
     return () => {
