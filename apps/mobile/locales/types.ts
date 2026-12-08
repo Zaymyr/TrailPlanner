@@ -474,10 +474,12 @@ export type MobileTranslations = {
     languageEn: string;
     personalTabLabel: string;
     performanceTabLabel: string;
+    nutritionShortcutTitle: string;
+    nutritionShortcutSubtitle: string;
+    nutritionShortcutProducts: string;
+    nutritionShortcutProductsHint: string;
     planToolsTitle: string;
     planToolsSubtitle: string;
-    planToolsProducts: string;
-    planToolsProductsHint: string;
     planToolsTraining: string;
     planToolsTrainingHint: string;
     notificationsTabLabel: string;
