@@ -2,6 +2,7 @@
 title: Duplicate Events Pattern
 scope: auth
 last_verified: 2026-11-30
+# Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
 ai_priority: high
 related_files:
   - apps/web/app/onboarding/account/page.tsx

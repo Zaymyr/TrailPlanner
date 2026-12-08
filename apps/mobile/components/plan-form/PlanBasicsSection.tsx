@@ -5,7 +5,8 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactElement
+  type ReactElement,
+  type ReactNode
 } from 'react';
 import {
   KeyboardAvoidingView,
@@ -47,6 +48,8 @@ type Props = {
   onCustomWaterBagFocus?: (input: TextInput | null) => void;
   inline?: boolean;
   isLinkedRace?: boolean;
+  /** Powder dose controls, shown at the end of the nutrition settings. */
+  powderDosesContent?: ReactNode;
 };
 
 type WaterBagCapacitySelectorProps = {
@@ -158,6 +161,7 @@ export function PlanBasicsSection({
   onCustomWaterBagFocus,
   inline = false,
   isLinkedRace = false,
+  powderDosesContent = null,
 }: Props) {
   const { locale, t } = useI18n();
   const [fatigueTrackWidth, setFatigueTrackWidth] = useState(0);
@@ -431,6 +435,7 @@ export function PlanBasicsSection({
               onChange={(value) => update('waterBagLiters', value)}
               onCustomValueFocus={onCustomWaterBagFocus}
             />
+            {powderDosesContent}
           </>
         </View>
       </View>
@@ -638,6 +643,7 @@ export function PlanBasicsSection({
                     onChange={(value) => update('waterBagLiters', value)}
                     onCustomValueFocus={onCustomWaterBagFocus}
                   />
+                  {powderDosesContent}
                 </AccordionTrail>
               )}
 

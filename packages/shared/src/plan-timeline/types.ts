@@ -38,6 +38,8 @@ export type PlanFormValues = {
   startSupplies: Supply[];
   aidStations: AidStationFormItem[];
   sectionSegments?: Record<string, SectionSegment[]>;
+  /** Grams of powder per unit, by product id (see powder-dosing.ts). Absent = label serving. */
+  powderDoses?: Record<string, number>;
 };
 
 export type PlanProduct = {
@@ -49,6 +51,10 @@ export type PlanProduct = {
   carbs_g: number | null;
   sodium_mg: number | null;
   calories_kcal: number | null;
+  /** Powder weight of one label serving, in grams (drink mixes and electrolytes). */
+  serving_size_g?: number | null;
+  /** Set once the plan dose has scaled this product's nutrients (prevents double scaling). */
+  applied_powder_dose_g?: number;
   created_by?: string | null;
   is_official?: boolean | null;
 };

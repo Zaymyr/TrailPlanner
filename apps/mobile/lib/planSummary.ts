@@ -6,6 +6,7 @@ import type {
   Supply,
 } from '../components/plan-form/contracts';
 import { ARRIVEE_ID, DEPART_ID } from '../components/plan-form/contracts';
+import { applyPlanProductPowderDoses } from './powderDosing';
 import type { ElevationPoint } from '../components/plan-form/profile-utils';
 import {
   buildLiveRaceSections,
@@ -135,6 +136,7 @@ function getPlannerValuesFromForm(values: PlanFormValues) {
     segments: values.sectionSegments,
     sectionSegments: values.sectionSegments,
     aidStations: values.aidStations,
+    powderDoses: values.powderDoses,
   };
 }
 
@@ -287,6 +289,7 @@ export function buildPlanSummary(
   productMap: Record<string, PlanProduct>,
 ): PlanSummary {
   const values = normalizeStoredPlanValues(plan);
+  productMap = applyPlanProductPowderDoses(productMap, values.powderDoses);
   const sections = buildLiveRaceSections(plan, productMap);
   const arrivalMinutesByCheckpointIndex = new Map<number, number>([[0, 0]]);
   let movingDurationMin = 0;

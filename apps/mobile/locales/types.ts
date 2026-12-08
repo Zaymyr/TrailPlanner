@@ -331,6 +331,16 @@ export type MobileTranslations = {
     distributeProductsPremium: string;
     distributeProductsAccessibility: string;
   };
+  powderDoses: {
+    title: string;
+    help: string;
+    labelServing: string;
+    perUnit: string;
+    reset: string;
+    decrease: string;
+    increase: string;
+    accessibilityValue: string;
+  };
   autoFillLimits: {
     preview: string;
     title: string;

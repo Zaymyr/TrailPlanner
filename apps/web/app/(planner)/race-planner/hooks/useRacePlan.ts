@@ -1,6 +1,7 @@
 "use client";
 
 import { z } from "zod";
+import { sanitizePowderDoses } from "@trailplanner/shared";
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { UseFormReturn } from "react-hook-form";
 
@@ -346,6 +347,7 @@ export const useRacePlan = ({
         aidStations,
         startSupplies,
         finishPlan: plan.plannerValues.finishPlan ?? defaultValues.finishPlan,
+        powderDoses: sanitizePowderDoses(plan.plannerValues.powderDoses),
       };
 
       form.reset(mergedValues);
@@ -422,6 +424,7 @@ export const useRacePlan = ({
         startSupplies: sanitizeSegmentPlan({ supplies: parsedValues.data.startSupplies }).supplies ?? [],
         segments: sanitizedSectionSegments,
         sectionSegments: sanitizedSectionSegments,
+        powderDoses: sanitizePowderDoses(parsedValues.data.powderDoses),
       };
 
       const planIdToUpdate = existingPlanByName?.id ?? null;

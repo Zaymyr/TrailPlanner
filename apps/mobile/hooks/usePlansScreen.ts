@@ -339,7 +339,7 @@ export function usePlansScreen() {
         if (productIds.length > 0) {
           const { data: products, error: productsError } = await supabase
             .from('products')
-            .select('id, name, brand, fuel_type, carbs_g, sodium_mg, calories_kcal')
+            .select('id, name, brand, fuel_type, carbs_g, sodium_mg, calories_kcal, serving_size_g')
             .in('id', productIds);
           if (productsError) throw productsError;
           productMap = buildProductMap((products ?? []) as PlanProduct[]);

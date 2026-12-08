@@ -4,7 +4,7 @@ scope: database
 last_verified: 2026-12-08
 ai_priority: medium
 related_files:
-  - supabase/migrations/20261208120000_add_brand_promo_codes.sql
+  - supabase/migrations/20261208130000_add_brand_promo_codes.sql
   - supabase/tests/brand_promo_codes_checks.sql
   - apps/web/lib/brand-promos.ts
   - apps/web/lib/brand-promos.test.ts

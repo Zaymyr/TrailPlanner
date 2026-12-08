@@ -188,7 +188,7 @@ export default function RaceScreenV2() {
       if (productIds.length > 0) {
         const { data: products } = await supabase
           .from('products')
-          .select('id, name, fuel_type, carbs_g, sodium_mg, calories_kcal')
+          .select('id, name, fuel_type, carbs_g, sodium_mg, calories_kcal, serving_size_g')
           .in('id', productIds);
 
         const productRows = (products ?? []) as PlanProduct[];

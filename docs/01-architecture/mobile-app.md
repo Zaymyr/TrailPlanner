@@ -2,6 +2,7 @@
 title: Mobile App Architecture
 scope: architecture
 last_verified: 2026-11-26
+# Powder dosing (2026-12-08): the plan editor nutrition settings gain a « Dosage des poudres » 5 g stepper (PowderDosesControls, copy block powderDoses fr/en/types); plan product selects add products.serving_size_g. Rule: nutrition-algorithm.md.
 # Supporter onboarding (2026-11-18): the welcome chooser asks « Je cours » / « J’accompagne un coureur » and routes to the Livret coureur or the Livret supporter; a new `supporter` tour (status `user_profiles.supporter_onboarding_status`, migration 20261118200000) runs a spotlight tour on the Livret supporter.
 # Welcome onboarding cleanup (2026-11-18): full-page onboarding shell (no card, no top glow), Livret coureur intro without the Officiel pill or doubled promise icons, and « Choisir ma course » as its only action (plan offer removed from the intro).
 # Profile attention trail (2026-11-18): the Profil tab-bar dot now leads somewhere: Réglages gets the same dot while a guided tour is not completed, and each unfinished tour row in Parcours guidés carries one; the app icon badge mirrors the unread inbox count (expo-notifications setBadgeCountAsync, OTA-safe).
