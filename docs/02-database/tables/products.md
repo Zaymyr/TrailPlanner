@@ -1,7 +1,7 @@
 ---
 title: products Table
 scope: database
-last_verified: 2026-11-25
+last_verified: 2026-12-08
 ai_priority: high
 related_files:
   - supabase/migrations/20241215030000_create_products_and_affiliate_offers.sql
@@ -15,6 +15,7 @@ related_files:
   - supabase/migrations/20260914055319_harden_privileged_database_access.sql
   - supabase/migrations/20260526120000_add_meltonic_products.sql
   - supabase/migrations/20260526135521_add_meltonic_product_images.sql
+  - supabase/migrations/20261208100000_add_stat_energy_bar_products.sql
   - apps/web/app/api/admin/products/route.ts
   - apps/web/app/api/products/route.ts
   - apps/web/app/api/products/[productId]/route.ts
@@ -163,6 +164,8 @@ An update to a product referenced by an organizer ravito increments the affected
 - Do not add `water_ml` to `products` just to support hydration planning. The current algorithm treats water as segment/carry demand.
 - `fuel_type` is a Postgres enum. Adding a type requires a migration and app type update.
 - `brand` is normalized by a database trigger. Do not duplicate brand inference in multiple clients unless needed for preview UX.
+- `STAT`, `STAT Energy`, `STAT Bar` and `STAT Energy Bar` normalize to `STAT` (2026-12-08, `20261208100000_add_stat_energy_bar_products.sql`); without that case `initcap()` would store `Stat`. A brand whose display spelling is not initcap needs its own case in `normalize_product_brand`.
+- Brands that publish US labels (STAT) report « total carbohydrate » including fiber; official rows store `carbs_g` without fiber (EU convention used by the other brands), so subtract dietary fiber before import. Caffeine has no column and is mentioned only in the migration comment.
 - Decathlon aliases (`Décat`, `Decat`, `Decath`, and case variants) normalize to `Decathlon`. The corrective migration targets curated rows only; user products retain their stored values and use display-only casing safeguards in mobile.
 - Do not infer "official/shared" from `created_by is null`. Use `is_official`. `created_by` is owner metadata and can be null for reasons unrelated to official catalog curation.
 - User-facing product deletion archives the row (`is_live = false`, `is_archived = true`) and removes favorite links instead of physically deleting the product row.
