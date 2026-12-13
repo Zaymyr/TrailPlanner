@@ -151,7 +151,40 @@ button {
   animation: journey-dash 0.8s linear infinite;
 }
 
+/* Product catalog (/settings): staggered card entrance, selection check draw, side sheet slide-in. */
+@keyframes catalog-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes catalog-check-draw {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes catalog-sheet-in {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+
+/* `backwards` fill: no transform remains once the animation ends (a lasting transform would trap fixed children). */
+.catalog-card-in {
+  animation: catalog-card-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.catalog-check-draw {
+  stroke-dasharray: 24;
+  animation: catalog-check-draw 0.32s cubic-bezier(0.65, 0, 0.35, 1) 0.06s backwards;
+}
+
+.catalog-sheet-in {
+  animation: catalog-sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .catalog-card-in,
+  .catalog-check-draw,
+  .catalog-sheet-in,
   .journey-step-in,
   .journey-grow,
   .journey-pop,

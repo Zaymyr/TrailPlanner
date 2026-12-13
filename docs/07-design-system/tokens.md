@@ -1,7 +1,8 @@
 ---
 title: Design Tokens
 scope: design-system
-last_verified: 2026-11-30
+last_verified: 2026-12-13
+# Catalogue animations (2026-12-13): app/globals.css adds catalog-card-in, catalog-check-draw and catalog-sheet-in for the /settings product catalogue; disabled under prefers-reduced-motion. No token change.
 # Journey animations (2026-12-08): app/globals.css adds the journey-* animation classes (step-in, grow, pop, pulse, runner, trail-dash) of the planner estimate thread; they use the brand token and are disabled under prefers-reduced-motion. No token change.
 ai_priority: medium
 related_files:
@@ -173,6 +174,7 @@ It also exposes CSS-variable theme colors such as `background`, `foreground`, `b
   `brand.border` for selected controls; neither is organizer-controlled.
 - Do not hardcode actual PostHog/Supabase/Stripe colors or secrets in design docs.
 - If tokens change, update Tailwind mapping and design docs together.
+- Entrance animations in `globals.css` that move an element (`catalog-*`) use `backwards` fill, not `both`: a transform left on the element after the animation would become the containing block of its `fixed` descendants. Add every new animation class to the `prefers-reduced-motion` block.
 - The web body background uses a brand-surface radial gradient over the light background. Do not add new `dark:` utilities or raw `slate-*` / `emerald-*` colors on web pages; use the tokens.
 - Do not give functional controls (signs, tab planks, tickets, wristbands) a
   lean again through `trailVariation`: a crooked control reads as a rendering
