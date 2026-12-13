@@ -3,6 +3,7 @@ title: Nutrition Algorithm
 scope: business-rule
 last_verified: 2026-12-13
 # Product catalogue grid (2026-12-13): productSettings gains catalog and selectionBar copy for the /settings card grid; selection, favourites and allocation rules are unchanged.
+# Product images (2026-12-13): product thumbnails (planner product table and detail, organizer ravito product picker) render through `ProductImage`, which falls back to the fuel-type icon and brand initial when an image is missing or broken; presentation only, no change to this document's subject.
 # Guided estimate journey (2026-12-08): the visitor estimate gains a 4-step thread (EstimateJourney) and step-by-step screens with journey-* animations; no change to this document's subject.
 # Livret supporter note (2026-11-16): the public name of the supporter_guide surface is now "Livret supporter" (formerly "Livret accompagnateur"); aid-station access wording ("Accompagnateurs autorisés") is unchanged; no data, contract or offer change.
 # Structured station phase (2026-11-15): optional amenities, supporter access and maximum-stop metadata remain in organizer JSON; runner surfaces prefer them while preserving legacy notes, and planner pauses only warn when they exceed the organizer limit.

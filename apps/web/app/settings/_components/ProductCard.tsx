@@ -1,10 +1,10 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import { useState } from "react";
 
 import { BrandName, BrandPromoBadge } from "../../../components/products/BrandPromo";
 import { FuelTypeBadge } from "../../../components/products/FuelTypeBadge";
+import { ProductImage } from "../../../components/products/ProductImage";
 import { isVerifiedProduct, VerifiedProductBadge } from "../../../components/products/VerifiedProductBadge";
 import { cn } from "../../../components/utils";
 import type { PublicBrandPromo } from "../../../lib/brand-promos";
@@ -143,26 +143,14 @@ function SelectionMark({ selected, label }: { selected: boolean; label: string }
   );
 }
 
-/** Large product picture with a monogram fallback when the remote image is missing or fails to load. */
+/** Large product picture: the shared `ProductImage` (fuel-type fallback when the image is missing or broken). */
 function ProductPicture({ product }: { product: FuelProduct }) {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const showImage = Boolean(product.imageUrl) && failedUrl !== product.imageUrl;
-
   return (
-    <div className="pointer-events-none relative mt-2 flex aspect-[5/4] items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-muted/40 to-muted/80">
-      {showImage ? (
-        // eslint-disable-next-line @next/next/no-img-element -- remote product images, not optimized by Next.
-        <img
-          src={product.imageUrl ?? undefined}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          onError={() => setFailedUrl(product.imageUrl ?? null)}
-          className="h-full w-full object-contain p-4 mix-blend-multiply transition-transform duration-300 ease-out motion-safe:group-hover:scale-105 sm:p-6"
-        />
-      ) : (
-        <span className="text-4xl font-bold uppercase text-muted-foreground/60">{product.name.slice(0, 1)}</span>
-      )}
-    </div>
+    <ProductImage
+      product={product}
+      size="lg"
+      // `!h-auto` lets the aspect ratio win over the `lg` frame's fixed h-40.
+      className="pointer-events-none mt-2 aspect-[5/4] !h-auto transition-transform duration-300 ease-out [&_img]:p-4 sm:[&_img]:p-6 [&_svg]:h-14 [&_svg]:w-14"
+    />
   );
 }

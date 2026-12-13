@@ -1,7 +1,8 @@
 ---
 title: Admin console redesign (audit and target structure)
 scope: decision
-last_verified: 2026-11-26
+last_verified: 2026-12-13
+# Self-hosted fonts (2026-12-13): Bricolage Grotesque and JetBrains Mono now come from `apps/web/fonts/brand-fonts.ts` (`next/font/local`, variable woff2 committed in the repo) instead of `next/font/google`; same CSS variables, no visual change, the build no longer downloads from Google Fonts.
 ai_priority: medium
 related_files:
   - apps/web/lib/admin-renders.ts
@@ -283,3 +284,7 @@ The series gets its switches on `/admin/system/automation`, its Mondays in the R
 ## Follow-up (2026-12-08): brand promo codes on the partners page
 
 `/admin/catalog/partners` gains a « Codes promo des marques » section (`AdminBrandPromosSection`) under the Booking/Decathlon cards, with no new route in the navigation. Its writes are journaled as `partner.brand-promo` and `partner.brand-promo-delete`. See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
+
+## Follow-up (2026-12-13): product image import
+
+No new screen. `POST /api/admin/products/import-images` (admin-only, `requireAdminAuth`, dry run by default) copies hotlinked live product images into the `product-images` bucket; applied runs are journaled as `product.image-import`, declared in `AUDIT_ACTIONS` (`apps/web/lib/admin-audit.ts`). See [Web App Architecture](../01-architecture/web-app.md) and [products](../02-database/tables/products.md).

@@ -2,6 +2,7 @@
 title: Google Cloud Background Reel Render
 scope: integration
 last_verified: 2026-12-06
+# Self-hosted fonts (2026-12-13): Bricolage Grotesque and JetBrains Mono now come from `apps/web/fonts/brand-fonts.ts` (`next/font/local`, variable woff2 committed in the repo) instead of `next/font/google`; same CSS variables, no visual change, the build no longer downloads from Google Fonts.
 ai_priority: medium
 related_files:
   - apps/web/lib/admin-renders.ts
