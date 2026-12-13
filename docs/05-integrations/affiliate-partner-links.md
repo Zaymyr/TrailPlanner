@@ -3,7 +3,8 @@ title: Affiliate Partner Links
 scope: integration
 
 # Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
-last_verified: 2026-12-04
+last_verified: 2026-12-13
+# Product catalogue copy (2026-12-13): new productSettings.catalog and productSettings.selectionBar locale keys for /settings; no partner-link copy, key or behavior changes.
 # Structured runner-info phase (2026-11-15): additive start-area, briefing and key-rule objects coexist with historical strings for old mobile compatibility; equipment control checkpoints and short notes are optional runner guidance.
 # Structured bib phase (2026-11-15): required and third-party document kinds are optional JSON lists rendered as runner-facing guidance; historical free text remains visible as conversion source and no persisted runner checklist is introduced.
 # Structured access phase (2026-11-15): optional parking and shuttle collections use geocoded locations, bounded notes and edition-day schedules; event inheritance and historical text fallbacks remain intact, while public pages expose summaries only.
@@ -170,6 +171,8 @@ The Decathlon (Matériel) and Booking (Services) cards are partner slots. The de
 Runner copy and saved-plan layout changes do not modify affiliate labels, destinations or partner-slot behavior.
 
 Admin console (2026-11-22, lot 1): the « Liens partenaires » tab is the page `/admin/catalog/partners` (same `AdminPartnerLinksTab`, same API); `/admin?onglet=partenaires` redirects there.
+
+Locale verification (2026-12-13): `apps/web/locales/fr.ts` / `en.ts` add the `/settings` catalogue copy (`productSettings.catalog`: filters, sort, empty states, macro labels; `productSettings.selectionBar`). No partner label, Booking/Decathlon string, disclosure, destination or `productSettings.promo` key is touched; `locales/types.ts` is unchanged.
 
 Locale verification (2026-12-04): `apps/web/locales/types.ts` is now derived from `fr.ts` and both dictionaries gain `navigation.language` (the label of the language picker). No partner-link copy, key or behavior changes.
 
