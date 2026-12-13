@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-13 — Polices de marque hébergées dans le dépôt, plus chargées depuis Google Fonts
+
+**Contexte.** Le build web téléchargeait Bricolage Grotesque et JetBrains Mono depuis Google Fonts (`next/font/google`). Google renvoie parfois des URL de police sans extension, ce qui fait planter le chargeur de Next 14 : le build de `main` (8 décembre) et la preview de la PR #977 ont échoué ainsi.
+
+**Décision.** Les deux familles sont dans `apps/web/fonts/` (woff2 variables, sous-ensemble latin, licences OFL) et chargées par `next/font/local` depuis `brand-fonts.ts`, qui déclare toutes les instances (plan, console admin, rendus).
+
+**Conséquence.** Le build ne dépend plus du réseau pour les polices ; mêmes variables CSS, aucun changement visuel attendu. Une nouvelle police s'ajoute dans `brand-fonts.ts`, jamais par `next/font/google`. Détail : [web-app.md](../01-architecture/web-app.md).
+
 ## 2026-12-13 — Images produits : jamais de case vide, images hébergées dans notre bucket
 
 **Contexte.** Sur `/settings` (« Liste nutrition »), 75 des 226 produits live n'ont pas d'image et 97 affichent une image chargée directement depuis le site de la marque (1defy.fr, baouw, Shopify, Meltonic, STAT) ; une image qui ne charge plus laissait une case vide, faute de repli.

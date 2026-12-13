@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-12-13
+# Self-hosted fonts (2026-12-13): Bricolage Grotesque and JetBrains Mono now come from `apps/web/fonts/brand-fonts.ts` (`next/font/local`, variable woff2 committed in the repo) instead of `next/font/google`; same CSS variables, no visual change, the build no longer downloads from Google Fonts.
 # Product images (2026-12-13): every web product visual goes through `ProductImage` (fuel-type fallback, never an empty box); `POST /api/admin/products/import-images` copies hotlinked product images into the `product-images` bucket.
 # Vercel build minutes (2026-12-08): Vercel builds (VERCEL=1) skip next build's type check, already run by GitHub CI; local and CI builds still type-check.
 # Partners page brands (2026-12-08): /partenaires and /en/partners keep Mulebar as the featured integrated brand and list other integrated brands (STAT, 1DEFY) as compact cards in the side column, with an optional brand-hosted logo (`logoSrc`, plain img); empty placeholders fill the remaining 3 slots.
@@ -611,6 +612,8 @@ related_files:
   - apps/web/app/api/admin/products/import-images/route.ts
   - apps/web/app/api/admin/products/import-images/route.test.ts
   - apps/web/components/products/ProductImage.tsx
+  - apps/web/fonts/brand-fonts.ts
+  - apps/web/test/next-font-local.stub.ts
   - apps/web/app/api/race-favorites/route.ts
   - apps/web/app/api/race-favorites/route.test.ts
   - apps/web/app/api/race-events/[id]/updates/route.ts
@@ -755,7 +758,7 @@ The current web stack still runs on `react` / `react-dom` `18.3.1`. Any browser 
 
 The production web TypeScript project excludes `*.test.ts` and `*.test.tsx` files. Vitest remains responsible for compiling and running those tests; this prevents a web-only Next.js build from following test imports into mobile-only Expo modules whose dependencies are intentionally absent from the web deployment.
 
-`apps/web/vitest.config.ts` aliases `next/font/google` to `apps/web/test/next-font-google.stub.ts` (2026-11-23): the real loader only runs inside the Next.js compiler, so any test importing a module that declares a font (for example `components/race-planner/plan-fonts.ts`, pulled in by the planner page and `ActionPlan`) would otherwise fail with « Bricolage_Grotesque is not a function ». The stub returns the `className` / `variable` / `style` shape; add a factory there when a new Google font is declared in code reached by tests.
+Brand fonts are self-hosted (2026-12-13): `apps/web/fonts/brand-fonts.ts` declares every Bricolage Grotesque / JetBrains Mono instance with `next/font/local` from the variable woff2 files committed beside it (latin subset, OFL licences in the same folder): race plan (`--font-plan-*`, swap), admin console (`--font-admin-*`, swap) and captured renders (`--font-bricolage` / `--font-jetbrains`, block, used by carousels and « La course du lundi »). They used to come from `next/font/google`, which fetches the faces at build time; Google Fonts sometimes answered with font URLs without a file extension, which crashed the Next 14 loader (« Cannot read properties of null (reading '1') ») and failed CI builds on `main` and on PRs. The build no longer needs any network access for fonts. `apps/web/vitest.config.ts` aliases `next/font/local` to `apps/web/test/next-font-local.stub.ts` (the real loader only runs inside the Next.js compiler; before 2026-12-13 it aliased `next/font/google` the same way): any test importing a module that declares a font gets the `className` / `variable` / `style` shape. Do not reintroduce `next/font/google`; add a new instance to `brand-fonts.ts` instead (next/font needs one literal call per instance).
 
 `apps/web/next.config.mjs` enables:
 

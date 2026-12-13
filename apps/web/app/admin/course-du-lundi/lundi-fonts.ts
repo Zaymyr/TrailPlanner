@@ -1,10 +1,10 @@
-import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
+import { renderMonoFont, renderSansFont } from "../../../fonts/brand-fonts";
 
 import { primaryFontFamily } from "../../render/carousel/[id]/carousel-styles";
 
-// Self-hosted at build time: same origin, so html-to-image can embed them in every captured frame.
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "block" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["500", "700", "800"], variable: "--font-jetbrains", display: "block" });
+// Self-hosted (apps/web/fonts): same origin, so html-to-image can embed them in every captured frame.
+const bricolage = renderSansFont;
+const jetbrains = renderMonoFont;
 
 /** Sets `--font-bricolage` and `--font-jetbrains` for a « course du lundi » frame. */
 export const lundiFontClassName = `${bricolage.variable} ${jetbrains.variable}`;

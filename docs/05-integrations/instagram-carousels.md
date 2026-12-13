@@ -2,6 +2,7 @@
 title: Automatic Instagram Carousels
 scope: integration
 last_verified: 2026-11-30
+# Self-hosted fonts (2026-12-13): Bricolage Grotesque and JetBrains Mono now come from `apps/web/fonts/brand-fonts.ts` (`next/font/local`, variable woff2 committed in the repo) instead of `next/font/google`; same CSS variables, no visual change, the build no longer downloads from Google Fonts.
 ai_priority: medium
 related_files:
   - apps/web/lib/carousels/carousel-format.ts
@@ -193,7 +194,7 @@ All routes use `authorizeVideoAdmin`; the render page routes use the carousel-sc
 
 - The renderer still starts the GPU Cloud Run job (same job definition) for a few seconds of rasterisation: correct but not the cheapest.
 - The race picker of « Générer maintenant » and the planner read formats by `races.race_date`, or by their edition start when `race_date` is null.
-- next/font downloads Bricolage Grotesque and JetBrains Mono at build time; the render page waits for weights 500/700/800 before capturing.
+- Bricolage Grotesque and JetBrains Mono are self-hosted with `next/font/local` (`renderSansFont` / `renderMonoFont` in `apps/web/fonts/brand-fonts.ts`, variable woff2 committed in the repo since 2026-12-13; previously downloaded from Google Fonts at build time); the render page waits for weights 500/700/800 before capturing.
 - Start and finish flags are labelled « Départ » / « Arrivée » (the server has no place names for them).
 - A `carousel_render_jobs` row with `auto_draft` is drafted once; deleting the draft does not recreate it (the job stays `done`).
 - The strip reads the current snapshot shape only. A snapshot built by the previous code and rendered after a deployment that changes `WeekSnapshot`, `BriefSnapshot.stations` or `BandSign` fails its render: merge such a change when no slot sits between its `content` and `render` steps.

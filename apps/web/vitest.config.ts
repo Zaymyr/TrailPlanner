@@ -3,9 +3,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   resolve: {
-    // `next/font/google` only works inside the Next.js compiler: tests get a stub with the same shape.
+    // `next/font/local` only works inside the Next.js compiler: tests get a stub with the same shape.
     alias: {
-      'next/font/google': fileURLToPath(new URL('./test/next-font-google.stub.ts', import.meta.url)),
+      'next/font/local': fileURLToPath(new URL('./test/next-font-local.stub.ts', import.meta.url)),
     },
   },
   test: {
