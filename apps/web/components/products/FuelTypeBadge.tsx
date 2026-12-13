@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import React, { type SVGProps } from "react";
 
 import type { Locale } from "../../locales/types";
 import type { FuelType } from "../../lib/fuel-types";

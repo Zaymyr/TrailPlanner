@@ -1,16 +1,16 @@
 "use client";
 
 import { getFontEmbedCSS, toCanvas } from "html-to-image";
-import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import React, { useEffect, useRef, useState } from "react";
 
+import { renderMonoFont, renderSansFont } from "../../../../fonts/brand-fonts";
 import { CAROUSEL_SLIDE_HEIGHT, CAROUSEL_SLIDE_WIDTH, getSlideCount, parseCarouselSnapshot, type CarouselSnapshot } from "../../../../lib/carousels/carousel-snapshot";
 import { CarouselStrip } from "./CarouselStrip";
 import { primaryFontFamily } from "./carousel-styles";
 
-// Self-hosted at build time: same origin, so html-to-image can embed them in the capture.
-const bricolage = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "block" });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], weight: ["500", "700", "800"], variable: "--font-jetbrains", display: "block" });
+// Self-hosted (apps/web/fonts): same origin, so html-to-image can embed them in the capture.
+const bricolage = renderSansFont;
+const jetbrains = renderMonoFont;
 
 type RenderStatus = { status: "loading" | "rendering" | "uploading" | "done" | "failed"; message?: string };
 

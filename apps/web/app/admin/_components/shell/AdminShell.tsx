@@ -1,12 +1,12 @@
 "use client";
 
-import { Bricolage_Grotesque, JetBrains_Mono } from "next/font/google";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 
 import { Button } from "../../../../components/ui/button";
+import { adminMonoFont, adminSansFont } from "../../../../fonts/brand-fonts";
 import { useCommandPaletteShortcut } from "../../../../components/ui/CommandPalette";
 import { Drawer } from "../../../../components/ui/Drawer";
 import { ToastProvider } from "../../../../components/ui/Toast";
@@ -19,8 +19,8 @@ import { AdminCommandPalette } from "./AdminCommandPalette";
 import { AdminSidebar } from "./AdminSidebar";
 import { RUNNER_MODE_LABELS, useAdminModes } from "./useAdminModes";
 
-const sans = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-admin-sans", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--font-admin-mono", display: "swap" });
+const sans = adminSansFont;
+const mono = adminMonoFont;
 
 function ModePill({ href, children, label }: { href: string; children: ReactNode; label: string }) {
   return (

@@ -39,6 +39,7 @@ import { AutoSegmentModal } from "./AutoSegmentModal";
 import { EditSubSectionModal } from "./EditSubSectionModal";
 import { FuelTypeBadge, getFuelTypeLabel } from "../products/FuelTypeBadge";
 import { isVerifiedProduct, VerifiedProductBadge } from "../products/VerifiedProductBadge";
+import { ProductImage } from "../products/ProductImage";
 import { useActionPlanDerivedData } from "./useActionPlanDerivedData";
 import {
   ChevronDownIcon,
@@ -957,19 +958,14 @@ function ProductDetailModal({ product, locale, onClose }: ProductDetailModalProp
         </div>
 
         <div className="grid gap-5 p-5 md:grid-cols-[160px_1fr]">
-          <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-2xl border border-border bg-background dark:bg-slate-900">
+          <ProductImage product={product} size="lg">
             {isVerified ? (
               <VerifiedProductBadge
                 locale={locale}
                 className="absolute right-2 top-2 z-10 h-7 w-7"
               />
             ) : null}
-            {product.imageUrl ? (
-              <img src={product.imageUrl} alt="" className="h-full w-full object-contain p-3" />
-            ) : (
-              <span className="text-xs text-muted-foreground">{copy.notAvailable}</span>
-            )}
-          </div>
+          </ProductImage>
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               {detailItems.map((item) => (
@@ -3184,21 +3180,14 @@ export function ActionPlan({
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex min-w-[220px] items-center gap-3">
-                              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background dark:bg-slate-900">
+                              <ProductImage product={product} size="sm">
                                 {isVerifiedProduct(product) ? (
                                   <VerifiedProductBadge
                                     locale={locale}
-                                    className="absolute right-0.5 top-0.5 h-5 w-5"
+                                    className="absolute right-0.5 top-0.5 z-10 h-5 w-5"
                                   />
                                 ) : null}
-                                {product.imageUrl ? (
-                                  <img src={product.imageUrl} alt="" loading="lazy" className="h-full w-full object-contain p-1.5" />
-                                ) : (
-                                  <span className="text-xs font-semibold uppercase text-muted-foreground">
-                                    {product.name.slice(0, 1)}
-                                  </span>
-                                )}
-                              </div>
+                              </ProductImage>
                               <button
                                 type="button"
                                 className="min-w-0 text-left font-semibold underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"

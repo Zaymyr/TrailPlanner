@@ -13,6 +13,7 @@ import { Label } from "../../components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { BrandName, BrandPromoBadge, BrandPromoNotice, useBrandPromos } from "../../components/products/BrandPromo";
 import { FuelTypeBadge, getFuelTypeLabel } from "../../components/products/FuelTypeBadge";
+import { ProductImage } from "../../components/products/ProductImage";
 import { isVerifiedProduct, VerifiedProductBadge } from "../../components/products/VerifiedProductBadge";
 import { readStoredSession } from "../../lib/auth-storage";
 import { defaultEntitlements, fetchEntitlements } from "../../lib/entitlements-client";
@@ -781,17 +782,11 @@ function ProductThumb({
   onPromo: (promo: PublicBrandPromo) => void;
 }) {
   return (
-    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background">
-      {isVerifiedProduct(product) ? <VerifiedProductBadge locale={locale} className="absolute right-0.5 top-0.5 h-5 w-5" /> : null}
+    <ProductImage product={product} size="sm">
+      {isVerifiedProduct(product) ? <VerifiedProductBadge locale={locale} className="absolute right-0.5 top-0.5 z-10 h-5 w-5" /> : null}
       {promo ? (
         <BrandPromoBadge promo={promo} copy={promoCopy} onClick={() => onPromo(promo)} className="absolute left-0.5 top-0.5 z-10" />
       ) : null}
-      {product.imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- remote product images, not optimized by Next.
-        <img src={product.imageUrl} alt="" width={44} height={44} loading="lazy" className="h-full w-full object-contain p-1.5" />
-      ) : (
-        <span className="text-xs font-semibold uppercase text-muted-foreground">{product.name.slice(0, 1)}</span>
-      )}
-    </div>
+    </ProductImage>
   );
 }

@@ -1,11 +1,15 @@
 ---
 title: Design Components
 scope: design-system
-last_verified: 2026-11-30
+last_verified: 2026-12-13
 # Powder dosing (2026-12-08): plan readiness applies stored powder doses to the products it checks; no component or visual status change.
 # Organizer headers (2026-11-13): `SectionHeader` receives a section-specific icon, supports two-line titles, and no longer supplies a generic arrow fallback.
 ai_priority: medium
 related_files:
+  - apps/web/components/products/ProductImage.tsx
+  - apps/web/components/products/ProductImage.test.ts
+  - apps/web/components/products/FuelTypeBadge.tsx
+  - apps/web/fonts/brand-fonts.ts
   - apps/web/components/ui/button.tsx
   - apps/web/components/BrandLogo.tsx
   - apps/web/components/ui/card.tsx
@@ -204,9 +208,17 @@ Visual language of the web race planner (« carte de course »), redesigned with
 - Section strip (`SegmentCard`, `section` variant): distance, time, D+ (`SummitIcon`) / D- (`DescentIcon`) and the pace stepper (`PaceIcon`).
 - Finish card: a light card « Arrivée · km · arrivée estimée » (finish post marker). It replaces the former dark « ticket d'arrivée »; the race totals now live in the `PlanHeroStats` band.
 - Elevation profile (`ElevationProfileChart.tsx`): subtle forest area, climb forest / descent alpine blue, mono axes, station posts with haloed labels, discreet legend. The farthest aid station is treated as the finish only within max(0.3 km, 2 %) of the course end; otherwise the finish is drawn at the course end (catalog aid stations stop before the finish).
-- Plan-scoped fonts: `plan-fonts.ts` loads Bricolage Grotesque (`--font-plan-display`) and JetBrains Mono (`--font-plan-mono`) with `next/font` and exposes `planFontVariables`, applied on the `PlanPrimaryContent` root and the timeline card and used as `font-[family-name:var(--font-plan-display)]` / `font-[family-name:var(--font-plan-mono)]`. The rest of the site keeps its stack (same approach as the admin console fonts in [Tokens](tokens.md)).
+- Plan-scoped fonts: `plan-fonts.ts` re-exports Bricolage Grotesque (`--font-plan-display`) and JetBrains Mono (`--font-plan-mono`), self-hosted with `next/font/local` in `apps/web/fonts/brand-fonts.ts` since 2026-12-13 (previously `next/font/google`), and exposes `planFontVariables`, applied on the `PlanPrimaryContent` root and the timeline card and used as `font-[family-name:var(--font-plan-display)]` / `font-[family-name:var(--font-plan-mono)]`. The rest of the site keeps its stack (same approach as the admin console fonts in [Tokens](tokens.md)).
 - Numbers are locale-formatted (« 11,0 km », « 3,0 L », « 24,8 km » via `formatDistanceWithUnit`).
 - Plan views (`components/race-planner/plan-views/`, pure presentational, `locale: "fr" | "en"`): `PlanHeroStats` is the persistent dark forest race band above the tabs (race name, perforated edge, « Plan prêt : N tronçons sur M dans la cible » completeness line with a segmented bar, a full-width mono stats grid under it: estimated time, distance with D+ / D−, carbs with g/h and gels, water, sodium with the web-only `SaltIcon`; olive elevation sparkline with aid-station ticks; `ActionPlan` feeds `computeCompleteness` the same planned amounts and `getPlanStatus` tones as the gauges, a section counting on target when carbs and sodium are `success` and water is `success` or `neutral`); `PlanViewTabs` is the sand pill tablist « Ravitos / Allures / Chronologie » with a forest active pill (roving tabindex, arrow / Home / End keys, ids from `planViewTabId` / `planViewPanelId`); `ChronologyView` is the vertical time rail (relative mono clock, station posts, section header, event rows with Nutrition / Hydration / Salt icons) that blurs and inerts sections from `lockedFromIndex` behind `renderLockedCta`. `chronology-types.ts` now re-exports the `lib/plan-chronology.ts` types (no local copy).
+
+## Product image (2026-12-13)
+
+`apps/web/components/products/ProductImage.tsx` is the only way to render a product visual on the web (catalogue `/settings`, profile favourites and their picker, race planner product table and product detail, organizer ravito product picker). Props: `product` (`name`, `brand`, `imageUrl`, `fuelType` of a `FuelProduct`), `size` (`sm` 44 px list thumbnail, `md` 64 px picker card, `lg` full-width 160 px detail panel), `className`, and `children` for overlays positioned absolutely in the frame (`VerifiedProductBadge`, `BrandPromoBadge`; give them `z-10`).
+
+- With an image: `object-contain` on a neutral surface (`bg-background`, `dark:bg-slate-900`), a muted pulse while loading, then a 300 ms fade-in once decoded.
+- Without `imageUrl`, or when the image fails (`onError`, or a request already settled before hydration, detected through `complete` / `naturalWidth`): the fuel-type icon of `fuelTypeMeta` (`FuelTypeBadge.tsx`) on the same tinted background as the badge, plus the brand initial (product name initial when there is no brand) in the bottom-right corner. The frame is never empty.
+- The root carries `data-product-image="loading | loaded | fallback"` for tests and audits.
 
 ## Organizer form kit
 
@@ -534,6 +546,7 @@ Supporter Guide and followed-plan screens reuse the same `TopoCard`, `ActionButt
 - `cn` does not merge Tailwind conflicts: pass the background of a `Drawer` through `className` (which replaces the default `bg-card text-foreground`), not as an extra class on top of it.
 - If moving primitives into the design-system package, update package exports, web transpilation, and docs.
 - Keep primitive variants small and consistent with existing Tailwind/CSS variable names.
+- Do not render a product image with a bare `<img>` / `next/image`: brand hotlinks disappear without notice and leave an empty box. Use `ProductImage`, which always falls back to the fuel-type visual. `FuelTypeBadge.tsx` and `ProductImage.tsx` import `React` explicitly for the Vitest classic JSX runtime.
 - Avoid duplicating primitives or route-local components without first checking whether an existing component can be reused or extended.
 - Use the Organizer form kit inside the Organizer route rather than adding a competing route-local form control pattern.
 - Do not introduce a new class merge library without a real collision problem; current `cn` only joins classes.

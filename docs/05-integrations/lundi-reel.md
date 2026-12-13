@@ -2,6 +2,7 @@
 title: « La course du lundi » Reel
 scope: integration
 last_verified: 2026-12-06
+# Self-hosted fonts (2026-12-13): Bricolage Grotesque and JetBrains Mono now come from `apps/web/fonts/brand-fonts.ts` (`next/font/local`, variable woff2 committed in the repo) instead of `next/font/google`; same CSS variables, no visual change, the build no longer downloads from Google Fonts.
 ai_priority: medium
 related_files:
   - apps/web/lib/lundi-reel/lundi-snapshot.ts
@@ -148,7 +149,7 @@ A finished render becomes `drafted` with its automatic draft, then `scheduled` o
 - The difficulty thresholds (30 / 65 / 110 km-effort) and the elevation ones (20 / 35 / 50 m per km) are first values chosen while building, not validated on a set of races: a detail from the web (« PLUTÔT ROULANT ») can sit next to a catalogue level (« EXIGEANT ») because one speaks of the ground and the other of the length and the climb.
 - The bib's four pin holes stay clear of the name window (the window ends above the bottom pins and inside them): a pin over its corner read as a part of the window.
 - The hook's bib number is the ISO week of the race day in the studio (editable there), and the ISO week of the publication Monday for an automatic slot (`runLundiContentStep`): in a quiet month two Mondays can tell races of the same later week, and they must not share a number.
-- Fonts: the frame reads `--font-bricolage` and `--font-jetbrains` (set by `lundi-fonts.ts` through next/font, self-hosted so the capture can embed them) with a named fallback, because an unresolved `var()` would drop the whole `font-family` to a serif. Images drawn in the frame need an explicit size: `html-to-image` copies computed styles, and an image not loaded yet computes to a zero width.
+- Fonts: the frame reads `--font-bricolage` and `--font-jetbrains` (set by `lundi-fonts.ts` from `renderSansFont` / `renderMonoFont` of `apps/web/fonts/brand-fonts.ts`, `next/font/local` with files committed in the repo since 2026-12-13, same origin so the capture can embed them) with a named fallback, because an unresolved `var()` would drop the whole `font-family` to a serif. Images drawn in the frame need an explicit size: `html-to-image` copies computed styles, and an image not loaded yet computes to a zero width.
 - Not built: Facebook publication, a list of « known » races (the admin corrects the automatic pick with « Changer de course »), a random draw (the roller is staging).
 - Verified on 2026-12-06: the planner against the live catalogue (read only), then the real server steps on three races without writing anything (content step in 35 to 41 s each with no leftover problem; voice and composition checks on one, a 41 s reel). Not verified: a whole automatic Monday through the cron, the table and Cloud Run, and the two migrations on a database.
 - Most upcoming formats have neither a GPX nor start coordinates (the weather service does not fall back to the event's own coordinates), so most automatic Mondays have no weather chapter, even for a race of the same week.
