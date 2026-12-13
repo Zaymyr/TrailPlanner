@@ -1,7 +1,8 @@
 ---
 title: Web App Architecture
 scope: architecture
-last_verified: 2026-12-08
+last_verified: 2026-12-13
+# Product images (2026-12-13): every web product visual goes through `ProductImage` (fuel-type fallback, never an empty box); `POST /api/admin/products/import-images` copies hotlinked product images into the `product-images` bucket.
 # Vercel build minutes (2026-12-08): Vercel builds (VERCEL=1) skip next build's type check, already run by GitHub CI; local and CI builds still type-check.
 # Partners page brands (2026-12-08): /partenaires and /en/partners keep Mulebar as the featured integrated brand and list other integrated brands (STAT, 1DEFY) as compact cards in the side column, with an optional brand-hosted logo (`logoSrc`, plain img); empty placeholders fill the remaining 3 slots.
 # Thin catalogue races (2026-12-04): course pages without D+, GPX or aid station are noindex and out of the sitemap; descriptions only promise what the page shows.
@@ -607,6 +608,9 @@ related_files:
   - apps/web/lib/optimized-image.test.ts
   - apps/web/app/api/products/[productId]/image/route.ts
   - scripts/optimize-supabase-product-images.mjs
+  - apps/web/app/api/admin/products/import-images/route.ts
+  - apps/web/app/api/admin/products/import-images/route.test.ts
+  - apps/web/components/products/ProductImage.tsx
   - apps/web/app/api/race-favorites/route.ts
   - apps/web/app/api/race-favorites/route.test.ts
   - apps/web/app/api/race-events/[id]/updates/route.ts
@@ -747,7 +751,7 @@ The web app owns the browser planner, onboarding/account flows, admin catalog to
 
 The current web stack still runs on `react` / `react-dom` `18.3.1`. Any browser map bindings added under `apps/web` must stay compatible with React 18 until the app is upgraded; for Leaflet route previews that means staying on the React 18-compatible `react-leaflet` line rather than the React 19-only v5 releases.
 
-`sharp` is server-only. Organizer and admin event/format thumbnails and product images are decoded, orientation-normalized, bounded to 1024 px without enlargement, encoded as WebP, and uploaded with `cacheControl: max-age=31536000` Storage metadata. Versioned object paths make a long cache safe wherever the delivery layer honors that metadata. Invalid raster payloads fail before any Storage or database write. Reference-based maintenance scripts migrate only URLs currently present in database rows: the product script updates `products.image_url`, while `scripts/optimize-supabase-race-images.mjs` updates referenced `race_events.thumbnail_url` and `races.thumbnail_url` values. Both keep prior objects for rollback instead of scanning or copying complete buckets.
+`sharp` is server-only. Organizer and admin event/format thumbnails and product images are decoded, orientation-normalized, bounded to 1024 px without enlargement, encoded as WebP, and uploaded with `cacheControl: max-age=31536000` Storage metadata. Versioned object paths make a long cache safe wherever the delivery layer honors that metadata. Invalid raster payloads fail before any Storage or database write. Reference-based maintenance scripts migrate only URLs currently present in database rows: the product script updates `products.image_url`, while `scripts/optimize-supabase-race-images.mjs` updates referenced `race_events.thumbnail_url` and `races.thumbnail_url` values. Both keep prior objects for rollback instead of scanning or copying complete buckets. External hotlinks of live products (brand sites, Shopify CDN) are copied into the bucket by the admin route `POST /api/admin/products/import-images` (dry run unless `{ "dryRun": false }`, batches of `limit` ≤ 50, default 20, optional `productIds`): it downloads each https source (15 s timeout, 8 MB cap), runs `optimizeImageFile`, uploads to `product-images/products/<id>/image-<timestamp>.webp`, then patches `products.image_url` guarded on the URL it read; any failure leaves the row on its original URL and removes an orphan upload, and each failure is reported per product (`results[].status`, `detail`) and logged. Applied runs are journaled as `product.image-import`; re-run until `remaining` is 0.
 
 The production web TypeScript project excludes `*.test.ts` and `*.test.tsx` files. Vitest remains responsible for compiling and running those tests; this prevents a web-only Next.js build from following test imports into mobile-only Expo modules whose dependencies are intentionally absent from the web deployment.
 
@@ -1362,3 +1366,5 @@ The languages of the product are declared once, in `packages/shared/src/locales.
 - **Tracking.** `node scripts/i18n-hardcoded-report.mjs` (report only, heuristic) counts the French text still written outside the dictionaries, by audience.
 
 Brand promo codes (2026-12-08): the product catalog `/settings` (`apps/web/app/settings/page.tsx`) reads `GET /api/brand-promos` through `useBrandPromos` (`apps/web/components/products/BrandPromo.tsx`). Products of a brand with a live code get a « % » badge on the top-left of their picture, the brand name (now shown under the product name) links to the brand website, and selecting such a product shows a dismissible panel with the code (copy) and « Aller sur le site ». Admin management lives on `/admin/catalog/partners` (`AdminBrandPromosSection`). See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
+
+Product images (2026-12-13): `/settings`, the profile favourites (list and picker), the race planner product table and detail, and the organizer ravito product picker render product visuals through `ProductImage` (`apps/web/components/products/ProductImage.tsx`, see [Design components](../07-design-system/components.md#product-image-2026-12-13)). A missing or broken `image_url` shows the fuel-type icon on its tinted background with the brand initial instead of an empty frame; `/settings` keeps the verified and « % » promo badges as overlays.

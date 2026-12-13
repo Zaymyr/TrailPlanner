@@ -14,6 +14,7 @@ import { AuthCard, AuthTextLink } from "../../components/auth/AuthCard";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { FuelTypeBadge } from "../../components/products/FuelTypeBadge";
+import { ProductImage } from "../../components/products/ProductImage";
 import { rememberPendingCheckout } from "../../lib/checkout-return";
 import { trackRunnerCheckoutStarted } from "../../lib/product-analytics";
 import { readFunnelSourceRace } from "../../lib/race-funnel-source";
@@ -667,6 +668,7 @@ export default function ProfilePage() {
             <ul className="divide-y divide-border">
               {favoriteProducts.map((product) => (
                 <li key={product.id} className="flex items-center gap-3 py-3">
+                  <ProductImage product={product} size="sm" />
                   <div className="min-w-0 flex-1 space-y-1">
                     <p className="break-words text-sm font-semibold text-foreground">{product.name}</p>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -731,6 +733,7 @@ export default function ProfilePage() {
                   const isSelected = favoriteIds.has(product.id);
                   return (
                     <li key={product.id} className="flex items-center gap-3 py-3">
+                      <ProductImage product={product} size="sm" />
                       <div className="min-w-0 flex-1 space-y-1">
                         <p className="break-words text-sm font-semibold text-foreground">{product.name}</p>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">

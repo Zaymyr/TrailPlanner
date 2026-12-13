@@ -1,11 +1,11 @@
 import type { FormEvent } from 'react';
 import { useEffect, useId, useRef, useState } from 'react';
-import Image from 'next/image';
 
 import { Button } from '../../../../components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '../../../../components/ui/dialog';
 import { Input } from '../../../../components/ui/input';
 import { Label } from '../../../../components/ui/label';
+import { ProductImage } from '../../../../components/products/ProductImage';
 import { cn } from '../../../../components/utils';
 import { fuelTypeValues, type FuelType } from '../../../../lib/fuel-types';
 import type { FuelProduct } from '../../../../lib/product-types';
@@ -289,9 +289,7 @@ export function ProductPickerModal({
                       const alreadyLinked = linkedProductIds.has(product.id);
                       return (
                         <div key={product.id} className="grid gap-3 rounded-lg border border-border bg-background p-3 sm:grid-cols-[72px_1fr_auto] sm:items-center">
-                          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border border-border bg-card">
-                            {product.imageUrl ? <Image src={product.imageUrl} alt="" width={64} height={64} sizes="64px" unoptimized className="h-full w-full object-contain p-1.5" /> : <span className="text-[11px] text-muted-foreground">Produit</span>}
-                          </div>
+                          <ProductImage product={product} size="md" />
                           <div className="min-w-0 space-y-2">
                             <div>
                               <p className="break-words text-sm font-semibold text-foreground">{product.name}</p>

@@ -1,7 +1,7 @@
 ---
 title: admin_audit_log Table
 scope: database
-last_verified: 2026-11-23
+last_verified: 2026-12-13
 ai_priority: medium
 related_files:
   - supabase/migrations/20261123120000_admin_audit_log.sql
@@ -91,7 +91,7 @@ where status = 'error' and created_at > now() - interval '7 days' order by creat
 
 - Until the migration is applied, the table does not exist: writes only log a warning, `GET /api/admin/audit` answers `available: false` (the page says the journal is not enabled) and the overview feed shows no admin action.
 - A new admin write route must export its handler through `withAdminAudit` and declare its action in `AUDIT_ACTIONS`, otherwise its changes are missing from the journal (and `lib/admin-audit.test.ts` fails: it is how `automation.lundi-reel-settings`, `automation.lundi-reel-run` and `automation.lundi-reel-item` of « La course du lundi » were caught missing on 2026-12-06). Routes where an organizer, not only an admin, may act (`/api/products/*`, `/api/organizer/*`) write a line only when the token is an admin's.
-- Routes not journaled on purpose: previews and AI generation (`organizer-invoices/preview`, `organizer-payments/preview`, `video-generator/caption|content|script|voice`), the `advance` polling step of a publication, a dry-run Resend sync, import previews, and every read.
+- Routes not journaled on purpose: previews and AI generation (`organizer-invoices/preview`, `organizer-payments/preview`, `video-generator/caption|content|script|voice`), the `advance` polling step of a publication, a dry-run Resend sync, a dry-run product image import, import previews, and every read.
 - Each Resend sync page (a real run) is one line.
 
 ## Related Docs
@@ -104,3 +104,7 @@ where status = 'error' and created_at > now() - interval '7 days' order by creat
 ## Brand promo codes (2026-12-08)
 
 `app/api/admin/brand-promos/route.ts` writes `partner.brand-promo` (PUT, target = the brand) and `partner.brand-promo-delete` (DELETE) lines, family `partner`, both declared in `apps/web/lib/admin-audit.ts` and linked to `/admin/catalog/partners`. See [brand_promo_codes](./brand-promo-codes.md).
+
+## Product image import (2026-12-13)
+
+`app/api/admin/products/import-images/route.ts` writes `product.image-import` (family `product`, important) for an applied run only (`dryRun: false`); the dry run, the default, is skipped. Target `product:catalogue`; `after` stores the batch `limit`, the number of explicit `productIds`, and the `importedCount` / `failedCount` / `remaining` of the response, never the image URLs. See [products](./products.md).

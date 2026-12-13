@@ -87,6 +87,7 @@ export const AUDIT_ACTIONS = {
   "product.update": { label: "Produit modifié", family: "product" },
   "product.delete": { label: "Produit supprimé", family: "product", important: true },
   "product.image": { label: "Image de produit remplacée", family: "product" },
+  "product.image-import": { label: "Images produits rapatriées", family: "product", important: true },
   "partner.links": { label: "Liens partenaires modifiés", family: "partner" },
   "partner.brand-promo": { label: "Code promo de marque enregistré", family: "partner" },
   "partner.brand-promo-delete": { label: "Code promo de marque supprimé", family: "partner" },

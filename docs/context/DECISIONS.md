@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-13 — Images produits : jamais de case vide, images hébergées dans notre bucket
+
+**Contexte.** Sur `/settings` (« Liste nutrition »), 75 des 226 produits live n'ont pas d'image et 97 affichent une image chargée directement depuis le site de la marque (1defy.fr, baouw, Shopify, Meltonic, STAT) ; une image qui ne charge plus laissait une case vide, faute de repli.
+
+**Décision.** Toute image produit du site passe par le composant `ProductImage` : l'image sur fond neutre, ou à défaut l'icône du type de produit sur sa teinte avec l'initiale de la marque. Les images externes des produits live sont rapatriées en WebP dans le bucket `product-images` par la route admin `POST /api/admin/products/import-images` (à blanc par défaut, par lots, URL d'origine remplacée seulement après un envoi réussi).
+
+**Conséquence.** Plus de case vide, même sans image. Après chaque import de catalogue qui pointe vers un site de marque, relancer la route jusqu'à `remaining: 0`. Les produits sans image gardent le visuel de repli. Détail : [products.md](../02-database/tables/products.md), [components.md](../07-design-system/components.md).
+
 ## 2026-12-08 — Appli : la nutrition accessible sans plan, 3 courses récentes
 
 **Contexte.** Dans l'appli, « Mes produits » n'était atteignable que par Profil > Mon plan (carte « Pour mon plan », pliée pour les invités) ou depuis un plan : un coureur sans plan ne trouvait pas sa nutrition. La liste « Consultées récemment » de Mes courses affichait 5 courses.
