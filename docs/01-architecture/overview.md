@@ -1,7 +1,7 @@
 ---
 title: Architecture Overview
 scope: architecture
-last_verified: 2026-12-08
+last_verified: 2026-12-15
 ai_priority: high
 related_files:
   - package.json
@@ -178,7 +178,7 @@ When docs and code disagree, use this order:
 
 - `apps/web/next.config.mjs` also exports `temporaryPathRedirects` (bare `/en` to `/`, 307).
 - `apps/web/next.config.mjs` also owns the static legacy/blog path redirects (`staticPathRedirects`); there is no `middleware.ts`. Keep that list identical to `lib/legacy-redirects.ts` and `lib/blog/redirects.ts`, which `redirect-integrity.test.ts` enforces.
-- `apps/web/next.config.mjs` owns browser security headers as well as package transpilation and route language. Keep the CSP in report-only mode until production reports confirm every required Stripe, Supabase, analytics and image origin.
+- `apps/web/next.config.mjs` owns browser security headers as well as package transpilation and route language. Keep the CSP in report-only mode until production reports confirm every required Stripe, Supabase, analytics and image origin. Every route sends `X-Frame-Options: DENY` except `/embed/*` (third-party widgets such as the carb calculator), selected by the `/((?!embed/).*)` header source.
 
 - `docs/_archive/db/schema.sql` is not the current schema source of truth. It still uses old `race_catalog` names.
 - Several code paths reference `race_events` and newer race columns that are not fully backed by visible migrations in this repo. Those are documented with conflict markers in database docs.

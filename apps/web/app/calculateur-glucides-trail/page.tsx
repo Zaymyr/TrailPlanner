@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
-import type { Route } from "next";
-import Link from "next/link";
 
 import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../seo";
-import { CarbCalculator } from "./CarbCalculator";
+import { CarbCalculatorLanding } from "./CarbCalculatorLanding";
 
 export const metadata: Metadata = {
   title: "Calculateur de glucides par heure pour le trail",
   description:
-    "Estimez vos glucides par heure selon la durée et votre tolérance digestive, avec une comparaison d’allure adaptée à la distance et au dénivelé.",
+    "Calculez vos glucides par heure en trail selon la durée et votre tolérance digestive : plan heure par heure, équivalents en gels et barres, résultat à partager.",
   alternates: { canonical: "/calculateur-glucides-trail" },
   openGraph: {
     title: "Calculateur glucides trail : combien de grammes par heure ?",
@@ -37,43 +35,16 @@ export default function CarbCalculatorPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+    <>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
-      <header className="max-w-3xl space-y-4">
-        <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Outil gratuit</p>
-        <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-          Combien de glucides par heure en trail ?
-        </h1>
-        <p className="text-lg leading-8 text-muted-foreground">
-          Ajustez la durée, la distance, le dénivelé et votre facilité à manger pendant l’effort, puis découvrez votre
-          apport à tester.
-        </p>
-      </header>
-
-      <CarbCalculator />
-
-      <section className="max-w-3xl space-y-4">
-        <h2 className="text-2xl font-semibold text-foreground">Comment utiliser cette estimation ?</h2>
-        <p className="leading-7 text-muted-foreground">
-          Le résultat est un point de départ, pas une prescription médicale. Votre tolérance digestive, la chaleur,
-          l’intensité et les produits choisis peuvent modifier vos besoins. Augmentez les apports progressivement et
-          validez votre stratégie à l’entraînement.
-        </p>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
-          <Link className="text-brand hover:underline" href="/blog/60g-glucide-par-heure">
-            Comprendre l’objectif de 60 g par heure
-          </Link>
-          <Link className="text-brand hover:underline" href="/race-planner">
-            Construire un plan complet
-          </Link>
-          <Link className="text-brand hover:underline" href={"/courses" as Route}>
-            Choisir une course
-          </Link>
-        </div>
-      </section>
-    </div>
+      <CarbCalculatorLanding
+        eyebrow="Outil gratuit"
+        title="Combien de glucides par heure en trail ?"
+        intro="Choisissez votre course, ajustez la durée et votre facilité à manger pendant l’effort : votre objectif, votre plan heure par heure et vos équivalents en gels s’affichent en direct."
+      />
+    </>
   );
 }

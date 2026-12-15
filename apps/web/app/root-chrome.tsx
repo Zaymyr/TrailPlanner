@@ -13,7 +13,7 @@ import { useI18n } from "./i18n-provider";
 
 // The admin console draws its own frame (AdminShell: sidebar + top bar), so the site header and footer stay out.
 const STANDALONE_PATHS = new Set(["/links", "/en/links", "/admin"]);
-const STANDALONE_PREFIXES = ["/share/plan/", "/render/", "/admin/"];
+const STANDALONE_PREFIXES = ["/share/plan/", "/render/", "/admin/", "/embed/"];
 
 type RootChromeProps = {
   children: ReactNode;

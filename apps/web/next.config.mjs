@@ -44,6 +44,16 @@ const browserSecurityHeaders = [
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(self), payment=(self "https://js.stripe.com")' },
 ];
 
+// `/embed/*` pages are framed by third-party sites (see lib/carb-calculator-embed.ts):
+// same headers, minus the frame ban.
+const embeddableSecurityHeaders = browserSecurityHeaders
+  .filter(({ key }) => key !== 'X-Frame-Options')
+  .map((header) =>
+    header.key === 'Content-Security-Policy-Report-Only'
+      ? { ...header, value: header.value.replace("frame-ancestors 'none'", 'frame-ancestors *') }
+      : header,
+  );
+
 // Permanent path redirects, applied by Vercel's router without running any
 // function. They used to live in `middleware.ts`, which executed on every page
 // view and was billed as Fluid compute. The source of truth stays in
@@ -119,8 +129,13 @@ const createConfig = async () => {
           headers: [{ key: 'Content-Type', value: 'application/json' }],
         },
         {
-          source: '/:path*',
+          // Every page except the embeddable widgets, which third-party sites frame.
+          source: '/((?!embed/).*)',
           headers: browserSecurityHeaders,
+        },
+        {
+          source: '/embed/:path*',
+          headers: embeddableSecurityHeaders,
         },
         {
           source: '/en/:path*',

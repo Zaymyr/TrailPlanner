@@ -1,11 +1,15 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { COOKIE_CONSENT_EVENT, CookieConsentValue, getCookieConsent, setCookieConsent } from "../lib/cookies/consent";
 
 export function CookieBanner() {
+  const pathname = usePathname();
   const [isVisible, setIsVisible] = useState<boolean>(false);
+  // Widgets framed on third-party sites set no non-essential cookie, so they never ask.
+  const isEmbed = pathname?.startsWith("/embed/") ?? false;
 
   useEffect(() => {
     const consent = getCookieConsent();
@@ -31,7 +35,7 @@ export function CookieBanner() {
     setIsVisible(false);
   };
 
-  if (!isVisible) {
+  if (!isVisible || isEmbed) {
     return null;
   }
 
