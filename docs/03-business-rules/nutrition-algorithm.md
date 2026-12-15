@@ -14,10 +14,13 @@ related_files:
   - apps/web/lib/nutrition.ts
   - apps/web/lib/carb-calculator.ts
   - apps/web/lib/carb-calculator-fun.ts
+  - apps/web/lib/carb-calculator-plan.ts
+  - apps/web/lib/carb-calculator-embed.ts
   - apps/web/app/calculateur-glucides-trail/page.tsx
   - apps/web/app/calculateur-glucides-trail/CarbCalculator.tsx
   - apps/web/app/calculateur-glucides-trail/carb-calculator.test.ts
   - apps/web/app/calculateur-glucides-trail/carb-calculator-fun.test.ts
+  - apps/web/app/calculateur-glucides-trail/carb-calculator-plan.test.ts
   - apps/web/lib/product-types.ts
   - apps/web/lib/fuel-types.ts
   - apps/web/lib/default-products.ts
@@ -166,7 +169,7 @@ Planner segment code in `apps/web/app/(planner)/race-planner/utils/segments.ts` 
 
 ## Quick Carb Calculator
 
-The public `/calculateur-glucides-trail` page is a simplified acquisition tool, not a replacement for the full planner. Expected effort duration and self-reported digestive tolerance are the only inputs used by the carbohydrate estimate. Distance is used to project a referenced elite's average UTMB speed over the runner's course length; elevation gain is displayed beside that projected comparison as course context, but is not used to normalize either pace. Neither input may feed the carbohydrate interpolation. All four slider values remain visible, but no nutrition estimate is displayed until the runner explicitly starts the calculation. Changing a slider after a result invalidates that result and requires a new calculation.
+The public `/calculateur-glucides-trail` page is a simplified acquisition tool, not a replacement for the full planner. Expected effort duration and self-reported digestive tolerance are the only inputs used by the carbohydrate estimate. Distance is used to project a referenced elite's average UTMB speed over the runner's course length; elevation gain is displayed beside that projected comparison as course context, but is not used to normalize either pace. Neither input may feed the carbohydrate interpolation. The estimate updates live as the runner moves any slider or taps one of the four course presets (`CARB_CALCULATOR_PRESETS` in `apps/web/lib/carb-calculator-plan.ts`, step-aligned with the sliders); there is no calculate button. A half-gauge shows the hourly target inside the duration range, followed by total grams, one 25 g gel every N minutes (rounded to 5 min), an hour-by-hour strip (last hour prorated) and everyday equivalents. These presentation helpers in `carb-calculator-plan.ts` never feed back into the estimate. Equivalents use fixed reference contents shown on the page: gel `25 g` (same as the default Maurten Gel 100 product), bar `40 g`, 500 ml drink flask `30 g`; the page tells runners to check their own labels.
 
 `getCarbRangeForDuration` builds a smooth UI range from common endurance-duration guideposts:
 
@@ -181,7 +184,7 @@ The page must keep its training-tolerance disclaimer. It presents the result as 
 
 Its Open Graph and Twitter metadata use the shared public social image. This is acquisition presentation only and does not change calculator inputs, interpolation, or safety copy.
 
-The result includes one random elite and one random joke from the fixed catalogs in `apps/web/lib/carb-calculator-fun.ts`. The compact headline projects the elite's average UTMB speed over the runner's entered distance and reports only the projected time gap, alongside the entered D+. A separate, larger line delivers a short trail-specific joke with an emoji. It does not claim the two courses are equivalent and never affects carbohydrate calculations. A new calculation avoids immediately repeating either the athlete or the joke.
+On demand (« Me comparer aux élites », after a short playful delay), the page shows one random elite and one random joke from the fixed catalogs in `apps/web/lib/carb-calculator-fun.ts`. The compact headline projects the elite's average UTMB speed over the runner's entered distance and reports only the projected time gap, alongside the entered D+. A separate, larger line delivers a short trail-specific joke with an emoji. It does not claim the two courses are equivalent and never affects carbohydrate calculations. Asking for another comparison avoids immediately repeating either the athlete or the joke. The embeddable widget omits the comparison.
 
 Calculator share links are stateless and accept only a complete `duration`, `tolerance`, `distance`, `elevation`, `comparison`, and `joke` query tuple. Duration must be within `0.5..30` on `0.5` steps, tolerance within `0..100` on `5` steps, distance within `5..200 km` on `5 km` steps, elevation within `0..15000 m` on `100 m` steps, and both ids must exist in their fixed catalogs. A valid tuple restores the same inputs, estimate, and copy without replaying the artificial loading delay; invalid or incomplete tuples display the initial calculator state.
 

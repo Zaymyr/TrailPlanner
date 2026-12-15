@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type SVGProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -16,18 +16,30 @@ import {
   type CarbComparisonId,
   type CarbJokeId,
 } from "../../lib/carb-calculator-fun";
+import {
+  CARB_CALCULATOR_PRESETS,
+  CARB_GAUGE_MAX,
+  buildFuelSlots,
+  formatCount,
+  formatDurationHours,
+  getCarbEquivalents,
+  getGaugeRatio,
+  getGelIntervalMinutes,
+  getGelsPerHour,
+  type CarbCalculatorPreset,
+} from "../../lib/carb-calculator-plan";
+import { CARB_CALCULATOR_RESULT_PATH } from "../../lib/carb-calculator-embed";
 
-type CalculationStatus = "idle" | "calculating" | "ready";
+type ComparisonStatus = "idle" | "calculating" | "ready";
 type ShareStatus = "idle" | "shared" | "copied" | "error";
 
-type CalculatedInput = {
-  duration: number;
-  tolerance: number;
-  distance: number;
-  elevation: number;
+export type CarbCalculatorVariant = "page" | "embed";
+
+type CarbCalculatorProps = {
+  variant?: CarbCalculatorVariant;
 };
 
-const CALCULATION_DELAY_MS = 800;
+const COMPARISON_DELAY_MS = 800;
 
 const getToleranceLabel = (value: number) => {
   if (value <= 25) return "J’ai souvent des nausées";
@@ -61,37 +73,178 @@ function ShareIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function CarbCalculator() {
+type SliderFieldProps = {
+  label: string;
+  output: ReactNode;
+  valueText: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (value: number) => void;
+  legend: ReactNode;
+  stackedOutput?: boolean;
+};
+
+function SliderField({ label, output, valueText, min, max, step, value, onChange, legend, stackedOutput }: SliderFieldProps) {
+  const progress = ((value - min) / (max - min)) * 100;
+
+  return (
+    <label className="block space-y-3 text-sm font-semibold text-foreground">
+      <span
+        className={
+          stackedOutput
+            ? "flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+            : "flex items-center justify-between gap-4"
+        }
+      >
+        <span>{label}</span>
+        <output
+          className={
+            stackedOutput
+              ? "text-base font-bold leading-snug text-brand sm:text-right"
+              : "shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold tabular-nums text-brand"
+          }
+        >
+          {output}
+        </output>
+      </span>
+      <input
+        type="range"
+        aria-label={label}
+        aria-valuetext={valueText}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        style={{
+          background: `linear-gradient(to right, hsl(var(--brand)) ${progress}%, hsl(var(--muted)) ${progress}%)`,
+        }}
+        className="h-2 w-full cursor-pointer appearance-none rounded-full accent-[hsl(var(--brand))]"
+      />
+      {legend}
+    </label>
+  );
+}
+
+function CarbGauge({ carbsPerHour, rangeMin, rangeMax }: { carbsPerHour: number; rangeMin: number; rangeMax: number }) {
+  const ratio = getGaugeRatio(carbsPerHour);
+  const rangeStart = getGaugeRatio(rangeMin);
+  const rangeLength = Math.max(0, getGaugeRatio(rangeMax) - rangeStart);
+  const arc = "M 20 100 A 80 80 0 0 1 180 100";
+  const angle = Math.PI * (1 - ratio);
+  const needleX = 100 + 80 * Math.cos(angle);
+  const needleY = 100 - 80 * Math.sin(angle);
+
+  return (
+    <div className="relative mx-auto w-full max-w-[18rem]">
+      <svg viewBox="0 0 200 116" className="mb-6 w-full" aria-hidden="true">
+        <path d={arc} pathLength={100} fill="none" stroke="hsl(var(--muted))" strokeWidth="16" strokeLinecap="round" />
+        <path
+          d={arc}
+          pathLength={100}
+          fill="none"
+          stroke="hsl(var(--brand) / 0.25)"
+          strokeWidth="16"
+          strokeDasharray={`${rangeLength * 100} 200`}
+          strokeDashoffset={-rangeStart * 100}
+          className="transition-all duration-500 ease-out motion-reduce:transition-none"
+        />
+        <path
+          d={arc}
+          pathLength={100}
+          fill="none"
+          stroke="hsl(var(--brand))"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={`${ratio * 100} 200`}
+          className="transition-all duration-500 ease-out motion-reduce:transition-none"
+        />
+        <circle
+          cx={needleX}
+          cy={needleY}
+          r="9"
+          fill="hsl(var(--card))"
+          stroke="hsl(var(--brand))"
+          strokeWidth="4"
+          className="transition-all duration-500 ease-out motion-reduce:transition-none"
+        />
+        <text x="20" y="114" textAnchor="middle" className="fill-muted-foreground text-[9px]">
+          0
+        </text>
+        <text x="180" y="114" textAnchor="middle" className="fill-muted-foreground text-[9px]">
+          {CARB_GAUGE_MAX}
+        </text>
+      </svg>
+      <div className="absolute inset-x-0 -bottom-1 text-center">
+        <p className="text-5xl font-bold tabular-nums tracking-tight text-foreground">{carbsPerHour}</p>
+        <p className="text-sm font-semibold text-brand">g de glucides / heure</p>
+      </div>
+    </div>
+  );
+}
+
+function FuelTimeline({ duration, carbsPerHour }: { duration: number; carbsPerHour: number }) {
+  const slots = buildFuelSlots(duration, carbsPerHour);
+  if (slots.length === 0) return null;
+  const gelsPerHour = getGelsPerHour(carbsPerHour);
+
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Heure par heure</p>
+      <ol className="grid grid-cols-4 gap-1.5 sm:grid-cols-6" aria-label="Apport conseillé heure par heure">
+        {slots.map((slot) => {
+          const gels = Math.round(gelsPerHour * slot.fraction * 2) / 2;
+          return (
+            <li
+              key={slot.hour}
+              className="flex min-w-0 flex-col items-center gap-1 rounded-lg border border-brand-border/60 bg-card px-1 py-2"
+              style={{ opacity: 0.55 + 0.45 * slot.fraction }}
+            >
+              <span className="text-[11px] font-semibold text-muted-foreground">H{slot.hour}</span>
+              <span className="text-sm font-bold tabular-nums text-foreground">{slot.grams} g</span>
+              <span className="flex h-2 items-center gap-0.5" aria-label={`${formatCount(gels)} gel(s)`}>
+                {Array.from({ length: Math.ceil(gels) }, (_, index) => (
+                  <span
+                    key={index}
+                    className={`h-2 rounded-full bg-brand ${index + 1 > gels ? "w-1" : "w-2"}`}
+                  />
+                ))}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="text-xs text-muted-foreground">Chaque point vert = 1 gel de 25 g (ou l’équivalent en boisson ou barre).</p>
+    </div>
+  );
+}
+
+export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
+  const isEmbed = variant === "embed";
   const [duration, setDuration] = useState(6);
-  const [distance, setDistance] = useState(50);
+  const [distance, setDistance] = useState(40);
   const [elevation, setElevation] = useState(2000);
   const [digestiveTolerance, setDigestiveTolerance] = useState(50);
-  const [status, setStatus] = useState<CalculationStatus>("idle");
-  const [calculatedInput, setCalculatedInput] = useState<CalculatedInput | null>(null);
+  const [activePresetId, setActivePresetId] = useState<CarbCalculatorPreset["id"] | null>("marathon");
+  const [comparisonStatus, setComparisonStatus] = useState<ComparisonStatus>("idle");
   const [comparisonId, setComparisonId] = useState<CarbComparisonId | null>(null);
   const [jokeId, setJokeId] = useState<CarbJokeId | null>(null);
   const [shareStatus, setShareStatus] = useState<ShareStatus>("idle");
-  const calculationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const comparisonTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastComparisonIdRef = useRef<CarbComparisonId | null>(null);
   const lastJokeIdRef = useRef<CarbJokeId | null>(null);
-  const resultRef = useRef<HTMLDivElement | null>(null);
-  const shouldFocusResultRef = useRef(false);
 
   const estimate = useMemo(
-    () =>
-      calculatedInput
-        ? estimateCarbs({
-            durationHours: calculatedInput.duration,
-            digestiveTolerance: calculatedInput.tolerance,
-          })
-        : null,
-    [calculatedInput],
+    () => estimateCarbs({ durationHours: duration, digestiveTolerance }),
+    [duration, digestiveTolerance],
   );
+  const equivalents = getCarbEquivalents(estimate.totalCarbs);
+  const gelInterval = getGelIntervalMinutes(estimate.carbsPerHour);
   const comparison = comparisonId ? getCarbComparison(comparisonId) : null;
   const comparisonCopy =
-    comparison && calculatedInput && jokeId
-      ? formatCarbComparison(comparison, { ...calculatedInput, jokeId })
-      : null;
+    comparison && jokeId ? formatCarbComparison(comparison, { duration, distance, elevation, jokeId }) : null;
 
   useEffect(() => {
     const sharedState = parseSharedCarbCalculatorState(window.location.search);
@@ -101,108 +254,80 @@ export function CarbCalculator() {
     setDistance(sharedState.distance);
     setElevation(sharedState.elevation);
     setDigestiveTolerance(sharedState.tolerance);
-    setCalculatedInput({
-      duration: sharedState.duration,
-      tolerance: sharedState.tolerance,
-      distance: sharedState.distance,
-      elevation: sharedState.elevation,
-    });
+    setActivePresetId(null);
     setComparisonId(sharedState.comparisonId);
     setJokeId(sharedState.jokeId);
     lastComparisonIdRef.current = sharedState.comparisonId;
     lastJokeIdRef.current = sharedState.jokeId;
-    setStatus("ready");
+    setComparisonStatus("ready");
   }, []);
-
-  useEffect(() => {
-    if (status !== "ready" || !shouldFocusResultRef.current) return;
-    shouldFocusResultRef.current = false;
-    resultRef.current?.focus();
-  }, [status]);
 
   useEffect(
     () => () => {
-      if (calculationTimerRef.current) clearTimeout(calculationTimerRef.current);
+      if (comparisonTimerRef.current) clearTimeout(comparisonTimerRef.current);
     },
     [],
   );
 
-  const resetResult = () => {
-    setStatus("idle");
-    setCalculatedInput(null);
-    setComparisonId(null);
-    setJokeId(null);
+  const onInputChange = () => {
+    setActivePresetId(null);
     setShareStatus("idle");
   };
 
-  const handleDurationChange = (nextDuration: number) => {
-    setDuration(nextDuration);
-    resetResult();
+  const applyPreset = (preset: CarbCalculatorPreset) => {
+    setDuration(preset.duration);
+    setDistance(preset.distance);
+    setElevation(preset.elevation);
+    setActivePresetId(preset.id);
+    setShareStatus("idle");
   };
 
-  const handleToleranceChange = (nextTolerance: number) => {
-    setDigestiveTolerance(nextTolerance);
-    resetResult();
+  const pickComparison = () => {
+    const nextComparison = selectCarbComparison(lastComparisonIdRef.current);
+    const nextJoke = selectCarbJoke(lastJokeIdRef.current);
+    lastComparisonIdRef.current = nextComparison.id;
+    lastJokeIdRef.current = nextJoke.id;
+    return { comparisonId: nextComparison.id, jokeId: nextJoke.id };
   };
 
-  const handleDistanceChange = (nextDistance: number) => {
-    setDistance(nextDistance);
-    resetResult();
-  };
-
-  const handleElevationChange = (nextElevation: number) => {
-    setElevation(nextElevation);
-    resetResult();
-  };
-
-  const handleCalculate = () => {
-    if (calculationTimerRef.current) clearTimeout(calculationTimerRef.current);
-
-    const nextInput = { duration, tolerance: digestiveTolerance, distance, elevation };
-    setStatus("calculating");
-    setCalculatedInput(null);
-    setComparisonId(null);
-    setJokeId(null);
+  const handleCompare = () => {
+    if (comparisonTimerRef.current) clearTimeout(comparisonTimerRef.current);
+    setComparisonStatus("calculating");
     setShareStatus("idle");
 
-    calculationTimerRef.current = setTimeout(() => {
-      const nextComparison = selectCarbComparison(lastComparisonIdRef.current);
-      const nextJoke = selectCarbJoke(lastJokeIdRef.current);
-      lastComparisonIdRef.current = nextComparison.id;
-      lastJokeIdRef.current = nextJoke.id;
-      shouldFocusResultRef.current = true;
-      setCalculatedInput(nextInput);
-      setComparisonId(nextComparison.id);
-      setJokeId(nextJoke.id);
-      setStatus("ready");
-      calculationTimerRef.current = null;
-    }, CALCULATION_DELAY_MS);
-  };
-
-  const copyShareLink = async (shareUrl: string) => {
-    if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-    await navigator.clipboard.writeText(shareUrl);
-    setShareStatus("copied");
+    comparisonTimerRef.current = setTimeout(() => {
+      const next = pickComparison();
+      setComparisonId(next.comparisonId);
+      setJokeId(next.jokeId);
+      setComparisonStatus("ready");
+      comparisonTimerRef.current = null;
+    }, COMPARISON_DELAY_MS);
   };
 
   const handleShare = async () => {
-    if (!estimate || !comparison || !calculatedInput || !comparisonCopy || !jokeId) return;
+    let sharedComparisonId = comparisonId;
+    let sharedJokeId = jokeId;
+    if (!sharedComparisonId || !sharedJokeId) {
+      const next = pickComparison();
+      sharedComparisonId = next.comparisonId;
+      sharedJokeId = next.jokeId;
+    }
 
-    const shareUrl = buildCarbCalculatorShareUrl(window.location.href, {
-      duration: calculatedInput.duration,
-      tolerance: calculatedInput.tolerance,
-      distance: calculatedInput.distance,
-      elevation: calculatedInput.elevation,
-      comparisonId: comparison.id,
-      jokeId,
+    const shareUrl = buildCarbCalculatorShareUrl(new URL(CARB_CALCULATOR_RESULT_PATH, window.location.origin).toString(), {
+      duration,
+      tolerance: digestiveTolerance,
+      distance,
+      elevation,
+      comparisonId: sharedComparisonId,
+      jokeId: sharedJokeId,
     });
-    const text = `Mon estimation trail : ${estimate.carbsPerHour} g/h, soit ${estimate.totalCarbs} g au total. ${comparisonCopy.headline} ${comparisonCopy.punchline}`;
+    const text = `Mon objectif trail : ${estimate.carbsPerHour} g de glucides par heure, soit ${estimate.totalCarbs} g sur ${distance} km. Et toi ?`;
 
     setShareStatus("idle");
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Mon estimation de glucides trail", text, url: shareUrl });
+        await navigator.share({ title: "Mon objectif de glucides en trail", text, url: shareUrl });
         setShareStatus("shared");
         return;
       } catch (error) {
@@ -211,220 +336,259 @@ export function CarbCalculator() {
     }
 
     try {
-      await copyShareLink(shareUrl);
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(shareUrl);
+      setShareStatus("copied");
     } catch {
       setShareStatus("error");
     }
   };
 
-  const controlsDisabled = status === "calculating";
+  const averageSpeed = getAverageSpeed(distance, duration).toFixed(1).replace(".", ",");
 
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-      <Card className="min-w-0">
-        <CardContent className="space-y-8 py-7">
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center justify-between gap-4">
-              <span>Durée prévue</span>
-              <output className="shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold text-brand">
-                {duration} h
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Durée prévue"
-              aria-valuetext={`${duration} heures`}
-              min="0.5"
-              max="30"
-              step="0.5"
-              value={duration}
-              disabled={controlsDisabled}
-              onChange={(event) => handleDurationChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="flex justify-between text-xs font-normal text-muted-foreground">
-              <span>30 min</span>
-              <span>30 h</span>
-            </span>
-          </label>
+    <div className={isEmbed ? "grid min-w-0 gap-4 md:grid-cols-2" : "grid min-w-0 gap-6 lg:grid-cols-[1fr_1fr]"}>
+      <Card className="min-w-0 self-start">
+        <CardContent className={isEmbed ? "space-y-6 py-5" : "space-y-7 py-7"}>
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Votre course</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {CARB_CALCULATOR_PRESETS.map((preset) => {
+                const isActive = preset.id === activePresetId;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => applyPreset(preset)}
+                    className={`min-h-11 rounded-lg border px-2 py-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      isActive
+                        ? "border-brand bg-brand text-brand-foreground"
+                        : "border-border bg-card text-foreground hover:border-brand-border hover:bg-brand-surface"
+                    }`}
+                  >
+                    <span className="block text-sm font-bold leading-tight">{preset.label}</span>
+                    <span className={`block text-[11px] leading-tight ${isActive ? "text-brand-foreground/85" : "text-muted-foreground"}`}>
+                      {preset.detail}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center justify-between gap-4">
-              <span>Distance</span>
-              <output className="shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold text-brand">
-                {distance} km
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Distance"
-              aria-valuetext={`${distance} kilomètres`}
-              min="5"
-              max="200"
-              step="5"
-              value={distance}
-              disabled={controlsDisabled}
-              onChange={(event) => handleDistanceChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="flex justify-between text-xs font-normal text-muted-foreground">
-              <span>5 km</span>
-              <span>200 km</span>
-            </span>
-          </label>
+          <SliderField
+            label="Durée prévue"
+            output={formatDurationHours(duration)}
+            valueText={formatDurationHours(duration)}
+            min={0.5}
+            max={30}
+            step={0.5}
+            value={duration}
+            onChange={(next) => {
+              setDuration(next);
+              onInputChange();
+            }}
+            legend={
+              <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                <span>30 min</span>
+                <span>30 h</span>
+              </span>
+            }
+          />
 
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center justify-between gap-4">
-              <span>Dénivelé positif</span>
-              <output className="shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold text-brand">
-                {elevation.toLocaleString("fr-FR")} m
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Dénivelé positif"
-              aria-valuetext={`${elevation.toLocaleString("fr-FR")} mètres`}
-              min="0"
-              max="15000"
-              step="100"
-              value={elevation}
-              disabled={controlsDisabled}
-              onChange={(event) => handleElevationChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="flex justify-between text-xs font-normal text-muted-foreground">
-              <span>0 m</span>
-              <span>15 000 m</span>
-            </span>
-          </label>
+          <SliderField
+            label="Distance"
+            output={`${distance} km`}
+            valueText={`${distance} kilomètres`}
+            min={5}
+            max={200}
+            step={5}
+            value={distance}
+            onChange={(next) => {
+              setDistance(next);
+              onInputChange();
+            }}
+            legend={
+              <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                <span>5 km</span>
+                <span>200 km</span>
+              </span>
+            }
+          />
 
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <span>Tolérance digestive pendant l’effort</span>
-              <output className="text-base font-bold leading-snug text-brand sm:text-right">
-                {getToleranceLabel(digestiveTolerance)}
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Tolérance digestive pendant l’effort"
-              aria-valuetext={getToleranceLabel(digestiveTolerance)}
-              min="0"
-              max="100"
-              step="5"
-              value={digestiveTolerance}
-              disabled={controlsDisabled}
-              onChange={(event) => handleToleranceChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="grid grid-cols-3 gap-2 text-xs font-normal leading-tight text-muted-foreground">
-              <span>Nausées fréquentes</span>
-              <span className="text-center">Plutôt à l’aise</span>
-              <span className="text-right">Très facile</span>
-            </span>
-          </label>
+          <SliderField
+            label="Dénivelé positif"
+            output={`${elevation.toLocaleString("fr-FR")} m`}
+            valueText={`${elevation.toLocaleString("fr-FR")} mètres`}
+            min={0}
+            max={15000}
+            step={100}
+            value={elevation}
+            onChange={(next) => {
+              setElevation(next);
+              onInputChange();
+            }}
+            legend={
+              <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                <span>0 m</span>
+                <span>15 000 m</span>
+              </span>
+            }
+          />
 
-          <Button
-            type="button"
-            disabled={controlsDisabled}
-            aria-busy={controlsDisabled}
-            onClick={handleCalculate}
-            className="h-12 w-full px-5 sm:w-auto"
-          >
-            {controlsDisabled ? (
-              <>
-                <span className="inline-flex motion-safe:animate-bounce motion-reduce:transform-none">
-                  <RunnerIcon className="h-6 w-6" />
-                </span>
-                Calcul en cours…
-              </>
-            ) : (
-              <>
-                <RunnerIcon className="h-5 w-5" />
-                Calculer mon apport
-              </>
-            )}
-          </Button>
+          <SliderField
+            label="Tolérance digestive pendant l’effort"
+            output={getToleranceLabel(digestiveTolerance)}
+            valueText={getToleranceLabel(digestiveTolerance)}
+            min={0}
+            max={100}
+            step={5}
+            value={digestiveTolerance}
+            stackedOutput
+            onChange={(next) => {
+              setDigestiveTolerance(next);
+              setShareStatus("idle");
+            }}
+            legend={
+              <span className="grid grid-cols-3 gap-2 text-xs font-normal leading-tight text-muted-foreground">
+                <span>Nausées fréquentes</span>
+                <span className="text-center">Plutôt à l’aise</span>
+                <span className="text-right">Très facile</span>
+              </span>
+            }
+          />
         </CardContent>
       </Card>
 
       <Card className="min-w-0 border-brand-border bg-brand-surface/50">
-        <CardContent className="flex min-h-72 flex-col justify-center space-y-6 py-7">
-          {status !== "ready" || !estimate || !comparison || !comparisonCopy || !calculatedInput ? (
-            <div className="space-y-3 text-center" role="status" aria-live="polite">
-              {status === "calculating" ? (
-                <>
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-foreground">
-                    <RunnerIcon className="h-8 w-8 motion-safe:animate-pulse" />
-                  </div>
-                  <p className="font-semibold text-foreground">Le petit traileur fait les calculs…</p>
-                  <p className="text-sm text-muted-foreground">Encore quelques foulées.</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">À vous de jouer</p>
-                  <p className="text-lg font-semibold text-foreground">Réglez les quatre jauges, puis lancez le calcul.</p>
-                  <p className="text-sm text-muted-foreground">Le résultat et la comparaison surprise restent cachés jusque-là.</p>
-                </>
-              )}
-            </div>
-          ) : (
-            <div
-              ref={resultRef}
-              tabIndex={-1}
-              className="min-w-0 space-y-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              aria-live="polite"
-            >
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">Votre point de départ</p>
-                <p className="mt-2 text-4xl font-bold text-foreground sm:text-5xl">{estimate.carbsPerHour} g/h</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Repère pour cette durée : {estimate.rangeMin} à {estimate.rangeMax} g/h
+        <CardContent className={isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}>
+          <div className="space-y-2 text-center" aria-live="polite">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">Votre objectif à tester</p>
+            {estimate.carbsPerHour > 0 ? (
+              <>
+                <CarbGauge
+                  carbsPerHour={estimate.carbsPerHour}
+                  rangeMin={estimate.rangeMin}
+                  rangeMax={estimate.rangeMax}
+                />
+                <p className="text-sm text-muted-foreground">
+                  Repère pour {formatDurationHours(duration)} d’effort : {estimate.rangeMin} à {estimate.rangeMax} g/h
+                </p>
+              </>
+            ) : (
+              <div className="space-y-2 py-6">
+                <p className="text-4xl font-bold text-foreground">0 g/h</p>
+                <p className="text-sm text-muted-foreground">
+                  Sous 45 minutes, pas besoin de manger : un bon petit-déjeuner et de l’eau suffisent.
                 </p>
               </div>
+            )}
+          </div>
 
-              <dl className="grid grid-cols-2 gap-3 border-t border-border pt-5 sm:gap-4">
+          {estimate.carbsPerHour > 0 ? (
+            <>
+              <dl className="grid grid-cols-3 gap-2 border-t border-border pt-4 text-center">
                 <div className="min-w-0">
-                  <dt className="text-sm text-muted-foreground">Total estimé</dt>
-                  <dd className="text-xl font-bold text-foreground sm:text-2xl">{estimate.totalCarbs} g</dd>
+                  <dt className="text-xs text-muted-foreground">Total course</dt>
+                  <dd className="text-lg font-bold tabular-nums text-foreground sm:text-xl">{estimate.totalCarbs} g</dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-sm text-muted-foreground">Allure moyenne</dt>
-                  <dd className="text-xl font-bold text-foreground sm:text-2xl">
-                    {getAverageSpeed(calculatedInput.distance, calculatedInput.duration).toFixed(1).replace(".", ",")} km/h
-                  </dd>
+                  <dt className="text-xs text-muted-foreground">1 gel toutes les</dt>
+                  <dd className="text-lg font-bold tabular-nums text-foreground sm:text-xl">{gelInterval} min</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">Allure moyenne</dt>
+                  <dd className="text-lg font-bold tabular-nums text-foreground sm:text-xl">{averageSpeed} km/h</dd>
                 </div>
               </dl>
 
-              <aside className="min-w-0 space-y-3 rounded-xl border border-brand-border bg-card p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le verdict du jour</p>
-                <p className="text-lg font-bold leading-7 text-foreground sm:text-xl">{comparisonCopy.headline}</p>
-                <p className="text-lg font-semibold leading-7 text-brand sm:text-xl">{comparisonCopy.punchline}</p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  <a
-                    href={comparison.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-brand underline-offset-2 hover:underline"
-                  >
-                    {comparison.athlete} · {comparison.race} {comparison.year} · {comparison.finishTime}
-                  </a>
-                </p>
-              </aside>
+              <FuelTimeline duration={duration} carbsPerHour={estimate.carbsPerHour} />
 
               <div className="space-y-2">
-                <Button type="button" variant="outline" onClick={handleShare} className="h-12 w-full px-5 sm:w-auto">
-                  <ShareIcon className="h-5 w-5" />
-                  Partager mon résultat
-                </Button>
-                <p className="min-h-5 text-sm text-muted-foreground" role="status" aria-live="polite">
-                  {shareStatus === "copied" && "Lien copié ! Prêt à faire souffrir quelques egos."}
-                  {shareStatus === "shared" && "Résultat partagé !"}
-                  {shareStatus === "error" && "Impossible de copier le lien sur ce navigateur."}
-                </p>
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Ce que ça représente</p>
+                <ul className="grid gap-1.5 text-sm">
+                  {equivalents.map((equivalent) => (
+                    <li key={equivalent.id} className="flex items-baseline justify-between gap-3 rounded-lg bg-card px-3 py-2">
+                      <span className="min-w-0 text-foreground">
+                        <span aria-hidden="true">{equivalent.emoji} </span>
+                        {equivalent.label}
+                        <span className="text-xs text-muted-foreground"> ({equivalent.carbsGrams} g)</span>
+                      </span>
+                      <span className="shrink-0 font-bold tabular-nums text-foreground">{formatCount(equivalent.count)}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
+            </>
+          ) : null}
+
+          {!isEmbed ? (
+            <aside className="min-w-0 space-y-3 rounded-xl border border-brand-border bg-card p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le verdict du jour</p>
+              {comparisonStatus === "ready" && comparison && comparisonCopy ? (
+                <div className="space-y-2" aria-live="polite">
+                  <p className="text-base font-bold leading-6 text-foreground sm:text-lg">{comparisonCopy.headline}</p>
+                  <p className="text-base font-semibold leading-6 text-brand sm:text-lg">{comparisonCopy.punchline}</p>
+                  <p className="text-xs leading-5 text-muted-foreground">
+                    <a
+                      href={comparison.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-brand underline-offset-2 hover:underline"
+                    >
+                      {comparison.athlete} · {comparison.race} {comparison.year} · {comparison.finishTime}
+                    </a>
+                  </p>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground" role="status" aria-live="polite">
+                  {comparisonStatus === "calculating"
+                    ? "Le petit traileur fait les calculs…"
+                    : "Votre allure face à une légende de l’ultra, sur votre distance. Âmes sensibles s’abstenir."}
+                </p>
+              )}
+              <Button
+                type="button"
+                variant={comparisonStatus === "ready" ? "outline" : "default"}
+                disabled={comparisonStatus === "calculating"}
+                aria-busy={comparisonStatus === "calculating"}
+                onClick={handleCompare}
+                className="h-11 w-full px-4 sm:w-auto"
+              >
+                <span
+                  className={`inline-flex ${comparisonStatus === "calculating" ? "motion-safe:animate-bounce" : ""}`}
+                >
+                  <RunnerIcon className="h-5 w-5" />
+                </span>
+                {comparisonStatus === "ready" ? "Une autre légende" : "Me comparer aux élites"}
+              </Button>
+            </aside>
+          ) : null}
+
+          <div className="space-y-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button type="button" variant="outline" onClick={handleShare} className="h-11 flex-1 px-4">
+                <ShareIcon className="h-5 w-5" />
+                Partager mon résultat
+              </Button>
+              {isEmbed ? (
+                <a
+                  href="/race-planner?utm_source=widget-glucides"
+                  target="_blank"
+                  rel="noopener"
+                  className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light"
+                >
+                  Plan complet par ravito
+                </a>
+              ) : null}
             </div>
-          )}
+            <p className="min-h-5 text-sm text-muted-foreground" role="status" aria-live="polite">
+              {shareStatus === "copied" && "Lien copié ! Prêt à faire souffrir quelques egos."}
+              {shareStatus === "shared" && "Résultat partagé !"}
+              {shareStatus === "error" && "Impossible de copier le lien sur ce navigateur."}
+            </p>
+          </div>
         </CardContent>
       </Card>
     </div>

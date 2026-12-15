@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-15 — Calculateur de glucides intégrable, avec lien obligatoire vers le site
+
+**Contexte.** Google ignore 838 fiches faute d'autorité : il faut des liens entrants. Le calculateur de glucides est l'outil le plus facile à partager et à reprendre par des clubs, organisateurs et blogs.
+
+**Décision.** Le calculateur affiche son résultat en direct (préréglages, frise horaire, équivalents) et le partage montre le résultat dans l'aperçu social. Il devient intégrable : le code à coller est un lien suivi vers `/calculateur-glucides-trail` plus un script qui monte l'iframe au-dessus de ce lien ; sans le lien, rien ne s'affiche. Seules les routes `/embed/*` peuvent être affichées dans un autre site.
+
+**Conséquence.** Chaque site qui intègre le widget pointe vers pace-yourself.com depuis sa propre page. Le suivi des intégrations (paramètre `ref` de l'iframe) reste à exploiter. Détail : [web-app.md](../01-architecture/web-app.md).
+
 ## 2026-12-15 — Slugs lisibles pour les formats créés par l'import organisateur
 
 **Contexte.** L'import assisté créait les formats avec un slug technique `organizer-import-<uuid>` : 23 fiches publiques avaient une URL illisible, sans nom de course ni année, alors que ces mots comptent pour Google.

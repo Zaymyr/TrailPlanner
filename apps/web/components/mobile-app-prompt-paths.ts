@@ -13,6 +13,7 @@ export const MOBILE_APP_PROMPT_HIDDEN_PATH_PREFIXES = [
   "/livret-supporter",
   "/carte-visite",
   "/demo",
+  "/embed",
 ] as const;
 
 export const isMobileAppPromptHiddenPath = (pathname: string): boolean =>

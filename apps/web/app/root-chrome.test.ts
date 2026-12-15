@@ -22,6 +22,6 @@ describe("RootChrome standalone pages", () => {
     const source = readFileSync(resolve(process.cwd(), "app/root-chrome.tsx"), "utf8");
 
     expect(source).toContain(`const STANDALONE_PATHS = new Set(["/links", "/en/links", "/admin"]);`);
-    expect(source).toContain(`const STANDALONE_PREFIXES = ["/share/plan/", "/render/", "/admin/"];`);
+    expect(source).toContain(`const STANDALONE_PREFIXES = ["/share/plan/", "/render/", "/admin/", "/embed/"];`);
   });
 });

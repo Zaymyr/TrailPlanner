@@ -164,7 +164,7 @@ Keep logic inside an app when:
 - Alert scheduling currently has a broader package implementation and a time-only mobile implementation. Preserve their explicit tests and reconcile their product contract before removing either copy.
 - `apps/web/next.config.mjs` also exports `temporaryPathRedirects` (bare `/en` to `/`, 307), separate from the permanent list.
 - `apps/web/next.config.mjs` also exports `staticPathRedirects` (served through `redirects()` instead of middleware). Edit it together with `lib/legacy-redirects.ts` / `lib/blog/redirects.ts`.
-- `apps/web/next.config.mjs` transpiles `@trailplanner/shared` and `@pace-yourself/design-system` and owns route-scoped response headers such as the English subtree's `Content-Language`. Preserve both responsibilities when editing the config; a new package that exports TS/TSX directly may need a matching transpile entry.
+- `apps/web/next.config.mjs` transpiles `@trailplanner/shared` and `@pace-yourself/design-system` and owns route-scoped response headers such as the English subtree's `Content-Language` and the frameable `/embed/*` widgets (browser security headers without `X-Frame-Options`, CSP `frame-ancestors *`). Preserve both responsibilities when editing the config; a new package that exports TS/TSX directly may need a matching transpile entry.
 - The local `@tanstack/react-query` package can mask assumptions about the upstream package. Inspect it before changing data-fetching code.
 - Keep the root `packageManager` field present when upgrading npm/Turbo; current Turbo versions refuse to resolve this workspace graph without it.
 - Keep root `build`, `test`, and `verify` scripts delegated through Turbo so new workspace scripts automatically join the repository gate.
