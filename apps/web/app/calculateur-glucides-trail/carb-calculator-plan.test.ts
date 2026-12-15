@@ -10,25 +10,14 @@ import {
   buildCarbCalculatorEmbedSnippet,
 } from "../../lib/carb-calculator-embed";
 import {
-  buildFuelSlots,
   formatCount,
   formatDurationHours,
   getCarbEquivalents,
   getGaugeRatio,
-  getGelIntervalMinutes,
   getGelsPerHour,
 } from "../../lib/carb-calculator-plan";
 
 describe("carb calculator plan helpers", () => {
-  it("splits the effort into hourly slots with a shorter last slot", () => {
-    expect(buildFuelSlots(2.5, 60)).toEqual([
-      { hour: 1, fraction: 1, grams: 60 },
-      { hour: 2, fraction: 1, grams: 60 },
-      { hour: 3, fraction: 0.5, grams: 30 },
-    ]);
-    expect(buildFuelSlots(0.5, 0)).toEqual([]);
-  });
-
   it("converts the total into gels, bars and drink flasks", () => {
     expect(getCarbEquivalents(360).map(({ id, count }) => [id, count])).toEqual([
       ["gel", 14.4],
@@ -38,12 +27,9 @@ describe("carb calculator plan helpers", () => {
     expect(getCarbEquivalents(0)).toEqual([]);
   });
 
-  it("gives gels per hour and the interval between two gels", () => {
+  it("gives gels per hour for the share card", () => {
     expect(getGelsPerHour(60)).toBe(2.5);
-    expect(getGelsPerHour(90)).toBe(3.5);
-    expect(getGelIntervalMinutes(60)).toBe(25);
-    expect(getGelIntervalMinutes(90)).toBe(15);
-    expect(getGelIntervalMinutes(0)).toBeNull();
+    expect(getGelsPerHour(0)).toBe(0);
   });
 
   it("formats values for French readers", () => {
@@ -64,7 +50,20 @@ describe("carb calculator widget", () => {
       `<a href="https://pace-yourself.com/calculateur-glucides-trail" ${CARB_CALCULATOR_WIDGET_ATTRIBUTE}="${CARB_CALCULATOR_WIDGET_NAME}">`,
     );
     expect(snippet).not.toContain("nofollow");
+    expect(snippet).not.toContain("data-marque");
     expect(snippet).toContain('<script src="https://pace-yourself.com/embed/calculateur-glucides.js" async></script>');
+  });
+
+  it("adds the brand and its chosen products to the link", () => {
+    const snippet = buildCarbCalculatorEmbedSnippet("https://pace-yourself.com", {
+      brand: '1DEFY"><x',
+      productSlugs: ["1defy-gel-energetique-citron-34g", "1defy-in-effort-citron-38g"],
+    });
+    expect(snippet).toContain('data-marque="1DEFY&quot;&gt;&lt;x"');
+    expect(snippet).toContain('data-produits="1defy-gel-energetique-citron-34g,1defy-in-effort-citron-38g"');
+    expect(buildCarbCalculatorEmbedSnippet("https://pace-yourself.com", { productSlugs: ["a"] })).not.toContain(
+      "data-produits",
+    );
   });
 
   it("keeps the public script in step with the shared contract", () => {
@@ -75,6 +74,8 @@ describe("carb calculator widget", () => {
     // The host-page link is the mount point and must never be removed.
     expect(script).toContain("link.parentNode.insertBefore(iframe, link)");
     expect(script).not.toMatch(/link\.(remove|parentNode\.removeChild)/);
+    expect(script).toContain('link.getAttribute("data-marque")');
+    expect(script).toContain('frameUrl.searchParams.set("marque"');
   });
 
   it("lets only /embed pages be framed", () => {

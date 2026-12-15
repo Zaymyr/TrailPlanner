@@ -5,6 +5,9 @@
  * Le script cherche le lien <a data-pace-yourself-widget="calculateur-glucides"> qui pointe
  * vers pace-yourself.com et affiche le calculateur juste au-dessus. Le lien reste en place :
  * sans lui, le calculateur ne s'affiche pas.
+ *
+ * Option marque : data-marque="1DEFY" (et data-produits="slug-gel,slug-boisson,slug-barre")
+ * exprime le résultat avec les produits de cette marque, avec un lien d'achat.
  */
 (function () {
   "use strict";
@@ -54,6 +57,11 @@
 
     var frameUrl = new URL(FRAME_PATH, origin);
     frameUrl.searchParams.set("ref", window.location.hostname);
+    // Optional: show the result with one brand's catalog products (and chosen product slugs).
+    var brand = link.getAttribute("data-marque");
+    var products = link.getAttribute("data-produits");
+    if (brand) frameUrl.searchParams.set("marque", brand.slice(0, 80));
+    if (brand && products) frameUrl.searchParams.set("produits", products.slice(0, 400));
 
     var iframe = document.createElement("iframe");
     iframe.src = frameUrl.toString();

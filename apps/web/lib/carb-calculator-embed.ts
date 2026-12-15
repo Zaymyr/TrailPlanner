@@ -22,13 +22,31 @@ export const CARB_CALCULATOR_RESIZE_MESSAGE = "pace-yourself:carb-calculator:res
 
 export const CARB_CALCULATOR_WIDGET_LINK_TEXT = "Calculateur de glucides trail par Pace Yourself";
 
-export function buildCarbCalculatorEmbedSnippet(siteUrl: string): string {
+export type CarbCalculatorEmbedOptions = {
+  /** Catalog brand whose products express the result (`data-marque`). */
+  brand?: string | null;
+  /** Product slugs chosen by the integrator, one per type at most (`data-produits`). */
+  productSlugs?: string[];
+};
+
+const escapeAttribute = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function buildCarbCalculatorEmbedSnippet(siteUrl: string, options: CarbCalculatorEmbedOptions = {}): string {
   const origin = new URL(siteUrl).origin;
   const calculatorUrl = new URL(CARB_CALCULATOR_PATH, origin).toString();
   const scriptUrl = new URL(CARB_CALCULATOR_EMBED_SCRIPT_PATH, origin).toString();
+  const brand = options.brand?.trim();
+  const slugs = brand ? (options.productSlugs ?? []).filter(Boolean) : [];
+  const attributes = [
+    `href="${calculatorUrl}"`,
+    `${CARB_CALCULATOR_WIDGET_ATTRIBUTE}="${CARB_CALCULATOR_WIDGET_NAME}"`,
+    ...(brand ? [`data-marque="${escapeAttribute(brand)}"`] : []),
+    ...(slugs.length > 0 ? [`data-produits="${escapeAttribute(slugs.join(","))}"`] : []),
+  ];
 
   return [
-    `<a href="${calculatorUrl}" ${CARB_CALCULATOR_WIDGET_ATTRIBUTE}="${CARB_CALCULATOR_WIDGET_NAME}">${CARB_CALCULATOR_WIDGET_LINK_TEXT}</a>`,
+    `<a ${attributes.join(" ")}>${CARB_CALCULATOR_WIDGET_LINK_TEXT}</a>`,
     `<script src="${scriptUrl}" async></script>`,
   ].join("\n");
 }
