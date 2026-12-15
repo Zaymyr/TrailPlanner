@@ -56,7 +56,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
     ].filter((value): value is string => Boolean(value));
     const altitude = race.maxAltitudeM !== null ? ` Le point culminant est à ${formatMeters(race.maxAltitudeM)} d’altitude.` : "";
     items.push({
-      question: `Quelle est la distance et le dénivelé de ${race.name} ?`,
+      question: `${race.name} : quelle distance et quel dénivelé ?`,
       answer: `${race.name} fait ${formatKm(race.distanceKm)}${metrics.length ? ` pour ${joinFrench(metrics)}` : ""}.${altitude}`,
     });
   }
@@ -68,14 +68,14 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
   if (finishCutoff || racebook?.maximumDuration || intermediateCutoffs.length || schedule.cutoffNote?.trim()) {
     const sentences = [
       finishCutoff
-        ? `L’heure limite d’arrivée de ${race.name} est ${finishCutoff}${startTime ? ` pour un départ à ${startTime}` : ""}${racebook?.maximumDuration ? `, soit un temps maximum de ${racebook.maximumDuration}` : ""}.`
+        ? `L’heure limite d’arrivée est ${finishCutoff}${startTime ? ` pour un départ à ${startTime}` : ""}${racebook?.maximumDuration ? `, soit un temps maximum de ${racebook.maximumDuration}` : ""}.`
         : racebook?.maximumDuration
-          ? `Le temps maximum pour finir ${race.name} est de ${racebook.maximumDuration}.`
+          ? `Le temps maximum pour finir la course est de ${racebook.maximumDuration}.`
           : null,
       intermediateCutoffs.length ? `Barrières horaires intermédiaires : ${intermediateCutoffs.join(" ; ")}.` : null,
       schedule.cutoffNote?.trim() ? ensurePeriod(schedule.cutoffNote) : null,
     ].filter((value): value is string => Boolean(value));
-    items.push({ question: `Quelle est la barrière horaire de ${race.name} ?`, answer: sentences.join(" ") });
+    items.push({ question: `${race.name} : quelle est la barrière horaire ?`, answer: sentences.join(" ") });
   }
 
   if (estimates.length) {
@@ -84,7 +84,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
       (estimate) => `${formatDurationHm(estimate.totalSeconds)} pour un profil ${estimate.label.toLowerCase()} (${formatPaceMinPerKm(estimate.flatPaceMinPerKm)} sur le plat)`,
     );
     items.push({
-      question: `Combien de temps faut-il pour finir ${race.name} ?`,
+      question: `${race.name} : combien de temps pour finir ?`,
       answer: `Selon l’estimation Pace Yourself, qui tient compte de la distance, du dénivelé et de la fatigue (hors pauses), il faut environ ${joinFrench(levels)}. Ce sont des repères, pas des barrières horaires officielles.`,
     });
   }
@@ -97,7 +97,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
     const more = sorted.length > MAX_LISTED_AID_STATIONS ? `, puis ${sorted.length - MAX_LISTED_AID_STATIONS} autres` : "";
     const count = `${sorted.length} ravitaillement${sorted.length > 1 ? "s" : ""}`;
     items.push({
-      question: `Combien y a-t-il de ravitaillements sur ${race.name} ?`,
+      question: `${race.name} : combien de ravitaillements ?`,
       answer: `${race.name} compte ${count} : ${listed.join(", ")}${more}.`,
     });
   }
@@ -110,7 +110,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
       .filter(Boolean)
       .join(" ");
     items.push({
-      question: `Quand et où a lieu ${race.name} ?`,
+      question: `${race.name} : quand et où ?`,
       answer: `${race.name} a lieu ${dateLabel}${where}.${start ? ` ${start}.` : ""}`,
     });
   }

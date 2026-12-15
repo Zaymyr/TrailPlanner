@@ -59,17 +59,17 @@ describe("race FAQ", () => {
     const items = buildRaceFaq(race, { formattedDate: "13 juin 2027", estimates });
 
     expect(items.map((item) => item.question)).toEqual([
-      "Quelle est la distance et le dénivelé de Ultra des Crêtes ?",
-      "Quelle est la barrière horaire de Ultra des Crêtes ?",
-      "Combien de temps faut-il pour finir Ultra des Crêtes ?",
-      "Combien y a-t-il de ravitaillements sur Ultra des Crêtes ?",
-      "Quand et où a lieu Ultra des Crêtes ?",
+      "Ultra des Crêtes : quelle distance et quel dénivelé ?",
+      "Ultra des Crêtes : quelle est la barrière horaire ?",
+      "Ultra des Crêtes : combien de temps pour finir ?",
+      "Ultra des Crêtes : combien de ravitaillements ?",
+      "Ultra des Crêtes : quand et où ?",
     ]);
     expect(plain(items[0].answer)).toBe(
       "Ultra des Crêtes fait 62,5 km pour 3 200 m de dénivelé positif et 3 150 m de dénivelé négatif. Le point culminant est à 1 820 m d’altitude.",
     );
     expect(items[1].answer).toBe(
-      "L’heure limite d’arrivée de Ultra des Crêtes est 22:00 pour un départ à 06:00. Barrières horaires intermédiaires : Lac A (km 15,2) à 11:00 ; Col B (km 38) à 16:30. Mise hors course au-delà des barrières.",
+      "L’heure limite d’arrivée est 22:00 pour un départ à 06:00. Barrières horaires intermédiaires : Lac A (km 15,2) à 11:00 ; Col B (km 38) à 16:30. Mise hors course au-delà des barrières.",
     );
     expect(items[2].answer).toContain("environ 8 h 20 pour un profil confirmé");
     expect(items[2].answer).toContain("14 h 05 pour un profil découverte");
@@ -85,8 +85,8 @@ describe("race FAQ", () => {
       estimates: [],
       racebook: { startTime: "05:00", finishCutoff: "23:00", maximumDuration: "18 h" },
     });
-    const cutoff = items.find((item) => item.question.startsWith("Quelle est la barrière"));
-    expect(cutoff?.answer).toMatch(/^L’heure limite d’arrivée de Ultra des Crêtes est 23:00 pour un départ à 05:00, soit un temps maximum de 18 h\./);
+    const cutoff = items.find((item) => item.question.endsWith("quelle est la barrière horaire ?"));
+    expect(cutoff?.answer).toMatch(/^L’heure limite d’arrivée est 23:00 pour un départ à 05:00, soit un temps maximum de 18 h\./);
   });
 
   it("leaves out every question whose facts are missing", () => {
