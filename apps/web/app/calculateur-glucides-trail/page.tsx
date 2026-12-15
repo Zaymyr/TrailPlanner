@@ -6,7 +6,7 @@ import { CarbCalculatorLanding } from "./CarbCalculatorLanding";
 export const metadata: Metadata = {
   title: "Calculateur de glucides par heure pour le trail",
   description:
-    "Calculez vos glucides par heure en trail selon la durée et votre tolérance digestive : plan heure par heure, équivalents en gels et barres, résultat à partager.",
+    "Estimez vos glucides par heure en trail selon la durée et votre tolérance digestive, avec les équivalents en gels et barres et un résultat à partager.",
   alternates: { canonical: "/calculateur-glucides-trail" },
   openGraph: {
     title: "Calculateur glucides trail : combien de grammes par heure ?",
@@ -43,7 +43,7 @@ export default function CarbCalculatorPage() {
       <CarbCalculatorLanding
         eyebrow="Outil gratuit"
         title="Combien de glucides par heure en trail ?"
-        intro="Choisissez votre course, ajustez la durée et votre facilité à manger pendant l’effort : votre objectif, votre plan heure par heure et vos équivalents en gels s’affichent en direct."
+        intro="Choisissez votre course, ajustez la durée et votre facilité à manger pendant l’effort, puis découvrez votre apport à tester."
       />
     </>
   );
