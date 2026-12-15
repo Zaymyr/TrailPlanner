@@ -57,7 +57,8 @@ export function RootChrome({ children }: RootChromeProps) {
       >
         {t.navigation.skipToContent}
       </a>
-      <header className="flex items-center justify-between gap-3">
+      {/* Own stacking layer above the page: its menus must cover sticky page bars (catalogue filters z-30). Modals (z-50) stay above. */}
+      <header className="relative z-40 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-4">
           <Link href="/" aria-label={t.navigation.home} className="inline-flex flex-shrink-0">
             <BrandLogo priority className="text-xl sm:text-2xl" />
