@@ -3,7 +3,7 @@ title: Organizer Race Management
 scope: business-rule
 
 # Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
-last_verified: 2026-12-08
+last_verified: 2026-12-15
 # Draft-restored toast (2026-12-15): the web planner « Brouillon non sauvegardé restauré » toast now closes after 8 s, sits bottom-right instead of over the header, and « Annuler » discards the draft instead of restoring it again; no change to this document's subject.
 # Product images (2026-12-13): product thumbnails (planner product table and detail, organizer ravito product picker) render through `ProductImage`, which falls back to the fuel-type icon and brand initial when an image is missing or broken; presentation only, no change to this document's subject.
 # Guided estimate journey (2026-12-08): the visitor estimate gains a 4-step thread (EstimateJourney) and step-by-step screens with journey-* animations; no change to this document's subject.

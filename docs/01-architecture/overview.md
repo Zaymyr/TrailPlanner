@@ -1,7 +1,7 @@
 ---
 title: Architecture Overview
 scope: architecture
-last_verified: 2026-12-08
+last_verified: 2026-12-15
 ai_priority: high
 related_files:
   - package.json
