@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-15 — Métadonnées des fiches courses calées sur les recherches réelles
+
+**Contexte.** Search Console (28 jours au 15/12) : 156 clics pour 7 593 impressions, position moyenne 8,8. Les requêtes qui amènent des impressions sont « <course> parcours », « <course> 2026 » et « barrière horaire » ; le titre annonçait « temps & ravitos » même sans ravitos sur la page.
+
+**Décision.** Le titre d'une fiche se termine par les seules sections affichées, « parcours » en tête (« · parcours, temps & ravitos », raccourci par la fin). La description cite « barrières horaires » quand la page montre une barrière, et ne promet plus de parcours ni de ravitos absents.
+
+**Conséquence.** Effet à mesurer dans Search Console 4 à 6 semaines après déploiement (taux de clic sur les fiches /courses/). Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md).
+
 ## 2026-12-13 — Polices de marque hébergées dans le dépôt, plus chargées depuis Google Fonts
 
 **Contexte.** Le build web téléchargeait Bricolage Grotesque et JetBrains Mono depuis Google Fonts (`next/font/google`). Google renvoie parfois des URL de police sans extension, ce qui fait planter le chargeur de Next 14 : le build de `main` (8 décembre) et la preview de la PR #977 ont échoué ainsi.

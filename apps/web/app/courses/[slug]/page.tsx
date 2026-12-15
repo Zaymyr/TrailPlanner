@@ -145,13 +145,18 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = buildRaceMetadataTitle(race);
   // Same cached read as the page body: the snippet shows the same reference times.
   let estimateRange: string | null = null;
+  let hasCutoffs = false;
   try {
     const detail = await getPublicRaceDetail(race);
     estimateRange = detail ? formatReferenceRange(buildReferenceEstimates(detail)) : null;
+    hasCutoffs = Boolean(
+      detail &&
+        (detail.practical.schedule.finishCutoffTime || detail.aidStationDetails?.some((station) => station.cutoffTime)),
+    );
   } catch {
     estimateRange = null;
   }
-  const description = buildDescription(race, estimateRange);
+  const description = buildDescription(race, estimateRange, { hasCutoffs });
   const openGraphImages = race.thumbnailUrl
     ? [{ url: race.thumbnailUrl, alt: race.name }]
     : [DEFAULT_SOCIAL_IMAGE];
