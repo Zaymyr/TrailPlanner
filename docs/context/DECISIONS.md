@@ -18,6 +18,8 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Décision.** Retour au calcul explicite, sans frise horaire. Le widget accepte une marque du catalogue (`data-marque`, produits au choix via `data-produits`) et traduit alors le résultat en gels, boisson et barres de cette marque, avec un lien d'achat par produit.
 
+**Complément (même jour).** La comparaison avec les élites n'est plus affichée : seule la petite phrase drôle reste. Les deux panneaux gardent la même hauteur.
+
 **Conséquence.** Toute marque ayant des produits officiels au catalogue peut afficher ses produits ; les autres passent par le support. Les codes promo partenaires ne sont pas affichés dans le widget. Détail : [nutrition-algorithm.md](../03-business-rules/nutrition-algorithm.md).
 
 ## 2026-12-15 — Calculateur de glucides intégrable, avec lien obligatoire vers le site
