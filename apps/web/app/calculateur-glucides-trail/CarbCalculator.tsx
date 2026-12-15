@@ -571,7 +571,11 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
                 <>
                   <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">À vous de jouer</p>
                   <p className="text-lg font-semibold text-foreground">Choisissez votre course, puis lancez le calcul.</p>
-                  <p className="text-sm text-muted-foreground">Le résultat et le petit mot du jour restent cachés jusque-là.</p>
+                  <p className="text-sm text-muted-foreground">
+                    {isEmbed
+                      ? "Le résultat reste caché jusque-là."
+                      : "Le résultat et le petit mot du jour restent cachés jusque-là."}
+                  </p>
                 </>
               )}
             </div>
@@ -619,10 +623,13 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
                 </div>
               </dl>
 
-              <aside className="min-w-0 space-y-2 rounded-xl border border-brand-border bg-card p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le mot du jour</p>
-                <p className="text-base font-semibold leading-6 text-brand sm:text-lg">{joke.text}</p>
-              </aside>
+              {/* The widget framed on third-party sites stays sober: no joke there. */}
+              {isEmbed ? null : (
+                <aside className="min-w-0 space-y-2 rounded-xl border border-brand-border bg-card p-4">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le mot du jour</p>
+                  <p className="text-base font-semibold leading-6 text-brand sm:text-lg">{joke.text}</p>
+                </aside>
+              )}
 
               {brandCatalog && estimate.totalCarbs > 0 ? (
                 <BrandMix catalog={brandCatalog} totalCarbs={estimate.totalCarbs} />
