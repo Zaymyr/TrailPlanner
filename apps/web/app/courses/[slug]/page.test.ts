@@ -334,20 +334,42 @@ describe("public race legacy slug page", () => {
   });
 
   it("does not repeat a distance already in the name and adds the estimate hook when it fits", () => {
-    const title = buildRaceMetadataTitle({ ...canonicalRace, name: "SaintéLyon — 80 km", distanceKm: 80, date: "2026-11-28" });
+    const title = buildRaceMetadataTitle({ ...canonicalRace, name: "SaintéLyon — 80 km", distanceKm: 80, date: "2026-11-28", hasAidStations: true });
 
     expect(title).toBe("SaintéLyon — 80 km | 2026 · temps & ravitos");
   });
 
   it("prefixes a generic format name with its event so titles stay unique", () => {
-    const lyon = buildRaceMetadataTitle({ ...canonicalRace, name: "10 km", eventName: "Run In Lyon", distanceKm: 10, date: "2026-10-04" });
+    const lyon = buildRaceMetadataTitle({ ...canonicalRace, name: "10 km", eventName: "Run In Lyon", distanceKm: 10, date: "2026-10-04", hasAidStations: true });
     const night = buildRaceMetadataTitle({ ...canonicalRace, name: "10 km", eventName: "LUT by Night", distanceKm: 10, date: "2026-10-04" });
 
     expect(lyon).toBe("Run In Lyon — 10 km | 2026 · temps & ravitos");
     expect(night).not.toBe(lyon);
     expect(buildRaceMetadataDescription({ ...canonicalRace, name: "10 km", eventName: "Run In Lyon" })).toMatch(/^Run In Lyon — 10 km :/);
-    expect(buildRaceMetadataTitle({ ...canonicalRace, name: "SaintéLyon — 80 km", eventName: "SaintéLyon", distanceKm: 80, date: "2026-11-28" }))
+    expect(buildRaceMetadataTitle({ ...canonicalRace, name: "SaintéLyon — 80 km", eventName: "SaintéLyon", distanceKm: 80, date: "2026-11-28", hasAidStations: true }))
       .toBe("SaintéLyon — 80 km | 2026 · temps & ravitos");
+  });
+
+  it("leads the title hook with the trace and only names sections the page shows", () => {
+    const base = { ...canonicalRace, name: "SaintéVia — 35 km", distanceKm: 35, date: "2026-12-06" };
+
+    expect(buildRaceMetadataTitle({ ...base, hasRoute: true, hasAidStations: true })).toBe("SaintéVia — 35 km | 2026 · parcours, temps & ravitos");
+    expect(buildRaceMetadataTitle({ ...base, hasRoute: true, hasAidStations: false })).toBe("SaintéVia — 35 km | 2026 · parcours & temps");
+    expect(buildRaceMetadataTitle({ ...base, hasRoute: false, hasAidStations: false })).toBe("SaintéVia — 35 km | 2026 · temps");
+    expect(buildRaceMetadataTitle({ ...base, elevationGainM: null, hasRoute: false, hasAidStations: true })).toBe("SaintéVia — 35 km | 2026 · ravitos");
+    // A longer name keeps the most searched word and drops the last facts first.
+    const long = buildRaceMetadataTitle({ ...base, name: "Ultra Mafate Trail Tour — 70 km", distanceKm: 70, hasRoute: true, hasAidStations: true });
+    expect(long).toBe("Ultra Mafate Trail Tour — 70 km | 2026 · parcours & temps");
+    expect(long.length).toBeLessThanOrEqual(60);
+  });
+
+  it("names cutoffs in the description only when the page shows them", () => {
+    const race = { ...canonicalRace, hasRoute: true, hasAidStations: true };
+
+    expect(buildRaceMetadataDescription(race, "3h10 à 5h20", { hasCutoffs: true })).toContain("Parcours, barrières horaires, ravitos");
+    expect(buildRaceMetadataDescription(race, "3h10 à 5h20")).not.toMatch(/barrières/);
+    expect(buildRaceMetadataDescription({ ...race, hasRoute: false, hasAidStations: false }, "3h10 à 5h20")).not.toMatch(/parcours|ravitos/i);
+    expect(buildRaceMetadataDescription({ ...race, elevationGainM: null }, null, { hasCutoffs: true })).toContain("Parcours, barrières horaires, ravitos");
   });
 
   it("keeps event-edition titles within 60 characters with the year", () => {

@@ -1,7 +1,8 @@
 ---
 title: race_slug_redirects Table
 scope: database
-last_verified: 2026-12-02
+last_verified: 2026-12-15
+# Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
 ai_priority: high
 related_files:
   - supabase/migrations/20260828161008_add_race_slug_redirects.sql

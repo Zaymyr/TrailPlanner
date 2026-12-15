@@ -113,6 +113,28 @@ const buildShorterIdentities = (race: PublicRace) => {
 
 const TRAILING_STOP_WORDS = new Set(["by", "de", "du", "des", "la", "le", "les", "à", "a", "et", "en", "d'", "l'", "-", "—"]);
 
+// What the course page actually shows, in the order runners search for it
+// (Search Console, 2026-12: « <course> parcours » leads, then times, then aid
+// stations). A hook never promises a section the page does not render.
+const listPageFacts = (race: PublicRace) =>
+  [
+    race.hasRoute ? "parcours" : null,
+    race.elevationGainM !== null && race.elevationGainM > 0 ? "temps" : null,
+    race.hasAidStations ? "ravitos" : null,
+  ].filter((value): value is string => Boolean(value));
+
+const joinFrench = (items: string[]) =>
+  items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} & ${items[items.length - 1]}`;
+
+// « · parcours, temps & ravitos », then shorter variants that drop the last
+// facts first, so the most searched word survives a long course name.
+const buildTitleHooks = (race: PublicRace) => {
+  const facts = listPageFacts(race);
+  const hooks: string[] = [];
+  for (let count = facts.length; count >= 1; count -= 1) hooks.push(` · ${joinFrench(facts.slice(0, count))}`);
+  return hooks;
+};
+
 export const buildRaceMetadataTitle = (race: PublicRace) => {
   const year = getEditionYear(race);
   const identity = buildRaceIdentity(race);
@@ -127,8 +149,8 @@ export const buildRaceMetadataTitle = (race: PublicRace) => {
   const compactSuffix = buildSuffix(!nameCarriesDistance);
   const compact = `${identity}${compactSuffix}`;
   if (compact.length <= MAX_TITLE_LENGTH) {
-    const hook = " · temps & ravitos";
-    return compact.length + hook.length <= MAX_TITLE_LENGTH ? `${compact}${hook}` : compact;
+    const hook = buildTitleHooks(race).find((candidate) => compact.length + candidate.length <= MAX_TITLE_LENGTH);
+    return hook ? `${compact}${hook}` : compact;
   }
   const suffix = buildSuffix(true);
   const maxIdentityLength = MAX_TITLE_LENGTH - suffix.length;
@@ -152,19 +174,44 @@ export const buildEventEditionMetadataTitle = (eventName: string, editionYear: n
   return `${truncateSeoText(identity.slice(0, identity.length - yearSuffix.length), MAX_TITLE_LENGTH - yearSuffix.length)}${yearSuffix}`;
 };
 
-// Without reference times the snippet only promises what the page shows:
-// the trace and the aid stations when the catalogue has them.
-const buildFactualHooks = (race: PublicRace) => {
-  const shown = [race.hasRoute ? "parcours" : null, race.hasAidStations ? "ravitos" : null].filter(
-    (value): value is string => Boolean(value),
-  );
+export type RaceMetadataDescriptionOptions = {
+  /** True when the page shows a finish cutoff or an aid-station cutoff. */
+  hasCutoffs?: boolean;
+};
+
+// The snippet only promises what the page shows: the trace, the cutoffs and
+// the aid stations when the catalogue has them.
+const listShownSections = (race: PublicRace, options: RaceMetadataDescriptionOptions) =>
+  [
+    race.hasRoute ? "parcours" : null,
+    options.hasCutoffs ? "barrières horaires" : null,
+    race.hasAidStations ? "ravitos" : null,
+  ].filter((value): value is string => Boolean(value));
+
+const capitalize = (value: string) => `${value.charAt(0).toUpperCase()}${value.slice(1)}`;
+
+const buildFactualHooks = (race: PublicRace, options: RaceMetadataDescriptionOptions) => {
+  const shown = listShownSections(race, options);
   if (!shown.length) return [" Infos pratiques et liens officiels de l’organisateur.", " Infos et liens officiels."];
-  const listed = shown.join(", ");
-  const label = `${listed.charAt(0).toUpperCase()}${listed.slice(1)}`;
+  const label = capitalize(shown.join(", "));
   return [` ${label}, infos pratiques et liens officiels.`, ` ${label} et infos pratiques.`];
 };
 
-export const buildRaceMetadataDescription = (race: PublicRace | null, estimateRange: string | null = null) => {
+const buildEstimateHooks = (race: PublicRace, estimateRange: string, options: RaceMetadataDescriptionOptions) => {
+  const shown = listShownSections(race, options);
+  const estimate = ` Temps estimé de ${estimateRange} selon ton niveau.`;
+  return [
+    ` ${capitalize([...shown, "infos pratiques"].join(", "))}.`,
+    ...(shown.length ? [` ${capitalize(shown.join(", "))}.`] : []),
+    "",
+  ].map((tail) => `${estimate}${tail}`);
+};
+
+export const buildRaceMetadataDescription = (
+  race: PublicRace | null,
+  estimateRange: string | null = null,
+  options: RaceMetadataDescriptionOptions = {},
+) => {
   if (!race) return "Fiche d’une course de trail sur Pace Yourself.";
   const buildIntro = (identity: string, withLocation: boolean) => {
     const details = [
@@ -176,12 +223,7 @@ export const buildRaceMetadataDescription = (race: PublicRace | null, estimateRa
     ].filter(Boolean);
     return details.length ? `${identity} : ${details.join(", ")}.` : `${identity} sur Pace Yourself.`;
   };
-  const hooks = estimateRange
-    ? [
-        ` Temps estimé de ${estimateRange} selon ton niveau. Parcours, ravitos, infos pratiques.`,
-        ` Temps estimé de ${estimateRange} selon ton niveau.`,
-      ]
-    : buildFactualHooks(race);
+  const hooks = estimateRange ? buildEstimateHooks(race, estimateRange, options) : buildFactualHooks(race, options);
   const identities = [buildRaceIdentity(race), ...buildShorterIdentities(race)];
   // Prefer a complete sentence over a snippet cut with « … »: drop the
   // optional parts (long hook, location, long event name) before truncating.
