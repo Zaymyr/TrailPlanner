@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-12-15
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Product catalogue (2026-12-13): /settings is a filterable card grid split into app/settings/_components (ProductCatalog, CatalogFilters, ProductCard, SelectionBar, AddProductDrawer, catalog-filters); selection, favourites sync, local products and the add-product form are unchanged.
 # Self-hosted fonts (2026-12-13): Bricolage Grotesque and JetBrains Mono now come from `apps/web/fonts/brand-fonts.ts` (`next/font/local`, variable woff2 committed in the repo) instead of `next/font/google`; same CSS variables, no visual change, the build no longer downloads from Google Fonts.
 # Product images (2026-12-13): every web product visual goes through `ProductImage` (fuel-type fallback, never an empty box); `POST /api/admin/products/import-images` copies hotlinked product images into the `product-images` bucket.

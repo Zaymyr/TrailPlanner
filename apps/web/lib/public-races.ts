@@ -131,7 +131,42 @@ const eventSelect = [
   "updated_at",
 ].join(",");
 
-const fetchPublicRows = async <T>(path: string, schema: z.ZodType<T>): Promise<T[]> => {
+/**
+ * Public catalogue reads must never hang a page render: a Supabase connection
+ * that stalls used to keep /courses pages busy until Vercel's 300 s timeout.
+ */
+export const PUBLIC_RACES_FETCH_TIMEOUT_MS = 8_000;
+
+/**
+ * Thrown when Supabase cannot answer (network failure, timeout, 5xx). Pages
+ * let it propagate: Next then keeps serving the last generated page (ISR)
+ * instead of caching a 404 or an empty page during a transient outage.
+ */
+export class PublicRacesUnavailableError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "PublicRacesUnavailableError";
+  }
+}
+
+export const isPublicRacesUpstreamFailure = (error: unknown): boolean => {
+  if (error instanceof PublicRacesUnavailableError) return true;
+  if (!(error instanceof Error)) return false;
+  // undici network errors ("fetch failed") and AbortSignal.timeout().
+  return (
+    (error instanceof TypeError && error.message === "fetch failed") ||
+    error.name === "TimeoutError" ||
+    error.name === "AbortError"
+  );
+};
+
+export const publicRacesFetchSignal = () => AbortSignal.timeout(PUBLIC_RACES_FETCH_TIMEOUT_MS);
+
+const fetchPublicRows = async <T>(
+  path: string,
+  schema: z.ZodType<T>,
+  options: { strict?: boolean } = {},
+): Promise<T[]> => {
   const config = getSupabaseServiceConfig();
   if (!config) return [];
 
@@ -142,10 +177,14 @@ const fetchPublicRows = async <T>(path: string, schema: z.ZodType<T>): Promise<T
         Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
       },
       next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+      signal: publicRacesFetchSignal(),
     });
 
     if (!response.ok) {
       console.error("Unable to load public race catalog", response.status, await response.text());
+      if (options.strict && response.status >= 500) {
+        throw new PublicRacesUnavailableError(`Supabase public race read failed (${response.status})`);
+      }
       return [];
     }
 
@@ -157,6 +196,11 @@ const fetchPublicRows = async <T>(path: string, schema: z.ZodType<T>): Promise<T
 
     return parsed.data;
   } catch (error) {
+    if (options.strict && isPublicRacesUpstreamFailure(error)) {
+      throw error instanceof PublicRacesUnavailableError
+        ? error
+        : new PublicRacesUnavailableError("Supabase public race read failed", { cause: error });
+    }
     console.error("Unexpected error while loading public race catalog", error);
     return [];
   }
@@ -172,6 +216,7 @@ const fetchPublicEditionRows = async (path: string): Promise<z.infer<typeof edit
         Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
       },
       next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+      signal: publicRacesFetchSignal(),
     });
     if (!response.ok) return [];
     const parsed = z.array(editionSchema).safeParse(await response.json());
@@ -196,6 +241,7 @@ const fetchEventSlugs = async (filter: string): Promise<Map<string, string>> => 
         Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
       },
       next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+      signal: publicRacesFetchSignal(),
     });
     if (!response.ok) return new Map();
     const parsed = z.array(eventSlugSchema).safeParse(await response.json());
@@ -292,6 +338,7 @@ export async function getPublicRace(slug: string): Promise<PublicRace | null> {
   const races = await fetchPublicRows(
     `races?select=${raceSelect}&slug=eq.${encodedSlug}&web_catalog_is_live=eq.true&is_public=eq.true&limit=1`,
     raceSchema,
+    { strict: true },
   );
   return loadPublicRace(races[0]);
 }
@@ -305,6 +352,7 @@ const loadPublicRace = async (
     ? await fetchPublicRows(
         `race_events?select=${eventSelect}&id=eq.${encodeURIComponent(race.event_id)}&is_live=eq.true&limit=1`,
         eventSchema,
+        { strict: true },
       )
     : [];
   const editions = race.edition_id
@@ -331,6 +379,7 @@ export async function resolvePublicRaceSlug(slug: string): Promise<PublicRaceSlu
   const redirects = await fetchPublicRows(
     `race_slug_redirects?select=race_id&old_slug=eq.${encodedSlug}&limit=1`,
     raceSlugRedirectSchema,
+    { strict: true },
   );
   const redirect = redirects[0];
   if (!redirect) return null;
@@ -338,6 +387,7 @@ export async function resolvePublicRaceSlug(slug: string): Promise<PublicRaceSlu
   const races = await fetchPublicRows(
     `races?select=${raceSelect}&id=eq.${encodeURIComponent(redirect.race_id)}&web_catalog_is_live=eq.true&is_public=eq.true&limit=1`,
     raceSchema,
+    { strict: true },
   );
   const canonicalRace = await loadPublicRace(races[0]);
   return canonicalRace ? { race: canonicalRace, shouldRedirect: true } : null;

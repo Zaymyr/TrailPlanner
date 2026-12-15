@@ -2,6 +2,7 @@
 title: Public Race Discovery
 scope: business-rule
 last_verified: 2026-12-15
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Search-intent metadata (2026-12-15): the course title hook names only the sections the page shows, led by « parcours » (« · parcours, temps & ravitos », shortened from the end); the meta description names « barrières horaires » when the page shows a finish or aid-station cutoff and no longer promises a trace or aid stations the format lacks.
 # Thin catalogue races (2026-12-04): publication minimum is name + date + distance (+ location and source URL enforced in base); a format without D+, GPX or aid station stays listed but its course page is noindex, out of the sitemap, and its meta description promises nothing it does not show.
 # Event hubs and landing pages (2026-11-22): permanent year-free event hubs (race_events.slug) are the indexable event pages and edition pages canonicalize to them; region (INSEE code) and month landing pages join the distance pages, all upcoming-only, paginated, ItemList, five-format minimum.
@@ -115,6 +116,8 @@ related_tables:
   - race_event_editions
   - race_event_edition_slug_redirects
 ---
+
+Supabase outage (2026-12-15): a course page never answers 404 or renders an empty detail because Supabase was unreachable. Reads time out after 8 s; slug resolution (`resolvePublicRaceSlug`) and `getPublicRaceDetail` throw `PublicRacesUnavailableError` on a network failure, timeout or 5xx, so the render fails and Next keeps serving the last generated page. A genuine miss (empty answer) still gives a 404.
 
 # Public Race Discovery
 
