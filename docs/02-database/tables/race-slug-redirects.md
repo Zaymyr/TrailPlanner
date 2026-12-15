@@ -2,6 +2,7 @@
 title: race_slug_redirects Table
 scope: database
 last_verified: 2026-12-15
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
 # Readable import slugs (2026-12-15): formats created by the organizer import no longer keep `organizer-import-<uuid>`; a BEFORE INSERT trigger derives `event-format-year`, and existing ones were renamed (old slugs recorded here, 308).
 ai_priority: high

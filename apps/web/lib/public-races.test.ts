@@ -6,6 +6,7 @@ import {
   getPublicRaceRegistrationUrl,
   getPublicRaces,
   PUBLIC_RACES_REVALIDATE_SECONDS,
+  PublicRacesUnavailableError,
   resolvePublicRaceSlug,
   type PublicRace,
 } from "./public-races";
@@ -37,6 +38,7 @@ describe("public race slug resolution", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("excludes catalog formats whose parent event is not live", async () => {
@@ -211,6 +213,27 @@ describe("public race slug resolution", () => {
     });
     expect(fetchMock.mock.calls[1]?.[0]).toContain("race_slug_redirects?select=race_id&old_slug=eq.ancien-trail");
     expect(fetchMock.mock.calls[2]?.[0]).toContain(`id=eq.${race.id}&web_catalog_is_live=eq.true&is_public=eq.true`);
+  });
+
+  it("fails instead of answering not-found when Supabase is unreachable", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(resolvePublicRaceSlug(race.slug)).rejects.toBeInstanceOf(PublicRacesUnavailableError);
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("fails instead of answering not-found when Supabase answers 5xx", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("upstream", { status: 503 })));
+
+    await expect(resolvePublicRaceSlug(race.slug)).rejects.toBeInstanceOf(PublicRacesUnavailableError);
+  });
+
+  it("keeps the catalog list lenient when Supabase is unreachable", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    await expect(getPublicRaces()).resolves.toEqual([]);
   });
 
   it("preserves not-found behavior when the mapped race is no longer public", async () => {

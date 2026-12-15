@@ -21,9 +21,17 @@ import {
   type OrganizerModuleKey,
   type OrganizerRaceModuleKey,
 } from "./organizer-modules";
-import { PUBLIC_RACES_REVALIDATE_SECONDS, type PublicRace } from "./public-races";
+import {
+  PUBLIC_RACES_REVALIDATE_SECONDS,
+  PublicRacesUnavailableError,
+  isPublicRacesUpstreamFailure,
+  publicRacesFetchSignal,
+  type PublicRace,
+} from "./public-races";
 import { getSupabaseServiceConfig, type SupabaseServiceConfig } from "./supabase";
 import { PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
+
+const PUBLIC_RACE_GPX_FETCH_TIMEOUT_MS = 15_000;
 
 const detailRaceSchema = z.object({
   id: z.string().uuid(),
@@ -205,7 +213,11 @@ const fetchServiceRows = async <T>(config: SupabaseServiceConfig, path: string, 
   const response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
     headers: serviceHeaders(config),
     next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+    signal: publicRacesFetchSignal(),
   });
+  if (response.status >= 500) {
+    throw new PublicRacesUnavailableError(`Supabase detail read failed (${response.status})`);
+  }
   if (!response.ok) throw new Error(`Supabase detail read failed (${response.status})`);
   return z.array(schema).parse(await response.json());
 };
@@ -421,6 +433,8 @@ async function loadRoutePreview(config: SupabaseServiceConfig, storagePath: stri
       // GPX paths are versioned on upload. Keep the raw multi-megabyte source
       // in the persistent data cache while the page data keeps its 15-minute ISR.
       next: { revalidate: 31_536_000 },
+      // The GPX is optional on the page: give up rather than hold the render.
+      signal: AbortSignal.timeout(PUBLIC_RACE_GPX_FETCH_TIMEOUT_MS),
     });
     if (!response.ok) return null;
     return buildPublicRaceRoutePreview(await response.text());
@@ -546,6 +560,9 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
     };
   } catch (error) {
     console.error("Unable to load public race detail", error);
+    // Supabase unreachable: fail the render so ISR keeps the last good page
+    // instead of caching a page stripped of its route, aid stations and times.
+    if (isPublicRacesUpstreamFailure(error)) throw error;
     return emptyDetail(race);
   }
 }
