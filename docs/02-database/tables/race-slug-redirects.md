@@ -3,11 +3,13 @@ title: race_slug_redirects Table
 scope: database
 last_verified: 2026-12-15
 # Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
+# Readable import slugs (2026-12-15): formats created by the organizer import no longer keep `organizer-import-<uuid>`; a BEFORE INSERT trigger derives `event-format-year`, and existing ones were renamed (old slugs recorded here, 308).
 ai_priority: high
 related_files:
   - supabase/migrations/20260828161008_add_race_slug_redirects.sql
   - supabase/migrations/20260923070437_separate_web_and_mobile_race_visibility.sql
   - supabase/migrations/20261125090000_fix_accent_stripped_race_slugs.sql
+  - supabase/migrations/20261215130000_readable_organizer_import_race_slugs.sql
   - supabase/tests/race_slug_redirects_checks.sql
   - apps/web/lib/public-races.ts
   - apps/web/lib/public-races.test.ts
@@ -29,6 +31,8 @@ The public course page may add a summary-only ravito timeline and an app bridge 
 Public course details can now show additive third-party bib-pickup conditions. Canonical slug resolution, former-slug redirects, visibility checks, and redirect integrity are unchanged.
 
 Catalogue data quality (2026-11-22): after canonical resolution the page marks the Trail TST demo `noindex,follow` (metadata `robots`) without official links or `SportsEvent`, drops `eventStatus`/`Offer` for finished formats, hides placeholder D− values and writes description distances with a French decimal comma. A former slug of a demo format still redirects the same way; slug identity, reservations and visibility rechecks are unchanged.
+
+Readable import slugs (2026-12-15): `confirm_organizer_import_formats` still inserts `organizer-import-<uuid>` placeholders, but the BEFORE INSERT trigger `assign_readable_import_race_slug` replaces them with `public.build_readable_race_slug(event, format, date)` (event and format names through `build_race_event_slug`, the event part dropped when the format name already contains it, then `-YYYY`), made unique by `public.next_free_race_slug` (`-2`, `-3`… skipping current slugs and reserved former slugs). The migration renamed the existing placeholder slugs in creation order; `record_race_slug_redirect` stored each old slug, so former URLs answer 308.
 
 Event hubs (2026-11-22): `lib/public-races.ts` adds the parent event's hub slug (`eventSlug`, separate lenient `race_events?select=id,slug` read) and the derived `regionSlug` to the catalog DTO; the course breadcrumb links the hub. Format slug resolution, former-slug redirects and visibility rechecks are unchanged.
 

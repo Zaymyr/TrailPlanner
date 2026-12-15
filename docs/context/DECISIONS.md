@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-15 — Slugs lisibles pour les formats créés par l'import organisateur
+
+**Contexte.** L'import assisté créait les formats avec un slug technique `organizer-import-<uuid>` : 23 fiches publiques avaient une URL illisible, sans nom de course ni année, alors que ces mots comptent pour Google.
+
+**Décision.** Un trigger BEFORE INSERT sur `races` remplace ce slug par `evenement-format-annee` (suffixe `-2`, `-3` si déjà pris). Les fiches existantes sont renommées par migration ; l'ancien slug part dans `race_slug_redirects` et redirige en 308.
+
+**Conséquence.** Plus aucune URL publique en `organizer-import-`. Les anciennes URL déjà vues par Google redirigent. Détail : [race-slug-redirects.md](../02-database/tables/race-slug-redirects.md).
+
 ## 2026-12-15 — Métadonnées des fiches courses calées sur les recherches réelles
 
 **Contexte.** Search Console (28 jours au 15/12) : 156 clics pour 7 593 impressions, position moyenne 8,8. Les requêtes qui amènent des impressions sont « <course> parcours », « <course> 2026 » et « barrière horaire » ; le titre annonçait « temps & ravitos » même sans ravitos sur la page.
