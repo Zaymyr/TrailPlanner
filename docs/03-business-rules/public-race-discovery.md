@@ -2,6 +2,7 @@
 title: Public Race Discovery
 scope: business-rule
 last_verified: 2026-12-15
+# AI-citable answers (2026-12-15): every course page renders a server-side answer summary under the hero and a visible « Questions fréquentes » block (distance/D+, cutoffs, finishing time, aid stations, date and start) mirrored in FAQPage JSON-LD (`race-faq.ts`); `/llms.txt` maps the site for AI assistants.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Search-intent metadata (2026-12-15): the course title hook names only the sections the page shows, led by « parcours » (« · parcours, temps & ravitos », shortened from the end); the meta description names « barrières horaires » when the page shows a finish or aid-station cutoff and no longer promises a trace or aid stations the format lacks.
 # Thin catalogue races (2026-12-04): publication minimum is name + date + distance (+ location and source URL enforced in base); a format without D+, GPX or aid station stays listed but its course page is noindex, out of the sitemap, and its meta description promises nothing it does not show.
@@ -61,6 +62,11 @@ related_files:
   - apps/web/app/courses/[slug]/race-structured-data.ts
   - apps/web/app/courses/[slug]/race-structured-data.test.ts
   - apps/web/app/courses/[slug]/race-time-estimates.ts
+  - apps/web/app/courses/[slug]/race-faq.ts
+  - apps/web/app/courses/[slug]/race-faq.test.ts
+  - apps/web/app/llms.txt/route.ts
+  - apps/web/app/llms.txt/llms-content.ts
+  - apps/web/app/llms.txt/llms-content.test.ts
   - apps/web/app/courses/_components/RaceTimeEstimates.tsx
   - apps/web/app/courses/_components/RaceSectionTabs.tsx
   - apps/web/app/courses/_components/PublicHeroShell.tsx
@@ -195,6 +201,18 @@ The page always exposes `BreadcrumbList` structured data and exposes `SportsEven
 - distinct format/event official sources and available official event social profiles.
 
 Sharing uses the native Web Share sheet when available, which lets installed mobile apps such as Instagram participate. Facebook remains a direct action, copy is always explicit, and the main action falls back to copy when Web Share is unavailable. Native cancellation does not trigger a surprise copy. Missing Clipboard support falls back to the browser copy command and reports success/failure through an accessible live status.
+
+### Answers for search engines and AI assistants (2026-12-15)
+
+Runners ask search engines and AI assistants « barrière horaire de X », « temps pour finir X », « parcours X ». The course page answers in server-rendered text, not only in metric tiles and accordions:
+
+- right under the hero, `buildRaceAnswerSummary` prints one or two sentences: name, distance and D+, date, place, start time, then the reference time range, the finish cutoff (or the Livret maximum time) and the aid-station count;
+- before « À propos », a visible « Questions fréquentes sur X » block built by `buildRaceFaq`: distance and D+/D−/max altitude, cutoff (finish clock with start clock, Livret maximum time, intermediate aid-station cutoffs sorted by km, cutoff note), finishing time per reference level with its flat pace, aid stations (first 12 listed by km), date, place and start;
+- the same questions are emitted as `FAQPage` JSON-LD (`@id` `<canonical>#faq`), except on the Trail TST demo.
+
+A published Livret's start, finish cutoff and maximum duration win over the live-table schedule, as in the hero. A question whose facts are missing is omitted, never answered vaguely; intermediate cutoffs only appear when the detailed aid-station contract is public (published Livret with the `aid_stations` module).
+
+`/llms.txt` (`app/llms.txt/route.ts`, same 15-minute revalidation as the sitemap) is a Markdown map of the site following llmstxt.org: product summary, how a course page answers, tools (planner, carbohydrate calculator, methodology), the catalogue with the indexable distance, region and month landing pages (same five-format threshold, demo excluded), Livret and organizer pages, French blog guides, then an Optional section with the sitemap.
 
 ## Catalog Event Grouping
 
@@ -358,6 +376,7 @@ Not carried over to the web race page: gear checklist ticks, the linked personal
 - Never reuse a former slug for another race. It remains reserved in `race_slug_redirects` while the target race exists.
 - Do not run a slug migration from the dry-run script; it deliberately has no write path.
 - Never cut a title or description inside a word, and keep sibling formats distinct: when shortening, the format name (not the event prefix) is what must survive.
+- Keep the FAQ answers and the FAQPage JSON-LD built from the same `buildRaceFaq` items: Google requires the marked-up questions to be visible on the page. Never add a question whose answer would come from absent data (no « environ » duration without D+, no cutoff without an organizer clock).
 
 ## Related Docs
 

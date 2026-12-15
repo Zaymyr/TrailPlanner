@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-15 — Fiches courses citables par les IA et /llms.txt
+
+**Contexte.** ChatGPT envoie déjà du trafic (utm_source=chatgpt.com dans PostHog). Sur une fiche course, les chiffres (barrière, temps, ravitos) n'étaient que des tuiles, des onglets et des accordéons : rien qu'une IA puisse citer comme une phrase de réponse.
+
+**Décision.** Chaque fiche rend côté serveur un résumé chiffré sous le hero et un bloc « Questions fréquentes » (distance et D+, barrière horaire, temps pour finir, ravitos, date et départ), repris en JSON-LD `FAQPage`. Une question sans donnée n'est pas posée. `/llms.txt` décrit le site et ses pages clés.
+
+**Conséquence.** Suivre dans PostHog les visites `utm_source` chatgpt.com / perplexity.ai et les impressions « barrière horaire » dans Search Console. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md).
+
 ## 2026-12-15 — Slugs lisibles pour les formats créés par l'import organisateur
 
 **Contexte.** L'import assisté créait les formats avec un slug technique `organizer-import-<uuid>` : 23 fiches publiques avaient une URL illisible, sans nom de course ni année, alors que ces mots comptent pour Google.

@@ -29,6 +29,8 @@ import { StickyEstimateBar } from "../_components/StickyEstimateBar";
 import { buildRaceMetadataDescription, buildRaceMetadataTitle, formatPublicRaceDate } from "./race-metadata";
 import { buildRaceOverview, buildRaceStructuredData } from "./race-structured-data";
 import { buildReferenceEstimates, formatReferenceRange } from "./race-time-estimates";
+import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
+import { getDisplayedElevationLossM } from "../_components/catalog-display";
 import { isThinRace } from "../../../lib/race-seo-quality";
 
 export const revalidate = 900;
@@ -279,6 +281,18 @@ export default async function RacePage({ params }: PageProps) {
   ].filter((link): link is { kind: "website" | "instagram" | "facebook"; url: string } => Boolean(link));
   const keyStartTime = racebook?.startTime ?? schedule.startTime;
   const keyFinishCutoff = racebook?.finishCutoff ?? schedule.finishCutoffTime;
+  // Server-rendered answers to the questions asked about a course (cutoffs, time,
+  // route, ravitos): a short summary under the hero and a visible FAQ mirrored in JSON-LD.
+  const faqOptions = {
+    formattedDate,
+    formattedEndDate,
+    estimates: referenceEstimates,
+    elevationLossM: getDisplayedElevationLossM(race),
+    racebook,
+  };
+  const faqItems = buildRaceFaq(race, faqOptions);
+  const answerSummary = buildRaceAnswerSummary(race, faqOptions);
+  const faqStructuredData = isDemo ? null : buildRaceFaqStructuredData(faqItems, canonicalUrl);
 
   // With a Livret, its own tab bar (the app's five tabs) is the page navigation.
   const sectionTabs = racebook ? [] : [
@@ -295,6 +309,9 @@ export default async function RacePage({ params }: PageProps) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       ) : null}
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbData).replace(/</g, "\\u003c") }} />
+      {faqStructuredData ? (
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqStructuredData).replace(/</g, "\\u003c") }} />
+      ) : null}
 
       <nav aria-label="Fil d’Ariane" className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap text-xs text-muted-foreground sm:text-sm">
         <Link className="shrink-0 hover:text-brand hover:underline" href="/">Accueil</Link>
@@ -321,6 +338,12 @@ export default async function RacePage({ params }: PageProps) {
         racebook={racebook}
         organizerLinks={organizerLinks}
       />
+
+      {answerSummary ? (
+        <p data-testid="race-answer-summary" className="max-w-4xl text-sm leading-6 text-foreground sm:text-base">
+          {answerSummary}
+        </p>
+      ) : null}
 
       <RaceSectionTabs tabs={sectionTabs} />
 
@@ -522,6 +545,20 @@ export default async function RacePage({ params }: PageProps) {
         </span>
         <span aria-hidden="true" className="text-xl text-brand">›</span>
       </Link>
+
+      {faqItems.length ? (
+        <section id="questions" className="scroll-mt-16 space-y-3" aria-labelledby="race-faq-heading">
+          <h2 id="race-faq-heading" className="text-xl font-bold text-foreground sm:text-2xl">Questions fréquentes sur {race.name}</h2>
+          <div className="divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+            {faqItems.map((item) => (
+              <div key={item.question} className="space-y-1 py-4">
+                <h3 className="font-semibold text-foreground">{item.question}</h3>
+                <p className="text-sm leading-6 text-muted-foreground sm:text-base">{item.answer}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       <section className="space-y-2" aria-labelledby="race-overview-heading">
         <h2 id="race-overview-heading" className="text-xl font-bold text-foreground sm:text-2xl">À propos de {race.name}</h2>
