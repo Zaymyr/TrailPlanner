@@ -1,7 +1,7 @@
 ---
 title: Nutrition Algorithm
 scope: business-rule
-last_verified: 2026-12-13
+last_verified: 2026-12-15
 # Draft-restored toast (2026-12-15): the web planner « Brouillon non sauvegardé restauré » toast now closes after 8 s, sits bottom-right instead of over the header, and « Annuler » discards the draft instead of restoring it again; no change to this document's subject.
 # Product catalogue grid (2026-12-13): productSettings gains catalog and selectionBar copy for the /settings card grid; selection, favourites and allocation rules are unchanged.
 # Product images (2026-12-13): product thumbnails (planner product table and detail, organizer ravito product picker) render through `ProductImage`, which falls back to the fuel-type icon and brand initial when an image is missing or broken; presentation only, no change to this document's subject.
@@ -14,10 +14,15 @@ related_files:
   - apps/web/lib/nutrition.ts
   - apps/web/lib/carb-calculator.ts
   - apps/web/lib/carb-calculator-fun.ts
+  - apps/web/lib/carb-calculator-plan.ts
+  - apps/web/lib/carb-calculator-embed.ts
+  - apps/web/lib/carb-calculator-brand.ts
+  - apps/web/app/calculateur-glucides-trail/carb-calculator-brand.test.ts
   - apps/web/app/calculateur-glucides-trail/page.tsx
   - apps/web/app/calculateur-glucides-trail/CarbCalculator.tsx
   - apps/web/app/calculateur-glucides-trail/carb-calculator.test.ts
   - apps/web/app/calculateur-glucides-trail/carb-calculator-fun.test.ts
+  - apps/web/app/calculateur-glucides-trail/carb-calculator-plan.test.ts
   - apps/web/lib/product-types.ts
   - apps/web/lib/fuel-types.ts
   - apps/web/lib/default-products.ts
@@ -166,7 +171,9 @@ Planner segment code in `apps/web/app/(planner)/race-planner/utils/segments.ts` 
 
 ## Quick Carb Calculator
 
-The public `/calculateur-glucides-trail` page is a simplified acquisition tool, not a replacement for the full planner. Expected effort duration and self-reported digestive tolerance are the only inputs used by the carbohydrate estimate. Distance is used to project a referenced elite's average UTMB speed over the runner's course length; elevation gain is displayed beside that projected comparison as course context, but is not used to normalize either pace. Neither input may feed the carbohydrate interpolation. All four slider values remain visible, but no nutrition estimate is displayed until the runner explicitly starts the calculation. Changing a slider after a result invalidates that result and requires a new calculation.
+The public `/calculateur-glucides-trail` page is a simplified acquisition tool, not a replacement for the full planner. Expected effort duration and self-reported digestive tolerance are the only inputs used by the carbohydrate estimate. Distance is used to project a referenced elite's average UTMB speed over the runner's course length; elevation gain is displayed beside that projected comparison as course context, but is not used to normalize either pace. Neither input may feed the carbohydrate interpolation. All four slider values and the four course presets (`CARB_CALCULATOR_PRESETS` in `apps/web/lib/carb-calculator-plan.ts`, step-aligned with the sliders) remain visible, but no nutrition estimate is displayed until the runner explicitly starts the calculation (maintainer decision, 2026-12-15: the tool stays deliberately simple). Changing a slider or a preset after a result invalidates that result and requires a new calculation. The result shows a half-gauge with the hourly target inside the duration range, total grams, average speed, the elite comparison with its joke, then one line of everyday equivalents. Equivalents use fixed reference contents: gel `25 g` (same as the default Maurten Gel 100 product), bar `40 g`, 500 ml drink flask `30 g`; the page tells runners to check their own labels. There is no hour-by-hour breakdown.
+
+In the embeddable widget, an integrator can name a catalog brand (`data-marque`, optional `data-produits` slugs). The equivalents are then replaced by a mix of that brand's official live products (`apps/web/lib/carb-calculator-brand.ts`): one product per type among gel, drink mix and bar (the chosen slug, else the product page with the most variants, then name order). The total is split 40 % gels / 35 % drink / 25 % bars, renormalized over the types the brand has; drink and bar counts are rounded to whole units and the first type absorbs the remainder, with at least one unit overall. Each line links to the product's HTTPS `product_url`. This mix is presentation only and never changes the estimate.
 
 `getCarbRangeForDuration` builds a smooth UI range from common endurance-duration guideposts:
 
@@ -181,7 +188,7 @@ The page must keep its training-tolerance disclaimer. It presents the result as 
 
 Its Open Graph and Twitter metadata use the shared public social image. This is acquisition presentation only and does not change calculator inputs, interpolation, or safety copy.
 
-The result includes one random elite and one random joke from the fixed catalogs in `apps/web/lib/carb-calculator-fun.ts`. The compact headline projects the elite's average UTMB speed over the runner's entered distance and reports only the projected time gap, alongside the entered D+. A separate, larger line delivers a short trail-specific joke with an emoji. It does not claim the two courses are equivalent and never affects carbohydrate calculations. A new calculation avoids immediately repeating either the athlete or the joke.
+The result includes one random elite and one random joke from the fixed catalogs in `apps/web/lib/carb-calculator-fun.ts`. The compact headline projects the elite's average UTMB speed over the runner's entered distance and reports only the projected time gap, alongside the entered D+. A separate, larger line delivers a short trail-specific joke with an emoji. It does not claim the two courses are equivalent and never affects carbohydrate calculations. A new calculation avoids immediately repeating either the athlete or the joke. The embeddable widget shows the same comparison.
 
 Calculator share links are stateless and accept only a complete `duration`, `tolerance`, `distance`, `elevation`, `comparison`, and `joke` query tuple. Duration must be within `0.5..30` on `0.5` steps, tolerance within `0..100` on `5` steps, distance within `5..200 km` on `5 km` steps, elevation within `0..15000 m` on `100 m` steps, and both ids must exist in their fixed catalogs. A valid tuple restores the same inputs, estimate, and copy without replaying the artificial loading delay; invalid or incomplete tuples display the initial calculator state.
 

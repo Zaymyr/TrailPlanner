@@ -12,6 +12,22 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** Suivre dans PostHog les visites `utm_source` chatgpt.com / perplexity.ai et les impressions « barrière horaire » dans Search Console. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md).
 
+## 2026-12-15 — Calculateur de glucides : calcul sur clic, et produits de marque dans le widget
+
+**Contexte.** La première refonte affichait le résultat en direct avec une frise heure par heure. Faustin veut garder l'outil volontairement simple : rien tant qu'on n'a pas cliqué sur « Calculer », puis le résultat et la blague. Il veut aussi que les marques de nutrition aient une raison d'intégrer le widget.
+
+**Décision.** Retour au calcul explicite, sans frise horaire. Le widget accepte une marque du catalogue (`data-marque`, produits au choix via `data-produits`) et traduit alors le résultat en gels, boisson et barres de cette marque, avec un lien d'achat par produit.
+
+**Conséquence.** Toute marque ayant des produits officiels au catalogue peut afficher ses produits ; les autres passent par le support. Les codes promo partenaires ne sont pas affichés dans le widget. Détail : [nutrition-algorithm.md](../03-business-rules/nutrition-algorithm.md).
+
+## 2026-12-15 — Calculateur de glucides intégrable, avec lien obligatoire vers le site
+
+**Contexte.** Google ignore 838 fiches faute d'autorité : il faut des liens entrants. Le calculateur de glucides est l'outil le plus facile à partager et à reprendre par des clubs, organisateurs et blogs.
+
+**Décision.** Le calculateur affiche son résultat en direct (préréglages, frise horaire, équivalents) et le partage montre le résultat dans l'aperçu social. Il devient intégrable : le code à coller est un lien suivi vers `/calculateur-glucides-trail` plus un script qui monte l'iframe au-dessus de ce lien ; sans le lien, rien ne s'affiche. Seules les routes `/embed/*` peuvent être affichées dans un autre site.
+
+**Conséquence.** Chaque site qui intègre le widget pointe vers pace-yourself.com depuis sa propre page. Le suivi des intégrations (paramètre `ref` de l'iframe) reste à exploiter. Détail : [web-app.md](../01-architecture/web-app.md).
+
 ## 2026-12-15 — Slugs lisibles pour les formats créés par l'import organisateur
 
 **Contexte.** L'import assisté créait les formats avec un slug technique `organizer-import-<uuid>` : 23 fiches publiques avaient une URL illisible, sans nom de course ni année, alors que ces mots comptent pour Google.

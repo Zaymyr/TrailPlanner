@@ -20,6 +20,7 @@ related_files:
   - supabase/migrations/20261208120000_add_products_serving_size_g.sql
   - apps/web/app/api/admin/products/route.ts
   - apps/web/app/api/products/route.ts
+  - apps/web/app/api/carb-calculator/brand-products/route.ts
   - apps/web/app/api/products/[productId]/route.ts
   - apps/web/app/api/products/[productId]/image/route.ts
   - apps/web/lib/optimized-image.ts
@@ -134,6 +135,8 @@ The maintenance-only `product_brand_review` view uses `security_invoker = true`,
 - Shared catalog seed migrations should store the consumable unit used by the runner, not ecommerce bundle sizes. For example, drink mixes use one serving sachet, gels use one gel, and multipacks are represented through the same per-unit nutrition.
 - Organizer-created ravito products should remain non-official and non-live unless they are intentionally promoted through a separate catalog curation flow.
 - The organizer ravito product picker reads the normal live product catalog for existing products and displays nutrition fields from `products`; non-live organizer-created rows are attached only through the scoped organizer station-product route.
+
+- The public `GET /api/carb-calculator/brand-products` route (embeddable carb calculator, 2026-12-15) reads official live gels, drink mixes and bars with `carbs_g > 0` and a brand through the service role and returns only slug, name, type, carbs, HTTPS `product_url` and HTTPS `image_url`.
 
 ## Common Queries
 

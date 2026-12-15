@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type SVGProps } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from "react";
 
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
@@ -16,9 +16,39 @@ import {
   type CarbComparisonId,
   type CarbJokeId,
 } from "../../lib/carb-calculator-fun";
+import {
+  CARB_CALCULATOR_PRESETS,
+  CARB_GAUGE_MAX,
+  formatCount,
+  formatDurationHours,
+  getCarbEquivalents,
+  getGaugeRatio,
+  type CarbCalculatorPreset,
+} from "../../lib/carb-calculator-plan";
+import {
+  CARB_BRAND_PARAM,
+  CARB_BRAND_PRODUCTS_API_PATH,
+  CARB_BRAND_PRODUCTS_PARAM,
+  buildBrandMix,
+  carbBrandProductsResponseSchema,
+  formatBrandMixCount,
+  parseBrandParam,
+  parseProductSlugsParam,
+  pickBrandProducts,
+  type CarbBrandProduct,
+} from "../../lib/carb-calculator-brand";
+import { CARB_CALCULATOR_RESULT_PATH } from "../../lib/carb-calculator-embed";
 
 type CalculationStatus = "idle" | "calculating" | "ready";
 type ShareStatus = "idle" | "shared" | "copied" | "error";
+
+export type CarbCalculatorVariant = "page" | "embed";
+
+type CarbCalculatorProps = {
+  variant?: CarbCalculatorVariant;
+};
+
+const CALCULATION_DELAY_MS = 800;
 
 type CalculatedInput = {
   duration: number;
@@ -26,8 +56,6 @@ type CalculatedInput = {
   distance: number;
   elevation: number;
 };
-
-const CALCULATION_DELAY_MS = 800;
 
 const getToleranceLabel = (value: number) => {
   if (value <= 25) return "J’ai souvent des nausées";
@@ -61,11 +89,199 @@ function ShareIcon(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-export function CarbCalculator() {
+type SliderFieldProps = {
+  label: string;
+  output: ReactNode;
+  valueText: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (value: number) => void;
+  disabled: boolean;
+  legend: ReactNode;
+  stackedOutput?: boolean;
+};
+
+function SliderField({ label, output, valueText, min, max, step, value, onChange, disabled, legend, stackedOutput }: SliderFieldProps) {
+  const progress = ((value - min) / (max - min)) * 100;
+
+  return (
+    <label className="block space-y-3 text-sm font-semibold text-foreground">
+      <span
+        className={
+          stackedOutput
+            ? "flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+            : "flex items-center justify-between gap-4"
+        }
+      >
+        <span>{label}</span>
+        <output
+          className={
+            stackedOutput
+              ? "text-base font-bold leading-snug text-brand sm:text-right"
+              : "shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold tabular-nums text-brand"
+          }
+        >
+          {output}
+        </output>
+      </span>
+      <input
+        type="range"
+        aria-label={label}
+        aria-valuetext={valueText}
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(Number(event.target.value))}
+        style={{
+          background: `linear-gradient(to right, hsl(var(--brand)) ${progress}%, hsl(var(--muted)) ${progress}%)`,
+        }}
+        className="h-2 w-full cursor-pointer appearance-none rounded-full accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
+      />
+      {legend}
+    </label>
+  );
+}
+
+function CarbGauge({ carbsPerHour, rangeMin, rangeMax }: { carbsPerHour: number; rangeMin: number; rangeMax: number }) {
+  const ratio = getGaugeRatio(carbsPerHour);
+  const rangeStart = getGaugeRatio(rangeMin);
+  const rangeLength = Math.max(0, getGaugeRatio(rangeMax) - rangeStart);
+  const arc = "M 20 100 A 80 80 0 0 1 180 100";
+  const angle = Math.PI * (1 - ratio);
+  const needleX = 100 + 80 * Math.cos(angle);
+  const needleY = 100 - 80 * Math.sin(angle);
+
+  return (
+    <div className="relative mx-auto w-full max-w-[18rem]">
+      <svg viewBox="0 0 200 116" className="mb-6 w-full" aria-hidden="true">
+        <path d={arc} pathLength={100} fill="none" stroke="hsl(var(--muted))" strokeWidth="16" strokeLinecap="round" />
+        <path
+          d={arc}
+          pathLength={100}
+          fill="none"
+          stroke="hsl(var(--brand) / 0.25)"
+          strokeWidth="16"
+          strokeDasharray={`${rangeLength * 100} 200`}
+          strokeDashoffset={-rangeStart * 100}
+          className="transition-all duration-500 ease-out motion-reduce:transition-none"
+        />
+        <path
+          d={arc}
+          pathLength={100}
+          fill="none"
+          stroke="hsl(var(--brand))"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={`${ratio * 100} 200`}
+          className="transition-all duration-500 ease-out motion-reduce:transition-none"
+        />
+        <circle
+          cx={needleX}
+          cy={needleY}
+          r="9"
+          fill="hsl(var(--card))"
+          stroke="hsl(var(--brand))"
+          strokeWidth="4"
+          className="transition-all duration-500 ease-out motion-reduce:transition-none"
+        />
+        <text x="20" y="114" textAnchor="middle" className="fill-muted-foreground text-[9px]">
+          0
+        </text>
+        <text x="180" y="114" textAnchor="middle" className="fill-muted-foreground text-[9px]">
+          {CARB_GAUGE_MAX}
+        </text>
+      </svg>
+      <div className="absolute inset-x-0 -bottom-1 text-center">
+        <p className="text-5xl font-bold tabular-nums tracking-tight text-foreground">{carbsPerHour}</p>
+        <p className="text-sm font-semibold text-brand">g de glucides / heure</p>
+      </div>
+    </div>
+  );
+}
+
+type BrandCatalog = { brand: string; products: CarbBrandProduct[] };
+
+/** Loads the products of the brand named by `?marque=` on the framed widget page. */
+function useBrandCatalog(enabled: boolean): BrandCatalog | null {
+  const [catalog, setCatalog] = useState<BrandCatalog | null>(null);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const params = new URLSearchParams(window.location.search);
+    const brand = parseBrandParam(params.get(CARB_BRAND_PARAM));
+    if (!brand) return;
+    const preferredSlugs = parseProductSlugsParam(params.get(CARB_BRAND_PRODUCTS_PARAM));
+    const controller = new AbortController();
+
+    fetch(`${CARB_BRAND_PRODUCTS_API_PATH}?${CARB_BRAND_PARAM}=${encodeURIComponent(brand)}`, {
+      signal: controller.signal,
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        const parsed = carbBrandProductsResponseSchema.safeParse(payload);
+        if (!parsed.success || !parsed.data.brand) return;
+        const products = pickBrandProducts(parsed.data.products, preferredSlugs);
+        if (products.length > 0) setCatalog({ brand: parsed.data.brand, products });
+      })
+      .catch(() => {
+        // Unknown brand or network failure: the widget keeps its generic equivalents.
+      });
+
+    return () => controller.abort();
+  }, [enabled]);
+
+  return catalog;
+}
+
+function BrandMix({ catalog, totalCarbs }: { catalog: BrandCatalog; totalCarbs: number }) {
+  const mix = buildBrandMix(totalCarbs, catalog.products);
+  if (!mix) return null;
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Avec les produits {catalog.brand}</p>
+      <ul className="grid min-w-0 grid-cols-1 gap-1.5 text-sm">
+        {mix.lines.map((line) => (
+          <li key={line.product.slug} className="flex min-w-0 items-center gap-3 rounded-lg bg-card px-3 py-2">
+            {line.product.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- catalog images live on arbitrary brand hosts
+              <img src={line.product.imageUrl} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-md object-contain" />
+            ) : null}
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold text-foreground">{formatBrandMixCount(line)}</span>
+              <span className="block truncate text-xs text-muted-foreground">
+                {line.product.name} · {formatCount(line.product.carbsGrams)} g l’unité
+              </span>
+            </span>
+            {line.product.url ? (
+              <a
+                href={line.product.url}
+                target="_blank"
+                rel="noopener"
+                className="shrink-0 rounded-md border border-brand-border px-2.5 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand-surface"
+              >
+                Acheter
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-muted-foreground">Soit environ {mix.totalCarbs} g de glucides au total.</p>
+    </div>
+  );
+}
+
+export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
+  const isEmbed = variant === "embed";
   const [duration, setDuration] = useState(6);
-  const [distance, setDistance] = useState(50);
+  const [distance, setDistance] = useState(40);
   const [elevation, setElevation] = useState(2000);
   const [digestiveTolerance, setDigestiveTolerance] = useState(50);
+  const [activePresetId, setActivePresetId] = useState<CarbCalculatorPreset["id"] | null>("marathon");
   const [status, setStatus] = useState<CalculationStatus>("idle");
   const [calculatedInput, setCalculatedInput] = useState<CalculatedInput | null>(null);
   const [comparisonId, setComparisonId] = useState<CarbComparisonId | null>(null);
@@ -76,22 +292,18 @@ export function CarbCalculator() {
   const lastJokeIdRef = useRef<CarbJokeId | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const shouldFocusResultRef = useRef(false);
+  const brandCatalog = useBrandCatalog(isEmbed);
 
   const estimate = useMemo(
     () =>
       calculatedInput
-        ? estimateCarbs({
-            durationHours: calculatedInput.duration,
-            digestiveTolerance: calculatedInput.tolerance,
-          })
+        ? estimateCarbs({ durationHours: calculatedInput.duration, digestiveTolerance: calculatedInput.tolerance })
         : null,
     [calculatedInput],
   );
   const comparison = comparisonId ? getCarbComparison(comparisonId) : null;
   const comparisonCopy =
-    comparison && calculatedInput && jokeId
-      ? formatCarbComparison(comparison, { ...calculatedInput, jokeId })
-      : null;
+    comparison && calculatedInput && jokeId ? formatCarbComparison(comparison, { ...calculatedInput, jokeId }) : null;
 
   useEffect(() => {
     const sharedState = parseSharedCarbCalculatorState(window.location.search);
@@ -101,6 +313,7 @@ export function CarbCalculator() {
     setDistance(sharedState.distance);
     setElevation(sharedState.elevation);
     setDigestiveTolerance(sharedState.tolerance);
+    setActivePresetId(null);
     setCalculatedInput({
       duration: sharedState.duration,
       tolerance: sharedState.tolerance,
@@ -127,6 +340,7 @@ export function CarbCalculator() {
     [],
   );
 
+  // Any change hides the result until the runner asks for a new calculation.
   const resetResult = () => {
     setStatus("idle");
     setCalculatedInput(null);
@@ -135,23 +349,16 @@ export function CarbCalculator() {
     setShareStatus("idle");
   };
 
-  const handleDurationChange = (nextDuration: number) => {
-    setDuration(nextDuration);
+  const onSliderChange = () => {
+    setActivePresetId(null);
     resetResult();
   };
 
-  const handleToleranceChange = (nextTolerance: number) => {
-    setDigestiveTolerance(nextTolerance);
-    resetResult();
-  };
-
-  const handleDistanceChange = (nextDistance: number) => {
-    setDistance(nextDistance);
-    resetResult();
-  };
-
-  const handleElevationChange = (nextElevation: number) => {
-    setElevation(nextElevation);
+  const applyPreset = (preset: CarbCalculatorPreset) => {
+    setDuration(preset.duration);
+    setDistance(preset.distance);
+    setElevation(preset.elevation);
+    setActivePresetId(preset.id);
     resetResult();
   };
 
@@ -179,16 +386,10 @@ export function CarbCalculator() {
     }, CALCULATION_DELAY_MS);
   };
 
-  const copyShareLink = async (shareUrl: string) => {
-    if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-    await navigator.clipboard.writeText(shareUrl);
-    setShareStatus("copied");
-  };
-
   const handleShare = async () => {
-    if (!estimate || !comparison || !calculatedInput || !comparisonCopy || !jokeId) return;
+    if (!estimate || !comparison || !calculatedInput || !jokeId) return;
 
-    const shareUrl = buildCarbCalculatorShareUrl(window.location.href, {
+    const shareUrl = buildCarbCalculatorShareUrl(new URL(CARB_CALCULATOR_RESULT_PATH, window.location.origin).toString(), {
       duration: calculatedInput.duration,
       tolerance: calculatedInput.tolerance,
       distance: calculatedInput.distance,
@@ -196,13 +397,13 @@ export function CarbCalculator() {
       comparisonId: comparison.id,
       jokeId,
     });
-    const text = `Mon estimation trail : ${estimate.carbsPerHour} g/h, soit ${estimate.totalCarbs} g au total. ${comparisonCopy.headline} ${comparisonCopy.punchline}`;
+    const text = `Mon objectif trail : ${estimate.carbsPerHour} g de glucides par heure, soit ${estimate.totalCarbs} g sur ${calculatedInput.distance} km. Et toi ?`;
 
     setShareStatus("idle");
 
     if (navigator.share) {
       try {
-        await navigator.share({ title: "Mon estimation de glucides trail", text, url: shareUrl });
+        await navigator.share({ title: "Mon objectif de glucides en trail", text, url: shareUrl });
         setShareStatus("shared");
         return;
       } catch (error) {
@@ -211,145 +412,152 @@ export function CarbCalculator() {
     }
 
     try {
-      await copyShareLink(shareUrl);
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(shareUrl);
+      setShareStatus("copied");
     } catch {
       setShareStatus("error");
     }
   };
 
   const controlsDisabled = status === "calculating";
+  const equivalents = estimate ? getCarbEquivalents(estimate.totalCarbs) : [];
 
   return (
-    <div className="grid min-w-0 gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-      <Card className="min-w-0">
-        <CardContent className="space-y-8 py-7">
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center justify-between gap-4">
-              <span>Durée prévue</span>
-              <output className="shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold text-brand">
-                {duration} h
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Durée prévue"
-              aria-valuetext={`${duration} heures`}
-              min="0.5"
-              max="30"
-              step="0.5"
-              value={duration}
-              disabled={controlsDisabled}
-              onChange={(event) => handleDurationChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="flex justify-between text-xs font-normal text-muted-foreground">
-              <span>30 min</span>
-              <span>30 h</span>
-            </span>
-          </label>
+    <div className={isEmbed ? "grid min-w-0 gap-4 md:grid-cols-2" : "grid min-w-0 gap-6 lg:grid-cols-[1fr_1fr]"}>
+      <Card className="min-w-0 self-start">
+        <CardContent className={isEmbed ? "space-y-6 py-5" : "space-y-7 py-7"}>
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Votre course</p>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {CARB_CALCULATOR_PRESETS.map((preset) => {
+                const isActive = preset.id === activePresetId;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    disabled={controlsDisabled}
+                    onClick={() => applyPreset(preset)}
+                    className={`min-h-11 rounded-lg border px-2 py-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60 ${
+                      isActive
+                        ? "border-brand bg-brand text-brand-foreground"
+                        : "border-border bg-card text-foreground hover:border-brand-border hover:bg-brand-surface"
+                    }`}
+                  >
+                    <span className="block text-sm font-bold leading-tight">{preset.label}</span>
+                    <span className={`block text-[11px] leading-tight ${isActive ? "text-brand-foreground/85" : "text-muted-foreground"}`}>
+                      {preset.detail}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center justify-between gap-4">
-              <span>Distance</span>
-              <output className="shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold text-brand">
-                {distance} km
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Distance"
-              aria-valuetext={`${distance} kilomètres`}
-              min="5"
-              max="200"
-              step="5"
-              value={distance}
-              disabled={controlsDisabled}
-              onChange={(event) => handleDistanceChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="flex justify-between text-xs font-normal text-muted-foreground">
-              <span>5 km</span>
-              <span>200 km</span>
-            </span>
-          </label>
+          <SliderField
+            label="Durée prévue"
+            output={formatDurationHours(duration)}
+            valueText={formatDurationHours(duration)}
+            min={0.5}
+            max={30}
+            step={0.5}
+            value={duration}
+            disabled={controlsDisabled}
+            onChange={(next) => {
+              setDuration(next);
+              onSliderChange();
+            }}
+            legend={
+              <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                <span>30 min</span>
+                <span>30 h</span>
+              </span>
+            }
+          />
 
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex items-center justify-between gap-4">
-              <span>Dénivelé positif</span>
-              <output className="shrink-0 rounded-full bg-brand-surface px-3 py-1 text-base font-bold text-brand">
-                {elevation.toLocaleString("fr-FR")} m
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Dénivelé positif"
-              aria-valuetext={`${elevation.toLocaleString("fr-FR")} mètres`}
-              min="0"
-              max="15000"
-              step="100"
-              value={elevation}
-              disabled={controlsDisabled}
-              onChange={(event) => handleElevationChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="flex justify-between text-xs font-normal text-muted-foreground">
-              <span>0 m</span>
-              <span>15 000 m</span>
-            </span>
-          </label>
+          <SliderField
+            label="Distance"
+            output={`${distance} km`}
+            valueText={`${distance} kilomètres`}
+            min={5}
+            max={200}
+            step={5}
+            value={distance}
+            disabled={controlsDisabled}
+            onChange={(next) => {
+              setDistance(next);
+              onSliderChange();
+            }}
+            legend={
+              <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                <span>5 km</span>
+                <span>200 km</span>
+              </span>
+            }
+          />
 
-          <label className="block space-y-4 text-sm font-semibold text-foreground">
-            <span className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <span>Tolérance digestive pendant l’effort</span>
-              <output className="text-base font-bold leading-snug text-brand sm:text-right">
-                {getToleranceLabel(digestiveTolerance)}
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Tolérance digestive pendant l’effort"
-              aria-valuetext={getToleranceLabel(digestiveTolerance)}
-              min="0"
-              max="100"
-              step="5"
-              value={digestiveTolerance}
-              disabled={controlsDisabled}
-              onChange={(event) => handleToleranceChange(Number(event.target.value))}
-              className="h-2 w-full cursor-pointer accent-[hsl(var(--brand))] disabled:cursor-wait disabled:opacity-60"
-            />
-            <span className="grid grid-cols-3 gap-2 text-xs font-normal leading-tight text-muted-foreground">
-              <span>Nausées fréquentes</span>
-              <span className="text-center">Plutôt à l’aise</span>
-              <span className="text-right">Très facile</span>
-            </span>
-          </label>
+          <SliderField
+            label="Dénivelé positif"
+            output={`${elevation.toLocaleString("fr-FR")} m`}
+            valueText={`${elevation.toLocaleString("fr-FR")} mètres`}
+            min={0}
+            max={15000}
+            step={100}
+            value={elevation}
+            disabled={controlsDisabled}
+            onChange={(next) => {
+              setElevation(next);
+              onSliderChange();
+            }}
+            legend={
+              <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                <span>0 m</span>
+                <span>15 000 m</span>
+              </span>
+            }
+          />
+
+          <SliderField
+            label="Tolérance digestive pendant l’effort"
+            output={getToleranceLabel(digestiveTolerance)}
+            valueText={getToleranceLabel(digestiveTolerance)}
+            min={0}
+            max={100}
+            step={5}
+            value={digestiveTolerance}
+            disabled={controlsDisabled}
+            stackedOutput
+            onChange={(next) => {
+              setDigestiveTolerance(next);
+              resetResult();
+            }}
+            legend={
+              <span className="grid grid-cols-3 gap-2 text-xs font-normal leading-tight text-muted-foreground">
+                <span>Nausées fréquentes</span>
+                <span className="text-center">Plutôt à l’aise</span>
+                <span className="text-right">Très facile</span>
+              </span>
+            }
+          />
 
           <Button
             type="button"
             disabled={controlsDisabled}
             aria-busy={controlsDisabled}
             onClick={handleCalculate}
-            className="h-12 w-full px-5 sm:w-auto"
+            className="h-12 w-full px-5"
           >
-            {controlsDisabled ? (
-              <>
-                <span className="inline-flex motion-safe:animate-bounce motion-reduce:transform-none">
-                  <RunnerIcon className="h-6 w-6" />
-                </span>
-                Calcul en cours…
-              </>
-            ) : (
-              <>
-                <RunnerIcon className="h-5 w-5" />
-                Calculer mon apport
-              </>
-            )}
+            <span className={`inline-flex ${controlsDisabled ? "motion-safe:animate-bounce" : ""}`}>
+              <RunnerIcon className="h-5 w-5" />
+            </span>
+            {controlsDisabled ? "Calcul en cours…" : "Calculer mon apport"}
           </Button>
         </CardContent>
       </Card>
 
       <Card className="min-w-0 border-brand-border bg-brand-surface/50">
-        <CardContent className="flex min-h-72 flex-col justify-center space-y-6 py-7">
+        <CardContent className={`flex min-h-72 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
           {status !== "ready" || !estimate || !comparison || !comparisonCopy || !calculatedInput ? (
             <div className="space-y-3 text-center" role="status" aria-live="polite">
               {status === "calculating" ? (
@@ -363,7 +571,7 @@ export function CarbCalculator() {
               ) : (
                 <>
                   <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">À vous de jouer</p>
-                  <p className="text-lg font-semibold text-foreground">Réglez les quatre jauges, puis lancez le calcul.</p>
+                  <p className="text-lg font-semibold text-foreground">Choisissez votre course, puis lancez le calcul.</p>
                   <p className="text-sm text-muted-foreground">Le résultat et la comparaison surprise restent cachés jusque-là.</p>
                 </>
               )}
@@ -372,34 +580,50 @@ export function CarbCalculator() {
             <div
               ref={resultRef}
               tabIndex={-1}
-              className="min-w-0 space-y-6 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className={`min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${isEmbed ? "space-y-5" : "space-y-6"}`}
               aria-live="polite"
             >
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">Votre point de départ</p>
-                <p className="mt-2 text-4xl font-bold text-foreground sm:text-5xl">{estimate.carbsPerHour} g/h</p>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  Repère pour cette durée : {estimate.rangeMin} à {estimate.rangeMax} g/h
-                </p>
+              <div className="space-y-2 text-center">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">Votre point de départ</p>
+                {estimate.carbsPerHour > 0 ? (
+                  <>
+                    <CarbGauge
+                      carbsPerHour={estimate.carbsPerHour}
+                      rangeMin={estimate.rangeMin}
+                      rangeMax={estimate.rangeMax}
+                    />
+                    <p className="text-sm text-muted-foreground">
+                      Repère pour {formatDurationHours(calculatedInput.duration)} d’effort : {estimate.rangeMin} à{" "}
+                      {estimate.rangeMax} g/h
+                    </p>
+                  </>
+                ) : (
+                  <div className="space-y-2 py-4">
+                    <p className="text-4xl font-bold text-foreground">0 g/h</p>
+                    <p className="text-sm text-muted-foreground">
+                      Sous 45 minutes, pas besoin de manger : un bon petit-déjeuner et de l’eau suffisent.
+                    </p>
+                  </div>
+                )}
               </div>
 
-              <dl className="grid grid-cols-2 gap-3 border-t border-border pt-5 sm:gap-4">
+              <dl className="grid grid-cols-2 gap-3 border-t border-border pt-4 text-center">
                 <div className="min-w-0">
                   <dt className="text-sm text-muted-foreground">Total estimé</dt>
-                  <dd className="text-xl font-bold text-foreground sm:text-2xl">{estimate.totalCarbs} g</dd>
+                  <dd className="text-xl font-bold tabular-nums text-foreground sm:text-2xl">{estimate.totalCarbs} g</dd>
                 </div>
                 <div className="min-w-0">
                   <dt className="text-sm text-muted-foreground">Allure moyenne</dt>
-                  <dd className="text-xl font-bold text-foreground sm:text-2xl">
+                  <dd className="text-xl font-bold tabular-nums text-foreground sm:text-2xl">
                     {getAverageSpeed(calculatedInput.distance, calculatedInput.duration).toFixed(1).replace(".", ",")} km/h
                   </dd>
                 </div>
               </dl>
 
-              <aside className="min-w-0 space-y-3 rounded-xl border border-brand-border bg-card p-4">
+              <aside className="min-w-0 space-y-2 rounded-xl border border-brand-border bg-card p-4">
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le verdict du jour</p>
-                <p className="text-lg font-bold leading-7 text-foreground sm:text-xl">{comparisonCopy.headline}</p>
-                <p className="text-lg font-semibold leading-7 text-brand sm:text-xl">{comparisonCopy.punchline}</p>
+                <p className="text-base font-bold leading-6 text-foreground sm:text-lg">{comparisonCopy.headline}</p>
+                <p className="text-base font-semibold leading-6 text-brand sm:text-lg">{comparisonCopy.punchline}</p>
                 <p className="text-xs leading-5 text-muted-foreground">
                   <a
                     href={comparison.sourceUrl}
@@ -412,11 +636,35 @@ export function CarbCalculator() {
                 </p>
               </aside>
 
+              {brandCatalog && estimate.totalCarbs > 0 ? (
+                <BrandMix catalog={brandCatalog} totalCarbs={estimate.totalCarbs} />
+              ) : equivalents.length > 0 ? (
+                <p className="text-sm leading-6 text-muted-foreground">
+                  <span className="font-semibold text-foreground">Ce que ça représente :</span>{" "}
+                  {equivalents
+                    .map((equivalent) => `${formatCount(equivalent.count)} ${equivalent.label} de ${equivalent.carbsGrams} g`)
+                    .join(", ou ")}
+                  .
+                </p>
+              ) : null}
+
               <div className="space-y-2">
-                <Button type="button" variant="outline" onClick={handleShare} className="h-12 w-full px-5 sm:w-auto">
-                  <ShareIcon className="h-5 w-5" />
-                  Partager mon résultat
-                </Button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button type="button" variant="outline" onClick={handleShare} className="h-11 flex-1 px-4">
+                    <ShareIcon className="h-5 w-5" />
+                    Partager mon résultat
+                  </Button>
+                  {isEmbed ? (
+                    <a
+                      href="/race-planner?utm_source=widget-glucides"
+                      target="_blank"
+                      rel="noopener"
+                      className="inline-flex min-h-11 flex-1 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light"
+                    >
+                      Plan complet par ravito
+                    </a>
+                  ) : null}
+                </div>
                 <p className="min-h-5 text-sm text-muted-foreground" role="status" aria-live="polite">
                   {shareStatus === "copied" && "Lien copié ! Prêt à faire souffrir quelques egos."}
                   {shareStatus === "shared" && "Résultat partagé !"}
