@@ -1,7 +1,7 @@
 ---
 title: products Table
 scope: database
-last_verified: 2026-12-13
+last_verified: 2026-12-15
 ai_priority: high
 related_files:
   - supabase/migrations/20241215030000_create_products_and_affiliate_offers.sql
@@ -180,7 +180,7 @@ An update to a product referenced by an organizer ravito increments the affected
 - Official brand import migrations should set both `is_official = true` and `official_name`; otherwise clients may show the rows as unverified user/catalog data even when `is_live = true`.
 - Official product image migrations should keep `created_by` untouched and target only curated catalog rows, so user-owned products with similar naming are not overwritten.
 - Do not scan or copy the complete product image bucket for maintenance. Resolve the explicit `products.image_url` references, upload the replacement first, then patch that product row; an upload failure must leave the old URL usable.
-- Hotlinked images (2026-12-13): live products whose `image_url` points outside the `product-images` bucket are copied in by the admin route `POST /api/admin/products/import-images` (dry run by default, batched, see [Web App Architecture](../../01-architecture/web-app.md)). It writes only `image_url`, guarded on the previous value, after the WebP upload succeeded, and never touches ownership, visibility or nutrition. Rows with a null `image_url` are not changed: clients render the fuel-type fallback of `ProductImage`. New official imports may still hotlink; run the route after each import.
+- Hotlinked images (2026-12-13): live products whose `image_url` points outside the `product-images` bucket are copied in by the admin route `POST /api/admin/products/import-images` (dry run by default, batched, see [Web App Architecture](../../01-architecture/web-app.md)). It writes only `image_url`, guarded on the previous value, after the WebP upload succeeded, and never touches ownership, visibility or nutrition. Rows with a null `image_url` are not changed: clients render the fuel-type fallback of `ProductImage`. First production run (2026-12-13): 79 rows moved to the bucket; 14 Shopify images failed as `invalid-image` because they were served as AVIF, which `optimizeImageFile` refused until 2026-12-15 (sharp names it `heif`), and 4 Meltonic images answered HTTP 403; the route now sends an identifying User-Agent. Rows a brand site still refuses keep their external URL; upload them by hand through the product image route if needed. New official imports may still hotlink; run the route after each import.
 - Admin product usage UI should expose aggregate favorite counts only, not the list of users behind `user_favorite_products`.
 - Do not make organizer ravito products live just so imported runners can see them. `/api/plans/from-catalog` carries those suggestions separately from `/api/products`.
 - Do not rely on `/api/products` to list organizer-created non-live products for cross-ravito selection; it intentionally returns only live, non-archived catalog rows unless a route explicitly scopes the read.

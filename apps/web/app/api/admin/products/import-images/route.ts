@@ -32,6 +32,7 @@ const PRODUCT_IMAGES_BUCKET = "product-images";
 const PUBLIC_BUCKET_MARKER = `/storage/v1/object/public/${PRODUCT_IMAGES_BUCKET}/`;
 const MAX_SOURCE_BYTES = 8 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 15_000;
+const DOWNLOAD_USER_AGENT = "PaceYourself/1.0 (+https://pace-yourself.com)";
 const DOWNLOAD_ACCEPT = "image/avif,image/webp,image/png,image/jpeg;q=0.9,*/*;q=0.5";
 
 const bodySchema = z
@@ -104,7 +105,9 @@ const downloadSource = async (url: URL): Promise<Download> => {
   let response: Response;
   try {
     response = await fetch(url, {
-      headers: { Accept: DOWNLOAD_ACCEPT },
+      // Identifies the bot honestly (same convention as the MET Norway and Overpass clients): some
+      // brand sites answer 403 to the default runtime agent.
+      headers: { Accept: DOWNLOAD_ACCEPT, "User-Agent": DOWNLOAD_USER_AGENT },
       redirect: "follow",
       cache: "no-store",
       signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),

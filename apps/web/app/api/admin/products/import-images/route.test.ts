@@ -86,6 +86,9 @@ describe("/api/admin/products/import-images", () => {
       new RegExp(`^https://supabase.example/storage/v1/object/public/product-images/products/${EXTERNAL_ID}/`)
     );
     expect(callsWith("DELETE")).toHaveLength(0);
+
+    const download = vi.mocked(fetch).mock.calls.find((call) => String(call[0]) === EXTERNAL_URL);
+    expect((download?.[1]?.headers as Record<string, string>)["User-Agent"]).toBe("PaceYourself/1.0 (+https://pace-yourself.com)");
   });
 
   it("removes the uploaded object when the row changed meanwhile", async () => {
