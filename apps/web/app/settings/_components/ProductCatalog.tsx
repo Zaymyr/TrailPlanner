@@ -44,7 +44,10 @@ const gridClass = "grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4
 export function ProductCatalog() {
   const { t, locale } = useI18n();
   const copy = t.productSettings;
-  const [session, setSession] = useState(() => readStoredSession());
+  // Read after mount only: the server has no localStorage, so reading it during the first render made the
+  // signed-in client HTML differ from the server HTML (React hydration errors #418 / #423).
+  const [session, setSession] = useState<ReturnType<typeof readStoredSession>>(null);
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
   // Fetched as before; not read by the catalog yet.
   const [, setEntitlements] = useState(defaultEntitlements);
@@ -58,6 +61,7 @@ export function ProductCatalog() {
 
   useEffect(() => {
     setSession(readStoredSession());
+    setSessionChecked(true);
   }, []);
 
   useEffect(() => {
@@ -71,6 +75,8 @@ export function ProductCatalog() {
 
   const productsQuery = useQuery({
     queryKey: ["products", session?.accessToken ?? "local"],
+    // Wait for the stored session so a signed-in runner does not load the anonymous catalogue first.
+    enabled: sessionChecked,
     queryFn: async () => {
       const localProducts = readLocalProducts();
 
@@ -183,7 +189,8 @@ export function ProductCatalog() {
     handleToggle(product);
   };
 
-  const authMissing = !session?.accessToken;
+  // False until the stored session is read, so signed-in runners never see the sign-in CTA flash.
+  const authMissing = sessionChecked && !session?.accessToken;
   const productList = useMemo(() => productsQuery.data ?? [], [productsQuery.data]);
 
   const localProductIds = useMemo(

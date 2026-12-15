@@ -904,11 +904,16 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     showPlannerToast({
       message: racePlannerCopy.page.draftRestored,
       actionLabel: racePlannerCopy.page.undo,
+      // Same lifetime as the other undo toasts: never left over the header menus.
+      durationMs: 8_000,
       onAction: () => {
         form.reset(previousValues, { keepDefaultValues: true });
         setElevationProfile(previousElevationProfile);
         setPlanName(previousPlanName);
-        restoredDraftKeysRef.current.delete(draftKey);
+        // Undo discards the draft. The key stays marked as handled: removing it (as before) re-ran this
+        // effect, which restored the still-stored draft and showed the toast again, so « Annuler » did nothing.
+        hasStoredPlannerDraftRef.current = false;
+        clearRacePlannerDraft(activePlanId);
       },
     });
   }, [
@@ -2260,7 +2265,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 top-4 z-50 flex max-w-sm items-center gap-3 rounded-xl border border-emerald-300/50 bg-card/95 px-4 py-3 text-sm text-foreground shadow-2xl backdrop-blur dark:border-emerald-400/40 dark:bg-slate-950/95 dark:text-slate-50"
+          className="fixed bottom-4 right-4 z-50 flex max-w-sm items-center gap-3 rounded-xl border border-emerald-300/50 bg-card/95 px-4 py-3 text-sm text-foreground shadow-2xl backdrop-blur dark:border-emerald-400/40 dark:bg-slate-950/95 dark:text-slate-50"
         >
           <span className="flex-1">{plannerToast.message}</span>
           {plannerToast.actionLabel && plannerToast.onAction ? (
