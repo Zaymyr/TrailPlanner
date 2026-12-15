@@ -425,8 +425,9 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
 
   return (
     <div className={isEmbed ? "grid min-w-0 gap-4 md:grid-cols-2" : "grid min-w-0 gap-6 lg:grid-cols-[1fr_1fr]"}>
-      <Card className="min-w-0 self-start">
-        <CardContent className={isEmbed ? "space-y-6 py-5" : "space-y-7 py-7"}>
+      {/* Both cards stretch to the taller one; the sliders spread out so the button stays at the bottom. */}
+      <Card className="flex min-w-0 flex-col">
+        <CardContent className={`flex flex-1 flex-col justify-between ${isEmbed ? "gap-6 py-5" : "gap-7 py-7"}`}>
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Votre course</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -556,8 +557,8 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 border-brand-border bg-brand-surface/50">
-        <CardContent className={`flex min-h-72 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
+      <Card className="flex min-w-0 flex-col border-brand-border bg-brand-surface/50">
+        <CardContent className={`flex min-h-72 flex-1 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
           {status !== "ready" || !estimate || !comparison || !comparisonCopy || !calculatedInput ? (
             <div className="space-y-3 text-center" role="status" aria-live="polite">
               {status === "calculating" ? (
