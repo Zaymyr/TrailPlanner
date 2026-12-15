@@ -7,6 +7,14 @@ export const OPTIMIZED_IMAGE_MAX_EDGE_PX = 1024;
 
 const ALLOWED_INPUT_FORMATS = new Set(["jpeg", "png", "webp", "avif"]);
 
+/**
+ * sharp reports an AVIF file as format `heif` with `compression: "av1"`, never `avif`; HEIC
+ * (`compression: "hevc"`) stays refused.
+ */
+const isAllowedInput = (metadata: { format?: string; compression?: string }) =>
+  Boolean(metadata.format) &&
+  (ALLOWED_INPUT_FORMATS.has(metadata.format as string) || (metadata.format === "heif" && metadata.compression === "av1"));
+
 export class InvalidImageError extends Error {
   constructor() {
     super("Invalid or unsupported image file.");
@@ -23,7 +31,7 @@ export async function optimizeImageFile(file: File): Promise<ArrayBuffer> {
     });
     const metadata = await pipeline.metadata();
 
-    if (!metadata.format || !ALLOWED_INPUT_FORMATS.has(metadata.format)) {
+    if (!isAllowedInput(metadata)) {
       throw new InvalidImageError();
     }
 
