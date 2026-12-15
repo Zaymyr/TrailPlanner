@@ -3,6 +3,7 @@ title: race_slug_redirects Table
 scope: database
 last_verified: 2026-12-15
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
+# Course FAQ (2026-12-15): the course page adds a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD, built from the already loaded detail after slug resolution; no read, schema, slug, redirect or RLS change.
 # Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
 # Readable import slugs (2026-12-15): formats created by the organizer import no longer keep `organizer-import-<uuid>`; a BEFORE INSERT trigger derives `event-format-year`, and existing ones were renamed (old slugs recorded here, 308).
 ai_priority: high
@@ -27,7 +28,7 @@ related_tables:
 
 # `race_slug_redirects`
 
-The public course page may add a summary-only ravito timeline and an app bridge after canonical slug resolution. Neither surface changes the redirect lookup, reserved-slug invariant, or current-race visibility recheck.
+The public course page may add a summary-only ravito timeline, an app bridge, and (since 2026-12-15) an answer summary with a FAQ block and its FAQPage JSON-LD after canonical slug resolution. None of these surfaces changes the redirect lookup, reserved-slug invariant, or current-race visibility recheck.
 
 Public course details can now show additive third-party bib-pickup conditions. Canonical slug resolution, former-slug redirects, visibility checks, and redirect integrity are unchanged.
 
