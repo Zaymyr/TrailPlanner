@@ -7,9 +7,8 @@ import { Card, CardContent } from "../../components/ui/card";
 import { estimateCarbs } from "../../lib/carb-calculator";
 import {
   buildCarbCalculatorShareUrl,
-  formatCarbComparison,
   getAverageSpeed,
-  getCarbComparison,
+  getCarbJoke,
   parseSharedCarbCalculatorState,
   selectCarbComparison,
   selectCarbJoke,
@@ -301,9 +300,8 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
         : null,
     [calculatedInput],
   );
-  const comparison = comparisonId ? getCarbComparison(comparisonId) : null;
-  const comparisonCopy =
-    comparison && calculatedInput && jokeId ? formatCarbComparison(comparison, { ...calculatedInput, jokeId }) : null;
+  // Only the short joke is shown. A comparison id is still drawn so share links keep their format.
+  const joke = getCarbJoke(jokeId);
 
   useEffect(() => {
     const sharedState = parseSharedCarbCalculatorState(window.location.search);
@@ -387,14 +385,14 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
   };
 
   const handleShare = async () => {
-    if (!estimate || !comparison || !calculatedInput || !jokeId) return;
+    if (!estimate || !comparisonId || !calculatedInput || !jokeId) return;
 
     const shareUrl = buildCarbCalculatorShareUrl(new URL(CARB_CALCULATOR_RESULT_PATH, window.location.origin).toString(), {
       duration: calculatedInput.duration,
       tolerance: calculatedInput.tolerance,
       distance: calculatedInput.distance,
       elevation: calculatedInput.elevation,
-      comparisonId: comparison.id,
+      comparisonId,
       jokeId,
     });
     const text = `Mon objectif trail : ${estimate.carbsPerHour} g de glucides par heure, soit ${estimate.totalCarbs} g sur ${calculatedInput.distance} km. Et toi ?`;
@@ -425,8 +423,9 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
 
   return (
     <div className={isEmbed ? "grid min-w-0 gap-4 md:grid-cols-2" : "grid min-w-0 gap-6 lg:grid-cols-[1fr_1fr]"}>
-      <Card className="min-w-0 self-start">
-        <CardContent className={isEmbed ? "space-y-6 py-5" : "space-y-7 py-7"}>
+      {/* Both cards stretch to the taller one; the sliders spread out so the button stays at the bottom. */}
+      <Card className="flex min-w-0 flex-col">
+        <CardContent className={`flex flex-1 flex-col justify-between ${isEmbed ? "gap-6 py-5" : "gap-7 py-7"}`}>
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Votre course</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -556,9 +555,9 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
         </CardContent>
       </Card>
 
-      <Card className="min-w-0 border-brand-border bg-brand-surface/50">
-        <CardContent className={`flex min-h-72 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
-          {status !== "ready" || !estimate || !comparison || !comparisonCopy || !calculatedInput ? (
+      <Card className="flex min-w-0 flex-col border-brand-border bg-brand-surface/50">
+        <CardContent className={`flex min-h-72 flex-1 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
+          {status !== "ready" || !estimate || !joke || !calculatedInput ? (
             <div className="space-y-3 text-center" role="status" aria-live="polite">
               {status === "calculating" ? (
                 <>
@@ -572,7 +571,7 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
                 <>
                   <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">À vous de jouer</p>
                   <p className="text-lg font-semibold text-foreground">Choisissez votre course, puis lancez le calcul.</p>
-                  <p className="text-sm text-muted-foreground">Le résultat et la comparaison surprise restent cachés jusque-là.</p>
+                  <p className="text-sm text-muted-foreground">Le résultat et le petit mot du jour restent cachés jusque-là.</p>
                 </>
               )}
             </div>
@@ -621,19 +620,8 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
               </dl>
 
               <aside className="min-w-0 space-y-2 rounded-xl border border-brand-border bg-card p-4">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le verdict du jour</p>
-                <p className="text-base font-bold leading-6 text-foreground sm:text-lg">{comparisonCopy.headline}</p>
-                <p className="text-base font-semibold leading-6 text-brand sm:text-lg">{comparisonCopy.punchline}</p>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  <a
-                    href={comparison.sourceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-semibold text-brand underline-offset-2 hover:underline"
-                  >
-                    {comparison.athlete} · {comparison.race} {comparison.year} · {comparison.finishTime}
-                  </a>
-                </p>
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-brand">Le mot du jour</p>
+                <p className="text-base font-semibold leading-6 text-brand sm:text-lg">{joke.text}</p>
               </aside>
 
               {brandCatalog && estimate.totalCarbs > 0 ? (
