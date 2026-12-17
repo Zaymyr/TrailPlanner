@@ -1,7 +1,7 @@
 ---
 title: race_aid_stations Table
 scope: database
-last_verified: 2026-11-25
+last_verified: 2026-12-17
 # Crew follow UX (2026-11-17): passed checkpoints collapse, confirmed passages can be corrected or undone, the crew handover is a device-local checklist, aid-station directions match supporter points by place name within 2 km, and phones without the app get an app-first gate on the public page; no column, RLS or crew_state shape change.
 # Livret supporter note (2026-11-16): the public name of the supporter_guide surface is now "Livret supporter" (formerly "Livret accompagnateur"); aid-station access wording ("Accompagnateurs autorisés") is unchanged; no data, contract or offer change.
 # Structured runner-info phase (2026-11-15): additive start-area, briefing and key-rule objects coexist with historical strings for old mobile compatibility; equipment control checkpoints and short notes are optional runner guidance.
@@ -200,3 +200,7 @@ The followed-plan screen (`plan/followed/[id].tsx`) only renamed the tab cited b
 ## Assisted import (2026-12-02)
 
 An aid-station list accepted in the organizer assisted import still replaces the whole set of a format through `apply_organizer_import_field_patches` (new ids, product links of the old stations cascade). Stations read by the assistant may now arrive with `organizer_details` (station type, cutoff and day offset, drop bag, amenities, supporters access), mapped by `applyImportAidStationDetails` in `apps/web/lib/organizer-import-blocks.ts`. The review never preselects a list when the format already has stations and states the replacement. See [Organizer Assisted Import](../../05-integrations/organizer-assisted-import.md).
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.

@@ -1,7 +1,7 @@
 ---
 title: Add New Mobile Screen
 scope: workflow
-last_verified: 2026-12-08
+last_verified: 2026-12-17
 # Nutrition without a plan (2026-12-08): new copy keys profile.nutritionShortcut* (fr/en/types), planToolsProducts* removed; Profil > Infos perso opens the existing Nutrition route, no new screen.
 # Powder dosing (2026-12-08): new mobile copy block powderDoses (fr/en/types); no new screen or route.
 # Supporter onboarding (2026-11-18): new copy blocks `onboarding.audience`, `onboarding.supporterIntro`, `onboarding.supporterTour` and tours keys `supporterTitle`, `pickSupporterRace*` (fr/en/types); `HelpTutorialScreenKey` gains `supporter-guide`.
@@ -385,3 +385,7 @@ A list row shows its favorite heart only when its id is a real event uuid (`isFa
 Phone review of PR #950 (2026-11-29): the Material tab shows the organizer's notes before the affiliate card (always last) and the plan offer is hidden during the « Sac prêt ! » celebration; the Terms of Use label carries « (EULA) » on iOS only (`resolveTermsOfUseLabel`); the Livret supporter share message names the event then the format in brackets when it adds something (`resolveShareRaceLabel`); the sign-up and sign-in fields use example placeholders (`auth.firstNamePlaceholder`, `auth.emailPlaceholder`).
 
 Brand promo codes (2026-12-08): the Nutrition tab catalog rows reuse `components/nutrition/BrandPromo.tsx` (corner badge, promo pill, Alert prompt) instead of ad-hoc badges; a link to an external shop goes through `Linking.openURL` with an Alert fallback. See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.

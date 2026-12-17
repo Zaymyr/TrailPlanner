@@ -1,7 +1,7 @@
 ---
 title: Public Race Discovery
 scope: business-rule
-last_verified: 2026-12-15
+last_verified: 2026-12-17
 # AI-citable answers (2026-12-15): every course page renders a server-side answer summary under the hero and a visible « Questions fréquentes » block (distance/D+, cutoffs, finishing time, aid stations, date and start) mirrored in FAQPage JSON-LD (`race-faq.ts`); `/llms.txt` maps the site for AI assistants.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Search-intent metadata (2026-12-15): the course title hook names only the sections the page shows, led by « parcours » (« · parcours, temps & ravitos », shortened from the end); the meta description names « barrières horaires » when the page shows a finish or aid-station cutoff and no longer promises a trace or aid stations the format lacks.
@@ -411,3 +411,7 @@ The public race page mounts `CourseRaceDayWeather` (client component, fetched fr
 ## Course terrain on the race page (2026-11-26)
 
 The `/courses/[slug]` page shows a terrain band and legend under the elevation profile, client-fetched from `GET /api/race-terrain` after hydration (ISR and SEO output unchanged). Display-only and free; it carries the « © OpenStreetMap contributors » attribution. See `docs/01-architecture/web-app.md`. On the public page the band and legend render inside the elevation profile card, through the optional `footer` slot of `PublicElevationProfile` (below the km axis, same 50/720 and 20/720 insets); the card is unchanged while terrain is not ready.
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.
