@@ -2,6 +2,7 @@
 title: Add New Mobile Screen
 scope: workflow
 last_verified: 2026-12-17
+# Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.
 # Mobile session replay (2026-12-17): a new screen that shows personal values as plain text (not in a TextInput) wraps them in `PostHogMaskView` from `posthog-react-native`; inputs, images and WebViews are masked globally.
 # Nutrition without a plan (2026-12-08): new copy keys profile.nutritionShortcut* (fr/en/types), planToolsProducts* removed; Profil > Infos perso opens the existing Nutrition route, no new screen.
 # Powder dosing (2026-12-08): new mobile copy block powderDoses (fr/en/types); no new screen or route.

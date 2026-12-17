@@ -145,7 +145,7 @@ where event_id = '<event-id>';
 - Do not present the organizer favorite total as a period conversion metric. It is the current event-scoped stock, even when shown beside date-filtered RaceBook traffic KPIs.
 - Mobile catalog sorting should treat the favorite snapshot loaded from the server as a pinning hint first, then keep the usual date/name ordering inside each group. A successful toggle does not reorder the current view; the next load or refresh uses the new snapshot.
 - Adding or removing a favorite preserves the current reading position and does not show a success toast. A failed write restores the previous heart state without changing the visible order.
-- Only a server-confirmed state change emits `race favorite updated`; failed or optimistic toggles must not be counted as completed favorite mutations.
+- Only a server-confirmed state change emits `race favorite updated` (with `event_id` and `event_name`); failed or optimistic toggles must not be counted as completed favorite mutations.
 - Favoriting affects ordering only; it must not change the compact organizer-update preview contract or trigger a separate history load by itself.
 - Moving or expanding the post-format organizer-announcement panel, or deleting an announcement from organizer history, must not add or remove event favorites.
 - Unread `NEW` badges come from `race_event_update_reads`, not from the favorite row.
