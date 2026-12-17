@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-17 — Consentement opt-in pour les e-mails de nouveautés et partenariats
+
+**Contexte.** Faustin veut pouvoir écrire aux utilisateurs (mises à jour, nouveaux partenariats). Aucun consentement n'était recueilli, et la synchronisation de session envoyait chaque compte identifié à Resend en « abonné » (`unsubscribed: false`), ce qui n'est pas conforme au RGPD.
+
+**Décision.** Case à cocher facultative, décochée par défaut, à l'inscription e-mail (web et mobile) et interrupteur dans le profil (web `/profile`, mobile Profil > Réglages) pour donner ou retirer le consentement. Il est stocké sur `user_profiles` avec des dates posées par la base et un journal de preuve (`user_marketing_email_consent_events`). Resend suit ce consentement : sans consentement, contact désabonné ; seul un consentement explicite réabonne un contact.
+
+**Conséquence.** Après la mise en production, lancer une fois la synchronisation Resend de `/admin/system/maintenance` pour désabonner les contacts envoyés sans consentement. Les inscrits Google / Apple partent sans consentement et peuvent l'activer dans leur profil. Un désabonnement fait depuis un lien Resend n'est pas encore reporté dans la base. Détail : [resend.md](../05-integrations/resend.md).
+
 ## 2026-12-17 — Replay des sessions mobile PostHog, sans changer de runtime
 
 **Contexte.** PostHog n'enregistrait aucune session de l'app mobile : le replay était activé côté projet, mais le client Expo ne l'activait pas et le module natif de replay n'était pas installé.

@@ -61,6 +61,12 @@ export type ResendContactSyncResult =
 
 export type ResendContactSyncOptions = {
   requestDelayMs?: number;
+  /**
+   * When false, updating an existing contact leaves its Resend subscription state untouched
+   * (a creation still sends `unsubscribed`). Passive syncs use it so they never re-subscribe a
+   * contact that unsubscribed through a Resend link. Default true.
+   */
+  updateUnsubscribed?: boolean;
   maxRetries?: number;
   idempotencyKey?: string;
 };
@@ -503,7 +509,8 @@ export const updateResendContact = async (
   contact: ResendContactPayload,
   options: ResendContactSyncOptions = {}
 ): Promise<ResendContactSyncResult> => {
-  const { email, ...updatePayload } = contact;
+  const { email, unsubscribed, ...rest } = contact;
+  const updatePayload = options.updateUnsubscribed === false ? rest : { ...rest, unsubscribed };
   const { response, payload } = await requestResend(config, `/contacts/${encodeURIComponent(email)}`, {
     method: "PATCH",
     body: JSON.stringify(updatePayload),
@@ -547,8 +554,14 @@ export const upsertResendContact = async (
   return retryResult.status === "failed" ? retryResult : { ...retryResult, propertiesDropped: true };
 };
 
+/**
+ * Mirrors an identified user and their marketing e-mail consent (`user_profiles.marketing_email_opt_in`)
+ * into Resend. A passive sync (session start) only ever unsubscribes; an explicit consent change
+ * (`explicit: true`) also re-subscribes, since the user just opted in.
+ */
 export const syncIdentifiedUserToResendContact = async (
   user: ResendIdentifiedUser,
+  consent: { optedIn: boolean; explicit?: boolean },
   options: ResendContactSyncOptions = {}
 ): Promise<ResendIdentifiedUserSyncResult> => {
   if (user.isAnonymous || user.appMetadata?.provider === "anonymous") {
@@ -572,9 +585,9 @@ export const syncIdentifiedUserToResendContact = async (
     {
       email,
       ...splitName(fullName),
-      unsubscribed: false,
+      unsubscribed: !consent.optedIn,
     },
-    options
+    { ...options, updateUnsubscribed: consent.explicit === true || !consent.optedIn }
   );
 };
 

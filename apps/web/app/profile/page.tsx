@@ -28,6 +28,7 @@ import { isTrialActive } from "../../lib/trial";
 import { useProductSelection } from "../hooks/useProductSelection";
 import { useVerifiedSession } from "../hooks/useVerifiedSession";
 import { useI18n } from "../i18n-provider";
+import { EmailConsentSection } from "./_components/EmailConsentSection";
 import { ProfileDialog, ProfileError, ProfileSection, profileFieldClassName } from "./_components/ProfileLayout";
 import { RUNNER_PROFILE_FIELDS } from "@trailplanner/shared";
 import { useRunnerPrice } from "../hooks/useRunnerPrice";
@@ -698,6 +699,8 @@ export default function ProfilePage() {
           </Button>
         </div>
       </form>
+
+      {session?.accessToken && !session.isAnonymous ? <EmailConsentSection accessToken={session.accessToken} /> : null}
 
       {isDialogOpen ? (
         <ProfileDialog

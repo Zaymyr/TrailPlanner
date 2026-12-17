@@ -475,6 +475,11 @@ export type MobileTranslations = {
   };
   profile: {
     title: string;
+    emailConsentTitle: string;
+    emailConsentLabel: string;
+    emailConsentBody: string;
+    emailConsentSince: string;
+    emailConsentError: string;
     languageLabel: string;
     languageFr: string;
     languageEn: string;
@@ -721,6 +726,7 @@ export type MobileTranslations = {
     passwordTooShort: string;
     emailInUse: string;
     signUpCta: string;
+    marketingConsentLabel: string;
     signingUp: string;
     alreadyAccount: string;
     loginLink: string;

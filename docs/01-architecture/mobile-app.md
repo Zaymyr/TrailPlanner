@@ -2,6 +2,7 @@
 title: Mobile App Architecture
 scope: architecture
 last_verified: 2026-12-17
+# E-mail consent (2026-12-17): signup gains an optional unchecked consent checkbox (auth metadata via lib/marketingEmailConsent.ts, guest upgrade writes the profile); Profil > Réglages gains « Communications par e-mail » (ProfileEmailConsentSection, identified accounts only) calling the web `/api/account/email-consent`; copy keys auth.marketingConsentLabel and profile.emailConsent* (fr/en/types).
 # Mobile session replay (2026-12-17): PostHog session replay on iOS/Android through the native `posthog-react-native-session-replay` 1.6.0 module (matches posthog-react-native 4.45); `lib/posthogSessionReplay.ts` enables it only when that module is linked, so the OTA bundle stays inert on older binaries; text inputs, images and WebViews masked, the profile birth date wrapped in `PostHogMaskView`. Needs a new native binary, no runtime bump.
 # Nutrition without a plan (2026-12-08): Profil > Infos perso shows a « Ma nutrition » card (`ProfilePlanToolsSection`, copy `profile.nutritionShortcut*`) opening `/(app)/nutrition`; the « Pour mon plan » card of Mon plan keeps only free training. Mes courses « Consultées récemment » shows 3 races instead of 5.
 # Courses search header (2026-12-08): the Courses tab header is lighter: a compact search `Field` (48 points, magnifier) and one row of flat `ChoiceChip variant="pill"` chips (« Filtres » with the advanced-filter count, Favoris, < 30 km, 30–60 km, 60+ km) replace the compass button and the 56-point milestone chips.

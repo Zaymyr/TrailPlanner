@@ -1,7 +1,8 @@
 ---
 title: Session Management
 scope: auth
-last_verified: 2026-11-13
+last_verified: 2026-12-17
+# Marketing e-mail consent (2026-12-17): the post-verification Resend contact sync now mirrors `user_profiles.marketing_email_opt_in` (no consent = unsubscribed, never re-subscribes); timing and idempotency marker unchanged.
 ai_priority: high
 related_files:
   - apps/web/app/hooks/useVerifiedSession.tsx
@@ -60,7 +61,7 @@ When `trailplanner:session-updated` arrives during an older verification request
 
 The in-flight promise is registered before verification work begins, including the synchronous no-token path, and is cleared only by that same promise. Each browser call to `/api/auth/session` has a 10-second abort boundary; a stalled network or server request therefore releases the loading state instead of leaving protected pages indefinitely on `Vérification de session...`. Password creation persists the server-verified invite session, awaits a queued provider refresh, and navigates only after the provider reports success.
 
-After successful verification, the context calls `POST /api/resend/contact` for identified, non-anonymous users that have not already been marked in localStorage with `trailplanner.resendContactSynced:<userId>:<email>`.
+After successful verification, the context calls `POST /api/resend/contact` for identified, non-anonymous users that have not already been marked in localStorage with `trailplanner.resendContactSynced:<userId>:<email>`. The route mirrors the user's marketing e-mail consent and never subscribes a contact by itself ([Resend](../05-integrations/resend.md)).
 
 Successful verification sets the session loading state to ready before starting the entitlement refresh. Entitlements continue loading asynchronously and expose their own `isEntitlementsLoading` state, so authenticated surfaces that do not depend on premium rights are not held behind a second network request.
 

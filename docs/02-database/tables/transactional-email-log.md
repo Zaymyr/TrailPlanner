@@ -2,6 +2,7 @@
 title: transactional_email_log Table
 scope: database
 last_verified: 2026-12-17
+# Marketing e-mail consent (2026-12-17): lib/resend.ts contact sync gains consent-aware subscription handling (`updateUnsubscribed`); transactional sends and their journal are unchanged.
 ai_priority: medium
 related_files:
   - supabase/migrations/20261123090000_admin_system_health.sql

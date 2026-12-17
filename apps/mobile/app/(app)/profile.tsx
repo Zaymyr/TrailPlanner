@@ -28,6 +28,7 @@ import { ProfileAccountSection } from '../../components/profile/ProfileAccountSe
 import { ProfileCollapsibleGroup } from '../../components/profile/ProfileCollapsibleGroup';
 import { ProfileChangelogModal } from '../../components/profile/ProfileChangelogModal';
 import { ProfileEstimatorModal } from '../../components/profile/ProfileEstimatorModal';
+import { ProfileEmailConsentSection } from '../../components/profile/ProfileEmailConsentSection';
 import { ProfileLanguageSection } from '../../components/profile/ProfileLanguageSection';
 import { ProfilePerformanceSection } from '../../components/profile/ProfilePerformanceSection';
 import { ProfilePlanToolsSection } from '../../components/profile/ProfilePlanToolsSection';
@@ -682,6 +683,19 @@ export default function ProfileScreen() {
                 onSelectLocale={setLocale}
               />
             </TutorialTarget>
+
+            {isAnonymousAccount ? null : (
+              <ProfileEmailConsentSection
+                copy={{
+                  title: t.profile.emailConsentTitle,
+                  label: t.profile.emailConsentLabel,
+                  body: t.profile.emailConsentBody,
+                  since: t.profile.emailConsentSince,
+                  error: t.profile.emailConsentError,
+                }}
+                locale={locale}
+              />
+            )}
 
             <TutorialTarget onMeasure={registerTutorialTarget} targetKey="updates">
               <ProfileUpdatesSection

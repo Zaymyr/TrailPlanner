@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import {
+  Pressable,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -20,6 +22,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import { beginAnonymousEmailUpgrade } from '../../lib/accountConversion';
 import { isAnonymousSession } from '../../lib/appSession';
 import { markAwaitingEmailConfirmation } from '../../lib/authIntentAbandon';
+import { signupConsentMetadata } from '../../lib/marketingEmailConsent';
 import { useAppleAuth } from '../../hooks/useAppleAuth';
 import { useGoogleAuth } from '../../hooks/useGoogleAuth';
 import { supabase } from '../../lib/supabase';
@@ -37,6 +40,8 @@ export default function SignupScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Opt-in marketing e-mail consent: unchecked by default, never required (GDPR).
+  const [marketingEmailOptIn, setMarketingEmailOptIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -90,12 +95,13 @@ export default function SignupScreen() {
           email,
           password,
           fullName,
+          marketingEmailOptIn,
         })
       : await supabase.auth.signUp({
           email,
           password,
           options: {
-            data: { full_name: fullName.trim() || undefined },
+            data: { full_name: fullName.trim() || undefined, ...signupConsentMetadata(marketingEmailOptIn) },
           },
         });
     setLoading(false);
@@ -322,6 +328,23 @@ export default function SignupScreen() {
           value={password}
         />
 
+        <Pressable
+          accessibilityLabel={t.auth.marketingConsentLabel}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: marketingEmailOptIn }}
+          hitSlop={6}
+          onPress={() => setMarketingEmailOptIn((current) => !current)}
+          style={styles.consentRow}
+          testID="auth-signup-marketing-consent"
+        >
+          <Ionicons
+            color={marketingEmailOptIn ? Colors.brandPrimary : Colors.textMuted}
+            name={marketingEmailOptIn ? 'checkbox' : 'square-outline'}
+            size={22}
+          />
+          <Text style={styles.consentText}>{t.auth.marketingConsentLabel}</Text>
+        </Pressable>
+
         {error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}
 
         <ActionButton
@@ -374,6 +397,18 @@ const styles = StyleSheet.create({
   },
   field: {
     marginBottom: 12,
+  },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginBottom: 16,
+  },
+  consentText: {
+    flex: 1,
+    color: Colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 18,
   },
   error: {
     color: Colors.danger,

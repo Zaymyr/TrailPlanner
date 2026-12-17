@@ -308,6 +308,8 @@ export const fr = {
       error: "Impossible de créer le compte. Réessaie.",
       mismatchError: "Les mots de passe doivent être identiques",
       fullNameRequirement: "Merci d’indiquer ton nom complet",
+      marketingConsentLabel:
+        "J’accepte de recevoir par e-mail les nouveautés de Pace Yourself et ses nouveaux partenariats (courses, marques, offres). Désinscription possible à tout moment.",
     },
     signIn: {
       title: "Connexion",
@@ -1548,6 +1550,15 @@ export const fr = {
     saving: "Enregistrement...",
     success: "Profil mis à jour.",
     error: "Impossible d'enregistrer le profil. Réessayez.",
+    emailConsent: {
+      title: "Communications par e-mail",
+      subtitle: "Tu choisis ce que tu reçois. Les e-mails liés à ton compte (achats, sécurité) restent envoyés.",
+      label: "Nouveautés et partenariats",
+      description: "Mises à jour de l’appli, nouveaux partenariats et offres de courses ou de marques. Désinscription possible à tout moment.",
+      optedInSince: "Accepté le {date}.",
+      saved: "Préférence enregistrée.",
+      error: "Impossible d’enregistrer ta préférence. Réessaie.",
+    },
     basics: {
       title: "Informations personnelles",
       subtitle: "Utilisées pour personnaliser le planner et les exports.",

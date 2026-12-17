@@ -2,6 +2,7 @@
 title: Add New Mobile Screen
 scope: workflow
 last_verified: 2026-12-17
+# E-mail consent (2026-12-17): new copy keys auth.marketingConsentLabel and profile.emailConsent* (fr/en/types); a new Profil > Réglages card, no new screen or route.
 # Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.
 # Mobile session replay (2026-12-17): a new screen that shows personal values as plain text (not in a TextInput) wraps them in `PostHogMaskView` from `posthog-react-native`; inputs, images and WebViews are masked globally.
 # Nutrition without a plan (2026-12-08): new copy keys profile.nutritionShortcut* (fr/en/types), planToolsProducts* removed; Profil > Infos perso opens the existing Nutrition route, no new screen.
