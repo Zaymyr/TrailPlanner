@@ -1,7 +1,8 @@
 ---
 title: Trial Lifecycle
 scope: business-rule
-last_verified: 2026-11-13
+last_verified: 2026-12-17
+# Consent popup (2026-12-17): the root layout gains the e-mail consent dialog; trial dates, notices and entitlements are unchanged.
 ai_priority: high
 related_files:
   - apps/web/lib/trial.ts

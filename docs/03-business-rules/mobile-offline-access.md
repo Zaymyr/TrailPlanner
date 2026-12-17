@@ -2,6 +2,7 @@
 title: Mobile offline access (RaceBook, Supporter Guide, plans)
 scope: business-rule
 last_verified: 2026-12-17
+# Consent popup (2026-12-17): the root layout's e-mail consent sheet only opens after a successful `/api/account/email-consent` read; offline it stays closed and nothing is queued.
 # Recent races (2026-12-08): Mes courses « Consultées récemment » shows 3 races (device keeps 10); still device-local, never required offline.
 # Powder dosing (2026-12-08): the plan share/recap product select also reads products.serving_size_g; offline launch and cached reads are unchanged.
 # Supporter onboarding (2026-11-18): the onboarding gate reads the new supporter tour status through a tolerant select (device-local fallback while the column is missing); the offline launch route to Plans and the Livret supporter device copy are unchanged.

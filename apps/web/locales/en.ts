@@ -1543,6 +1543,16 @@ export const en: Translations = {
       optedInSince: "Accepted on {date}.",
       saved: "Preference saved.",
       error: "Unable to save your preference. Please try again.",
+      prompt: {
+        eyebrow: "Trail deals",
+        title: "Promos and deals, straight to your inbox?",
+        body: "Promo codes from our partner brands (gels, drinks, gear), new races and app updates. An e-mail now and then, never spam.",
+        footnote: "Unsubscribe in one click, or from your profile.",
+        accept: "Yes, send me the deals",
+        decline: "No thanks",
+        close: "Later",
+        accepted: "Got it, see you in your inbox!",
+      },
     },
     basics: {
       title: "Personal details",

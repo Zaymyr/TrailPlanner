@@ -1,7 +1,8 @@
 ---
 title: Duplicate Events Pattern
 scope: auth
-last_verified: 2026-11-30
+last_verified: 2026-12-17
+# Consent popup (2026-12-17): the mobile consent sheet reads the consent once per launch and account (ref guard), so session refreshes do not reopen it or send duplicate requests.
 # Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
 ai_priority: high
 related_files:

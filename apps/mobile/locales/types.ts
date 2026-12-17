@@ -480,6 +480,14 @@ export type MobileTranslations = {
     emailConsentBody: string;
     emailConsentSince: string;
     emailConsentError: string;
+    emailConsentPromptEyebrow: string;
+    emailConsentPromptTitle: string;
+    emailConsentPromptBody: string;
+    emailConsentPromptFootnote: string;
+    emailConsentPromptAccept: string;
+    emailConsentPromptDecline: string;
+    emailConsentPromptLater: string;
+    emailConsentPromptAccepted: string;
     languageLabel: string;
     languageFr: string;
     languageEn: string;

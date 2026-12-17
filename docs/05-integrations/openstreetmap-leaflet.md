@@ -1,7 +1,8 @@
 ---
 title: OpenStreetMap and Leaflet
 scope: integration
-last_verified: 2026-11-30
+last_verified: 2026-12-17
+# Consent popup (2026-12-17): the root layout gains the e-mail consent dialog; no map, tile or Leaflet change.
 ai_priority: medium
 # Organizer UI note (2026-11-13): the GPX map uses the 300px contextual rail on wide screens and follows the form below the breakpoint; map loading is unchanged.
 # Loading note (2026-11-13): organizer sidecar skeletons avoid presenting an empty map state while data loads.

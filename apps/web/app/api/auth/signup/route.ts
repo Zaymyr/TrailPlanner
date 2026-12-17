@@ -50,8 +50,10 @@ export async function POST(request: Request) {
         email,
         password,
         // `handle_new_user_profile` turns the marketing flags into the profile consent (date stamped by the database).
+        // `marketing_email_consent_shown`: the checkbox was asked here, so no consent popup follows.
         data: {
           ...(fullName ? { full_name: fullName } : {}),
+          marketing_email_consent_shown: "true",
           ...(marketingEmailOptIn
             ? { marketing_email_opt_in: "true", marketing_email_consent_source: "web_signup" }
             : {}),

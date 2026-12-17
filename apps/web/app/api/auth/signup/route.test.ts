@@ -76,10 +76,14 @@ describe("POST /api/auth/signup", () => {
 
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).data).toEqual({
       full_name: "Runner Test",
+      marketing_email_consent_shown: "true",
       marketing_email_opt_in: "true",
       marketing_email_consent_source: "web_signup",
     });
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body).data).toEqual({ full_name: "Runner Test" });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).data).toEqual({
+      full_name: "Runner Test",
+      marketing_email_consent_shown: "true",
+    });
   });
 
   it("does not turn an external return URL into an email redirect", async () => {

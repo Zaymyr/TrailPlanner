@@ -39,7 +39,7 @@ describe("/api/account/email-consent", () => {
   });
 
   it("returns the caller's consent", async () => {
-    const consent = { optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null };
+    const consent = { optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null, prompted: true };
     mocks.fetchMarketingEmailConsent.mockResolvedValue(consent);
 
     const response = await GET(request("GET"));
@@ -67,6 +67,16 @@ describe("/api/account/email-consent", () => {
     expect(mocks.saveMarketingEmailConsent).not.toHaveBeenCalled();
   });
 
+  it("accepts a popup answer", async () => {
+    const consent = { optedIn: false, optedInAt: null, optedOutAt: null, prompted: true };
+    mocks.saveMarketingEmailConsent.mockResolvedValue(consent);
+
+    const response = await PUT(request("PUT", { optedIn: false, source: "mobile_prompt" }));
+
+    expect(response.status).toBe(200);
+    expect(mocks.saveMarketingEmailConsent).toHaveBeenCalledWith(access, { optedIn: false, source: "mobile_prompt" });
+  });
+
   it("rejects an unknown source", async () => {
     const response = await PUT(request("PUT", { optedIn: true, source: "web_signup" }));
 
@@ -75,7 +85,7 @@ describe("/api/account/email-consent", () => {
   });
 
   it("saves the consent and re-subscribes the Resend contact explicitly", async () => {
-    const consent = { optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null };
+    const consent = { optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null, prompted: true };
     mocks.saveMarketingEmailConsent.mockResolvedValue(consent);
 
     const response = await PUT(request("PUT", { optedIn: true, source: "web_settings" }));
@@ -87,7 +97,7 @@ describe("/api/account/email-consent", () => {
   });
 
   it("keeps a saved withdrawal when Resend fails", async () => {
-    const consent = { optedIn: false, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: "2026-12-17T11:00:00Z" };
+    const consent = { optedIn: false, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: "2026-12-17T11:00:00Z", prompted: true };
     mocks.saveMarketingEmailConsent.mockResolvedValue(consent);
     mocks.syncIdentifiedUserToResendContact.mockRejectedValue(new Error("Resend down"));
 

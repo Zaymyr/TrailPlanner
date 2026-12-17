@@ -199,11 +199,13 @@ export async function beginAnonymousEmailUpgrade({
 
   // The guest profile already exists: the sign-up consent is written on it directly (the
   // database stamps the date and journals it), not through the new-user trigger.
-  if ((trimmedFullName || marketingEmailOptIn) && session?.user.id) {
+  // The checkbox was shown: the consent popup must not follow, checked or not.
+  if (session?.user.id) {
     await supabase.from('user_profiles').upsert(
       {
         user_id: session.user.id,
         ...(trimmedFullName ? { full_name: trimmedFullName } : {}),
+        marketing_email_prompted_at: new Date().toISOString(),
         ...(marketingEmailOptIn
           ? { marketing_email_opt_in: true, marketing_email_consent_source: 'mobile_signup' }
           : {}),

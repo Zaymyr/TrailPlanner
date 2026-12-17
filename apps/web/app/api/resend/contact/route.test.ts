@@ -29,7 +29,7 @@ describe("POST /api/resend/contact", () => {
     });
     mocks.extractBearerToken.mockReturnValue("user-token");
     mocks.checkRateLimitAsync.mockResolvedValue({ allowed: true, remaining: 5 });
-    mocks.fetchMarketingEmailConsent.mockResolvedValue({ optedIn: false, optedInAt: null, optedOutAt: null });
+    mocks.fetchMarketingEmailConsent.mockResolvedValue({ optedIn: false, optedInAt: null, optedOutAt: null, prompted: true });
   });
 
   it("skips anonymous Supabase users before calling Resend", async () => {
@@ -72,7 +72,7 @@ describe("POST /api/resend/contact", () => {
   it("mirrors a stored marketing consent", async () => {
     const user = { id: "identified-user-id", email: "ada@example.com", appMetadata: { provider: "email" } };
     mocks.fetchSupabaseUser.mockResolvedValue(user);
-    mocks.fetchMarketingEmailConsent.mockResolvedValue({ optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null });
+    mocks.fetchMarketingEmailConsent.mockResolvedValue({ optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null, prompted: true });
     mocks.syncIdentifiedUserToResendContact.mockResolvedValue({ status: "updated" });
 
     await POST(contactRequest());
