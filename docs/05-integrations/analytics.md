@@ -635,3 +635,7 @@ The organizer dashboard's assisted import (`Importer les informations`, open to 
 | `organizer import applied` | the reviewed values are written | `event_updated`, `formats_updated` |
 
 Funnel reading: `organizer import started` -> `organizer import formats found` -> `organizer import applied`. Admins are exempt from the allowance but still tracked; exclude them with the usual `$internal_or_test_user` filter.
+
+## Programme editor touch (2026-12-17)
+
+`OrganizerDashboard.tsx` adds `programme` to the field list compared by `getChangedFieldNames`, so an organizer event update that edits the programme reports `programme` among its changed fields. No new event.

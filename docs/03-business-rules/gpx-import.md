@@ -1,7 +1,7 @@
 ---
 title: GPX Import
 scope: business-rule
-last_verified: 2026-12-15
+last_verified: 2026-12-17
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Video generator header (2026-11-20): the admin video generator page header now uses the shared generate/publish switch; GPX rules unchanged.
@@ -381,3 +381,7 @@ Partner report note (2026-11-22): the Organizer dashboard adds a « Rapport part
 ## Course terrain on the public profile (2026-11-26)
 
 `PublicElevationProfile` gained an optional `footer` slot, used by the public race page to show the display-only OpenStreetMap terrain band inside the profile card. The elevation profile still reads the same downsampled GPX preview; no GPX import, storage or geometry rule changes.
+
+## Programme editor touch (2026-12-17)
+
+`OrganizerDashboard.tsx` mounts the new `ProgrammeEditor` at the top of the event Services module and adds `programme` to the event change list. No change to this document's subject.

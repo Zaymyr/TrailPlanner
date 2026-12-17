@@ -902,3 +902,7 @@ Livret display rules (2026-11-29): a section or sub-tab with no published conten
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
 
 New web plan, result first (2026-11-30): a plan newly created from a catalog race gets the runner's automatic fill once, with the default pool (organizer ravito products stay opt-in), and a plan of a race without stations opens with its finish only. Organizer data, publication and station-product rules are unchanged; see [Nutrition Algorithm](./nutrition-algorithm.md).
+
+## Programme editor (2026-12-17)
+
+The event **Services** module now opens with an editable « Programme & animations » timeline (`dashboard/programme-editor.tsx`): typed slots (animation, concert, kids race, briefing, village, other) with title, date, required start time and optional end, place and description, sorted by day then time. It writes `race_events.organizer_details.programme` through the existing event PATCH (no schema or route change; the field was already in `organizerEventDetailsSchema` and was only filled by the assisted import). The Livret supporter timeline reads it. The parameter search lists it as « Programme & animations ».

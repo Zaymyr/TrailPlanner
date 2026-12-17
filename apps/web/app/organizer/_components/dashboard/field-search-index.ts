@@ -57,6 +57,7 @@ export const ORGANIZER_FIELD_SEARCH_ENTRIES: readonly OrganizerFieldSearchEntry[
   { key: "access-shuttles", label: "Navettes", scope: "both", module: "access", fieldLabels: ["Navettes"], keywords: ["bus", "transport", "accès"] },
 
   // Événement uniquement
+  { key: "programme", label: "Programme & animations", scope: "event", module: "services", keywords: ["programme", "animation", "animations", "concert", "village", "course enfants", "briefing", "podium", "timeline", "horaires du village"] },
   { key: "services", label: "Services & alentours", scope: "event", module: "services", keywords: ["hébergement", "restaurant", "massage", "kiné", "récupération", "accompagnants", "douches", "consigne"] },
   { key: "branding", label: "Logo et identité visuelle", scope: "event", module: "branding", fieldLabels: ["Choisir un logo"], keywords: ["logo", "couleurs", "identité visuelle", "charte"] },
   { key: "sponsors", label: "Sponsors", scope: "event", module: "sponsors", keywords: ["partenaires", "logos partenaires", "écran de chargement"] },

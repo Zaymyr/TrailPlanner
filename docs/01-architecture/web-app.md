@@ -1415,3 +1415,7 @@ The languages of the product are declared once, in `packages/shared/src/locales.
 Brand promo codes (2026-12-08): the product catalog `/settings` (`apps/web/app/settings/_components/ProductCatalog.tsx`) reads `GET /api/brand-promos` through `useBrandPromos` (`apps/web/components/products/BrandPromo.tsx`). Products of a brand with a live code get a « % » badge in the badge row above their picture, the brand name links to the brand website, and selecting such a product shows a dismissible panel (above the floating selection bar) with the code (copy) and « Aller sur le site ». Admin management lives on `/admin/catalog/partners` (`AdminBrandPromosSection`). See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
 
 Product images (2026-12-13): `/settings`, the profile favourites (list and picker), the race planner product table and detail, and the organizer ravito product picker render product visuals through `ProductImage` (`apps/web/components/products/ProductImage.tsx`, see [Design components](../07-design-system/components.md#product-image-2026-12-13)). A missing or broken `image_url` shows the fuel-type icon on its tinted background with the brand initial instead of an empty frame; `/settings` keeps the verified and « % » promo badges as overlays.
+
+## Programme editor touch (2026-12-17)
+
+`OrganizerDashboard.tsx` mounts the new `ProgrammeEditor` at the top of the event Services module and adds `programme` to the event change list. No change to this document's subject.

@@ -1,7 +1,7 @@
 ---
 title: Organizer Assisted Import
 scope: integration
-last_verified: 2026-12-02
+last_verified: 2026-12-17
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 ai_priority: high
 related_files:
@@ -103,3 +103,7 @@ Client: the dialog shows the analyses left (or, when none is left, the local tim
 - [Web App](../01-architecture/web-app.md)
 - [RLS Checklist](../04-auth-and-security/rls-checklist.md)
 - Audit: the route's write handler goes through `withAdminAudit` (`catalog.event-import`, `apply-fields` only), see [admin_audit_log](../02-database/tables/admin-audit-log.md).
+
+## Programme editor touch (2026-12-17)
+
+`OrganizerDashboard.tsx` mounts the new `ProgrammeEditor` at the top of the event Services module and adds `programme` to the event change list. No change to this document's subject.

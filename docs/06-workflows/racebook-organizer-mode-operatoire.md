@@ -1,7 +1,7 @@
 ---
 title: Mode opératoire Livret coureur organisateur
 scope: workflow
-last_verified: 2026-11-23
+last_verified: 2026-12-17
 # Recherche de paramètre (2026-12-17) : « Rechercher un paramètre » (bouton en haut de la navigation des sections, Ctrl+K) trouve un champ par son nom ou un synonyme (ex. « barrière horaire ultra »), enregistre la section en cours comme un changement de section, ouvre le bon onglet et le bon module puis met le champ en évidence ; aucune donnée ni règle de publication ne change.
 # Conversion assistée (2026-11-15) : « Appliquer » préremplit seulement le formulaire après une revue champ par champ ; « Ignorer » écarte la proposition.
 # Structured access phase (2026-11-15): optional parking and shuttle collections use geocoded locations, bounded notes and edition-day schedules; event inheritance and historical text fallbacks remain intact, while public pages expose summaries only.
@@ -155,3 +155,7 @@ Les factures, virements et règlements se font dans **Ventes & facturation** (`/
 ## Course terrain touch (2026-11-26)
 
 `OrganizerDashboard.tsx` mounts the display-only `CourseTerrainBlock` under the format GPX panel (terrain correction through `/api/organizer/races/<raceId>/terrain`). No change to this document's subject; see [Organizer Race Management](../03-business-rules/organizer-race-management.md#course-terrain-correction-2026-11-26).
+
+## Programme & animations (2026-12-17)
+
+La section **Services** de l'événement commence par une timeline « Programme & animations » : animations, concerts, courses enfants, briefing, village… Chaque créneau a un type, un titre, une date, une heure de début (obligatoire), une heure de fin, un lieu et une description facultatifs. Les créneaux sont triés par jour puis par heure, un clic ouvre leur détail, « + Ajouter un créneau » ouvre un brouillon à enregistrer. Les données vont dans `race_events.organizer_details.programme` (60 créneaux maximum, schéma `organizerProgrammeItemSchema`), enregistrées avec les autres informations de l'événement, et alimentent la timeline du Livret supporter (`lib/supporter-guide.ts`), qui ignore un créneau sans titre ou sans heure de début. Jusqu'ici seul l'import assisté remplissait ce champ. La recherche de paramètre trouve « Programme & animations ».
