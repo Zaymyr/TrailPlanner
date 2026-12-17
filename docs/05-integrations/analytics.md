@@ -1,7 +1,8 @@
 ---
 title: Analytics
 scope: integration
-last_verified: 2026-12-08
+last_verified: 2026-12-17
+# Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Supporter onboarding (2026-11-18): the welcome chooser asks « Je cours » / « J’accompagne un coureur » and routes to the Livret coureur or the Livret supporter; a new `supporter` tour (status `user_profiles.supporter_onboarding_status`, migration 20261118200000) runs a spotlight tour on the Livret supporter.
 # Livret supporter private preview (2026-11-18): the catalog Livret supporter entry admits active organizers of a private event (preview only); runner badge, data and contracts unchanged.
 # Crew follow UX (2026-11-17): passed checkpoints collapse, confirmed passages can be corrected or undone, the crew handover is a device-local checklist, aid-station directions match supporter points by place name within 2 km, and phones without the app get an app-first gate on the public page; no column, RLS or crew_state shape change.
@@ -57,6 +58,7 @@ related_files:
   - apps/web/app/organizers/page.tsx
   - apps/web/app/organizer/_components/OrganizerDashboard.tsx
   - apps/web/app/organizer/_components/dashboard/website-import-analytics.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-analytics.ts
   - apps/web/lib/google-analytics.ts
   - apps/web/lib/organizer-acquisition.ts
   - apps/web/app/api/admin/growth/route.ts
@@ -608,6 +610,17 @@ The event and hub pages pass `page_type: event`, the featured edition `slug`, `e
 Livret supporter share (2026-11-29): the shared text now names the event then the format; the `supporter guide shared` event still carries only `race_id` and `has_time`, with no personal data, and the Material tab changes (notes before the affiliate card, plan offer hidden during the celebration) add no event.
 
 The guest account sheet events (`guest account prompt viewed`, `guest account prompt dismissed`, `guest account conversion started`) also carry `source: premium` when the sheet is opened by the Premium price (Profil › Réglages or the Premium modal); no personal data is added.
+
+## Organizer field search (2026-12-17)
+
+The organizer dashboard field search (« Rechercher un paramètre », Ctrl+K) emits two events through the consent-gated `trackGoogleAnalyticsEvent` bridge, from `apps/web/app/organizer/_components/dashboard/field-search-analytics.ts`. Both carry `event_category: organizer_navigation` and `edition_year`; they never carry the typed query, a format name or a field value.
+
+| Event | When | Properties |
+|---|---|---|
+| `organizer field search selected` | the organizer opens a result | `field_key` (stable key of `field-search-index.ts`, `station` for an aid station), `module` (`OrganizerModuleId`) |
+| `organizer field search no result` | the palette closes after a non-empty query that matched nothing | `query_length` |
+
+Reading: frequent `field_key` values point at parameters that are hard to reach through the navigation; `no result` volume says when synonyms are missing from the index.
 
 ## Organizer assisted import (2026-12-02)
 

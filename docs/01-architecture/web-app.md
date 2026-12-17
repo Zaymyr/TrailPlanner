@@ -1,7 +1,8 @@
 ---
 title: Web App Architecture
 scope: architecture
-last_verified: 2026-12-15
+last_verified: 2026-12-17
+# Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # AI-citable answers (2026-12-15): /llms.txt (app/llms.txt/route.ts) maps the site for AI assistants; course pages add a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD (race-faq.ts).
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Product catalogue (2026-12-13): /settings is a filterable card grid split into app/settings/_components (ProductCatalog, CatalogFilters, ProductCard, SelectionBar, AddProductDrawer, catalog-filters); selection, favourites sync, local products and the add-product form are unchanged.
@@ -548,6 +549,11 @@ related_files:
   - apps/web/app/organizer/_components/dashboard/data-cache.test.ts
   - apps/web/app/organizer/_components/dashboard/utf8-copy.test.ts
   - apps/web/app/organizer/_components/dashboard/controls.tsx
+  - apps/web/app/organizer/_components/dashboard/field-anchor.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-index.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-index.test.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-reveal.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-reveal.test.ts
   - apps/web/app/organizer/_components/dashboard/address-autocomplete-field.tsx
   - apps/web/app/organizer/_components/dashboard/shell.tsx
   - apps/web/app/organizer/_components/dashboard/event-format-editors.tsx

@@ -3,7 +3,8 @@ title: Organizer Race Management
 scope: business-rule
 
 # Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
-last_verified: 2026-12-15
+last_verified: 2026-12-17
+# Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Draft-restored toast (2026-12-15): the web planner « Brouillon non sauvegardé restauré » toast now closes after 8 s, sits bottom-right instead of over the header, and « Annuler » discards the draft instead of restoring it again; no change to this document's subject.
 # Product images (2026-12-13): product thumbnails (planner product table and detail, organizer ravito product picker) render through `ProductImage`, which falls back to the fuel-type icon and brand initial when an image is missing or broken; presentation only, no change to this document's subject.
 # Guided estimate journey (2026-12-08): the visitor estimate gains a 4-step thread (EstimateJourney) and step-by-step screens with journey-* animations; no change to this document's subject.
@@ -144,6 +145,11 @@ related_files:
   - apps/web/app/organizer/_components/dashboard/website-import-review-details.tsx
   - apps/web/app/organizer/_components/dashboard/website-import-review-details.test.ts
   - apps/web/app/organizer/_components/dashboard/controls.tsx
+  - apps/web/app/organizer/_components/dashboard/field-anchor.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-index.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-index.test.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-reveal.ts
+  - apps/web/app/organizer/_components/dashboard/field-search-reveal.test.ts
   - apps/web/app/organizer/_components/dashboard/address-autocomplete-field.tsx
   - apps/web/app/organizer/_components/dashboard/shell.tsx
   - apps/web/app/organizer/_components/dashboard/event-format-editors.tsx
@@ -600,6 +606,16 @@ The shared Organizer form kit changes authoring presentation only: field errors 
 Compatibility wrappers preserve existing editor callbacks while fields migrate to the shared primitives; URL normalization and coherence warnings remain client-side guidance, never new publication blockers.
 
 Structured services, equipment items, aid stations, and sponsors use valid local drafts instead of persisting placeholder rows. Historical service copy remains visible and is explicitly marked for migration rather than counted as structured completion.
+
+## Organizer field search (2026-12-17)
+
+« Rechercher un paramètre » sits atop the section navigation of the content view and also opens with Ctrl+K / ⌘K. It reuses the shared `CommandPalette` over `buildOrganizerFieldSearch` (`dashboard/field-search-index.ts`):
+
+- Event parameters are listed once (group « Événement »); format parameters once per format of the selected edition (group « Format · <series name> », matched by the format name), so « barrière horaire ultra » lists the cutoff of that format first. Matching ignores case and accents and also uses synonyms (« BH », « heure limite », « dossard », « parking »…).
+- A module disabled for a tab (`enabledCompletionModules`, i.e. the « Gérer les sections » settings) never yields a result. The aid stations of the open format are listed by name once its sidecars are loaded (group « Ravitos · <format> »).
+- Choosing a result goes through the same path as the navigation: `handleTabChange` (background save of the current scope) or `saveCurrentScopeInBackground` before a module change. No value is written by the search itself.
+- The field is then found by its `data-organizer-field` anchor (`organizerFieldAnchor(label)`, `dashboard/field-anchor.ts`), which every shared field wrapper (`TextField`, `NumberField`, `TextAreaField`, `SegmentedChoice`, `OptionalModule`, form-kit `Field`/`FieldGroup`/`SwitchRow`/`FileField`, `AddressAutocompleteField`) sets from its visible label. `waitAndRevealOrganizerField` (`dashboard/field-search-reveal.ts`) waits up to 4 s for the asynchronously loaded module, opens the aid station first for a station result, then scrolls to the field, focuses its first control and highlights it for 2 s. When the field is not rendered (format inheriting the event section, optional block not added), the editor top is shown instead.
+- An index entry lists the exact UI labels it targets: `field-search-index.test.ts` fails when a label is renamed in the editors without updating the index.
 
 ## Gotchas
 

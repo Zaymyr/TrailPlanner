@@ -2,6 +2,7 @@
 title: Organizer Assisted Import
 scope: integration
 last_verified: 2026-12-02
+# Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 ai_priority: high
 related_files:
   - apps/web/app/api/organizer/events/[id]/website-import/route.ts
