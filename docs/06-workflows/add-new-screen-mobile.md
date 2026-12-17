@@ -1,7 +1,8 @@
 ---
 title: Add New Mobile Screen
 scope: workflow
-last_verified: 2026-12-08
+last_verified: 2026-12-17
+# Mobile session replay (2026-12-17): a new screen that shows personal values as plain text (not in a TextInput) wraps them in `PostHogMaskView` from `posthog-react-native`; inputs, images and WebViews are masked globally.
 # Nutrition without a plan (2026-12-08): new copy keys profile.nutritionShortcut* (fr/en/types), planToolsProducts* removed; Profil > Infos perso opens the existing Nutrition route, no new screen.
 # Powder dosing (2026-12-08): new mobile copy block powderDoses (fr/en/types); no new screen or route.
 # Supporter onboarding (2026-11-18): new copy blocks `onboarding.audience`, `onboarding.supporterIntro`, `onboarding.supporterTour` and tours keys `supporterTitle`, `pickSupporterRace*` (fr/en/types); `HelpTutorialScreenKey` gains `supporter-guide`.

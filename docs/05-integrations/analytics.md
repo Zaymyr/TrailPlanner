@@ -2,6 +2,7 @@
 title: Analytics
 scope: integration
 last_verified: 2026-12-17
+# Mobile session replay (2026-12-17): PostHog session replay on iOS/Android through the native `posthog-react-native-session-replay` 1.6.0 module (matches posthog-react-native 4.45); `lib/posthogSessionReplay.ts` enables it only when that module is linked, so the OTA bundle stays inert on older binaries; text inputs, images and WebViews masked, the profile birth date wrapped in `PostHogMaskView`. Needs a new native binary, no runtime bump.
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Supporter onboarding (2026-11-18): the welcome chooser asks « Je cours » / « J’accompagne un coureur » and routes to the Livret coureur or the Livret supporter; a new `supporter` tour (status `user_profiles.supporter_onboarding_status`, migration 20261118200000) runs a spotlight tour on the Livret supporter.
 # Livret supporter private preview (2026-11-18): the catalog Livret supporter entry admits active organizers of a private event (preview only); runner badge, data and contracts unchanged.
@@ -74,6 +75,8 @@ related_files:
   - apps/web/lib/product-analytics.ts
   - apps/web/lib/product-analytics.test.ts
   - apps/mobile/lib/posthog.ts
+  - apps/mobile/lib/posthogSessionReplay.ts
+  - apps/mobile/components/profile/ProfilePersonalSection.tsx
   - apps/mobile/app/_layout.tsx
   - apps/mobile/hooks/useSessionSideEffects.ts
   - apps/mobile/hooks/useProfileScreen.ts
@@ -295,6 +298,8 @@ The mobile PostHog client:
 - supports identify, reset, event capture, and screen tracking helpers.
 - registers `surface: app` on custom events and screen views;
 - groups screens into stable product areas so analysis does not depend on individual route names.
+
+Session replay (2026-12-17): native iOS and Android sessions are recorded in PostHog session replay (project `176628`, "Record user sessions" already on). It relies on the native `posthog-react-native-session-replay` module (version 1.6.0, the one that matches `posthog-react-native` 4.45; the package was renamed `@posthog/react-native-plugin` from SDK 4.47, so both move together on the next SDK upgrade). `apps/mobile/lib/posthogSessionReplay.ts` sets `enableSessionReplay` only when `NativeModules.PosthogReactNativeSessionReplay` is linked: the same OTA bundle reaches binaries built before the module, where replay stays off and analytics is unchanged. Recordings therefore start only from the first EAS binary built with the module (Expo Go cannot record). Masking: every text input (emails, names, weight, height, search), every image and every sandboxed view (Leaflet WebView maps) is masked, password fields always are; Android console logs are not captured; iOS network timing (URL and duration, never bodies) is kept. Personal values rendered as plain text are wrapped in `PostHogMaskView` (today the profile birth date in `ProfilePersonalSection.tsx`). Like the rest of mobile analytics, replay has no consent prompt.
 
 The root layout emits `app session started` once per process with the landing screen group, locale, auth state, Premium state, and update channel. It also emits `deep link opened` for initial and in-app links. Deep-link analytics retain only the scheme, host, and the explicit UTM allowlist; paths and arbitrary query values are not captured.
 

@@ -1,7 +1,8 @@
 ---
 title: Mobile App Architecture
 scope: architecture
-last_verified: 2026-12-08
+last_verified: 2026-12-17
+# Mobile session replay (2026-12-17): PostHog session replay on iOS/Android through the native `posthog-react-native-session-replay` 1.6.0 module (matches posthog-react-native 4.45); `lib/posthogSessionReplay.ts` enables it only when that module is linked, so the OTA bundle stays inert on older binaries; text inputs, images and WebViews masked, the profile birth date wrapped in `PostHogMaskView`. Needs a new native binary, no runtime bump.
 # Nutrition without a plan (2026-12-08): Profil > Infos perso shows a « Ma nutrition » card (`ProfilePlanToolsSection`, copy `profile.nutritionShortcut*`) opening `/(app)/nutrition`; the « Pour mon plan » card of Mon plan keeps only free training. Mes courses « Consultées récemment » shows 3 races instead of 5.
 # Courses search header (2026-12-08): the Courses tab header is lighter: a compact search `Field` (48 points, magnifier) and one row of flat `ChoiceChip variant="pill"` chips (« Filtres » with the advanced-filter count, Favoris, < 30 km, 30–60 km, 60+ km) replace the compass button and the 56-point milestone chips.
 # Digit-leading brands (2026-12-08): the Nutrition catalog (`NutritionContent.tsx`) only distrusts a stored brand whose token is a quantity (`40g`, `500ml`, `2x`); brands such as 1DEFY, 226ERS or 4endurance keep their own group instead of falling into « Autres marques ».
@@ -148,6 +149,7 @@ related_files:
   - apps/mobile/components/profile/ProfileOnboardingSection.tsx
   - apps/mobile/components/profile/ProfileTabs.tsx
   - apps/mobile/components/profile/ProfilePersonalSection.tsx
+  - apps/mobile/lib/posthogSessionReplay.ts
   - apps/mobile/components/profile/ProfilePerformanceSection.tsx
   - apps/mobile/app/(app)/race/_layout.tsx
   - apps/mobile/app/(app)/race/_race-screen-v2.tsx
@@ -470,6 +472,8 @@ Because the dependency set includes native modules such as `expo-dev-client`, `r
 The manual EAS workflow at `apps/mobile/.eas/workflows/mobile-ux-audit.yml` is the versioned cross-platform target: it builds Android and iOS in parallel, runs the authenticated Maestro journey with one retry, records each platform, and retains its screenshots as test artifacts. Hosted Maestro jobs require a compatible paid Expo plan; the current project plan rejects those jobs, so local Android execution remains the immediately available path. The journey covers login plus the Courses, Plans, Nutrition, and Profile tabs. Its app id defaults to the E2E/production identifier with a clean restart and login deep link. Local physical-device audits explicitly open the Dev login route through ADB, pass `APP_ID=com.paceyourself.app.dev`, preserve app state and the active Metro process, and skip the shared-scheme deep link so they cannot target the installed production app. Stable React Native test ids are used instead of translated labels. `MAESTRO_E2E_EMAIL` and `MAESTRO_E2E_PASSWORD` must be secret variables in the EAS `preview` environment; they are never committed or exposed as Expo public values.
 
 Native store candidates use two independently dispatched EAS workflows after their definitions have reached `main`. Each platform has its own explicit approval gate, `production` build, and `store-candidate` submission: Android goes to the internal track as a draft, while iOS goes to App Store Connect/TestFlight. Run the selected workflow with `--ref <full main SHA>` (from `git ls-remote origin refs/heads/main`) so EAS builds the exact remote `main` state instead of packaging a local checkout. Check that the run reports that SHA before approving it (see Gotchas). Neither path performs an unattended public release: Android production submission requires the protected GitHub dispatch, explicit confirmation, and build-metadata match against the approved commit, while Apple review and release remain controlled in App Store Connect.
+
+`posthog-react-native-session-replay` is a native module added after runtime `1.1.2` binaries were built. It is deliberately not a runtime bump: `apps/mobile/lib/posthogSessionReplay.ts` checks `NativeModules.PosthogReactNativeSessionReplay` before enabling PostHog session replay, so the production OTA remains safe on older `1.1.2` binaries (no replay there) and recording starts with the next EAS binary. Never call the module directly without that check. See [analytics.md](../05-integrations/analytics.md).
 
 The authenticated tab shell mounts `NativeBuildUpdatePrompt` above the safe-area-aware bottom bar. Production iOS reads `Application.nativeBuildVersion` and compares it with `extra.nativeBuildUpdates.ios.latestBuild` from the active embedded/OTA manifest. An older build receives one localized, 15-second actionable toast per shell mount; the action opens the configured HTTPS installation destination and the prompt fails closed for missing, malformed, development, non-iOS, current, or newer builds. Build `18` currently points testers to the TestFlight app. Change the public build marker and destination only after the replacement binary is actually available to its intended testers or App Store audience.
 
