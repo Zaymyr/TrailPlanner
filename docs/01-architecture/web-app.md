@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-12-17
+# Consent popup (2026-12-17): the root layout mounts `EmailConsentPrompt` (components/email-consent), a one-time dialog for identified accounts never asked, 4 s after load, hidden on auth/admin/onboarding/embed/render/legal paths; « Plus tard » snoozes it for the browser session.
 # E-mail consent (2026-12-17): /sign-up gains an optional unchecked consent checkbox; /profile gains « Communications par e-mail » (profile/_components/EmailConsentSection.tsx, saved on toggle); new route `GET/PUT /api/account/email-consent`; the Resend contact routes mirror the stored consent; the maintenance Resend card copy follows.
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # AI-citable answers (2026-12-15): /llms.txt (app/llms.txt/route.ts) maps the site for AI assistants; course pages add a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD (race-faq.ts).

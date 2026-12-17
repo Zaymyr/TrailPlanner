@@ -1558,6 +1558,16 @@ export const fr = {
       optedInSince: "Accepté le {date}.",
       saved: "Préférence enregistrée.",
       error: "Impossible d’enregistrer ta préférence. Réessaie.",
+      prompt: {
+        eyebrow: "Bons plans trail",
+        title: "Les promos et bons plans, direct dans ta boîte mail ?",
+        body: "Codes promo de nos marques partenaires (gels, boissons, matos), nouvelles courses et nouveautés de l’appli. Un e-mail de temps en temps, jamais de spam.",
+        footnote: "Désinscription en un clic, ou depuis ton profil.",
+        accept: "Oui, je veux les bons plans",
+        decline: "Non merci",
+        close: "Plus tard",
+        accepted: "C’est noté, à bientôt dans ta boîte mail !",
+      },
     },
     basics: {
       title: "Informations personnelles",

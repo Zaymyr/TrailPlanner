@@ -22,6 +22,7 @@ import { MobileAppPrompt } from "../components/MobileAppPrompt";
 import { GTagLoader } from "./gtag-loader";
 import { ThemeDebugPanel } from "../components/ThemeDebugPanel";
 import { SessionExpiredDialog } from "./session-expired-dialog";
+import { EmailConsentPrompt } from "../components/email-consent/EmailConsentPrompt";
 import { VerifiedSessionProvider } from "./hooks/useVerifiedSession";
 import { PostHogProvider } from "./posthog-provider";
 import { RootChrome } from "./root-chrome";
@@ -88,6 +89,7 @@ export default function RootLayout({
                 <AuthCallbackHandler />
                 <SessionExpiredDialog />
                 <MobileAppPrompt />
+                <EmailConsentPrompt />
                 <RootChrome>{children}</RootChrome>
               </I18nProvider>
             </PostHogProvider>

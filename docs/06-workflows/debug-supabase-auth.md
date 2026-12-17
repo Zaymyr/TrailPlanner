@@ -2,6 +2,7 @@
 title: Debug Supabase Auth
 scope: workflow
 last_verified: 2026-12-17
+# Consent popup (2026-12-17): a consent popup that keeps reopening means `marketing_email_prompted_at` was not written: check the `PUT /api/account/email-consent` response, not the auth session.
 # Marketing e-mail consent (2026-12-17): a contact that stays unsubscribed after sign-in is expected without consent; check `user_profiles.marketing_email_opt_in` and `user_marketing_email_consent_events` before debugging the sync.
 ai_priority: high
 related_files:

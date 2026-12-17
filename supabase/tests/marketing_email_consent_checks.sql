@@ -7,6 +7,7 @@ do $$
 declare
   opted_in_user uuid := gen_random_uuid();
   default_user uuid := gen_random_uuid();
+  unchecked_user uuid := gen_random_uuid();
   profile public.user_profiles%rowtype;
   first_opt_in_at timestamptz;
   event_count integer;
@@ -26,11 +27,22 @@ begin
     raise exception 'Clients must not write the consent journal.';
   end if;
 
-  -- Sign-up without the checkbox: no consent.
+  -- Sign-up without the checkbox (OAuth): no consent, popup still to show.
   insert into auth.users (id, raw_user_meta_data) values (default_user, '{"full_name": "Default"}'::jsonb);
   select * into profile from public.user_profiles where user_id = default_user;
   if profile.marketing_email_opt_in or profile.marketing_email_opt_in_at is not null then
     raise exception 'Consent must default to false.';
+  end if;
+  if profile.marketing_email_prompted_at is not null then
+    raise exception 'An OAuth sign-up must still see the consent popup.';
+  end if;
+
+  -- E-mail sign-up with the box left unchecked: no consent, no popup.
+  insert into auth.users (id, raw_user_meta_data)
+  values (unchecked_user, '{"marketing_email_consent_shown": "true"}'::jsonb);
+  select * into profile from public.user_profiles where user_id = unchecked_user;
+  if profile.marketing_email_opt_in or profile.marketing_email_prompted_at is null then
+    raise exception 'An unchecked e-mail sign-up must count as asked: %', row_to_json(profile);
   end if;
 
   -- Sign-up with the checkbox: consent, database timestamp, source, journal row.
@@ -77,6 +89,17 @@ begin
 
   if exists (select 1 from public.user_marketing_email_consent_events where user_id = default_user) then
     raise exception 'A profile created without consent must not be journaled.';
+  end if;
+
+  -- Popup acceptance: prompt source and its own wording version.
+  update public.user_profiles
+  set marketing_email_opt_in = true, marketing_email_consent_source = 'web_prompt', marketing_email_prompted_at = now()
+  where user_id = default_user;
+  if not exists (
+    select 1 from public.user_marketing_email_consent_events
+    where user_id = default_user and opted_in and source = 'web_prompt' and wording_version = '2026-12-17-prompt'
+  ) then
+    raise exception 'Popup consent was not journaled with the prompt wording.';
   end if;
 end $$;
 

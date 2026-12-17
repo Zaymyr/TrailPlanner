@@ -4,6 +4,7 @@ scope: integration
 
 # Powder dosing (2026-12-08): the planner reads products at the plan's powder doses (planner_values.powderDoses); no change to this document's subject.
 last_verified: 2026-12-17
+# Consent popup (2026-12-17): new profile.emailConsent.prompt locale keys (the popup mentions partner promo codes but adds no partner link); no partner-link behavior change.
 # E-mail consent copy (2026-12-17): new auth.signUp.marketingConsentLabel and profile.emailConsent locale keys; no partner-link copy, key or behavior changes.
 # Product catalogue copy (2026-12-13): new productSettings.catalog and productSettings.selectionBar locale keys for /settings; no partner-link copy, key or behavior changes.
 # Structured runner-info phase (2026-11-15): additive start-area, briefing and key-rule objects coexist with historical strings for old mobile compatibility; equipment control checkpoints and short notes are optional runner guidance.

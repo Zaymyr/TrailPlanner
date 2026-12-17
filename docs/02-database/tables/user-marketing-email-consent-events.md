@@ -5,6 +5,7 @@ last_verified: 2026-12-17
 ai_priority: medium
 related_files:
   - supabase/migrations/20261217140000_add_marketing_email_consent.sql
+  - supabase/migrations/20261217170000_add_marketing_email_prompt.sql
   - supabase/tests/marketing_email_consent_checks.sql
 related_tables:
   - user_marketing_email_consent_events
@@ -24,8 +25,8 @@ Append-only proof of the marketing e-mail consent (GDPR): one row each time `use
 | `id` | `bigint` | identity primary key | Row id. |
 | `user_id` | `uuid` | not null, FK `auth.users` on delete cascade | User. Deleting the account deletes its journal. |
 | `opted_in` | `boolean` | not null | `true` for a consent, `false` for a withdrawal. |
-| `source` | `text` | nullable | `web_signup`, `mobile_signup`, `web_settings` or `mobile_settings`, copied from the profile. |
-| `wording_version` | `text` | not null | Version of the consent text shown, from `public.marketing_email_consent_wording_version()` (`2026-12-17`). Bump that function when the checkbox or toggle wording changes. |
+| `source` | `text` | nullable | `web_signup`, `mobile_signup`, `web_settings`, `mobile_settings`, `web_prompt` or `mobile_prompt`, copied from the profile. |
+| `wording_version` | `text` | not null | Version of the consent text shown, from `public.marketing_email_consent_wording_version(source)`: `2026-12-17-prompt` for the popup (promos and deals wording), `2026-12-17` otherwise. Bump the matching value when that wording changes. |
 | `created_at` | `timestamptz` | not null, default UTC `now()` | Date of the change. |
 
 Index: `(user_id, created_at desc)`.

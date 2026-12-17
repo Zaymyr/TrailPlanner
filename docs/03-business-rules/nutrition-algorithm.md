@@ -2,6 +2,7 @@
 title: Nutrition Algorithm
 scope: business-rule
 last_verified: 2026-12-17
+# Consent popup (2026-12-17): new profile.emailConsent.prompt locale keys; no change to this document's subject.
 # E-mail consent copy (2026-12-17): new auth.signUp.marketingConsentLabel and profile.emailConsent locale keys; no change to this document's subject.
 # Draft-restored toast (2026-12-15): the web planner « Brouillon non sauvegardé restauré » toast now closes after 8 s, sits bottom-right instead of over the header, and « Annuler » discards the draft instead of restoring it again; no change to this document's subject.
 # Product catalogue grid (2026-12-13): productSettings gains catalog and selectionBar copy for the /settings card grid; selection, favourites and allocation rules are unchanged.

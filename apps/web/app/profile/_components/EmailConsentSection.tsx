@@ -4,21 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { Switch } from "../../../components/ui/Switch";
-import type { MarketingEmailConsent } from "../../../lib/marketing-email-consent";
+import {
+  emailConsentQueryKey as consentQueryKey,
+  fetchEmailConsent,
+  saveEmailConsent,
+} from "../../../components/email-consent/email-consent-client";
 import { useI18n } from "../../i18n-provider";
 import { ProfileError, ProfileSection } from "./ProfileLayout";
-
-const consentQueryKey = (accessToken: string) => ["marketing-email-consent", accessToken] as const;
-
-const requestConsent = async (accessToken: string, init?: RequestInit): Promise<MarketingEmailConsent> => {
-  const response = await fetch("/api/account/email-consent", {
-    ...init,
-    headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error(`E-mail consent request failed (${response.status})`);
-  return (await response.json()) as MarketingEmailConsent;
-};
 
 /** Opt-in / withdrawal of marketing e-mails (updates, partnerships), saved on toggle. */
 export function EmailConsentSection({ accessToken }: { accessToken: string }) {
@@ -30,12 +22,11 @@ export function EmailConsentSection({ accessToken }: { accessToken: string }) {
 
   const consentQuery = useQuery({
     queryKey: consentQueryKey(accessToken),
-    queryFn: () => requestConsent(accessToken),
+    queryFn: () => fetchEmailConsent(accessToken),
   });
 
   const mutation = useMutation({
-    mutationFn: (optedIn: boolean) =>
-      requestConsent(accessToken, { method: "PUT", body: JSON.stringify({ optedIn, source: "web_settings" }) }),
+    mutationFn: (optedIn: boolean) => saveEmailConsent(accessToken, optedIn, "web_settings"),
     onSuccess: (consent) => {
       queryClient.setQueryData(consentQueryKey(accessToken), consent);
       setPendingValue(null);

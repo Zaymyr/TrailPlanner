@@ -5,7 +5,7 @@ import { z } from "zod";
  * `user_profiles` (migration 20261217140000). The database stamps the dates and journals every
  * change in `user_marketing_email_consent_events`; clients only send the boolean and its source.
  */
-export const marketingEmailConsentSourceSchema = z.enum(["web_settings", "mobile_settings"]);
+export const marketingEmailConsentSourceSchema = z.enum(["web_settings", "mobile_settings", "web_prompt", "mobile_prompt"]);
 export type MarketingEmailConsentSource = z.infer<typeof marketingEmailConsentSourceSchema>;
 
 export const marketingEmailConsentUpdateSchema = z.object({
@@ -17,27 +17,39 @@ export type MarketingEmailConsent = {
   optedIn: boolean;
   optedInAt: string | null;
   optedOutAt: string | null;
+  /** The question was already asked (sign-up checkbox, popup or settings): no popup to show. */
+  prompted: boolean;
 };
 
 const consentRowSchema = z.object({
   marketing_email_opt_in: z.boolean().nullable().optional(),
   marketing_email_opt_in_at: z.string().nullable().optional(),
   marketing_email_opt_out_at: z.string().nullable().optional(),
+  marketing_email_prompted_at: z.string().nullable().optional(),
 });
 
-const CONSENT_COLUMNS = "marketing_email_opt_in,marketing_email_opt_in_at,marketing_email_opt_out_at";
+const CONSENT_COLUMNS =
+  "marketing_email_opt_in,marketing_email_opt_in_at,marketing_email_opt_out_at,marketing_email_prompted_at";
 
-export const NO_MARKETING_EMAIL_CONSENT: MarketingEmailConsent = { optedIn: false, optedInAt: null, optedOutAt: null };
+/** Anonymous callers and missing profiles: no consent, and never prompted (guests are not asked). */
+export const NO_MARKETING_EMAIL_CONSENT: MarketingEmailConsent = {
+  optedIn: false,
+  optedInAt: null,
+  optedOutAt: null,
+  prompted: true,
+};
 
 const mapConsentRow = (payload: unknown): MarketingEmailConsent | null => {
   const rows = z.array(consentRowSchema).safeParse(payload);
   if (!rows.success) return null;
   const row = rows.data[0];
   if (!row) return NO_MARKETING_EMAIL_CONSENT;
+  const optedIn = row.marketing_email_opt_in === true;
   return {
-    optedIn: row.marketing_email_opt_in === true,
+    optedIn,
     optedInAt: row.marketing_email_opt_in_at ?? null,
     optedOutAt: row.marketing_email_opt_out_at ?? null,
+    prompted: optedIn || Boolean(row.marketing_email_prompted_at),
   };
 };
 
@@ -78,6 +90,8 @@ export const saveMarketingEmailConsent = async (
         user_id: access.userId,
         marketing_email_opt_in: update.optedIn,
         marketing_email_consent_source: update.source,
+        // Any answer (popup "Non merci" included) closes the one-time popup.
+        marketing_email_prompted_at: new Date().toISOString(),
       }),
       cache: "no-store",
     }

@@ -32,6 +32,7 @@ import { JetBrainsMono_500Medium } from '@expo-google-fonts/jetbrains-mono/500Me
 import { JetBrainsMono_600SemiBold } from '@expo-google-fonts/jetbrains-mono/600SemiBold';
 import { JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono/700Bold';
 import { AppLaunchScreen } from '../components/AppLaunchScreen';
+import { EmailConsentPromptSheet } from '../components/account/EmailConsentPromptSheet';
 import { GuestAccountSheetHost } from '../components/account/GuestAccountSheet';
 import { RunnerLaunchAnnouncement } from '../components/announcements/RunnerLaunchAnnouncement';
 import { useRunnerLaunchAnnouncement } from '../hooks/useRunnerLaunchAnnouncement';
@@ -1154,6 +1155,10 @@ function RootLayoutContent() {
           />
         ) : null}
         <GuestAccountSheetHost />
+        <EmailConsentPromptSheet
+          accessToken={session && !isAnonymousSession(session) ? session.access_token : null}
+          eligible={launchAnnouncementEligible && !launchAnnouncement.visible}
+        />
       </View>
     </>
   );

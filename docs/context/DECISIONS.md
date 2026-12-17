@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-17 — Popup unique de consentement e-mail (promos et bons plans)
+
+**Contexte.** Peu d'utilisateurs iront chercher l'interrupteur dans les réglages : Faustin veut demander le consentement une fois, à la prochaine ouverture, avec un message engageant.
+
+**Décision.** Une popup (dialogue web, feuille mobile) s'ouvre une seule fois, 4 s après le chargement, pour les comptes identifiés à qui la question n'a jamais été posée (`marketing_email_prompted_at` vide : comptes Google / Apple, comptes créés avant le consentement). Message : promos de nos marques partenaires, nouvelles courses, nouveautés. « Oui » et « Non merci » sont enregistrés, « Plus tard » la repousse à la prochaine session. Les inscrits par e-mail ont déjà vu la case et ne la voient pas.
+
+**Conséquence.** Le texte de la popup a sa propre version dans le journal de preuve (`2026-12-17-prompt`). Changer ce texte impose de changer cette version.
+
 ## 2026-12-17 — Consentement opt-in pour les e-mails de nouveautés et partenariats
 
 **Contexte.** Faustin veut pouvoir écrire aux utilisateurs (mises à jour, nouveaux partenariats). Aucun consentement n'était recueilli, et la synchronisation de session envoyait chaque compte identifié à Resend en « abonné » (`unsubscribed: false`), ce qui n'est pas conforme au RGPD.
