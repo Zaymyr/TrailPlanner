@@ -243,7 +243,7 @@ export function AidStationsEditor({
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(260px,1fr)_minmax(0,1.3fr)]">
-      <section className="rounded-xl border border-border bg-card p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto" aria-label="Ligne de course">
+      <section className="rounded-xl border border-border bg-card p-3 lg:sticky lg:top-3 lg:max-h-[calc(100vh-1.5rem)] lg:overflow-y-auto" aria-label="Ligne de course" data-organizer-field="ligne-de-course">
         <div className="relative ml-8 border-l-2 border-brand-border pl-5">
           {visibleTimelinePoints.map((point) => {
             const station = point.kind === "aid" ? aidStations[point.index] : null;
@@ -259,6 +259,7 @@ export function AidStationsEditor({
                 key={`${point.kind}-${point.key}`}
                 type="button"
                 data-timeline-point
+                data-organizer-station={point.kind === "aid" ? point.key : undefined}
                 aria-current={isSelected ? "true" : undefined}
                 className={cn(
                   "relative flex min-h-11 w-full items-start gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",

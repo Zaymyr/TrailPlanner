@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-17 — Espace organisateur : recherche « Aller à un paramètre » plutôt qu'un filtre
+
+**Contexte.** Un paramètre organisateur se trouve à trois niveaux (onglet événement ou format, module, champ) : chercher la barrière horaire d'un format oblige à deviner deux niveaux, et les organisateurs se perdent.
+
+**Décision.** Une recherche (bouton en haut de la navigation, Ctrl+K) liste les paramètres par nom et synonymes, format par format, et ouvre directement le bon onglet et le bon module avant de mettre le champ en évidence. Pas de filtre qui masque le reste de la page : il aurait fallu toucher tous les éditeurs, avec un risque sur l'autosave, et un champ isolé de son contexte (heure sans jour, ravito sans km) pousse à l'erreur.
+
+**Conséquence.** Tout nouveau champ étiqueté devient trouvable s'il passe par les composants partagés (ancre `data-organizer-field`) et s'il est ajouté à `field-search-index.ts`. Les recherches sans résultat sont mesurées pour compléter les synonymes. Détail : [organizer-race-management.md](../03-business-rules/organizer-race-management.md).
+
 ## 2026-12-15 — Fiches courses citables par les IA et /llms.txt
 
 **Contexte.** ChatGPT envoie déjà du trafic (utm_source=chatgpt.com dans PostHog). Sur une fiche course, les chiffres (barrière, temps, ravitos) n'étaient que des tuiles, des onglets et des accordéons : rien qu'une IA puisse citer comme une phrase de réponse.

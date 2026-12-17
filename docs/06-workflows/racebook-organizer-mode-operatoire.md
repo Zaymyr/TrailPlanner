@@ -2,6 +2,7 @@
 title: Mode opératoire Livret coureur organisateur
 scope: workflow
 last_verified: 2026-11-23
+# Recherche de paramètre (2026-12-17) : « Rechercher un paramètre » (bouton en haut de la navigation des sections, Ctrl+K) trouve un champ par son nom ou un synonyme (ex. « barrière horaire ultra »), enregistre la section en cours comme un changement de section, ouvre le bon onglet et le bon module puis met le champ en évidence ; aucune donnée ni règle de publication ne change.
 # Conversion assistée (2026-11-15) : « Appliquer » préremplit seulement le formulaire après une revue champ par champ ; « Ignorer » écarte la proposition.
 # Structured access phase (2026-11-15): optional parking and shuttle collections use geocoded locations, bounded notes and edition-day schedules; event inheritance and historical text fallbacks remain intact, while public pages expose summaries only.
 # Structured station phase (2026-11-15): optional amenities, supporter access and maximum-stop metadata remain in organizer JSON; runner surfaces prefer them while preserving legacy notes, and planner pauses only warn when they exceed the organizer limit.

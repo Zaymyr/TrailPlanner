@@ -1,7 +1,8 @@
 ---
 title: Design Components
 scope: design-system
-last_verified: 2026-12-13
+last_verified: 2026-12-17
+# Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Powder dosing (2026-12-08): plan readiness applies stored powder doses to the products it checks; no component or visual status change.
 # Organizer headers (2026-11-13): `SectionHeader` receives a section-specific icon, supports two-line titles, and no longer supplies a generic arrow fallback.
 ai_priority: medium
@@ -16,6 +17,7 @@ related_files:
   - apps/web/components/ui/input.tsx
   - apps/web/components/ui/dialog.tsx
   - apps/web/app/organizer/_components/dashboard/form-kit/index.tsx
+  - apps/web/app/organizer/_components/dashboard/field-anchor.ts
   - apps/web/components/ui/tabs.tsx
   - apps/web/components/ui/StatusBadge.tsx
   - apps/web/components/ui/Switch.tsx
@@ -225,6 +227,8 @@ Visual language of the web race planner (« carte de course »), redesigned with
 The route-local Organizer form kit standardizes labelled fields, select/file/switch controls, local repeatable drafts, validation messages and polite sticky save status. Drafts remain client-only until valid and saved; errors appear after interaction or an attempted save.
 
 `SelectField` is the only route-level wrapper allowed to render a native `<select>`; editors consume the wrapper rather than duplicating height, focus, and error classes.
+
+Field search anchors (2026-12-17): every labelled wrapper of the kit and of `dashboard/controls.tsx` (plus `AddressAutocompleteField`) sets `data-organizer-field={organizerFieldAnchor(label)}` (`dashboard/field-anchor.ts`). Keep it on any new labelled wrapper so the dashboard field search (`CommandPalette`, see Organizer Race Management) can scroll to the field; a hand-made section uses a literal kebab-case anchor (e.g. `ligne-de-course`).
 
 ## Organizer course terrain block (2026-11-26)
 

@@ -7,6 +7,7 @@ import { Label } from "../../../../components/ui/label";
 import { cn } from "../../../../components/utils";
 import type { OrganizerLocation } from "../../../../lib/organizer-dashboard-details";
 import { buildOrganizerLocation, formatCoordinates, hasCoordinates } from "../../../../lib/location-utils";
+import { organizerFieldAnchor } from "./field-anchor";
 
 type AddressSuggestion = {
   label: string;
@@ -153,7 +154,7 @@ export function AddressAutocompleteField({
   const showSuggestions = isFocused && (suggestions.length > 0 || isLoading);
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-organizer-field={organizerFieldAnchor(label)}>
       <Label htmlFor={inputId} className={labelClassName}>{label}</Label>
       <div className="relative">
         <Input

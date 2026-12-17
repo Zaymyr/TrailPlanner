@@ -5,6 +5,7 @@ import { Button } from '../../../../components/ui/button';
 import { Label } from '../../../../components/ui/label';
 import { cn } from '../../../../components/utils';
 import type { OrganizerModuleLevel, OrganizerModuleStatus } from '../completion';
+import { organizerFieldAnchor } from './field-anchor';
 
 export function ContextualHelp({ text, label = "Plus d’informations" }: { text: string; label?: string }) {
   const tooltipId = useId();
@@ -61,7 +62,7 @@ export function OptionalModule({
   }
 
   return (
-    <section className="space-y-3 border-t border-border pt-4">
+    <section className="space-y-3 border-t border-border pt-4" data-organizer-field={organizerFieldAnchor(title)}>
       <div className="flex items-center justify-between gap-3">
         <h4 className="text-sm font-semibold text-foreground">{title}</h4>
         <Button type="button" variant="ghost" onClick={onRemove} className="h-9 text-xs text-muted-foreground">
@@ -105,7 +106,7 @@ export function SegmentedChoice<T extends string>({
   const groupName = useId();
 
   return (
-    <fieldset className={cn("min-w-0", className)} disabled={disabled}>
+    <fieldset className={cn("min-w-0", className)} disabled={disabled} data-organizer-field={organizerFieldAnchor(label)}>
       <legend className="sr-only">{label}</legend>
       <div className="inline-grid auto-cols-fr grid-flow-col rounded-md border border-border bg-surface-muted p-0.5" role="radiogroup" aria-label={label}>
         {options.map((option) => {
@@ -335,7 +336,7 @@ export function TextField({
   const showError = Boolean(invalid && (touched || validationVisible));
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-organizer-field={organizerFieldAnchor(label)}>
       <div className="flex items-center gap-1.5">
         <Label htmlFor={inputId}>{label}</Label>
         {required ? <span className="rounded-full bg-brand-surface px-2 py-0.5 text-[11px] font-semibold text-brand">Requis</span> : null}
@@ -398,7 +399,7 @@ export function NumberField({
   const showError = Boolean(invalid && (touched || validationVisible));
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-organizer-field={organizerFieldAnchor(label)}>
       <div className="flex items-center gap-1.5">
         <Label htmlFor={inputId}>{label}</Label>
         {hint ? <ContextualHelp text={hint} /> : null}
@@ -450,7 +451,7 @@ export function TextAreaField({
   const showError = Boolean(invalid && touched);
 
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-organizer-field={organizerFieldAnchor(label)}>
       <div className="flex items-center gap-1.5">
         <Label htmlFor={inputId}>{label}</Label>
         {hint ? <ContextualHelp text={hint} /> : null}

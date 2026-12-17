@@ -4,6 +4,8 @@ import { ChangeEvent, FormEvent, useCallback, useEffect, useMemo, useRef, useSta
 import dynamic from "next/dynamic";
 
 import { Button } from "../../../components/ui/button";
+import { CommandPalette, useCommandPaletteShortcut, type CommandItem } from "../../../components/ui/CommandPalette";
+import { filterCommandItems } from "../../../components/ui/command-palette-filter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../components/ui/dialog";
 import { cn } from "../../../components/utils";
@@ -48,6 +50,9 @@ import {
 import { buildOrganizerCompletion, type OrganizerCompletionSummary, type OrganizerModuleId } from "./completion";
 import { ADD_FORMAT_TAB_ID, emptyProductForm, EVENT_TAB_ID, MAX_EVENT_IMAGE_SIZE_BYTES } from "./dashboard/constants";
 import { ContextualHelp, OrganizerToast, type RacebookVisibilityState } from "./dashboard/controls";
+import { trackOrganizerFieldSearchNoResult, trackOrganizerFieldSearchSelected } from "./dashboard/field-search-analytics";
+import { buildOrganizerFieldSearch, type OrganizerFieldTarget } from "./dashboard/field-search-index";
+import { waitAndRevealOrganizerField } from "./dashboard/field-search-reveal";
 import {
   clearOrganizerDataCache,
   invalidateOrganizerGpxPreviewCache,
@@ -408,6 +413,9 @@ export function OrganizerDashboard({
   const [relayPoints, setRelayPoints] = useState<RelayPointDraft[]>([]);
   const [supporterPoints, setSupporterPoints] = useState<SupporterPointDraft[]>([]);
   const [expandedStationKey, setExpandedStationKey] = useState<string | null>(null);
+  const [fieldSearchOpen, setFieldSearchOpen] = useState(false);
+  const [fieldSearchQuery, setFieldSearchQuery] = useState("");
+  const [pendingFieldTarget, setPendingFieldTarget] = useState<OrganizerFieldTarget | null>(null);
   const [stationProducts, setStationProducts] = useState<StationProduct[]>([]);
   const [catalogProducts, setCatalogProducts] = useState<FuelProduct[]>([]);
   const [sidecarLoadedRaceId, setSidecarLoadedRaceId] = useState<string | null>(null);
@@ -2625,6 +2633,60 @@ export function OrganizerDashboard({
     setActiveModule((currentModule) => getModuleForTab(nextTab, currentModule));
   };
 
+  const fieldSearch = useMemo(() => buildOrganizerFieldSearch({
+    eventTabId: EVENT_TAB_ID,
+    eventModules: enabledCompletionModules.event,
+    formats: workspaceRaceSeriesGroups.flatMap((group) => {
+      const race = group.races.find((candidate) =>
+        candidate.edition_id === activeEdition?.id || getRaceEditionYearValue(candidate.race_date) === selectedEditionYear
+      );
+      return race ? [{ tabId: group.id, name: group.seriesName || race.name, modules: enabledCompletionModules.races[race.id] ?? new Set<OrganizerModuleId>() }] : [];
+    }),
+    activeFormat: activeSeries && activeRace && sidecarLoadedRaceId === activeRace.id
+      ? {
+        tabId: activeSeries.id,
+        name: activeSeries.seriesName || activeRace.name,
+        stations: aidStations.map((station, index) => ({ key: station.id ?? `new-${index}`, name: station.name, distanceKm: station.distanceKm })),
+      }
+      : null,
+  }), [activeEdition?.id, activeRace, activeSeries, aidStations, enabledCompletionModules, selectedEditionYear, sidecarLoadedRaceId, workspaceRaceSeriesGroups]);
+
+  const fieldSearchAvailable = dashboardView === "content" && Boolean(completion);
+  const openFieldSearch = useCallback(() => {
+    if (!fieldSearchAvailable) return;
+    setFieldSearchQuery("");
+    setFieldSearchOpen(true);
+  }, [fieldSearchAvailable]);
+  useCommandPaletteShortcut(openFieldSearch);
+
+  const changeFieldSearchOpen = (open: boolean) => {
+    if (!open && fieldSearchQuery.trim() && filterCommandItems(fieldSearch.items, fieldSearchQuery).length === 0) {
+      trackOrganizerFieldSearchNoResult({ queryLength: fieldSearchQuery.trim().length, editionYear: selectedEditionYear });
+    }
+    setFieldSearchOpen(open);
+  };
+
+  const navigateToField = (item: CommandItem) => {
+    const target = fieldSearch.targets.get(item.id);
+    if (!target) return;
+    trackOrganizerFieldSearchSelected({ fieldKey: target.fieldKey, module: target.module, editionYear: selectedEditionYear });
+    if (target.tabId !== activeTab) {
+      handleTabChange(target.tabId);
+      setActiveModule(target.module);
+    } else if (target.module !== activeModule) {
+      saveCurrentScopeInBackground();
+      setActiveModule(target.module);
+    }
+    setPendingFieldTarget({ ...target });
+  };
+
+  useEffect(() => {
+    if (!pendingFieldTarget) return;
+    // Wait until the tab and module switch has rendered the target editor.
+    if (pendingFieldTarget.tabId !== activeTab || pendingFieldTarget.module !== activeModule) return;
+    return waitAndRevealOrganizerField(pendingFieldTarget, () => setPendingFieldTarget(null));
+  }, [activeModule, activeTab, pendingFieldTarget]);
+
   const requestPublication = () => {
     const hasPublishableFormat = (eventDetail?.races ?? []).some((race) => {
       if (getRaceEditionYear(race, eventDetail?.editions) !== selectedEditionYear) return false;
@@ -3771,6 +3833,18 @@ export function OrganizerDashboard({
         </div>
       ) : null}
 
+      <CommandPalette
+        open={fieldSearchOpen && fieldSearchAvailable}
+        onOpenChange={changeFieldSearchOpen}
+        items={fieldSearch.items}
+        query={fieldSearchQuery}
+        onQueryChange={setFieldSearchQuery}
+        onSelect={navigateToField}
+        placeholder="Rechercher un paramètre : barrière horaire, parking, dossard…"
+        emptyText="Aucun paramètre ne correspond. Essaie un autre mot (ex. ravito, matériel, accès)."
+        limitPerGroup={6}
+      />
+
       {dashboardView === "content" ? <>
       <div className="grid items-start gap-4 min-[1320px]:grid-cols-[240px_minmax(0,1fr)_300px]">
       {completion ? (
@@ -3794,6 +3868,7 @@ export function OrganizerDashboard({
               }, 0);
             }}
             activeModule={activeModule}
+            onOpenFieldSearch={openFieldSearch}
           />
           <Button type="button" variant="ghost" className="w-full" onClick={openModuleSettingsDialog} disabled={!moduleSettings} title="Choisir les sections affichées dans le Livret coureur sans supprimer leur contenu.">
             Gérer les sections
