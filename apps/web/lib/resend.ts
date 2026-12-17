@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL } from "./app-store";
 import { recordTransactionalEmail, resolveEmailCategory } from "./transactional-email-log";
 
 export type ResendConfig = {
@@ -377,6 +378,28 @@ const buildOrganizerAssignmentHtml = (eventName: string, organizerUrl: string): 
                     </td>
                   </tr>
                   <tr>
+                    <td class="mobile-px" style="padding:0 38px 30px 38px;">
+                      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#faf8f2; border:1px solid #e5e2d8; border-radius:12px;">
+                        <tr>
+                          <td style="padding:18px 20px;">
+                            <p style="margin:0 0 6px 0; color:#1f2410; font-family:Arial, Helvetica, sans-serif; font-size:16px; line-height:23px; font-weight:700;">Voir le livret comme vos coureurs</p>
+                            <p style="margin:0 0 14px 0; color:#5c6450; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:22px;">Installez l’application Pace Yourself et connectez-vous avec ce même compte pour découvrir le Livret coureur et le Livret supporter de votre course sur téléphone.</p>
+                            <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                              <tr>
+                                <td style="padding:0 8px 8px 0;">
+                                  <a href="${ANDROID_APP_STORE_URL}" style="display:inline-block; padding:11px 16px; border:1px solid #2d5016; border-radius:10px; color:#2d5016; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:18px; font-weight:700; text-decoration:none;">Android · Google Play</a>
+                                </td>
+                                <td style="padding:0 0 8px 0;">
+                                  <a href="${PUBLIC_IOS_APP_STORE_URL}" style="display:inline-block; padding:11px 16px; border:1px solid #2d5016; border-radius:10px; color:#2d5016; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:18px; font-weight:700; text-decoration:none;">iPhone · App Store</a>
+                                </td>
+                              </tr>
+                            </table>
+                          </td>
+                        </tr>
+                      </table>
+                    </td>
+                  </tr>
+                  <tr>
                     <td class="mobile-px" style="padding:0 38px 34px 38px;">
                       <p style="margin:0; color:#5c6450; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:23px;">
                         À bientôt,<br><strong style="color:#1f2410;">L’équipe Pace Yourself</strong>
@@ -421,7 +444,7 @@ export const sendOrganizerAssignmentEmail = async (input: {
       to: [input.to.trim().toLowerCase()],
       subject: `Vous gérez maintenant ${eventName} sur Pace Yourself`,
       html: buildOrganizerAssignmentHtml(escapedEventName, escapedOrganizerUrl),
-      text: `Bonjour,\n\nVous avez été rattaché à ${eventName} en tant qu’organisateur sur Pace Yourself.\n\nGérer cette course : ${input.organizerUrl}\n\nÀ bientôt,\nL’équipe Pace Yourself`,
+      text: `Bonjour,\n\nVous avez été rattaché à ${eventName} en tant qu’organisateur sur Pace Yourself.\n\nGérer cette course : ${input.organizerUrl}\n\nVoir le livret comme vos coureurs : installez l’application Pace Yourself et connectez-vous avec ce même compte.\nAndroid (Google Play) : ${ANDROID_APP_STORE_URL}\niPhone (App Store) : ${PUBLIC_IOS_APP_STORE_URL}\n\nÀ bientôt,\nL’équipe Pace Yourself`,
     },
   });
 };

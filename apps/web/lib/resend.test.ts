@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL } from "./app-store";
 import { sendAdminUserNotificationEmail, sendOrganizerAssignmentEmail, sendTransactionalEmail } from "./resend";
 
 describe("sendOrganizerAssignmentEmail", () => {
@@ -47,6 +48,17 @@ describe("sendOrganizerAssignmentEmail", () => {
     expect(body.html).toContain("background:#ffffff; border-radius:16px");
     expect(body.html).not.toContain("RESEND_UNSUBSCRIBE_URL");
     expect(body.text).toContain("https://pace-yourself.com/organizer?eventId=event-1&source=admin");
+  });
+
+  it("points the organizer to both app stores in the HTML and text versions", async () => {
+    await sendOrganizerAssignmentEmail({ to: "orga@trail.fr", eventName: "Trail", organizerUrl: "https://pace-yourself.com/organizer" });
+
+    const body = JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string);
+    for (const storeUrl of [ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL]) {
+      expect(body.html).toContain(`href="${storeUrl}"`);
+      expect(body.text).toContain(storeUrl);
+    }
+    expect(body.html).toContain("Livret supporter");
   });
 });
 
