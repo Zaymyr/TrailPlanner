@@ -81,7 +81,7 @@ export type SupporterGuideTimelineEntry = {
   eventWide?: boolean;
   /** animation: optional end time and type. */
   endTime?: string | null;
-  animationType?: "animation" | "concert" | "kids_race" | "briefing" | "village" | "other";
+  animationType?: "animation" | "concert" | "kids_race" | "briefing" | "village" | "podium" | "other";
 };
 
 export type SupporterGuideService = {

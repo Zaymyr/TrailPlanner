@@ -261,9 +261,8 @@ export default function SupporterGuideScreen() {
   }, [editionId]);
 
   const reminderCopy = useMemo<ReminderCopy>(() => {
-    const kindText = { start: copy.kindStart, finish_cutoff: copy.kindFinishCutoff, awards: copy.kindAwards, arrival_estimate: copy.kindArrivalEstimate, animation: copy.kindAnimation } as const;
     return {
-      title: (entry) => copy.reminderTitle.replace('{kind}', kindText[entry.kind]).replace('{race}', entry.eventWide ? entry.label ?? '' : entry.raceName),
+      title: (entry) => copy.reminderTitle.replace('{kind}', guideEntryKindLabel(entry, copy)).replace('{race}', entry.eventWide ? entry.label ?? '' : entry.raceName),
       body: (entry) => copy.reminderBody.replace('{time}', entry.time),
     };
   }, [copy]);
@@ -938,12 +937,11 @@ function ProgrammeSection({
   const followedTimeline = filterGuideTimeline(timeline, 'all', followedRaceIds);
   const kinds = availableGuideKinds(followedTimeline);
   const days = groupGuideTimelineByDay(filterGuideTimeline(followedTimeline, kind, null));
-  const kindLabel = { start: copy.kindStart, finish_cutoff: copy.kindFinishCutoff, awards: copy.kindAwards, arrival_estimate: copy.kindArrivalEstimate, animation: copy.kindAnimation } as const;
   // One icon per moment type, drawn on the format colour (animations use the brand colour).
   const kindIcon = { start: 'play', finish_cutoff: 'time', awards: 'trophy', arrival_estimate: 'stopwatch', animation: 'musical-notes' } as const;
-  const animationIcon = { animation: 'musical-notes', concert: 'musical-notes', kids_race: 'happy', briefing: 'megaphone', village: 'storefront', other: 'sparkles' } as const;
+  const animationIcon = { animation: 'musical-notes', concert: 'mic', kids_race: 'happy', briefing: 'megaphone', village: 'storefront', podium: 'trophy', other: 'sparkles' } as const;
   const entryColor = (entry: SupporterGuideTimelineEntry) => (entry.eventWide ? Colors.brandPrimary : formatColors[entry.raceId] ?? Colors.brandPrimary);
-  const entryIcon = (entry: SupporterGuideTimelineEntry) => (entry.kind === 'animation' ? animationIcon[entry.animationType ?? 'animation'] : kindIcon[entry.kind]);
+  const entryIcon = (entry: SupporterGuideTimelineEntry) => (entry.kind === 'animation' ? (animationIcon[entry.animationType ?? 'animation'] ?? 'sparkles') : kindIcon[entry.kind]);
   const entryDetail = (entry: SupporterGuideTimelineEntry) => {
     if (entry.kind === 'arrival_estimate') return entry.audience === 'women' ? copy.firstWoman : copy.firstMan;
     if (entry.eventWide) return null;
@@ -1054,7 +1052,7 @@ function ProgrammeSection({
                         <Ionicons name={status === 'past' ? 'checkmark' : entryIcon(entry)} size={16} color={Colors.textOnBrand} />
                       </View>
                       <View style={styles.timelineCopy}>
-                        <Text style={[styles.timelineKindText, { color: entryColor(entry) }]}>{kindLabel[entry.kind]}{entryDetail(entry) ? ` · ${entryDetail(entry)}` : ''}{entry.endTime ? ` → ${entry.endTime}` : ''}</Text>
+                        <Text style={[styles.timelineKindText, { color: entryColor(entry) }]}>{guideEntryKindLabel(entry, copy)}{entryDetail(entry) ? ` · ${entryDetail(entry)}` : ''}{entry.endTime ? ` → ${entry.endTime}` : ''}</Text>
                         {entry.eventWide ? <Text style={styles.timelineRace}>{entry.label}</Text> : showRaceName ? (
                           <View style={styles.raceTag}>
                             <View style={[styles.formatDot, { backgroundColor: entryColor(entry) }]} />
@@ -1144,3 +1142,22 @@ const styles = StyleSheet.create({
   cardTitle: { flex: 1, color: Colors.textPrimary, fontSize: 15, lineHeight: 20, fontWeight: '800' },
   cardBody: { color: Colors.textSecondary, fontSize: 14, lineHeight: 20, marginTop: 6 },
 });
+
+type GuideCopy = ReturnType<typeof useI18n>['t']['supporterGuide'];
+
+/** Timeline label: the moment kind, or for programme items their own type (Concert, Course enfants, Podium...). */
+function guideEntryKindLabel(entry: SupporterGuideTimelineEntry, copy: GuideCopy): string {
+  if (entry.kind !== 'animation') {
+    return { start: copy.kindStart, finish_cutoff: copy.kindFinishCutoff, awards: copy.kindAwards, arrival_estimate: copy.kindArrivalEstimate }[entry.kind];
+  }
+  const byType: Record<NonNullable<SupporterGuideTimelineEntry['animationType']>, string> = {
+    animation: copy.kindAnimation,
+    concert: copy.kindConcert,
+    kids_race: copy.kindKidsRace,
+    briefing: copy.kindBriefing,
+    village: copy.kindVillage,
+    podium: copy.kindPodium,
+    other: copy.kindProgrammeOther,
+  };
+  return byType[entry.animationType ?? 'animation'] ?? copy.kindAnimation;
+}
