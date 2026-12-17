@@ -99,6 +99,16 @@ describe('Supporter Guide live programme', () => {
     expect(availableGuideKinds(entries)).toEqual(['arrival', 'animations']);
   });
 
+  it('puts programme podiums under the Podiums tab with the race awards', () => {
+    const entries = [
+      { ...at('podium', '2026-11-15', '18:15', 'animation', ''), eventWide: true, label: 'Podiums', animationType: 'podium' as const },
+      { ...at('concert', '2026-11-15', '19:15', 'animation', ''), eventWide: true, label: 'Apéro-concert', animationType: 'concert' as const },
+    ];
+    expect(filterGuideTimeline(entries, 'awards', null).map((entry) => entry.id)).toEqual(['podium']);
+    expect(filterGuideTimeline(entries, 'animations', null).map((entry) => entry.id)).toEqual(['concert']);
+    expect(availableGuideKinds(entries)).toEqual(['awards', 'animations']);
+  });
+
   it('marks past entries, the next one and the now line only on the current day', () => {
     const day = [at('a', '2026-11-14', '09:00'), at('b', '2026-11-14', '12:00'), at('c', '2026-11-14', '17:00')];
     const now = new Date(2026, 10, 14, 13, 4);

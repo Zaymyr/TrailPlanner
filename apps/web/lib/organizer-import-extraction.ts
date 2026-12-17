@@ -135,7 +135,7 @@ const shuttleLinesBlock = z4.object({
 const programmeBlock = z4.object({
   refs: z4.array(ref),
   items: z4.array(z4.object({
-    type: z4.enum(["animation", "concert", "kids_race", "briefing", "village", "other"]),
+    type: z4.enum(["animation", "concert", "kids_race", "briefing", "village", "podium", "other"]),
     title: z4.string(),
     date: dateValue,
     startTime: clockValue,
