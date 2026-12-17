@@ -275,6 +275,9 @@ const AwardsEditor = dynamic(
   () => import("./dashboard/structured-content-editors").then((module) => module.AwardsEditor),
   { loading: editorLoading }
 );
+const ProgrammeEditor = dynamic(
+  () => import("./dashboard/programme-editor").then((module) => module.ProgrammeEditor),
+);
 const EditionServicesEditor = dynamic(
   () => import("./dashboard/structured-content-editors").then((module) => module.EditionServicesEditor),
   { loading: editorLoading }
@@ -1582,6 +1585,7 @@ export function OrganizerDashboard({
         bib_pickup: persistedForm.organizerDetails.bibPickup,
         access: persistedForm.organizerDetails.access,
         services: persistedForm.organizerDetails.services,
+        programme: persistedForm.organizerDetails.programme,
       },
       {
         name: nextForm.name,
@@ -1597,6 +1601,7 @@ export function OrganizerDashboard({
         bib_pickup: nextForm.organizerDetails.bibPickup,
         access: nextForm.organizerDetails.access,
         services: nextForm.organizerDetails.services,
+        programme: nextForm.organizerDetails.programme,
       }
     );
     if (!options.background) {
@@ -4328,7 +4333,14 @@ export function OrganizerDashboard({
               status={status}
             />
           ) : activeModule === "services" ? (
+            <div className="space-y-6">
+            <ProgrammeEditor
+              items={eventForm.organizerDetails.programme}
+              defaultDate={activeEdition?.start_date ?? null}
+              onChange={(programme) => updateEventDetails({ ...eventForm.organizerDetails, programme }, "services")}
+            />
             <EditionServicesEditor editionId={activeEdition?.id ?? null} headers={authHeaders} enabled={Boolean(moduleSettings?.edition.services)} legacy={eventForm.organizerDetails.services} onLegacyChange={(services) => updateEventDetails({ ...eventForm.organizerDetails, services }, "services")} />
+            </div>
           ) : activeModule === "awards" ? (
             <AwardsEditor raceId={activeRace?.id ?? null} headers={authHeaders} enabled={Boolean(activeRace && moduleSettings?.races[activeRace.id]?.awards)} />
           ) : activeModule === "branding" && isEventTab && activeEdition?.id ? (
