@@ -1,7 +1,8 @@
 ---
 title: Ship a Feature
 scope: workflow
-last_verified: 2026-12-08
+last_verified: 2026-12-17
+# Mobile session replay (2026-12-17): adding a native module (here `posthog-react-native-session-replay`) ships only in a new EAS binary; the JS must detect the module so the production OTA stays safe on older binaries of the same runtime.
 ai_priority: medium
 related_files:
   - package.json

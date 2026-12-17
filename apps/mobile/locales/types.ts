@@ -195,6 +195,12 @@ export type MobileTranslations = {
     typeAnimations: string;
     kindArrivalEstimate: string;
     kindAnimation: string;
+    kindConcert: string;
+    kindKidsRace: string;
+    kindBriefing: string;
+    kindVillage: string;
+    kindPodium: string;
+    kindProgrammeOther: string;
     firstMan: string;
     firstWoman: string;
     closed: string;

@@ -2,6 +2,7 @@
 title: Add New Table
 scope: workflow
 last_verified: 2026-12-08
+# Favorite analytics (2026-12-17): schema-overview notes `event_name` on mobile `race favorite updated`; no table workflow change.
 # Supporter onboarding (2026-11-18): schema-overview lists the new `user_profiles.supporter_onboarding_status` column; no new table.
 # Inbox push badge (2026-11-18): schema-overview notes the admin inbox push badge; no table, column or RLS change.
 # Reel narration mode (2026-11-19): supabase/tests/video_narrations_checks.sql also checks the (race_id, mode) key; this workflow is unchanged.

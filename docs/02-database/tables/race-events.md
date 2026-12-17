@@ -2,7 +2,8 @@
 title: race_events Table
 scope: database
 
-last_verified: 2026-12-15
+last_verified: 2026-12-17
+# Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Course FAQ (2026-12-15): the course page adds a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD, built from the already loaded detail after slug resolution; no read, schema, slug, redirect or RLS change.
 # Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
@@ -521,3 +522,7 @@ No schema change from the course terrain web display (2026-11-26): the planner a
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
 
 Web Livret coureur (2026-12-02): the public race page of a format with a current public publication renders the app's five Livret tabs from that publication (`apps/web/lib/public-racebook.ts`, same gate and module mask as `/api/racebook-data`, cached and tagged reads). It reads the event defaults frozen in the publication, not live `race_events.organizer_details`; no event column, read path or RLS rule changes. Details: [Public Race Discovery](../../03-business-rules/public-race-discovery.md).
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.

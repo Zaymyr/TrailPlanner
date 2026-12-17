@@ -6,6 +6,7 @@ import { Text } from '../themed/Text';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '../../constants/colors';
 import { DatePickerField } from '../inputs/DatePickerField';
+import { PostHogMaskView } from 'posthog-react-native';
 
 type ProfilePersonalSectionProps = {
   title: string;
@@ -87,22 +88,25 @@ function ProfilePersonalSectionComponent({
         />
       </View>
 
-      <View style={styles.fieldGroup}>
-        <Text style={styles.label}>{birthDateLabel}</Text>
-        <DatePickerField
-          accessibilityLabel={birthDateLabel}
-          clearLabel={birthDateClearLabel}
-          locale={locale}
-          maximumDate={new Date()}
-          onChange={onChangeBirthDate}
-          onClear={onClearBirthDate}
-          placeholder={birthDatePlaceholder}
-          unavailableMessage={datePickerUnavailableMessage}
-          value={birthDateInput}
-        />
-        {birthDateError ? <Text style={styles.fieldError}>{birthDateError}</Text> : null}
-        <Text style={styles.helperText}>{birthDateHelpText}</Text>
-      </View>
+      {/* The birth date is shown as plain text, not an input: hide it from session replay. */}
+      <PostHogMaskView>
+        <View style={styles.fieldGroup}>
+          <Text style={styles.label}>{birthDateLabel}</Text>
+          <DatePickerField
+            accessibilityLabel={birthDateLabel}
+            clearLabel={birthDateClearLabel}
+            locale={locale}
+            maximumDate={new Date()}
+            onChange={onChangeBirthDate}
+            onClear={onClearBirthDate}
+            placeholder={birthDatePlaceholder}
+            unavailableMessage={datePickerUnavailableMessage}
+            value={birthDateInput}
+          />
+          {birthDateError ? <Text style={styles.fieldError}>{birthDateError}</Text> : null}
+          <Text style={styles.helperText}>{birthDateHelpText}</Text>
+        </View>
+      </PostHogMaskView>
 
       <View style={styles.bodyMetricsRow}>
         <View style={styles.bodyMetricField}>

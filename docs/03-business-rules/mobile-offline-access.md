@@ -1,7 +1,7 @@
 ---
 title: Mobile offline access (RaceBook, Supporter Guide, plans)
 scope: business-rule
-last_verified: 2026-12-08
+last_verified: 2026-12-17
 # Recent races (2026-12-08): Mes courses « Consultées récemment » shows 3 races (device keeps 10); still device-local, never required offline.
 # Powder dosing (2026-12-08): the plan share/recap product select also reads products.serving_size_g; offline launch and cached reads are unchanged.
 # Supporter onboarding (2026-11-18): the onboarding gate reads the new supporter tour status through a tolerant select (device-local fallback while the column is missing); the offline launch route to Plans and the Livret supporter device copy are unchanged.
@@ -102,3 +102,7 @@ A plan copy stores the raw `race_plans` row, the best elevation profile and only
 The Livret polish of 2026-11-29 adds only device-local, non-critical state (`pace.racebookPlanOffer.v1` open counts and "Plus tard" dates, recent races): it is never required offline, losing it only shows the plan offer or the recent-races list differently, and nothing is synchronised.
 
 Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's general instruction (notes) is shown before the affiliate or partner card, which is always the last block, and the « Envie d'aller plus loin ? » offer is hidden while the « Sac prêt ! » celebration is displayed; the display rules of the offer are unchanged.
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.

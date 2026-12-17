@@ -110,7 +110,7 @@ export const importShuttleLinesSchema = z.object({
   }).strict()).min(1).max(12),
 }).strict();
 
-export const IMPORT_PROGRAMME_TYPES = ["animation", "concert", "kids_race", "briefing", "village", "other"] as const;
+export const IMPORT_PROGRAMME_TYPES = ["animation", "concert", "kids_race", "briefing", "village", "podium", "other"] as const;
 
 export const importProgrammeSchema = z.object({
   items: z.array(z.object({
@@ -227,6 +227,7 @@ const PROGRAMME_TYPE_LABELS: Record<(typeof IMPORT_PROGRAMME_TYPES)[number], str
   kids_race: "Course enfants",
   briefing: "Briefing",
   village: "Village",
+  podium: "Podium",
   other: "Autre",
 };
 const AID_STATION_TYPE_LABELS: Record<(typeof IMPORT_AID_STATION_TYPES)[number], string> = {
