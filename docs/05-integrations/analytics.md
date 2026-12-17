@@ -66,6 +66,12 @@ related_files:
   - apps/web/app/api/admin/growth/route.ts
   - apps/web/app/api/admin/growth/schema.ts
   - apps/web/app/admin/components/AdminGrowthSection.tsx
+  - apps/web/app/admin/components/AdminRaceFavoritesCard.tsx
+  - apps/web/app/admin/analytics/page.tsx
+  - apps/web/app/api/admin/race-favorites/route.ts
+  - apps/web/app/api/admin/race-favorites/route.test.ts
+  - apps/web/lib/admin-race-favorites.ts
+  - apps/web/lib/admin-race-favorites.test.ts
   - apps/web/app/admin/components/AdminTrendChart.tsx
   - apps/web/app/admin/_components/AdminUsersTab.tsx
   - apps/web/app/admin/_components/AdminNotificationDialog.tsx
@@ -645,3 +651,5 @@ Funnel reading: `organizer import started` -> `organizer import formats found` -
 ## Programme editor touch (2026-12-17)
 
 `OrganizerDashboard.tsx` adds `programme` to the field list compared by `getChangedFieldNames`, so an organizer event update that edits the programme reports `programme` among its changed fields. No new event.
+
+Admin race favorites (2026-12-17): `/admin/analytics` shows « Top courses en favoris » under the growth section. `GET /api/admin/race-favorites` (admin gate `authorizeVideoAdmin`, service role) reads every row of `user_favorite_race_events` with its `race_events` name, date and slug (paged by `Range`), and `summarizeRaceFavorites` (`lib/admin-race-favorites.ts`) returns the totals (favorites, distinct runners, events, additions over the last 30 days) and the top 20 events by favorites. Supabase is the source of truth: the PostHog event `race favorite updated` only carries `event_id`, mixes additions and removals and is app-only, so it is not used to rank races. No PostHog event is added.
