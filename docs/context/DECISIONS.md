@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-17 — Replay des sessions mobile PostHog, sans changer de runtime
+
+**Contexte.** PostHog n'enregistrait aucune session de l'app mobile : le replay était activé côté projet, mais le client Expo ne l'activait pas et le module natif de replay n'était pas installé.
+
+**Décision.** Ajout de `posthog-react-native-session-replay` 1.6.0 (compatible avec `posthog-react-native` 4.45, sans montée de SDK) et activation du replay seulement si le module natif est présent dans le binaire. Saisies, images et cartes WebView masquées, date de naissance du profil masquée, logs console Android non capturés. Pas de montée de `runtimeVersion` : l'OTA continue d'atteindre les binaires 1.1.2 existants, où le replay reste éteint.
+
+**Conséquence.** Les enregistrements commencent avec le prochain binaire EAS (iOS et Android). Toute donnée personnelle affichée en texte simple doit passer dans `PostHogMaskView`. Détail : [analytics.md](../05-integrations/analytics.md).
+
 ## 2026-12-17 — Espace organisateur : recherche « Aller à un paramètre » plutôt qu'un filtre
 
 **Contexte.** Un paramètre organisateur se trouve à trois niveaux (onglet événement ou format, module, champ) : chercher la barrière horaire d'un format oblige à deviner deux niveaux, et les organisateurs se perdent.

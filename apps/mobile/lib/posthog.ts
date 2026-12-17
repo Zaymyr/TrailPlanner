@@ -1,4 +1,10 @@
+import { NativeModules, Platform } from 'react-native';
 import PostHog from 'posthog-react-native';
+
+import {
+  buildMobileSessionReplayOptions,
+  isSessionReplayNativeModuleLinked,
+} from './posthogSessionReplay';
 
 const POSTHOG_KEY =
   process.env.EXPO_PUBLIC_POSTHOG_KEY?.trim() ||
@@ -55,6 +61,11 @@ export const posthog = new PostHog(POSTHOG_KEY || 'posthog_disabled', {
   captureAppLifecycleEvents: true,
   defaultOptIn: true,
   sendFeatureFlagEvent: false,
+  ...buildMobileSessionReplayOptions({
+    analyticsEnabled: isPostHogEnabled,
+    nativeModuleLinked: isSessionReplayNativeModuleLinked(NativeModules),
+    platform: Platform.OS,
+  }),
 });
 
 export function buildAnalyticsScreenName(segments: string[]) {
