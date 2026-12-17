@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { checkRateLimitAsync, withSecurityHeaders } from "../../../../lib/http";
+import { fetchMarketingEmailConsent } from "../../../../lib/marketing-email-consent";
 import { syncIdentifiedUserToResendContact } from "../../../../lib/resend";
 import { extractBearerToken, fetchSupabaseUser, getSupabaseAnonConfig } from "../../../../lib/supabase";
 
@@ -39,7 +40,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const result = await syncIdentifiedUserToResendContact(supabaseUser);
+  // Passive sync: the contact mirrors the stored consent and is never re-subscribed here.
+  // An unreadable profile counts as no consent.
+  const consent = await fetchMarketingEmailConsent({
+    supabaseUrl: supabaseConfig.supabaseUrl,
+    supabaseKey: supabaseConfig.supabaseAnonKey,
+    accessToken: token,
+    userId: supabaseUser.id,
+  }).catch(() => null);
+  const result = await syncIdentifiedUserToResendContact(supabaseUser, { optedIn: consent?.optedIn === true });
 
   if (result.status === "failed") {
     console.error("Unable to sync identified user to Resend", {

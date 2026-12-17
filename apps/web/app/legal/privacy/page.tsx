@@ -43,7 +43,11 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-3 pl-5 leading-7 text-muted-foreground">
           <li>Fourniture du service et personnalisation des recommandations (exécution du contrat).</li>
           <li>Sécurisation des comptes, prévention des fraudes et maintien de la disponibilité (intérêt légitime).</li>
-          <li>Envoi d&apos;actualités ou de conseils après consentement explicite.</li>
+          <li>
+            Envoi par e-mail des nouveautés de Pace Yourself et de ses nouveaux partenariats (courses, marques, offres),
+            uniquement après consentement explicite (case à cocher à l&apos;inscription ou réglage du profil). Ce consentement
+            est daté et peut être retiré à tout moment depuis votre profil ou via le lien de désinscription de chaque e-mail.
+          </li>
         </ul>
       </section>
 

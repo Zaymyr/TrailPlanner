@@ -1,10 +1,15 @@
 ---
 title: user_profiles Table
 scope: database
-last_verified: 2026-11-18
+last_verified: 2026-12-17
+# Marketing e-mail consent (2026-12-17): adds opt-in `marketing_email_*` columns, database-stamped dates and the `user_marketing_email_consent_events` journal; `handle_new_user_profile` reads the sign-up checkbox from auth metadata.
 # Supporter onboarding (2026-11-18): adds `supporter_onboarding_status` (pending/in_progress/skipped/completed, default pending), written by its owner under the existing profile policies.
 ai_priority: high
 related_files:
+  - supabase/migrations/20261217140000_add_marketing_email_consent.sql
+  - supabase/tests/marketing_email_consent_checks.sql
+  - apps/web/lib/marketing-email-consent.ts
+  - apps/web/app/api/account/email-consent/route.ts
   - supabase/migrations/20261118200000_add_supporter_onboarding_status.sql
   - supabase/migrations/20250624103000_add_user_profiles.sql
   - supabase/migrations/20260201090000_add_trial_fields_to_user_profiles.sql
@@ -22,6 +27,7 @@ related_files:
   - apps/web/lib/entitlements.ts
 related_tables:
   - user_profiles
+  - user_marketing_email_consent_events
 ---
 
 # `user_profiles`
@@ -69,6 +75,10 @@ Runner profile readiness is shared across clients and requires first name, comfo
 | `sign_in_count` | `integer` | not null, default `0`, server-managed | Number of successful app sign-ins recorded by server routes. |
 | `first_sign_in_at` | `timestamptz` | nullable, server-managed | Timestamp of first recorded sign-in. |
 | `last_sign_in_at` | `timestamptz` | nullable, server-managed | Timestamp of latest recorded sign-in. |
+| `marketing_email_opt_in` | `boolean` | not null, default `false` | Opt-in consent to marketing e-mails (product updates, partnerships). Owner-writable. |
+| `marketing_email_opt_in_at` | `timestamptz` | nullable, database-managed | Date of the latest opt-in. |
+| `marketing_email_opt_out_at` | `timestamptz` | nullable, database-managed | Date of the latest withdrawal. |
+| `marketing_email_consent_source` | `text` | nullable, check `web_signup` / `mobile_signup` / `web_settings` / `mobile_settings` | Where the latest consent change was made. |
 
 ## Foreign Keys
 
@@ -95,6 +105,8 @@ Summary:
 - `handle_new_user_profile` creates the profile but does not initialize trial fields.
 - `ensureTrialStatus` is read-only; it reports existing trial state and does not repair or extend it.
 - Sign-in metrics are updated by `public.increment_user_sign_in(...)`, called from server auth sign-in flow.
+- Marketing e-mail consent is opt-in only (default `false`). The trigger `stamp_marketing_email_consent` (before insert/update) sets `marketing_email_opt_in_at` / `marketing_email_opt_out_at` itself and ignores any client value for them or for the source unless `marketing_email_opt_in` actually changes. `log_marketing_email_consent_event` appends one row per change to [`user_marketing_email_consent_events`](user-marketing-email-consent-events.md) (proof of consent, with the wording version).
+- E-mail sign-ups pass the checkbox in auth metadata (`marketing_email_opt_in: "true"`, `marketing_email_consent_source: web_signup|mobile_signup`); `handle_new_user_profile` copies it into the new profile. OAuth sign-ups start without consent. A mobile guest upgrading to an e-mail account writes the consent on its existing profile. Settings changes go through `PUT /api/account/email-consent`, which also aligns the Resend contact ([Resend](../../05-integrations/resend.md)).
 - Each mobile tour uses `pending`, `in_progress`, `skipped`, or `completed`. The Profile dot disappears only when both are `completed`.
 - `onboarding_completed_at` is retained for legacy Plan completion and is no longer written by skip actions.
 

@@ -1,7 +1,8 @@
 ---
 title: Add New Mobile Screen
 scope: workflow
-last_verified: 2026-12-08
+last_verified: 2026-12-17
+# E-mail consent (2026-12-17): new copy keys auth.marketingConsentLabel and profile.emailConsent* (fr/en/types); a new Profil > Réglages card, no new screen or route.
 # Nutrition without a plan (2026-12-08): new copy keys profile.nutritionShortcut* (fr/en/types), planToolsProducts* removed; Profil > Infos perso opens the existing Nutrition route, no new screen.
 # Powder dosing (2026-12-08): new mobile copy block powderDoses (fr/en/types); no new screen or route.
 # Supporter onboarding (2026-11-18): new copy blocks `onboarding.audience`, `onboarding.supporterIntro`, `onboarding.supporterTour` and tours keys `supporterTitle`, `pickSupporterRace*` (fr/en/types); `HelpTutorialScreenKey` gains `supporter-guide`.

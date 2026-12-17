@@ -295,6 +295,8 @@ export const en: Translations = {
       error: "Unable to create account. Please try again.",
       mismatchError: "Passwords must match",
       fullNameRequirement: "Please enter your full name",
+      marketingConsentLabel:
+        "I agree to receive Pace Yourself product updates and new partnerships (races, brands, offers) by e-mail. I can unsubscribe at any time.",
     },
     signIn: {
       title: "Sign in",
@@ -1533,6 +1535,15 @@ export const en: Translations = {
     saving: "Saving...",
     success: "Profile updated.",
     error: "Unable to save your profile. Please try again.",
+    emailConsent: {
+      title: "E-mail communications",
+      subtitle: "You choose what you receive. Account e-mails (purchases, security) are always sent.",
+      label: "Updates and partnerships",
+      description: "App updates, new partnerships and offers from races or brands. You can unsubscribe at any time.",
+      optedInSince: "Accepted on {date}.",
+      saved: "Preference saved.",
+      error: "Unable to save your preference. Please try again.",
+    },
     basics: {
       title: "Personal details",
       subtitle: "Used to personalize plans and exports.",

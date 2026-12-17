@@ -92,13 +92,13 @@ describe("POST /api/admin/resend/sync", () => {
         })
       )
       .mockResolvedValueOnce(
-        buildJsonResponse([{ user_id: "11111111-1111-1111-1111-111111111111", full_name: "Ada Byron" }])
+        buildJsonResponse([
+          { user_id: "11111111-1111-1111-1111-111111111111", full_name: "Ada Byron", marketing_email_opt_in: true },
+        ])
       )
       .mockResolvedValueOnce(buildJsonResponse({ object: "contact", id: "contact-id" }));
 
-    const response = await POST(
-      syncRequest({ pageSize: 2, defaultUnsubscribed: false, resendRequestDelayMs: 0 })
-    );
+    const response = await POST(syncRequest({ pageSize: 2, resendRequestDelayMs: 0 }));
     const payload = await response.json();
 
     expect(response.status).toBe(200);
@@ -145,7 +145,7 @@ describe("POST /api/admin/resend/sync", () => {
       .mockResolvedValueOnce(buildJsonResponse({ object: "contact", id: "contact-id" }));
 
     const response = await POST(
-      syncRequest({ pageSize: 2, defaultUnsubscribed: false, includeProperties: true, resendRequestDelayMs: 0 })
+      syncRequest({ pageSize: 2, includeProperties: true, resendRequestDelayMs: 0 })
     );
     const payload = await response.json();
 
@@ -246,6 +246,40 @@ describe("POST /api/admin/resend/sync", () => {
       ([url, init]) => String(url) === "https://api.resend.com/contacts/ada%40example.com" && init?.method === "PATCH"
     );
     expect(updateCall).toBeDefined();
+    expect(JSON.parse(updateCall![1]?.body as string)).toMatchObject({ unsubscribed: true });
+  });
+
+  it("never re-subscribes an existing contact of an opted-in user", async () => {
+    const mockFetch = vi.mocked(fetch);
+
+    mockFetch
+      .mockResolvedValueOnce(
+        buildJsonResponse({
+          users: [
+            {
+              id: "11111111-1111-1111-1111-111111111111",
+              email: "ada@example.com",
+              created_at: "2026-05-01T10:00:00.000Z",
+              app_metadata: { role: "user" },
+              user_metadata: {},
+            },
+          ],
+        })
+      )
+      .mockResolvedValueOnce(
+        buildJsonResponse([{ user_id: "11111111-1111-1111-1111-111111111111", full_name: null, marketing_email_opt_in: true }])
+      )
+      .mockResolvedValueOnce(buildJsonResponse({ message: "Contact already exists" }, { status: 409 }))
+      .mockResolvedValueOnce(buildJsonResponse({ object: "contact", id: "contact-id" }));
+
+    const response = await POST(syncRequest({ pageSize: 2, resendRequestDelayMs: 0 }));
+    const payload = await response.json();
+
+    expect(payload.summary).toMatchObject({ contactsOptedIn: 1, updated: 1 });
+    const updateCall = mockFetch.mock.calls.find(
+      ([url, init]) => String(url) === "https://api.resend.com/contacts/ada%40example.com" && init?.method === "PATCH"
+    );
+    expect(JSON.parse(updateCall![1]?.body as string)).not.toHaveProperty("unsubscribed");
   });
 });
 

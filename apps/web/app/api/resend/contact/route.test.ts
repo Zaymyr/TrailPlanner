@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   extractBearerToken: vi.fn(),
   fetchSupabaseUser: vi.fn(),
   getSupabaseAnonConfig: vi.fn(),
+  fetchMarketingEmailConsent: vi.fn(),
   syncIdentifiedUserToResendContact: vi.fn(),
 }));
 
@@ -28,6 +29,7 @@ describe("POST /api/resend/contact", () => {
     });
     mocks.extractBearerToken.mockReturnValue("user-token");
     mocks.checkRateLimitAsync.mockResolvedValue({ allowed: true, remaining: 5 });
+    mocks.fetchMarketingEmailConsent.mockResolvedValue({ optedIn: false, optedInAt: null, optedOutAt: null });
   });
 
   it("skips anonymous Supabase users before calling Resend", async () => {
@@ -64,7 +66,35 @@ describe("POST /api/resend/contact", () => {
     expect(response.status).toBe(200);
     expect(payload).toEqual({ status: "created", id: "contact-id" });
     expect(mocks.checkRateLimitAsync).toHaveBeenCalledWith("resend-contact-sync:identified-user-id", 6, 60_000);
-    expect(mocks.syncIdentifiedUserToResendContact).toHaveBeenCalledWith(user);
+    expect(mocks.syncIdentifiedUserToResendContact).toHaveBeenCalledWith(user, { optedIn: false });
+  });
+
+  it("mirrors a stored marketing consent", async () => {
+    const user = { id: "identified-user-id", email: "ada@example.com", appMetadata: { provider: "email" } };
+    mocks.fetchSupabaseUser.mockResolvedValue(user);
+    mocks.fetchMarketingEmailConsent.mockResolvedValue({ optedIn: true, optedInAt: "2026-12-17T10:00:00Z", optedOutAt: null });
+    mocks.syncIdentifiedUserToResendContact.mockResolvedValue({ status: "updated" });
+
+    await POST(contactRequest());
+
+    expect(mocks.fetchMarketingEmailConsent).toHaveBeenCalledWith({
+      supabaseUrl: "https://supabase.example",
+      supabaseKey: "anon-key",
+      accessToken: "user-token",
+      userId: "identified-user-id",
+    });
+    expect(mocks.syncIdentifiedUserToResendContact).toHaveBeenCalledWith(user, { optedIn: true });
+  });
+
+  it("treats an unreadable profile as no consent", async () => {
+    const user = { id: "identified-user-id", email: "ada@example.com", appMetadata: { provider: "email" } };
+    mocks.fetchSupabaseUser.mockResolvedValue(user);
+    mocks.fetchMarketingEmailConsent.mockRejectedValue(new Error("network"));
+    mocks.syncIdentifiedUserToResendContact.mockResolvedValue({ status: "updated" });
+
+    await POST(contactRequest());
+
+    expect(mocks.syncIdentifiedUserToResendContact).toHaveBeenCalledWith(user, { optedIn: false });
   });
 
   it("returns a gateway error when Resend rejects the contact", async () => {
@@ -90,6 +120,10 @@ describe("POST /api/resend/contact", () => {
 vi.mock("../../../../lib/http", () => ({
   checkRateLimitAsync: mocks.checkRateLimitAsync,
   withSecurityHeaders: (response: Response) => response,
+}));
+
+vi.mock("../../../../lib/marketing-email-consent", () => ({
+  fetchMarketingEmailConsent: mocks.fetchMarketingEmailConsent,
 }));
 
 vi.mock("../../../../lib/resend", () => ({

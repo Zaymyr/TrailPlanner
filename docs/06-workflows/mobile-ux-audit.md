@@ -1,7 +1,8 @@
 ---
 title: Mobile UX Audit
 scope: workflow
-last_verified: 2026-12-08
+last_verified: 2026-12-17
+# E-mail consent (2026-12-17): Profil → Réglages shows « Communications par e-mail » (switch, saved immediately) before Mises à jour; signup shows an optional unchecked consent checkbox above the CTA.
 # Nutrition without a plan (2026-12-08): Profil → Infos perso → Ma nutrition → Mes produits opens Nutrition; Mon plan → Pour mon plan keeps only free training.
 # Supporter onboarding (2026-11-18): Profil → Réglages → Parcours guidés lists Livret coureur, Livret supporter, Plan de course; the dots point to the Livret tours until one is completed.
 # Profile attention trail (2026-11-18): Profil dot → Réglages dot → unfinished Parcours guidés row; unread messages → Notifications dot; app icon badge = unread inbox count.

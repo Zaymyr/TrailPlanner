@@ -33,8 +33,11 @@ related_files:
   - apps/web/lib/transactional-email-log.test.ts
   - apps/web/app/admin/_components/system/MaintenancePanel.tsx
   - apps/web/app/admin/_components/system/maintenance-plan.ts
+  - apps/web/lib/marketing-email-consent.ts
+  - apps/web/app/api/account/email-consent/route.ts
 related_tables:
   - user_profiles
+  - user_marketing_email_consent_events
   - transactional_email_log
 ---
 
@@ -76,8 +79,17 @@ The repo has one checked-in Broadcast template and two server-side Resend Contac
 - The root npm version is pinned for reliable Turbo/CI workspace discovery. Its `docs:check` and `verify` quality gates do not add a Resend SDK or change the REST contract.
 - `apps/web/app/api/resend/contact/route.ts` exposes `POST /api/resend/contact` for the current authenticated user.
 - Since lot 3 of the admin console (2026-11-23), every transactional send (`sendTransactionalEmail`, `sendOrganizerAssignmentEmail`, `sendAdminUserNotificationEmail`) is journaled in [`transactional_email_log`](../02-database/tables/transactional-email-log.md) by `recordTransactionalEmail` (`lib/transactional-email-log.ts`): date, category, `sent` / `skipped` (no configuration) / `failed`, HTTP code, a 300-character message and the masked recipient (`fa***@gmail.com`), never the subject, body or full address. The category is the new optional `category` argument of `sendTransactionalEmail`, else the idempotency key without its ids (`flyover/paid/<id>` → `flyover/paid`, `organizer-demo/admin/<id>` → `organizer-demo/admin`; a key without `/` → `transactional`); the two dedicated senders use `organizer-assignment` and `admin-user-notification`. The write is best-effort (2.5 s timeout, errors logged and swallowed): it never changes the send result; a network error of Resend is journaled as `failed` and rethrown as before. Rows are purged after 90 days (pg_cron `transactional-email-log-purge`). The journal feeds the « E-mails (Resend) » health line of the admin dashboard and the Resend card of `/admin/system/integrations`.
-- `/admin/system/maintenance` gives the admin bulk sync a screen: a dry run by 10 pages of 100 users, then, after a confirmation that states the number of contacts and the unsubscribed default, the real sync page by page (`maxPages: 1`), waiting out the route's `429` (4 calls per minute) before retrying the same page. The route contract is unchanged.
-- `apps/web/app/api/resend/contact/route.test.ts` covers anonymous-user skipping, identified-user syncing, and Resend failure handling.
+- `/admin/system/maintenance` gives the admin bulk sync a screen: a dry run by 10 pages of 100 users, then, after a confirmation that states the number of contacts, the real sync page by page (`maxPages: 1`), waiting out the route's `429` (4 calls per minute) before retrying the same page. The route contract is unchanged.
+- `apps/web/app/api/resend/contact/route.test.ts` covers anonymous-user skipping, identified-user syncing (stored consent mirrored, unreadable profile = no consent), and Resend failure handling.
+
+## Marketing e-mail consent (2026-12-17)
+
+Every Resend subscription state follows the opt-in consent stored on `user_profiles.marketing_email_opt_in` (migration `20261217140000`, see [user_profiles](../02-database/tables/user-profiles.md)). No consent means `unsubscribed: true`.
+
+- Consent is given by the sign-up checkbox (web and mobile, unchecked by default) or the toggle in the profile (web `/profile`, mobile Profile > Settings), and withdrawn by the same toggle.
+- `GET`/`PUT /api/account/email-consent` (`apps/web/app/api/account/email-consent/route.ts`, helpers in `apps/web/lib/marketing-email-consent.ts`) reads and writes the caller's consent under RLS, then aligns Resend with `explicit: true`: it is the **only** path that re-subscribes a contact (`unsubscribed: false` on update). Anonymous callers get "no consent" on `GET` and `403` on `PUT`. A Resend failure is logged and does not undo the saved consent.
+- Passive syncs (the per-user session route and the admin bulk sync) create a contact with `unsubscribed = !consent`, but on an **existing** contact they only ever send `unsubscribed: true` (no consent) and otherwise omit the field (`upsertResendContact(..., { updateUnsubscribed: false })`), so a contact who used a Resend unsubscribe link is never re-subscribed by a session start.
+- A Resend-side unsubscribe is **not** written back to `user_profiles` yet (no webhook). Until then, sending to a segment must rely on Resend's own subscription state, which already excludes those contacts.
 - `apps/web/app/api/admin/resend/sync/route.ts` exposes `POST /api/admin/resend/sync`.
 - `apps/web/app/api/admin/resend/sync/route.test.ts` covers dry-run, create, and duplicate-update behavior.
 
@@ -87,7 +99,7 @@ The per-user contact route:
 - skips anonymous users and users without an email;
 - rate-limits by Supabase user id;
 - upserts the Resend contact without custom properties;
-- always sends `unsubscribed: false` for identified users, per the current product decision;
+- reads the caller's `marketing_email_opt_in` with the caller's token and mirrors it (passive sync: see the consent section above);
 - is called by `apps/web/app/hooks/useVerifiedSession.tsx` after web session verification;
   verification on tab focus/visibility is skipped when the last success is under five minutes old, so contact sync is attempted on load and on genuine re-verifications only;
 - runs independently from the background entitlement refresh and does not extend the verified-session loading state;
@@ -105,7 +117,7 @@ The admin bulk sync route:
 - requires an admin bearer token;
 - authorizes admin users through trusted Supabase `app_metadata` role/roles via `isAdminUser`;
 - uses `SUPABASE_SERVICE_ROLE_KEY` server-side to page through `/auth/v1/admin/users`;
-- reads `user_profiles.full_name` with the service role to populate contact names when available;
+- reads `user_profiles.full_name` and `marketing_email_opt_in` with the service role to populate contact names and the subscription state (`summary.contactsOptedIn` counts consenting users);
 - upserts Resend contacts through the `/contacts` API;
 - supports dry-runs and bounded pagination.
 
@@ -119,12 +131,11 @@ Request options:
   "maxPages": 5,
   "includeAnonymous": false,
   "includeProperties": false,
-  "defaultUnsubscribed": true,
   "resendRequestDelayMs": 250
 }
 ```
 
-`defaultUnsubscribed` defaults to `true` for admin bulk imports so imported contacts are not automatically subscribed to Broadcasts without an explicit consent decision. The authenticated web/mobile per-user route is separate and intentionally uses `unsubscribed: false`.
+The former `defaultUnsubscribed` option was removed on 2026-12-17 (ignored if sent): the subscription state now comes from each user's stored consent.
 
 `includeProperties` defaults to `false` because Resend rejects unknown custom properties with `422 One or more properties do not exist`. If properties are enabled and Resend rejects them, the route retries that contact without properties and counts it in `summary.propertiesDropped`.
 
@@ -154,8 +165,9 @@ For future Broadcast creation and dashboard draft updates, use [Resend Broadcast
 
 - Do not expose `RESEND_API_KEY` or the Supabase service role key to client/mobile code.
 - Resend Audiences are deprecated in the current Resend API navigation; use Contacts, Segments, and Topics for new sync work.
-- The admin sync route imports contacts into Resend; it does not prove users opted into marketing. Keep `defaultUnsubscribed: true` unless consent is known.
-- The authenticated web/mobile sync route is only for identified, non-anonymous users and currently sets `unsubscribed: false`.
+- Proof of consent is the database journal `user_marketing_email_consent_events`, not Resend. Never set a contact subscribed from anything else than `PUT /api/account/email-consent`.
+- Contacts synced before 2026-12-17 were sent `unsubscribed: false` by the per-user route without any consent. Clients keep a per-device "already synced" marker, so they are not corrected by themselves: run the admin bulk sync once after the consent migration is live to unsubscribe every contact without consent.
+- The authenticated web/mobile sync route is only for identified, non-anonymous users.
 - The production-launch template is marketing/product-announcement copy. Use it only for contacts with the appropriate consent/subscription status and keep the `{{{RESEND_UNSUBSCRIBE_URL}}}` link.
 - For French or other non-ASCII Broadcast copy, upload with UTF-8-safe tooling such as Node `JSON.stringify`; avoid Windows PowerShell `ConvertTo-Json` for long email bodies.
 - Email images should be public HTTPS PNG/JPG assets or Resend CID attachments for API sends. Avoid local file paths, SVGs, and large base64 data URIs in Broadcast HTML.

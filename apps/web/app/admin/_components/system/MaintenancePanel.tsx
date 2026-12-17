@@ -133,8 +133,9 @@ function ResendSyncCard({ accessToken, onConfirm }: { accessToken: string; onCon
     <ActionCard id="resend" title="Synchroniser les contacts Resend">
       <p className="text-muted-foreground">
         Crée ou met à jour un contact Resend pour chaque compte Supabase ayant un e-mail (comptes anonymes exclus), par pages de 100.
-        Les contacts sont envoyés <b className="font-semibold text-foreground">désabonnés</b> (aucun consentement marketing n’est connu) :
-        les contacts existants passent aussi en désabonné. Commence par la simulation, qui ne contacte pas Resend.
+        L’abonnement suit le <b className="font-semibold text-foreground">consentement e-mail</b> du profil : sans consentement, le contact est
+        créé ou passé en désabonné ; avec consentement, il est créé abonné, mais un contact existant n’est jamais réabonné (il a pu se
+        désinscrire depuis Resend). Commence par la simulation, qui ne contacte pas Resend.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" className={DISABLED} disabled={run?.running} onClick={() => void start("dryRun")}>Simuler la synchronisation</Button>
@@ -145,7 +146,7 @@ function ResendSyncCard({ accessToken, onConfirm }: { accessToken: string; onCon
           title={dryRunDone ? undefined : "Lance d’abord la simulation"}
           onClick={() => onConfirm({
             title: "Synchroniser réellement les contacts ?",
-            description: `La simulation prévoit ${dryRunDone?.prepared ?? 0} contact(s). Chaque contact est créé ou mis à jour dans Resend en désabonné ; l’opération prend environ une minute par centaine de contacts et ne peut pas être annulée dans Resend.`,
+            description: `La simulation prévoit ${dryRunDone?.prepared ?? 0} contact(s). Chaque contact est créé ou mis à jour dans Resend selon son consentement e-mail ; l’opération prend environ une minute par centaine de contacts et ne peut pas être annulée dans Resend.`,
             confirmLabel: "Synchroniser",
             danger: true,
             onConfirm: () => void start("real"),

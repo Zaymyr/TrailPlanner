@@ -59,8 +59,9 @@ Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
 
 ## User profiles — [doc](../02-database/tables/user-profiles.md)
 - Purpose: app profile, one row per user (`user_id` PK).
-- Key columns: `full_name`, `birth_date`, `water_bag_liters`, `weight_kg`, `height_cm`, `utmb_index`, `comfortable_flat_pace_min_per_km`, `default_carbs_g_per_hour`, `default_water_ml_per_hour`, `default_sodium_mg_per_hour`, trial fields, sign-in metrics, `plan_/racebook_/supporter_onboarding_status`, `role` (not authoritative).
-- RLS: owner; role/trial/sign-in fields cannot be mutated by the client.
+- Key columns: `full_name`, `birth_date`, `water_bag_liters`, `weight_kg`, `height_cm`, `utmb_index`, `comfortable_flat_pace_min_per_km`, `default_carbs_g_per_hour`, `default_water_ml_per_hour`, `default_sodium_mg_per_hour`, trial fields, sign-in metrics, `plan_/racebook_/supporter_onboarding_status`, `role` (not authoritative), marketing e-mail consent `marketing_email_opt_in` (default false) with database-stamped `marketing_email_opt_in_at` / `marketing_email_opt_out_at` and `marketing_email_consent_source` (since `20261217140000`).
+- RLS: owner; role/trial/sign-in fields cannot be mutated by the client; consent dates are set by trigger only.
+- Proof of consent: `user_marketing_email_consent_events` ([doc](../02-database/tables/user-marketing-email-consent-events.md)), append-only journal written by trigger, owner read. Resend contacts mirror the consent (see [resend.md](../05-integrations/resend.md)).
 
 ## Purchases & entitlements (runners) — [runner billing doc](../02-database/tables/runner-billing.md)
 

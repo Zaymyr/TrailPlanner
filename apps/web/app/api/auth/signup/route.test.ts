@@ -59,6 +59,29 @@ describe("POST /api/auth/signup", () => {
     );
   });
 
+  it("passes the marketing e-mail opt-in to the auth metadata only when checked", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () =>
+      new Response(JSON.stringify({ id: "user-1" }), { status: 200, headers: { "Content-Type": "application/json" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const signUp = (extra: Record<string, unknown>) =>
+      POST(new Request("https://pace-yourself.test/api/auth/signup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "runner@example.com", password: "password123", fullName: "Runner Test", ...extra }),
+      }));
+
+    await signUp({ marketingEmailOptIn: true });
+    await signUp({});
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).data).toEqual({
+      full_name: "Runner Test",
+      marketing_email_opt_in: "true",
+      marketing_email_consent_source: "web_signup",
+    });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).data).toEqual({ full_name: "Runner Test" });
+  });
+
   it("does not turn an external return URL into an email redirect", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ id: "user-1" }), {

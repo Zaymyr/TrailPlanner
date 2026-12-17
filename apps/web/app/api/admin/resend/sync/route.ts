@@ -21,7 +21,6 @@ const syncRequestSchema = z.object({
   maxPages: z.coerce.number().int().min(1).max(500).optional(),
   includeAnonymous: z.boolean().optional().default(false),
   includeProperties: z.boolean().optional().default(false),
-  defaultUnsubscribed: z.boolean().optional().default(true),
   resendRequestDelayMs: z.coerce.number().int().min(0).max(2000).optional().default(250),
 });
 
@@ -50,7 +49,10 @@ const usersEnvelopeSchema = z.object({
 const userProfileRowSchema = z.object({
   user_id: z.string().uuid(),
   full_name: z.string().nullable().optional(),
+  marketing_email_opt_in: z.boolean().nullable().optional(),
 });
+
+type ProfileSyncFields = { fullName: string | null; marketingEmailOptIn: boolean };
 
 type SupabaseAdminUser = z.infer<typeof supabaseAdminUserSchema>;
 
@@ -96,7 +98,8 @@ const splitName = (fullName: string | null): Pick<ResendContactPayload, "firstNa
 const buildContact = (
   user: SupabaseAdminUser,
   fullName: string | null,
-  options: Pick<z.infer<typeof syncRequestSchema>, "defaultUnsubscribed" | "includeProperties">
+  marketingEmailOptIn: boolean,
+  options: Pick<z.infer<typeof syncRequestSchema>, "includeProperties">
 ): ResendContactPayload | null => {
   if (!user.email) return null;
 
@@ -116,7 +119,8 @@ const buildContact = (
   return {
     email: user.email.toLowerCase(),
     ...nameParts,
-    unsubscribed: options.defaultUnsubscribed,
+    // Opt-in consent from user_profiles (migration 20261217140000); no consent means unsubscribed.
+    unsubscribed: !marketingEmailOptIn,
     properties,
   };
 };
@@ -190,15 +194,15 @@ const fetchSupabaseUsersPage = async (
   return users;
 };
 
-const fetchProfileNames = async (
+const fetchProfileSyncFields = async (
   supabaseUrl: string,
   serviceRoleKey: string,
   userIds: string[]
-): Promise<Map<string, string>> => {
+): Promise<Map<string, ProfileSyncFields>> => {
   if (userIds.length === 0) return new Map();
 
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/user_profiles?user_id=in.(${userIds.join(",")})&select=user_id,full_name`,
+    `${supabaseUrl}/rest/v1/user_profiles?user_id=in.(${userIds.join(",")})&select=user_id,full_name,marketing_email_opt_in`,
     {
       headers: {
         apikey: serviceRoleKey,
@@ -211,21 +215,25 @@ const fetchProfileNames = async (
   const payload = (await response.json().catch(() => null)) as unknown;
 
   if (!response.ok) {
-    console.warn("Unable to load user profile names for Resend sync", payload);
+    console.warn("Unable to load user profiles for Resend sync", payload);
     return new Map();
   }
 
   const parsed = z.array(userProfileRowSchema).safeParse(payload);
 
   if (!parsed.success) {
-    console.warn("Unable to parse user profile names for Resend sync", parsed.error.flatten().fieldErrors);
+    console.warn("Unable to parse user profiles for Resend sync", parsed.error.flatten().fieldErrors);
     return new Map();
   }
 
   return new Map(
-    parsed.data
-      .filter((row) => typeof row.full_name === "string" && row.full_name.trim().length > 0)
-      .map((row) => [row.user_id, row.full_name?.trim() ?? ""])
+    parsed.data.map((row) => [
+      row.user_id,
+      {
+        fullName: typeof row.full_name === "string" && row.full_name.trim().length > 0 ? row.full_name.trim() : null,
+        marketingEmailOptIn: row.marketing_email_opt_in === true,
+      },
+    ])
   );
 };
 
@@ -264,7 +272,6 @@ async function postRoute(request: NextRequest): Promise<NextResponse> {
     maxPages,
     includeAnonymous,
     includeProperties,
-    defaultUnsubscribed,
     resendRequestDelayMs,
   } = parsedBody.data;
   const { supabaseUrl, supabaseServiceRoleKey } = auth.supabaseService;
@@ -274,6 +281,7 @@ async function postRoute(request: NextRequest): Promise<NextResponse> {
   let skippedNoEmail = 0;
   let skippedAnonymous = 0;
   let contactsPrepared = 0;
+  let contactsOptedIn = 0;
   let propertiesDropped = 0;
   let created = 0;
   let updated = 0;
@@ -290,7 +298,7 @@ async function postRoute(request: NextRequest): Promise<NextResponse> {
       pagesProcessed += 1;
       usersRead += users.length;
 
-      const profileNames = await fetchProfileNames(
+      const profiles = await fetchProfileSyncFields(
         supabaseUrl,
         supabaseServiceRoleKey,
         users.map((user) => user.id)
@@ -307,10 +315,9 @@ async function postRoute(request: NextRequest): Promise<NextResponse> {
           continue;
         }
 
-        const contact = buildContact(user, profileNames.get(user.id) ?? null, {
-          defaultUnsubscribed,
-          includeProperties,
-        });
+        const profile = profiles.get(user.id);
+        const marketingEmailOptIn = profile?.marketingEmailOptIn === true;
+        const contact = buildContact(user, profile?.fullName ?? null, marketingEmailOptIn, { includeProperties });
 
         if (!contact) {
           skippedNoEmail += 1;
@@ -318,11 +325,14 @@ async function postRoute(request: NextRequest): Promise<NextResponse> {
         }
 
         contactsPrepared += 1;
+        if (marketingEmailOptIn) contactsOptedIn += 1;
 
         if (dryRun) continue;
 
+        // Never re-subscribe an existing contact (it may have used a Resend unsubscribe link).
         const result = await upsertResendContact(resendConfig, contact, {
           requestDelayMs: resendRequestDelayMs,
+          updateUnsubscribed: contact.unsubscribed,
         });
 
         if (result.status === "created") {
@@ -359,13 +369,13 @@ async function postRoute(request: NextRequest): Promise<NextResponse> {
       NextResponse.json({
         summary: {
           dryRun,
-          defaultUnsubscribed,
           includeProperties,
           resendRequestDelayMs,
           startPage,
           pagesProcessed,
           usersRead,
           contactsPrepared,
+          contactsOptedIn,
           contactsWouldSync: dryRun ? contactsPrepared : 0,
           contactsSynced: dryRun ? 0 : created + updated,
           propertiesDropped,
@@ -392,5 +402,5 @@ export const POST = withAdminAudit(postRoute, {
   targetId: () => "resend",
   skip: (c) => auditBody(c).dryRun === true,
   summary: (c) => `Synchronisation des contacts Resend (page ${auditBody(c).startPage ?? 1})`,
-  after: (c) => pickAuditFields(c.body, ["startPage", "pageSize", "maxPages", "includeAnonymous", "defaultUnsubscribed"]),
+  after: (c) => pickAuditFields(c.body, ["startPage", "pageSize", "maxPages", "includeAnonymous"]),
 });

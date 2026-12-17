@@ -39,6 +39,8 @@ const createSignUpSchema = (authCopy: Translations["auth"]) =>
       email: z.string().trim().email({ message: authCopy.shared.emailInvalid }),
       password: createPasswordSchema(authCopy.shared.passwordRequirement),
       confirmPassword: createPasswordSchema(authCopy.shared.passwordRequirement),
+      // Opt-in marketing consent: unchecked by default, never required (GDPR).
+      marketingEmailOptIn: z.boolean(),
     })
     .refine((values) => values.password === values.confirmPassword, {
       message: authCopy.signUp.mismatchError,
@@ -82,6 +84,7 @@ export default function SignUpPage() {
       email: "",
       password: "",
       confirmPassword: "",
+      marketingEmailOptIn: false,
     },
   });
 
@@ -100,6 +103,7 @@ export default function SignUpPage() {
           email: values.email,
           password: values.password,
           fullName: values.fullName,
+          marketingEmailOptIn: values.marketingEmailOptIn,
           returnPath,
         }),
       });
@@ -259,6 +263,16 @@ export default function SignUpPage() {
           />
           {errors.confirmPassword && <AuthError>{errors.confirmPassword.message}</AuthError>}
         </div>
+
+        <label htmlFor="marketingEmailOptIn" className="flex items-start gap-3 text-sm text-muted-foreground">
+          <input
+            id="marketingEmailOptIn"
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-emerald-600"
+            {...register("marketingEmailOptIn")}
+          />
+          <span>{t.auth.signUp.marketingConsentLabel}</span>
+        </label>
 
         {formError && <AuthError>{formError}</AuthError>}
         {formMessage && <AuthSuccess>{formMessage}</AuthSuccess>}

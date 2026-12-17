@@ -2,6 +2,7 @@
 title: Web App Architecture
 scope: architecture
 last_verified: 2026-12-17
+# E-mail consent (2026-12-17): /sign-up gains an optional unchecked consent checkbox; /profile gains « Communications par e-mail » (profile/_components/EmailConsentSection.tsx, saved on toggle); new route `GET/PUT /api/account/email-consent`; the Resend contact routes mirror the stored consent; the maintenance Resend card copy follows.
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # AI-citable answers (2026-12-15): /llms.txt (app/llms.txt/route.ts) maps the site for AI assistants; course pages add a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD (race-faq.ts).
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
@@ -1025,7 +1026,7 @@ Generated bank-transfer invoices require the customer legal name and billing add
 
 RevenueCat routes live under `apps/web/app/api/revenuecat`. They synchronize mobile purchases into the same `subscriptions` table with provider `google` or `apple`.
 
-Resend contact sync lives under `apps/web/app/api/resend/contact/route.ts`. It validates the current Supabase bearer token, skips anonymous users, rate-limits by user id, and upserts a Resend contact using the server-only `RESEND_API_KEY`. The same server-only REST helper sends the existing-account organizer-assignment notice after membership persistence; it uses the verified `mail.pace-yourself.com` sender and escapes database display text before inserting it into HTML.
+Resend contact sync lives under `apps/web/app/api/resend/contact/route.ts`. It validates the current Supabase bearer token, skips anonymous users, rate-limits by user id, and upserts a Resend contact using the server-only `RESEND_API_KEY`, unsubscribed unless `user_profiles.marketing_email_opt_in` is true (only `PUT /api/account/email-consent` re-subscribes an existing contact). The same server-only REST helper sends the existing-account organizer-assignment notice after membership persistence; it uses the verified `mail.pace-yourself.com` sender and escapes database display text before inserting it into HTML.
 
 ### Public course registration links
 

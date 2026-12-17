@@ -16,6 +16,7 @@ type BeginAnonymousEmailUpgradeParams = {
   email: string;
   password: string;
   fullName?: string;
+  marketingEmailOptIn?: boolean;
 };
 
 export function getAuthRedirectUri() {
@@ -157,6 +158,7 @@ export async function beginAnonymousEmailUpgrade({
   email,
   password,
   fullName,
+  marketingEmailOptIn = false,
 }: BeginAnonymousEmailUpgradeParams) {
   const trimmedEmail = email.trim();
   const trimmedFullName = fullName?.trim() ?? '';
@@ -195,11 +197,16 @@ export async function beginAnonymousEmailUpgrade({
     data: { session },
   } = await supabase.auth.getSession();
 
-  if (trimmedFullName && session?.user.id) {
+  // The guest profile already exists: the sign-up consent is written on it directly (the
+  // database stamps the date and journals it), not through the new-user trigger.
+  if ((trimmedFullName || marketingEmailOptIn) && session?.user.id) {
     await supabase.from('user_profiles').upsert(
       {
         user_id: session.user.id,
-        full_name: trimmedFullName,
+        ...(trimmedFullName ? { full_name: trimmedFullName } : {}),
+        ...(marketingEmailOptIn
+          ? { marketing_email_opt_in: true, marketing_email_consent_source: 'mobile_signup' }
+          : {}),
       },
       { onConflict: 'user_id' }
     );

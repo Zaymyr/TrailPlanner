@@ -1,7 +1,8 @@
 ---
 title: Debug Supabase Auth
 scope: workflow
-last_verified: 2026-11-18
+last_verified: 2026-12-17
+# Marketing e-mail consent (2026-12-17): a contact that stays unsubscribed after sign-in is expected without consent; check `user_profiles.marketing_email_opt_in` and `user_marketing_email_consent_events` before debugging the sync.
 ai_priority: high
 related_files:
   - apps/web/app/api/auth/session/route.ts

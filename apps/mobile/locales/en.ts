@@ -453,6 +453,12 @@ export const en: MobileTranslations = {
   },
   profile: {
     title: 'Profile',
+    emailConsentTitle: 'E-mail communications',
+    emailConsentLabel: 'Updates and partnerships',
+    emailConsentBody:
+      'App updates, new partnerships and offers from races or brands. Account e-mails are always sent. You can unsubscribe at any time.',
+    emailConsentSince: 'Accepted on {date}.',
+    emailConsentError: 'Unable to save your preference. Please try again.',
     languageLabel: 'Language',
     languageFr: 'Francais',
     languageEn: 'English',
@@ -701,6 +707,8 @@ export const en: MobileTranslations = {
     passwordTooShort: 'Password must be at least 8 characters long and include a letter and a number.',
     emailInUse: 'This email is already used. Sign in instead.',
     signUpCta: 'Create my account',
+    marketingConsentLabel:
+      'I agree to receive Pace Yourself product updates and new partnerships (races, brands, offers) by e-mail. I can unsubscribe at any time.',
     signingUp: 'Creating...',
     alreadyAccount: 'Already have an account?',
     loginLink: 'Sign in',

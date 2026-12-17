@@ -1,7 +1,8 @@
 ---
 title: Auth Flows
 scope: auth
-last_verified: 2026-11-23
+last_verified: 2026-12-17
+# Marketing e-mail consent (2026-12-17): web and mobile e-mail sign-up show an optional, unchecked consent checkbox sent as auth metadata; the per-user Resend contact route now mirrors the stored consent instead of subscribing every identified user.
 # Supporter onboarding (2026-11-18): the welcome chooser asks « Je cours » / « J’accompagne un coureur » and routes to the Livret coureur or the Livret supporter; a new `supporter` tour (status `user_profiles.supporter_onboarding_status`, migration 20261118200000) runs a spotlight tour on the Livret supporter.
 # Welcome onboarding cleanup (2026-11-18): the onboarding route drops the intro plan offer and the Officiel badge copy; presentation only, no auth, session or callback change.
 ai_priority: high
@@ -114,6 +115,12 @@ A session-update event raised while a previous verification is still running que
 ## Web Auth Pages Presentation (2026-11-23)
 
 `/sign-in`, `/sign-up`, `/forgot-password`, `/reset-password` and `/auth/callback` share `components/auth/AuthCard.tsx`: a `max-w-md` card on light tokens, `OAuthButtons`, `AuthDivider`, readable `AuthError` (semantic danger) / `AuthSuccess` (brand) messages, `AuthNotice` for a blocking state (invalid reset link, failed OAuth return) and `AuthTextLink`. `OAuthButtons` carries the standard decorative brand marks (inline SVG, `aria-hidden`): the Google "G" in its colours on the light button and the Apple glyph in the dark button's text colour. Every string comes from `t.auth` (the former English OAuth labels of `/sign-up`, the OAuth start errors and the whole callback copy, now `t.auth.callback`). Sign-in links to sign-up and back; the link carries `?next=` only when the current URL has an explicit one, read after mount so both pages stay prerendered. Behaviour, endpoints, return-path validation and analytics are unchanged; the callback still shows a provider `error_description` as-is when present.
+
+## Marketing E-mail Consent at Sign-Up (2026-12-17)
+
+`/sign-up` and the mobile signup screen show an optional checkbox, unchecked by default, under the password fields (« J’accepte de recevoir par e-mail les nouveautés de Pace Yourself et ses nouveaux partenariats… »). Checked, the web form sends `marketingEmailOptIn: true` to `/api/auth/signup`, which adds `marketing_email_opt_in: "true"` and `marketing_email_consent_source: "web_signup"` to the Supabase sign-up `data`; mobile adds the same keys with `mobile_signup` (`signupConsentMetadata`). `handle_new_user_profile` turns them into the profile consent, dated by the database. A mobile guest upgrading through `beginAnonymousEmailUpgrade` already has a profile, so the consent is upserted on it directly. Google and Apple sign-ups carry no consent. Unchecked, nothing is sent and the account starts without consent. See [user_profiles](../02-database/tables/user-profiles.md).
+
+The session-time Resend contact sync (`POST /api/resend/contact`) is unchanged in timing but now reads the caller's consent and never subscribes a contact on its own ([Resend](../05-integrations/resend.md)).
 
 ## Web Return Destinations
 

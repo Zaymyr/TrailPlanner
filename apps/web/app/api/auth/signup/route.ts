@@ -12,6 +12,7 @@ const signUpSchema = z.object({
   email: z.string().trim().email(),
   password: z.string().min(8, passwordRequirement).regex(/[A-Za-zÀ-ÖØ-öø-ÿ]/, passwordRequirement).regex(/\d/, passwordRequirement),
   fullName: z.string().trim().min(2).max(120).optional(),
+  marketingEmailOptIn: z.boolean().optional().default(false),
   returnPath: z.string().max(500).optional(),
 });
 
@@ -33,7 +34,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { email, password, fullName } = parsedBody.data;
+    const { email, password, fullName, marketingEmailOptIn } = parsedBody.data;
     const returnPath = normalizeInternalReturnPath(parsedBody.data.returnPath);
     const emailRedirectTo = new URL(buildAuthCallbackPath(returnPath), new URL(request.url).origin).toString();
 
@@ -48,7 +49,13 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         email,
         password,
-        data: fullName ? { full_name: fullName } : undefined,
+        // `handle_new_user_profile` turns the marketing flags into the profile consent (date stamped by the database).
+        data: {
+          ...(fullName ? { full_name: fullName } : {}),
+          ...(marketingEmailOptIn
+            ? { marketing_email_opt_in: "true", marketing_email_consent_source: "web_signup" }
+            : {}),
+        },
       }),
       cache: "no-store",
     });
