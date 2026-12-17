@@ -168,7 +168,7 @@ type ProgrammeItem = {
   location: string | null;
 };
 
-const PROGRAMME_TYPES = new Set(["animation", "concert", "kids_race", "briefing", "village", "other"]);
+const PROGRAMME_TYPES = new Set(["animation", "concert", "kids_race", "briefing", "village", "podium", "other"]);
 
 /** Edition programme items (animations...) from event organizer details; invalid rows are skipped. */
 function parseProgramme(value: unknown): ProgrammeItem[] {

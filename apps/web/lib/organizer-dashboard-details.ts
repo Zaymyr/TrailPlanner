@@ -31,7 +31,7 @@ const nullableDurationText = nullableText.transform((value) => {
 /** Edition programme item shown in the Livret supporter (animations, village, briefing...). */
 export const organizerProgrammeItemSchema = z.object({
   id: z.string().trim().min(1),
-  type: z.enum(["animation", "concert", "kids_race", "briefing", "village", "other"]).default("animation"),
+  type: z.enum(["animation", "concert", "kids_race", "briefing", "village", "podium", "other"]).default("animation"),
   title: z.string().trim().min(1).max(120),
   date: nullableText,
   startTime: nullableClockText,

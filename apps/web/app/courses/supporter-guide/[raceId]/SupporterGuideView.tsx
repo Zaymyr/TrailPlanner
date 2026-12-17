@@ -444,16 +444,33 @@ const ICON_PATHS: Record<string, string> = {
   animation: "M9 17.5a2.5 2.5 0 1 1-2.5-2.5H9V5l10-2v12.5a2.5 2.5 0 1 1-2.5-2.5H19V6.4l-8 1.6v9.5z",
   done: "M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z",
 };
-const iconOf = (entry: SupporterGuideTimelineEntry) => entry.kind === "start" ? "start" : entry.kind === "awards" ? "awards" : entry.kind === "animation" ? "animation" : "clock";
+const isPodium = (entry: SupporterGuideTimelineEntry) => entry.kind === "animation" && entry.animationType === "podium";
+const iconOf = (entry: SupporterGuideTimelineEntry) => entry.kind === "start" ? "start" : entry.kind === "awards" || isPodium(entry) ? "awards" : entry.kind === "animation" ? "animation" : "clock";
+/** Programme podiums sit under the "Podiums" filter with the race awards. */
+const filterKindOf = (entry: SupporterGuideTimelineEntry): Exclude<Kind, "all"> => isPodium(entry) ? "awards" : KIND_OF[entry.kind];
+const ANIMATION_TYPE_TEXT: Record<NonNullable<SupporterGuideTimelineEntry["animationType"]>, { fr: string; en: string }> = {
+  animation: { fr: "Animation", en: "Activity" },
+  concert: { fr: "Concert", en: "Concert" },
+  kids_race: { fr: "Course enfants", en: "Kids race" },
+  briefing: { fr: "Briefing", en: "Briefing" },
+  village: { fr: "Village", en: "Village" },
+  podium: { fr: "Podium", en: "Awards" },
+  other: { fr: "Programme", en: "Schedule" },
+};
 
 function Programme({ timeline, kind, onKind, followed, now, locale, formatColors }: { timeline: SupporterGuideTimelineEntry[]; kind: Kind; onKind: (kind: Kind) => void; followed: Set<string> | null; now: Date; locale: "fr" | "en"; formatColors: Record<string, string> }) {
   const fr = locale === "fr";
   const mine = timeline.filter((entry) => entry.eventWide || !followed || followed.has(entry.raceId));
-  const kinds = (["start", "arrival", "awards", "animations"] as const).filter((value) => mine.some((entry) => KIND_OF[entry.kind] === value));
-  const shown = mine.filter((entry) => kind === "all" || KIND_OF[entry.kind] === kind);
+  const kinds = (["start", "arrival", "awards", "animations"] as const).filter((value) => mine.some((entry) => filterKindOf(entry) === value));
+  const shown = mine.filter((entry) => kind === "all" || filterKindOf(entry) === kind);
   const today = localIsoDay(now);
   const label = { all: fr ? "Tout" : "All", start: fr ? "Départs" : "Starts", arrival: fr ? "Arrivées" : "Finishes", awards: fr ? "Podiums" : "Awards", animations: fr ? "Animations" : "Activities" };
   const kindText = { start: fr ? "Départ" : "Start", finish_cutoff: fr ? "Dernier coureur (arrivée)" : "Finish cutoff", arrival_estimate: fr ? "Arrivée estimée" : "Expected finish", awards: fr ? "Podium" : "Awards", animation: fr ? "Animation" : "Activity" };
+  const entryKindText = (entry: SupporterGuideTimelineEntry) => {
+    if (entry.kind !== "animation") return kindText[entry.kind];
+    const typeText = ANIMATION_TYPE_TEXT[entry.animationType ?? "animation"] ?? ANIMATION_TYPE_TEXT.animation;
+    return fr ? typeText.fr : typeText.en;
+  };
   const audienceText = (audience: SupporterGuideTimelineEntry["audience"]) => audience === "women" ? (fr ? "1re femme" : "first woman") : (fr ? "1er homme" : "first man");
   return <>
     {kinds.length > 1 ? <div className="flex gap-2 overflow-x-auto">{(["all", ...kinds] as Kind[]).map((value) => <button key={value} type="button" aria-pressed={kind === value} onClick={() => onKind(value)} className={`min-h-11 shrink-0 rounded-md border px-4 text-sm font-semibold ${kind === value ? "border-brand bg-brand text-brand-foreground" : "border-border text-muted-foreground"}`}>{label[value]}</button>)}</div> : null}
@@ -477,7 +494,7 @@ function Programme({ timeline, kind, onKind, followed, now, locale, formatColors
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="#fff"><path d={ICON_PATHS[past ? "done" : iconOf(entry)]} /></svg>
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold" style={{ color: entry.eventWide ? designColors.brand.forest : formatColors[entry.raceId] ?? designColors.brand.forest }}>{past ? "✓ " : ""}{kindText[entry.kind]}{entry.kind === "arrival_estimate" ? ` · ${audienceText(entry.audience)}` : entry.label && !entry.eventWide ? ` · ${entry.label}` : ""}{entry.endTime ? ` → ${entry.endTime}` : ""}</span>
+                  <span className="block text-sm font-semibold" style={{ color: entry.eventWide ? designColors.brand.forest : formatColors[entry.raceId] ?? designColors.brand.forest }}>{past ? "✓ " : ""}{entryKindText(entry)}{entry.kind === "arrival_estimate" ? ` · ${audienceText(entry.audience)}` : entry.label && !entry.eventWide ? ` · ${entry.label}` : ""}{entry.endTime ? ` → ${entry.endTime}` : ""}</span>
                   <span className="flex items-center gap-2 font-semibold">{entry.eventWide ? null : <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: formatColors[entry.raceId] }} />}{entry.eventWide ? entry.label : entry.raceName}</span>
                   {entry.location ? <span className="block text-sm text-muted-foreground">{entry.location}</span> : null}
                   {live && index === nextIndex && at ? <span className="mt-1 inline-block rounded-full bg-brand-surface px-2 py-0.5 text-xs font-semibold text-brand">{countdown(at, now, locale)}</span> : null}
