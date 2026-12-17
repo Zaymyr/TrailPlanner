@@ -1140,8 +1140,12 @@ export default function CatalogScreen() {
               ? (isNowFavorite ? 'Course ajoutée aux favoris' : 'Course retirée des favoris')
               : (isNowFavorite ? 'Race added to favorites' : 'Race removed from favorites'),
         });
+        const favoriteEvent =
+          eventGroups.find((event) => event.id === eventId)
+          ?? (selectedEvent?.id === eventId ? selectedEvent : null);
         captureAnalyticsEvent('race favorite updated', {
           event_id: eventId,
+          event_name: favoriteEvent?.name,
           action: isNowFavorite ? 'added' : 'removed',
           favorite_count: savedFavoriteIds.length,
           storage,
