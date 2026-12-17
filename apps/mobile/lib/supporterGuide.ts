@@ -117,7 +117,7 @@ export type SupporterGuideTimelineEntry = {
   /** Animations: event-wide (raceId and raceName empty), shown whatever races are followed. */
   eventWide?: boolean;
   endTime?: string | null;
-  animationType?: 'animation' | 'concert' | 'kids_race' | 'briefing' | 'village' | 'other';
+  animationType?: 'animation' | 'concert' | 'kids_race' | 'briefing' | 'village' | 'podium' | 'other';
 };
 
 export type SupporterGuideAccess = {
@@ -374,6 +374,11 @@ const KIND_BY_ENTRY: Record<SupporterGuideTimelineEntry['kind'], Exclude<GuideTi
   animation: 'animations',
 };
 
+/** Filter tab of an entry; programme podiums sit under "Podiums" with the race awards. */
+export function guideTimelineKindOf(entry: SupporterGuideTimelineEntry): Exclude<GuideTimelineKind, 'all'> {
+  return entry.kind === 'animation' && entry.animationType === 'podium' ? 'awards' : KIND_BY_ENTRY[entry.kind];
+}
+
 /** Programme filtered by type (tab) and by the races the supporter follows. */
 export function filterGuideTimeline(
   entries: readonly SupporterGuideTimelineEntry[],
@@ -381,12 +386,12 @@ export function filterGuideTimeline(
   raceIds: ReadonlySet<string> | null,
 ): SupporterGuideTimelineEntry[] {
   return entries.filter((entry) =>
-    (kind === 'all' || KIND_BY_ENTRY[entry.kind] === kind) && (entry.eventWide || !raceIds || raceIds.has(entry.raceId)),
+    (kind === 'all' || guideTimelineKindOf(entry) === kind) && (entry.eventWide || !raceIds || raceIds.has(entry.raceId)),
   );
 }
 
 export function availableGuideKinds(entries: readonly SupporterGuideTimelineEntry[]): Exclude<GuideTimelineKind, 'all'>[] {
-  const present = new Set(entries.map((entry) => KIND_BY_ENTRY[entry.kind]));
+  const present = new Set(entries.map(guideTimelineKindOf));
   return (['start', 'arrival', 'awards', 'animations'] as const).filter((kind) => present.has(kind));
 }
 

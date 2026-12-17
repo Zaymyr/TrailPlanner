@@ -1,7 +1,7 @@
 ---
 title: racebook_publications
 scope: database
-last_verified: 2026-11-22
+last_verified: 2026-12-17
 # Crew follow UX (2026-11-17): passed checkpoints collapse, confirmed passages can be corrected or undone, the crew handover is a device-local checklist, aid-station directions match supporter points by place name within 2 km, and phones without the app get an app-first gate on the public page; no column, RLS or crew_state shape change.
 ai_priority: high
 # Demo race refresh (2026-11-18, pg_cron hourly since 2026-11-21): the /api/cron/demo-race-refresh job moves Trail TST to today's Paris date and republishes its formats through publishRacebookSnapshot with a null actor (published_by null = automated), after the same blocking checks as organizer publication; visibility is unchanged.
@@ -114,3 +114,7 @@ limit 10;
 ## Partner slots and publication checks (2026-11-09)
 
 Snapshot schema version 1 gains an optional `partnerSlots` array (`{ slot, mode, partner }`, partner with sponsor id, name, logo, destination and headline). It is filled only when the effective `sponsors` module is on; absent in older rows, it parses to `[]` (affiliate defaults). Partner logos join `assets.imageUrls`; `publicSnapshot` strips `destinationUrl`. Change descriptions list `Emplacements partenaires`. Publication routes run the pre-publication checks on the built snapshot and refuse blocking issues with 409 before calling `publish_racebook_snapshot(s)`; the RPCs and stored columns are unchanged.
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.

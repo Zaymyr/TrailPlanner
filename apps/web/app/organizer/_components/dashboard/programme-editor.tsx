@@ -16,6 +16,7 @@ export const PROGRAMME_TYPE_LABELS: Record<ProgrammeType, string> = {
   kids_race: "Course enfants",
   briefing: "Briefing",
   village: "Village",
+  podium: "Podium",
   other: "Autre",
 };
 

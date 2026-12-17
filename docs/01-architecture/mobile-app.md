@@ -1,7 +1,7 @@
 ---
 title: Mobile App Architecture
 scope: architecture
-last_verified: 2026-12-08
+last_verified: 2026-12-17
 # Nutrition without a plan (2026-12-08): Profil > Infos perso shows a « Ma nutrition » card (`ProfilePlanToolsSection`, copy `profile.nutritionShortcut*`) opening `/(app)/nutrition`; the « Pour mon plan » card of Mon plan keeps only free training. Mes courses « Consultées récemment » shows 3 races instead of 5.
 # Courses search header (2026-12-08): the Courses tab header is lighter: a compact search `Field` (48 points, magnifier) and one row of flat `ChoiceChip variant="pill"` chips (« Filtres » with the advanced-filter count, Favoris, < 30 km, 30–60 km, 60+ km) replace the compass button and the 56-point milestone chips.
 # Digit-leading brands (2026-12-08): the Nutrition catalog (`NutritionContent.tsx`) only distrusts a stored brand whose token is a quantity (`40g`, `500ml`, `2x`); brands such as 1DEFY, 226ERS or 4endurance keep their own group instead of falling into « Autres marques ».
@@ -898,3 +898,7 @@ The app languages come from the registry shared with the web (`packages/shared/s
 The dictionary types in `apps/mobile/locales/types.ts` are still written by hand; deriving them from `fr.ts` like the web is a later step. See `docs/01-architecture/web-app.md` § Language foundation.
 
 Brand promo codes (2026-12-08): the Nutrition tab (`components/nutrition/NutritionContent.tsx`) and the product sheet (`ProductDetailModal.tsx`) read live partner promo codes through `hooks/useBrandPromos.ts` (module cache, 5 min; failure means no promo). Catalog products get a « % » corner badge, brand headers a pressable promo pill, adding a promo brand's product to favorites proposes the code once per brand and session (Alert), and the product sheet shows a brand-site link plus a code card (selectable text, « Utiliser le code sur le site »). No native module was added, so the change ships by OTA. See [brand_promo_codes](../02-database/tables/brand-promo-codes.md).
+
+## Programme types in the supporter timeline (2026-12-17)
+
+Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.
