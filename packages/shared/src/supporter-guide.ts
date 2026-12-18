@@ -82,6 +82,8 @@ export type SupporterGuideTimelineEntry = {
   /** animation: optional end time and type. */
   endTime?: string | null;
   animationType?: "animation" | "concert" | "kids_race" | "briefing" | "village" | "podium" | "other";
+  /** animation: organizer free text (price, booking...). Optional so payloads cached before it existed stay valid. */
+  description?: string | null;
 };
 
 export type SupporterGuideService = {

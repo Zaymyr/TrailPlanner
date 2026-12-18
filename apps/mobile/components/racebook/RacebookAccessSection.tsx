@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { ACCORDION_CONTENT_INSET, AccordionHeader, AccordionTrail } from '../themed/AccordionHeader';
 import { Card } from '../themed/Card';
+import { DetailSheet, DetailSheetNote, DetailSheetRow, useDetailSheetItem } from '../themed/DetailSheet';
 import { Text } from '../themed/Text';
 import { TrailSignButton } from '../themed/TrailSignButton';
 import { Colors } from '../../constants/colors';
@@ -34,7 +34,6 @@ export type RacebookAccessPresentation = {
 
 type RacebookAccessSectionProps = {
   presentation: RacebookAccessPresentation | null;
-  expanded: Record<RacebookAccessTransport['key'], boolean>;
   copy: {
     accessTitle: string;
     emptyMessage: string;
@@ -44,14 +43,14 @@ type RacebookAccessSectionProps = {
     openMapsLabel: string;
     openGeneralMapLabel: string;
     showDetailsLabel: string;
-    hideDetailsLabel: string;
     scheduleLabel: string;
     bookShuttleLabel: string;
     openLinkLabel: string;
   };
   onOpenMap: (location: string) => void;
   onOpenUrl: (url: string) => void;
-  onToggleTransport: (key: RacebookAccessTransport['key']) => void;
+  /** A parking or shuttle row opened its detail sheet (analytics hook). */
+  onOpenTransport?: (key: RacebookAccessTransport['key']) => void;
 };
 
 function SectionCard({ title, children }: { title: string; children: ReactNode }) {
@@ -147,25 +146,45 @@ function LocationsCard({
   );
 }
 
+function TransportLinks({
+  links,
+  label,
+  onOpenUrl,
+}: {
+  links: { url: string; host: string }[];
+  label: string;
+  onOpenUrl: (url: string) => void;
+}) {
+  return (
+    <>
+      {links.map((link) => (
+        <TrailSignButton
+          key={link.url}
+          accessibilityRole="link"
+          accessibilityLabel={`${label} - ${link.host}`}
+          icon={<Ionicons name="open-outline" size={16} color={Colors.brandPrimary} />}
+          label={label}
+          onPress={() => onOpenUrl(link.url)}
+          style={styles.signAction}
+        />
+      ))}
+    </>
+  );
+}
+
 function TransportCard({
   title,
   items,
-  expanded,
-  onToggle,
+  onOpenDetail,
   showDetailsLabel,
-  hideDetailsLabel,
-  scheduleLabel,
   bookShuttleLabel,
   openLinkLabel,
   onOpenUrl,
 }: {
   title: string;
   items: RacebookAccessTransport[];
-  expanded: Record<RacebookAccessTransport['key'], boolean>;
-  onToggle: (key: RacebookAccessTransport['key']) => void;
+  onOpenDetail: (item: RacebookAccessTransport) => void;
   showDetailsLabel: string;
-  hideDetailsLabel: string;
-  scheduleLabel: string;
   bookShuttleLabel: string;
   openLinkLabel: string;
   onOpenUrl: (url: string) => void;
@@ -174,49 +193,35 @@ function TransportCard({
     <SectionCard title={title}>
       <View style={styles.transportList}>
         {items.map((item, index) => {
-          const isExpanded = expanded[item.key];
           const note = extractTextLinks(item.description);
-          const linkLabel = item.key === 'shuttles' ? bookShuttleLabel : openLinkLabel;
-          const body = (
-            <>
-              <Text numberOfLines={isExpanded ? undefined : 2} style={styles.transportText}>{note.text}</Text>
-              {note.links.map((link) => (
-                <TrailSignButton
-                  key={link.url}
-                  accessibilityRole="link"
-                  accessibilityLabel={`${linkLabel} - ${link.host}`}
-                  icon={<Ionicons name="open-outline" size={16} color={Colors.brandPrimary} />}
-                  label={linkLabel}
-                  onPress={() => onOpenUrl(link.url)}
-                  style={styles.signAction}
-                />
-              ))}
-              {isExpanded && item.schedule ? (
-                <View style={[styles.scheduleRow, { backgroundColor: Colors.brandSurface, borderColor: Colors.brandBorder }]}>
-                  <Ionicons name="time-outline" size={16} color={Colors.brandPrimary} />
-                  <View style={styles.scheduleContent}>
-                    <Text style={[styles.scheduleLabel, { color: Colors.brandPrimary }]}>{scheduleLabel}</Text>
-                    <Text style={styles.scheduleText}>{item.schedule}</Text>
-                  </View>
-                </View>
-              ) : null}
-            </>
-          );
           return (
             <View key={item.key} style={[styles.transportItem, index > 0 ? styles.transportItemBorder : null]}>
-              <AccordionHeader
-                accessibilityLabel={`${item.title} - ${isExpanded ? hideDetailsLabel : showDetailsLabel}`}
-                expanded={isExpanded}
-                icon={<Ionicons name={item.icon} size={18} color={Colors.brandPrimary} />}
-                onToggle={() => onToggle(item.key)}
-                subtitle={isExpanded ? hideDetailsLabel : showDetailsLabel}
-                title={item.title}
-              />
-              {isExpanded ? (
-                <AccordionTrail contentStyle={styles.transportBody}>{body}</AccordionTrail>
-              ) : (
-                <View style={[styles.transportBody, styles.transportPreview]}>{body}</View>
-              )}
+              {/* The list keeps a two-line preview; the full text and the schedule live in the detail sheet. */}
+              <Pressable
+                accessibilityHint={showDetailsLabel}
+                accessibilityLabel={item.title}
+                accessibilityRole="button"
+                onPress={() => onOpenDetail(item)}
+                style={({ pressed }) => [styles.transportRow, pressed ? styles.transportRowPressed : null]}
+              >
+                <View style={styles.locationIcon}>
+                  <Ionicons name={item.icon} size={18} color={Colors.brandPrimary} />
+                </View>
+                <View style={styles.transportCopy}>
+                  <Text style={styles.transportTitle}>{item.title}</Text>
+                  <Text numberOfLines={2} style={styles.transportText}>{note.text}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+              </Pressable>
+              {note.links.length > 0 ? (
+                <View style={styles.transportLinks}>
+                  <TransportLinks
+                    label={item.key === 'shuttles' ? bookShuttleLabel : openLinkLabel}
+                    links={note.links}
+                    onOpenUrl={onOpenUrl}
+                  />
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -227,12 +232,15 @@ function TransportCard({
 
 export function RacebookAccessSection({
   presentation,
-  expanded,
   copy,
   onOpenMap,
   onOpenUrl,
-  onToggleTransport,
+  onOpenTransport,
 }: RacebookAccessSectionProps) {
+  // One detail sheet for the section, never one Modal per row.
+  const detail = useDetailSheetItem<RacebookAccessTransport>();
+  const detailNote = detail.item ? extractTextLinks(detail.item.description) : null;
+
   if (!presentation?.hasContent) {
     return (
       <SectionCard title={copy.accessTitle}>
@@ -261,16 +269,34 @@ export function RacebookAccessSection({
         <TransportCard
           title={copy.gettingThereTitle}
           items={presentation.transportItems}
-          expanded={expanded}
-          onToggle={onToggleTransport}
+          onOpenDetail={(item) => {
+            onOpenTransport?.(item.key);
+            detail.open(item);
+          }}
           showDetailsLabel={copy.showDetailsLabel}
-          hideDetailsLabel={copy.hideDetailsLabel}
-          scheduleLabel={copy.scheduleLabel}
           bookShuttleLabel={copy.bookShuttleLabel}
           openLinkLabel={copy.openLinkLabel}
           onOpenUrl={onOpenUrl}
         />
       ) : null}
+      <DetailSheet
+        footer={detailNote && detailNote.links.length > 0 ? (
+          <TransportLinks
+            label={detail.item?.key === 'shuttles' ? copy.bookShuttleLabel : copy.openLinkLabel}
+            links={detailNote.links}
+            onOpenUrl={onOpenUrl}
+          />
+        ) : undefined}
+        onClose={detail.close}
+        testID="racebook-access-detail-sheet"
+        title={detail.item?.title ?? ''}
+        visible={detail.visible}
+      >
+        {detailNote ? <DetailSheetNote>{detailNote.text}</DetailSheetNote> : null}
+        {detail.item?.schedule ? (
+          <DetailSheetRow icon="time-outline" label={copy.scheduleLabel} value={detail.item.schedule} />
+        ) : null}
+      </DetailSheet>
     </>
   );
 }
@@ -299,11 +325,10 @@ const styles = StyleSheet.create({
   transportList: { gap: 0 },
   transportItem: { paddingVertical: 4 },
   transportItemBorder: { marginTop: 12, paddingTop: 12, borderTopWidth: 1, borderTopColor: Colors.border },
-  transportBody: { gap: 10, paddingTop: 4, paddingBottom: 4 },
-  transportPreview: { marginLeft: ACCORDION_CONTENT_INSET },
+  transportRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  transportRowPressed: { opacity: 0.64 },
+  transportCopy: { flex: 1, minWidth: 0, gap: 2 },
+  transportTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
+  transportLinks: { marginLeft: 46, gap: 6 },
   transportText: { color: Colors.textSecondary, fontSize: 14, lineHeight: 20 },
-  scheduleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 12, borderWidth: 1, backgroundColor: Colors.brandSurface },
-  scheduleContent: { flex: 1, gap: 2 },
-  scheduleLabel: { color: Colors.brandPrimary, fontSize: 11, fontWeight: '800', textTransform: 'uppercase' },
-  scheduleText: { color: Colors.textPrimary, fontSize: 13, lineHeight: 18 },
 });

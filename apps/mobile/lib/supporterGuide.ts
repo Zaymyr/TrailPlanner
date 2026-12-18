@@ -118,6 +118,8 @@ export type SupporterGuideTimelineEntry = {
   eventWide?: boolean;
   endTime?: string | null;
   animationType?: 'animation' | 'concert' | 'kids_race' | 'briefing' | 'village' | 'podium' | 'other';
+  /** Animations: organizer free text; absent from payloads cached before the field existed. */
+  description?: string | null;
 };
 
 export type SupporterGuideAccess = {

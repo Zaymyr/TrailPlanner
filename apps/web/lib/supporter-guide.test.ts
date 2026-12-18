@@ -92,8 +92,9 @@ describe("Supporter Guide aggregator", () => {
   it("adds expected first arrivals and event-wide animations to the programme", async () => {
     mocks.loadPublished.mockResolvedValue({
       raceRow: { id: raceId, name: "Ultra", distance_km: 82, race_date: "2026-11-15", organizer_details: { schedule: { startTime: "06:00", finishCutoffTime: "23:30", estimatedWinnerMen: "9:20", estimatedWinnerWomen: "19:05" } }, race_events: { organizer_details: { programme: [
-        { id: "a1", type: "concert", title: "Concert au village", date: "2026-11-15", startTime: "20:00", endTime: "22:00", location: "Place du village" },
+        { id: "a1", type: "concert", title: "Concert au village", date: "2026-11-15", startTime: "20:00", endTime: "22:00", location: "Place du village", description: "  12 €, sur réservation.\nOuvert à tous.  " },
         { id: "a2", title: "Sans horaire" },
+        { id: "a3", type: "other", title: "Repas d'après-course", date: "2026-11-15", startTime: "21:00", description: "   " },
       ] } } },
       stationRows: [], supporterPointRows: [], startWaveRows: [], awardRows: [], editionServiceRows: [], partnerSlots: [],
       publicationId: "44444444-4444-4444-8444-444444444444", publishedAt: "2026-11-01T10:00:00Z", modules: { supporter_guide: true },
@@ -103,8 +104,12 @@ describe("Supporter Guide aggregator", () => {
     const arrivals = guide?.timeline?.filter((entry) => entry.kind === "arrival_estimate").map((entry) => [entry.audience, entry.date, entry.time]);
     expect(arrivals).toEqual([["men", "2026-11-15", "15:20"], ["women", "2026-11-16", "01:05"]]);
     const animations = guide?.timeline?.filter((entry) => entry.kind === "animation");
-    expect(animations).toHaveLength(1);
-    expect(animations?.[0]).toMatchObject({ eventWide: true, label: "Concert au village", time: "20:00", endTime: "22:00", animationType: "concert", location: "Place du village" });
+    expect(animations).toHaveLength(2);
+    expect(animations?.[0]).toMatchObject({ eventWide: true, label: "Concert au village", time: "20:00", endTime: "22:00", animationType: "concert", location: "Place du village", description: "12 €, sur réservation.\nOuvert à tous." });
+    // An empty organizer description is published as null, never as an empty string.
+    expect(animations?.[1]).toMatchObject({ label: "Repas d'après-course", animationType: "other", description: null });
+    // Only programme items carry a description.
+    expect(guide?.timeline?.filter((entry) => entry.kind !== "animation").every((entry) => !("description" in entry))).toBe(true);
   });
 
   it("is unavailable without an enabled published guide", async () => {

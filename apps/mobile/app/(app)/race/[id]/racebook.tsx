@@ -708,10 +708,6 @@ export default function RaceRacebookScreen() {
   const [loadingExitDone, setLoadingExitDone] = useState(() => Boolean(initialSnapshot));
   const [existingPlan, setExistingPlan] = useState<{ raceId: string; planId: string | null } | null>(null);
   const [planCtaBusy, setPlanCtaBusy] = useState(false);
-  const [expandedAccessTransport, setExpandedAccessTransport] = useState<Record<RacebookAccessTransport['key'], boolean>>({
-    parking: false,
-    shuttles: false,
-  });
   const analyticsSessionRef = useRef<RacebookAnalyticsSession | null>(null);
   const analyticsDataRef = useRef<RacebookScreenData | null>(null);
   const activeTabRef = useRef<RacebookTabKey>('gear');
@@ -2707,18 +2703,16 @@ export default function RaceRacebookScreen() {
                       cutoffTime: data.runnerDetails.schedule.finishCutoffTime,
                     }}
                     startTime={resolvedStartTime}
-                    expandedStationId={expandedAidStationId}
                     showOfficialProducts={sponsorPresentation.modules.official_products}
                     theme={brandTheme}
-                    onToggleStation={(station) => {
-                      if (expandedAidStationId !== station.id) {
-                        captureRacebookInteraction('racebook aid station opened', {
-                          aid_station_id: station.id,
-                          aid_station_name: station.name,
-                          distance_km: station.km,
-                        });
-                      }
-                      setExpandedAidStationId((current) => (current === station.id ? null : station.id));
+                    onOpenStation={(station) => {
+                      captureRacebookInteraction('racebook aid station opened', {
+                        aid_station_id: station.id,
+                        aid_station_name: station.name,
+                        distance_km: station.km,
+                      });
+                      // The last station viewed stays the target of the plan hand-off.
+                      setExpandedAidStationId(station.id);
                     }}
                     personalPlanByStationId={personalPlanByStationId}
                     officialCutoffDisplayByStationId={officialCutoffDisplayByStationId}
@@ -2804,7 +2798,6 @@ export default function RaceRacebookScreen() {
               <>
               <RacebookAccessSection
                 presentation={sponsorPresentation.modules.access ? accessPresentation : null}
-                expanded={expandedAccessTransport}
                 onOpenUrl={openExternalUrl}
                 onOpenMap={(location) => {
                   captureRacebookInteraction('racebook action clicked', {
@@ -2812,11 +2805,8 @@ export default function RaceRacebookScreen() {
                     action_context: `access_${location}`,
                   });
                 }}
-                onToggleTransport={(key) => {
-                  if (!expandedAccessTransport[key]) {
-                    captureRacebookInteraction('racebook access detail opened', { detail: key });
-                  }
-                  setExpandedAccessTransport((current) => ({ ...current, [key]: !current[key] }));
+                onOpenTransport={(key) => {
+                  captureRacebookInteraction('racebook access detail opened', { detail: key });
                 }}
                 copy={{
                   accessTitle: t.catalog.racebookTabAccess,
@@ -2827,7 +2817,6 @@ export default function RaceRacebookScreen() {
                   openMapsLabel: t.catalog.racebookAccessOpenMaps,
                   openGeneralMapLabel: t.catalog.racebookAccessOpenGeneralMap,
                   showDetailsLabel: t.catalog.racebookAccessShowDetails,
-                  hideDetailsLabel: t.catalog.racebookAccessHideDetails,
                   scheduleLabel: t.catalog.racebookAccessSchedule,
                   bookShuttleLabel: t.catalog.racebookAccessBookShuttle,
                   openLinkLabel: t.catalog.racebookAccessOpenLink,
