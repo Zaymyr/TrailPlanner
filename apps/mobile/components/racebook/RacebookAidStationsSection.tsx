@@ -15,6 +15,7 @@ import type { RacebookAidStation } from '../../lib/racebook';
 import { resolveRacebookFinishStation } from '../../lib/racebookAidStationPresentation';
 import { estimatePersonalSegmentDuration, normalizeSimpleClock } from '../../lib/racebookPlanReflection';
 import { DataText } from '../themed/DataText';
+import { DetailSheet, DetailSheetNote, DetailSheetRow, useDetailSheetItem } from '../themed/DetailSheet';
 import { Text } from '../themed/Text';
 import { TrailRail } from '../themed/TrailRail';
 import { formatDistance } from '../../lib/displayFormat';
@@ -59,11 +60,11 @@ type RacebookAidStationsSectionProps = {
     cutoffTime: string | null;
   };
   startTime?: string | null;
-  expandedStationId: string | null;
   showOfficialProducts: boolean;
   theme: ResolvedRacebookTheme;
   copy: RacebookAidStationCopy;
-  onToggleStation: (station: RacebookAidStation) => void;
+  /** A station with organizer details opened its detail sheet (analytics hook). */
+  onOpenStation?: (station: RacebookAidStation) => void;
   personalPlanByStationId?: Record<string, RacebookPersonalAidStationPlan>;
   finishPersonalPlan?: RacebookPersonalAidStationPlan | null;
   /** Official cutoffs already resolved in course order, e.g. "J+2 · 01:00". */
@@ -124,6 +125,47 @@ function ServiceIcon({ icon, label, theme }: {
   );
 }
 
+type AidStationCardCopy = Omit<RacebookAidStationCopy, 'sectionTitle' | 'emptyMessage'>;
+
+function aidStationServiceItems(station: RacebookAidStation, copy: AidStationCardCopy, locale: 'fr' | 'en') {
+  return [
+    station.waterAvailable ? { icon: 'water-outline' as const, label: copy.aidWater } : null,
+    station.solidAvailable ? { icon: 'restaurant-outline' as const, label: copy.aidFood } : null,
+    station.assistanceAllowed ? { icon: 'people-outline' as const, label: copy.aidAssistance } : null,
+    station.organizerDetails.dropBagAvailable
+      ? { icon: 'briefcase-outline' as const, label: copy.aidDropBag }
+      : null,
+    station.organizerDetails.amenities.toilets ? { icon: 'male-female-outline' as const, label: locale === 'fr' ? 'Toilettes' : 'Toilets' } : null,
+    station.organizerDetails.amenities.shelter ? { icon: 'home-outline' as const, label: locale === 'fr' ? 'Abri' : 'Shelter' } : null,
+    station.organizerDetails.amenities.medical ? { icon: 'medkit-outline' as const, label: locale === 'fr' ? 'Soins' : 'Medical' } : null,
+    station.organizerDetails.amenities.hotDrinks ? { icon: 'cafe-outline' as const, label: locale === 'fr' ? 'Boisson chaude' : 'Hot drinks' } : null,
+    station.organizerDetails.amenities.hotFood ? { icon: 'restaurant-outline' as const, label: locale === 'fr' ? 'Repas chaud' : 'Hot food' } : null,
+  ].filter((value): value is NonNullable<typeof value> => Boolean(value));
+}
+
+/** Cutoff shown for a station: the owner's plan view, the resolved official display, then the raw organizer clock. */
+function resolveAidStationCutoff(
+  station: RacebookAidStation,
+  finishCutoffTime: string | null | undefined,
+  personalPlan: RacebookPersonalAidStationPlan | undefined,
+  officialCutoffDisplay: string | null | undefined,
+) {
+  const officialCutoffTime = finishCutoffTime ?? station.organizerDetails.cutoffTime;
+  return personalPlan?.cutoffDisplay
+    ?? officialCutoffDisplay
+    ?? normalizeSimpleClock(officialCutoffTime)
+    ?? officialCutoffTime;
+}
+
+/** The station shown in the detail sheet, with what its card already resolved. */
+type AidStationDetail = {
+  station: RacebookAidStation;
+  position: number;
+  isFinish: boolean;
+  distanceKm: number;
+  cutoffTime: string | null;
+};
+
 function AidStationCard({
   station,
   position,
@@ -131,8 +173,7 @@ function AidStationCard({
   finishCutoffTime,
   displayDistanceKm,
   copy,
-  expanded,
-  onToggle,
+  onOpenDetail,
   theme,
   personalPlan,
   officialCutoffDisplay,
@@ -146,34 +187,18 @@ function AidStationCard({
   isFinish?: boolean;
   finishCutoffTime?: string | null;
   displayDistanceKm?: number;
-  expanded: boolean;
-  onToggle: () => void;
+  /** Opens the section's detail sheet; only called when the station has organizer details. */
+  onOpenDetail: (detail: AidStationDetail) => void;
   theme: ResolvedRacebookTheme;
   personalPlan?: RacebookPersonalAidStationPlan;
   officialCutoffDisplay?: string | null;
   onEditPersonalPlan?: () => void;
-  copy: Omit<RacebookAidStationCopy, 'sectionTitle' | 'emptyMessage'>;
+  copy: AidStationCardCopy;
   locale: 'fr' | 'en';
 }) {
-  const officialCutoffTime = finishCutoffTime ?? station.organizerDetails.cutoffTime;
-  const cutoffTime = personalPlan?.cutoffDisplay
-    ?? officialCutoffDisplay
-    ?? normalizeSimpleClock(officialCutoffTime)
-    ?? officialCutoffTime;
+  const cutoffTime = resolveAidStationCutoff(station, finishCutoffTime, personalPlan, officialCutoffDisplay);
   const distanceKm = displayDistanceKm ?? station.km;
-  const serviceItems = [
-    station.waterAvailable ? { icon: 'water-outline' as const, label: copy.aidWater } : null,
-    station.solidAvailable ? { icon: 'restaurant-outline' as const, label: copy.aidFood } : null,
-    station.assistanceAllowed ? { icon: 'people-outline' as const, label: copy.aidAssistance } : null,
-    station.organizerDetails.dropBagAvailable
-      ? { icon: 'briefcase-outline' as const, label: copy.aidDropBag }
-      : null,
-    station.organizerDetails.amenities.toilets ? { icon: 'male-female-outline' as const, label: locale === 'fr' ? 'Toilettes' : 'Toilets' } : null,
-    station.organizerDetails.amenities.shelter ? { icon: 'home-outline' as const, label: locale === 'fr' ? 'Abri' : 'Shelter' } : null,
-    station.organizerDetails.amenities.medical ? { icon: 'medkit-outline' as const, label: locale === 'fr' ? 'Soins' : 'Medical' } : null,
-    station.organizerDetails.amenities.hotDrinks ? { icon: 'cafe-outline' as const, label: locale === 'fr' ? 'Boisson chaude' : 'Hot drinks' } : null,
-    station.organizerDetails.amenities.hotFood ? { icon: 'restaurant-outline' as const, label: locale === 'fr' ? 'Repas chaud' : 'Hot food' } : null,
-  ].filter((value): value is NonNullable<typeof value> => Boolean(value));
+  const serviceItems = aidStationServiceItems(station, copy, locale);
 
   const hasExpandedDetails = Boolean(station.organizerDetails.note || station.organizerDetails.organizerNote || station.notes || station.organizerDetails.maxStopMinutes || station.organizerDetails.supportersAccess);
   const [showCutoffWarning, setShowCutoffWarning] = useState(false);
@@ -195,8 +220,7 @@ function AidStationCard({
         ]
           .filter(Boolean)
           .join(', ')}
-        accessibilityState={hasExpandedDetails ? { expanded } : undefined}
-        onPress={hasExpandedDetails ? onToggle : undefined}
+        onPress={hasExpandedDetails ? () => onOpenDetail({ station, position, isFinish, distanceKm, cutoffTime: cutoffTime ?? null }) : undefined}
         style={({ pressed }) => [
           styles.aidStationSummary,
           pressed ? { backgroundColor: theme.primarySurfaceColor } : null,
@@ -232,7 +256,7 @@ function AidStationCard({
           {hasExpandedDetails ? (
             <Ionicons
               color={Colors.textSecondary}
-              name={expanded ? 'chevron-up' : 'chevron-down'}
+              name="chevron-forward"
               size={18}
             />
           ) : null}
@@ -282,27 +306,61 @@ function AidStationCard({
         </View>
       ) : null}
 
-      {expanded && hasExpandedDetails ? (
-        <View style={styles.aidStationExpandedContent}>
-          {station.organizerDetails.maxStopMinutes ? <Text style={styles.noteText}>{locale === 'fr' ? `Temps d’arrêt maximum : ${station.organizerDetails.maxStopMinutes} min` : `Maximum stop: ${station.organizerDetails.maxStopMinutes} min`}</Text> : null}
-          {station.organizerDetails.supportersAccess ? <Text style={styles.noteText}>{locale === 'fr' ? `Accompagnants : ${{ allowed: 'autorisés', restricted: 'zone dédiée', forbidden: 'interdits' }[station.organizerDetails.supportersAccess]}` : `Supporters: ${{ allowed: 'allowed', restricted: 'dedicated area', forbidden: 'forbidden' }[station.organizerDetails.supportersAccess]}`}</Text> : null}
-          {station.organizerDetails.note ? <Text style={styles.noteText}>{station.organizerDetails.note}</Text> : null}
-          {station.organizerDetails.organizerNote || station.notes ? (
-            <View style={styles.noteRow}>
-              <Ionicons
-                color={Colors.textSecondary}
-                name="information-circle-outline"
-                size={18}
-              />
-              <Text style={styles.noteText}>
-                {station.organizerDetails.organizerNote ?? station.notes}
-              </Text>
-            </View>
-          ) : null}
+    </View>
+  );
+}
+
+/** Detail sheet body of a station: timing, services, then every organizer rule and note in full. */
+function AidStationDetailBody({
+  detail,
+  copy,
+  locale,
+  theme,
+  personalPlan,
+}: {
+  detail: AidStationDetail;
+  copy: AidStationCardCopy;
+  locale: 'fr' | 'en';
+  theme: ResolvedRacebookTheme;
+  personalPlan?: RacebookPersonalAidStationPlan;
+}) {
+  const { station } = detail;
+  const { organizerDetails } = station;
+  const serviceItems = aidStationServiceItems(station, copy, locale);
+  const organizerNote = organizerDetails.organizerNote ?? station.notes;
+
+  return (
+    <>
+      {personalPlan?.estimatedClock ? (
+        <DetailSheetRow icon="time-outline" label={personalPlan.passageLabel} value={personalPlan.estimatedClock} />
+      ) : null}
+      {detail.cutoffTime ? <DetailSheetRow icon="flag-outline" label={copy.aidCutoffTime} value={detail.cutoffTime} /> : null}
+      {serviceItems.length > 0 ? (
+        <View style={styles.serviceRow}>
+          {serviceItems.map((item) => (
+            <ServiceIcon key={`${station.id}-detail-${item.label}`} icon={item.icon} label={item.label} theme={theme} />
+          ))}
         </View>
       ) : null}
-
-    </View>
+      {organizerDetails.maxStopMinutes ? (
+        <DetailSheetRow
+          icon="hourglass-outline"
+          label={locale === 'fr' ? 'Temps d’arrêt maximum' : 'Maximum stop'}
+          value={`${organizerDetails.maxStopMinutes} min`}
+        />
+      ) : null}
+      {organizerDetails.supportersAccess ? (
+        <DetailSheetRow
+          icon="people-outline"
+          label={locale === 'fr' ? 'Accompagnants' : 'Supporters'}
+          value={locale === 'fr'
+            ? { allowed: 'Autorisés', restricted: 'Zone dédiée', forbidden: 'Interdits' }[organizerDetails.supportersAccess]
+            : { allowed: 'Allowed', restricted: 'Dedicated area', forbidden: 'Forbidden' }[organizerDetails.supportersAccess]}
+        />
+      ) : null}
+      {organizerDetails.note ? <DetailSheetNote>{organizerDetails.note}</DetailSheetNote> : null}
+      {organizerNote ? <DetailSheetNote>{organizerNote}</DetailSheetNote> : null}
+    </>
   );
 }
 
@@ -494,10 +552,9 @@ export function RacebookAidStationsSection({
   stations,
   finish,
   startTime = null,
-  expandedStationId,
   theme,
   copy,
-  onToggleStation,
+  onOpenStation,
   personalPlanByStationId = {},
   finishPersonalPlan = null,
   officialCutoffDisplayByStationId = {},
@@ -507,6 +564,13 @@ export function RacebookAidStationsSection({
   terrain = null,
 }: RacebookAidStationsSectionProps) {
   const finishStation = resolveRacebookFinishStation(stations);
+  // One detail sheet for the whole list, never one Modal per card.
+  const detailSheet = useDetailSheetItem<AidStationDetail>();
+  const openStationDetail = (detail: AidStationDetail) => {
+    onOpenStation?.(detail.station);
+    detailSheet.open(detail);
+  };
+  const detail = detailSheet.item;
   // The sky of a card: its own weather, or the quiet band once the list has a forecast.
   const weatherRow = (line: CourseWeatherInlineLine | undefined) => (
     weather?.showBands
@@ -588,8 +652,7 @@ export function RacebookAidStationsSection({
                 <AidStationCard
                   station={station}
                   position={index + 1}
-                  expanded={expandedStationId === station.id}
-                  onToggle={() => onToggleStation(station)}
+                  onOpenDetail={openStationDetail}
                   theme={theme}
                   copy={copy}
                   locale={locale}
@@ -629,8 +692,7 @@ export function RacebookAidStationsSection({
               isFinish
               finishCutoffTime={finish.cutoffTime}
               displayDistanceKm={finish.distanceKm}
-              expanded={expandedStationId === finishStation.id}
-              onToggle={() => onToggleStation(finishStation)}
+              onOpenDetail={openStationDetail}
               theme={theme}
               copy={copy}
               locale={locale}
@@ -660,6 +722,23 @@ export function RacebookAidStationsSection({
           {terrain?.note}
         </View>
       ) : null}
+      <DetailSheet
+        onClose={detailSheet.close}
+        subtitle={detail ? `${detail.isFinish ? copy.finishLabel : `R${detail.position}`} · ${formatStationDistance(detail.distanceKm, locale)}` : null}
+        testID="racebook-aid-station-detail-sheet"
+        title={detail?.station.name ?? ''}
+        visible={detailSheet.visible}
+      >
+        {detail ? (
+          <AidStationDetailBody
+            copy={copy}
+            detail={detail}
+            locale={locale}
+            personalPlan={personalPlanByStationId[detail.station.id]}
+            theme={theme}
+          />
+        ) : null}
+      </DetailSheet>
     </View>
   );
 }
@@ -761,12 +840,6 @@ const styles = StyleSheet.create({
   endpointTimeValueCritical: { color: Colors.danger },
   aidStationSummaryAction: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   aidStationSummaryDistance: { color: Colors.textPrimary, fontSize: 14, fontWeight: '700' },
-  aidStationExpandedContent: {
-    padding: 14,
-    gap: 14,
-    borderTopWidth: 1,
-    borderTopColor: Colors.border,
-  },
   segmentSummary: {
     flex: 1,
     alignSelf: 'center',
@@ -783,6 +856,4 @@ const styles = StyleSheet.create({
   segmentMetric: { color: Colors.textPrimary, fontSize: 12, fontWeight: '700' },
   segmentMetricLabel: { color: Colors.textSecondary, fontSize: 12, fontWeight: '700' },
   segmentPlannedMetric: { color: Colors.success },
-  noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  noteText: { flex: 1, color: Colors.textSecondary, fontSize: 13, lineHeight: 18 },
 });

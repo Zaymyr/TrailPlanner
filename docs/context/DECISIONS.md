@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-18 — Fiche détail (bottom sheet) à la place des dépliables dans les Livrets
+
+**Contexte.** Les textes libres saisis par l'organisateur (description d'une animation, d'un service, consignes d'un ravito, parking et navettes) étaient coupés à deux lignes ou cachés dans des dépliables. La description d'un élément du programme n'était même pas publiée.
+
+**Décision.** Sur mobile, toucher un élément de liste ouvre une fiche détail commune (`DetailSheet`) : l'info principale reste visible dans la liste, l'info secondaire et le texte libre vont dans la fiche. Elle remplace les dépliables des Ravitos et de l'Accès, et s'ajoute au Programme et aux Services, dans le Livret coureur comme dans le Livret supporter. Le web affiche la description entière sous l'animation, sans fiche. Le champ `description` du programme est optionnel dans le payload (version de schéma inchangée), sans migration ni changement des éditeurs organisateur.
+
+**Conséquence.** Un élément sans info supplémentaire n'est pas cliquable (pas de fiche vide). Une fiche ne s'ouvre jamais depuis un écran lui-même en modal (iOS n'empile pas deux modals). Les événements analytics existants sont conservés et partent à chaque ouverture de fiche. Détail : [components.md](../07-design-system/components.md).
+
 ## 2026-12-17 — Popup unique de consentement e-mail (promos et bons plans)
 
 **Contexte.** Peu d'utilisateurs iront chercher l'interrupteur dans les réglages : Faustin veut demander le consentement une fois, à la prochaine ouverture, avec un message engageant.

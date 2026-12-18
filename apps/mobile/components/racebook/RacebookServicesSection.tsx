@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { Card } from '../themed/Card';
 import { DataText } from '../themed/DataText';
+import { DetailSheet, DetailSheetNote, DetailSheetRow, useDetailSheetItem } from '../themed/DetailSheet';
 import { Text } from '../themed/Text';
 import { useI18n } from '../../lib/i18n';
 import { formatDistance } from '../../lib/displayFormat';
@@ -76,6 +77,7 @@ function ServiceAction({
   service,
   url,
   onOpenUrl,
+  showLabel = false,
 }: {
   action: 'directions' | 'website' | 'phone';
   icon: keyof typeof Ionicons.glyphMap;
@@ -83,6 +85,8 @@ function ServiceAction({
   service: RacebookServiceItem;
   url: string;
   onOpenUrl: RacebookServicesSectionProps['onOpenUrl'];
+  /** Labelled button (detail sheet footer) instead of the compact icon of the list. */
+  showLabel?: boolean;
 }) {
   return (
     <Pressable
@@ -92,72 +96,116 @@ function ServiceAction({
       onPress={() => onOpenUrl(url, action, service)}
       style={({ pressed }) => [
         styles.action,
+        showLabel ? styles.actionLabelled : null,
         styles.actionBrand,
         pressed ? styles.actionPressed : null,
       ]}
     >
       <Ionicons color={Colors.brandPrimary} name={icon} size={19} />
+      {showLabel ? <Text numberOfLines={1} style={styles.actionLabel}>{label}</Text> : null}
     </Pressable>
   );
 }
+
+/** Directions, website and call actions of a service: icons in the list, labelled buttons in the detail sheet. */
+function ServiceActions({
+  service,
+  copy,
+  onOpenUrl,
+  showLabel = false,
+}: {
+  service: RacebookServiceItem;
+  copy: RacebookServicesCopy;
+  onOpenUrl: RacebookServicesSectionProps['onOpenUrl'];
+  showLabel?: boolean;
+}) {
+  return (
+    <>
+      {service.directionsUrl ? (
+        <ServiceAction
+          action="directions"
+          icon="navigate-outline"
+          label={copy.directionsLabel}
+          service={service}
+          showLabel={showLabel}
+          url={service.directionsUrl}
+          onOpenUrl={onOpenUrl}
+        />
+      ) : null}
+      {service.websiteUrl ? (
+        <ServiceAction
+          action="website"
+          icon="globe-outline"
+          label={copy.websiteLabel}
+          service={service}
+          showLabel={showLabel}
+          url={service.websiteUrl}
+          onOpenUrl={onOpenUrl}
+        />
+      ) : null}
+      {service.phoneUrl ? (
+        <ServiceAction
+          action="phone"
+          icon="call-outline"
+          label={copy.callLabel}
+          service={service}
+          showLabel={showLabel}
+          url={service.phoneUrl}
+          onOpenUrl={onOpenUrl}
+        />
+      ) : null}
+    </>
+  );
+}
+
+const hasServiceActions = (service: RacebookServiceItem) => Boolean(service.directionsUrl || service.websiteUrl || service.phoneUrl);
 
 function ServiceRow({
   service,
   copy,
   onOpenUrl,
+  onOpenDetail,
   showDivider,
   locale,
 }: {
   service: RacebookServiceItem;
   copy: RacebookServicesCopy;
   onOpenUrl: RacebookServicesSectionProps['onOpenUrl'];
+  onOpenDetail: (service: RacebookServiceItem) => void;
   showDivider: boolean;
   locale: 'fr' | 'en';
 }) {
+  const main = (
+    <>
+      <View style={styles.serviceHeading}>
+        <Text numberOfLines={1} style={styles.serviceName}>{service.name}</Text>
+        {service.distanceKm !== null ? (
+          <DataText style={styles.distance}>{formatDistance(service.distanceKm, locale)}</DataText>
+        ) : null}
+        {service.description ? <Ionicons color={Colors.textMuted} name="chevron-forward" size={15} /> : null}
+      </View>
+      {service.address ? <Text numberOfLines={2} style={styles.address}>{service.address}</Text> : null}
+      {service.description ? <Text numberOfLines={2} style={styles.description}>{service.description}</Text> : null}
+    </>
+  );
+
   return (
     <View style={[styles.serviceRow, showDivider ? styles.serviceRowDivider : null]}>
-      <View style={styles.serviceMain}>
-        <View style={styles.serviceHeading}>
-          <Text numberOfLines={1} style={styles.serviceName}>{service.name}</Text>
-          {service.distanceKm !== null ? (
-            <DataText style={styles.distance}>{formatDistance(service.distanceKm, locale)}</DataText>
-          ) : null}
-        </View>
-        {service.address ? <Text numberOfLines={2} style={styles.address}>{service.address}</Text> : null}
-        {service.description ? <Text numberOfLines={2} style={styles.description}>{service.description}</Text> : null}
-      </View>
-      {service.directionsUrl || service.websiteUrl || service.phoneUrl ? (
+      {service.description ? (
+        // Only a service with organizer free text opens the detail sheet: no empty sheet.
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onOpenDetail(service)}
+          style={({ pressed }) => [styles.serviceMain, pressed ? styles.actionPressed : null]}
+        >
+          {main}
+        </Pressable>
+      ) : (
+        <View style={styles.serviceMain}>{main}</View>
+      )}
+      {hasServiceActions(service) ? (
         <View style={styles.actions}>
-          {service.directionsUrl ? (
-            <ServiceAction
-              action="directions"
-              icon="navigate-outline"
-              label={copy.directionsLabel}
-              service={service}
-              url={service.directionsUrl}
-              onOpenUrl={onOpenUrl}
-            />
-          ) : null}
-          {service.websiteUrl ? (
-            <ServiceAction
-              action="website"
-              icon="globe-outline"
-              label={copy.websiteLabel}
-              service={service}
-              url={service.websiteUrl}
-              onOpenUrl={onOpenUrl}
-            />
-          ) : null}
-          {service.phoneUrl ? (
-            <ServiceAction
-              action="phone"
-              icon="call-outline"
-              label={copy.callLabel}
-              service={service}
-              url={service.phoneUrl}
-              onOpenUrl={onOpenUrl}
-            />
-          ) : null}
+          <ServiceActions service={service} copy={copy} onOpenUrl={onOpenUrl} />
         </View>
       ) : null}
     </View>
@@ -174,6 +222,9 @@ export function RacebookServicesSection({
   onOpenPartnerLink,
 }: RacebookServicesSectionProps) {
   const { locale } = useI18n();
+  // One detail sheet for the whole section, never one Modal per row.
+  const detail = useDetailSheetItem<RacebookServiceItem>();
+  const detailService = detail.item;
   const groupedServices = categoryOrder.map((category) => ({
     category,
     services: services.filter((service) => service.category === category),
@@ -204,6 +255,7 @@ export function RacebookServicesSection({
                 service={service}
                 copy={copy}
                 onOpenUrl={onOpenUrl}
+                onOpenDetail={detail.open}
                 showDivider={index > 0}
                   locale={locale}
               />
@@ -269,6 +321,23 @@ export function RacebookServicesSection({
           ) : null}
         </Card>
       ) : null}
+
+      <DetailSheet
+        footer={detailService && hasServiceActions(detailService) ? (
+          <ServiceActions service={detailService} copy={copy} onOpenUrl={onOpenUrl} showLabel />
+        ) : undefined}
+        onClose={detail.close}
+        subtitle={detailService ? copy.categoryTitles[detailService.category] : null}
+        testID="racebook-service-detail-sheet"
+        title={detailService?.name ?? ''}
+        visible={detail.visible}
+      >
+        {detailService?.address ? <DetailSheetRow icon="location-outline" value={detailService.address} /> : null}
+        {detailService && detailService.distanceKm !== null ? (
+          <DetailSheetRow icon="resize-outline" value={formatDistance(detailService.distanceKm, locale)} />
+        ) : null}
+        {detailService?.description ? <DetailSheetNote>{detailService.description}</DetailSheetNote> : null}
+      </DetailSheet>
     </View>
   );
 }
@@ -291,6 +360,8 @@ const styles = StyleSheet.create({
   description: { color: Colors.textSecondary, fontSize: 13, lineHeight: 18 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 4 },
   action: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 12, borderWidth: 1 },
+  actionLabelled: { flexGrow: 1, flexBasis: 0, minWidth: 96, width: undefined, flexDirection: 'row', gap: 7, paddingHorizontal: 12 },
+  actionLabel: { flexShrink: 1, color: Colors.brandPrimary, fontSize: 13, fontWeight: '700' },
   actionBrand: { backgroundColor: Colors.brandSurface, borderColor: Colors.brandBorder },
   actionPressed: { opacity: 0.7 },
   legacySections: { paddingVertical: 2 },

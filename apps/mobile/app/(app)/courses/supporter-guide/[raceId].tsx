@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Alert, Animated, BackHandler, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RacebookAccessSection, type RacebookAccessTransport } from '../../../../components/racebook/RacebookAccessSection';
+import { RacebookAccessSection } from '../../../../components/racebook/RacebookAccessSection';
 import {
   RACEBOOK_HERO_BODY_HEIGHT,
   RACEBOOK_HERO_COMPACT_BODY_HEIGHT,
@@ -21,6 +21,7 @@ import { RacebookTabBar } from '../../../../components/racebook/RacebookTabBar';
 import { AccordionHeader } from '../../../../components/themed/AccordionHeader';
 import { ActionButton } from '../../../../components/themed/ActionButton';
 import { DataText } from '../../../../components/themed/DataText';
+import { DetailSheet, DetailSheetNote, DetailSheetRow, useDetailSheetItem } from '../../../../components/themed/DetailSheet';
 import { EmptyState } from '../../../../components/themed/EmptyState';
 import { ErrorState } from '../../../../components/themed/ErrorState';
 import { LoadingState } from '../../../../components/themed/LoadingState';
@@ -28,6 +29,7 @@ import { SectionHeading } from '../../../../components/themed/SectionHeading';
 import { StatusPill } from '../../../../components/themed/StatusPill';
 import { Text } from '../../../../components/themed/Text';
 import { TopoCard } from '../../../../components/themed/TopoCard';
+import { TrailSignButton } from '../../../../components/themed/TrailSignButton';
 import { TrailTabs } from '../../../../components/themed/TrailTabs';
 import { Colors } from '../../../../constants/colors';
 import { formatDistance, formatDistanceRange, formatElevation } from '../../../../lib/displayFormat';
@@ -76,6 +78,7 @@ import { formatOfflineSavedAt, isServerUnavailableStatus } from '../../../../lib
 import { TapeAlertBanner } from '../../../../components/racebook/TapeAlertBanner';
 import { OnboardingGuideCard } from '../../../../components/onboarding/OnboardingGuideCard';
 import { markRacebookTourShownThisSession } from '../../../../lib/racebookPlanOfferStorage';
+import { buildMapsSearchUrl } from '../../../../lib/racebookTextLinks';
 import { recordRecentRace } from '../../../../lib/recentRaces';
 import { SpotlightTutorial } from '../../../../components/help/SpotlightTutorial';
 import { useQuickReturnHeader } from '../../../../hooks/useQuickReturnHeader';
@@ -137,7 +140,6 @@ export default function SupporterGuideScreen() {
   const scrollOffsetRef = useRef(0);
   const autoScrolledDayRef = useRef<string | null>(null);
   const [selectedRaceId, setSelectedRaceId] = useState<string | null>(raceId ?? null);
-  const [expandedTransport, setExpandedTransport] = useState<Record<RacebookAccessTransport['key'], boolean>>({ parking: false, shuttles: false });
   const [heroBodyHeight, setHeroBodyHeight] = useState<number | null>(null);
   const [onboardingStage, setOnboardingStage] = useState<'tour' | 'done'>('tour');
   const [onboardingBusy, setOnboardingBusy] = useState(false);
@@ -719,6 +721,7 @@ export default function SupporterGuideScreen() {
             onToggleReminder={(entry) => { void toggleReminder(entry); }}
             onRemindMyRunners={(entries) => { void remindMyRunners(entries); }}
             onOpenUrl={openUrl}
+            placeContext={guide.edition.location}
             formatColors={formatColors}
             onNowMarkerLayout={(day, windowY) => {
               if (autoScrolledDayRef.current === day) return;
@@ -815,10 +818,8 @@ export default function SupporterGuideScreen() {
                       shuttles: t.catalog.racebookAccessShuttles,
                     },
                   )}
-                  expanded={expandedTransport}
                   onOpenUrl={openUrl}
                   onOpenMap={() => undefined}
-                  onToggleTransport={(key) => setExpandedTransport((current) => ({ ...current, [key]: !current[key] }))}
                   copy={{
                     accessTitle: t.catalog.racebookTabAccess,
                     emptyMessage: copy.emptyPractical,
@@ -828,7 +829,6 @@ export default function SupporterGuideScreen() {
                     openMapsLabel: t.catalog.racebookAccessOpenMaps,
                     openGeneralMapLabel: t.catalog.racebookAccessOpenGeneralMap,
                     showDetailsLabel: t.catalog.racebookAccessShowDetails,
-                    hideDetailsLabel: t.catalog.racebookAccessHideDetails,
                     scheduleLabel: t.catalog.racebookAccessSchedule,
                     bookShuttleLabel: t.catalog.racebookAccessBookShuttle,
                     openLinkLabel: t.catalog.racebookAccessOpenLink,
@@ -915,6 +915,7 @@ function ProgrammeSection({
   onToggleReminder,
   onRemindMyRunners,
   onOpenUrl,
+  placeContext,
   onNowMarkerLayout,
   formatColors,
   locale,
@@ -929,6 +930,8 @@ function ProgrammeSection({
   onToggleReminder: (entry: SupporterGuideTimelineEntry) => void;
   onRemindMyRunners: (entries: SupporterGuideTimelineEntry[]) => void;
   onOpenUrl: (url: string) => void;
+  /** Edition town, appended to a programme place name to build its Maps search. */
+  placeContext: string | null;
   onNowMarkerLayout: (day: string, windowY: number) => void;
   formatColors: Record<string, string>;
   locale: 'fr' | 'en';
@@ -956,6 +959,10 @@ function ProgrammeSection({
     return Boolean(at && at.getTime() - 30 * 60_000 > now.getTime());
   });
   const today = localIsoDay(now);
+  // One detail sheet for the programme, opened by the animations that carry extra info.
+  const detailSheet = useDetailSheetItem<SupporterGuideTimelineEntry>();
+  const detail = detailSheet.item;
+  const detailMapsUrl = detail?.location && placeContext ? buildMapsSearchUrl(`${detail.location}, ${placeContext}`) : null;
   const [openPastDays, setOpenPastDays] = useState<Set<string>>(new Set());
   const togglePastDay = (date: string) => setOpenPastDays((current) => {
     const next = new Set(current);
@@ -1030,6 +1037,29 @@ function ProgrammeSection({
                 const at = toLocalDate(entry.date, entry.time);
                 const reminderOn = reminderIds.has(entry.id);
                 const canRemind = Boolean(at && at.getTime() - 30 * 60_000 > now.getTime());
+                // Only an animation with a description or a place opens the detail sheet: no empty sheet.
+                const hasDetail = entry.kind === 'animation' && Boolean(entry.description || entry.location);
+                const rowMain = (
+                  <>
+                    <DataText style={styles.timelineTime}>{entry.time}</DataText>
+                    <View style={[styles.kindBadge, { backgroundColor: status === 'past' ? Colors.textMuted : entryColor(entry) }]}>
+                      <Ionicons name={status === 'past' ? 'checkmark' : entryIcon(entry)} size={16} color={Colors.textOnBrand} />
+                    </View>
+                    <View style={styles.timelineCopy}>
+                      <Text style={[styles.timelineKindText, { color: entryColor(entry) }]}>{guideEntryKindLabel(entry, copy)}{entryDetail(entry) ? ` · ${entryDetail(entry)}` : ''}{entry.endTime ? ` → ${entry.endTime}` : ''}</Text>
+                      {entry.eventWide ? <Text style={styles.timelineRace}>{entry.label}</Text> : showRaceName ? (
+                        <View style={styles.raceTag}>
+                          <View style={[styles.formatDot, { backgroundColor: entryColor(entry) }]} />
+                          <Text style={styles.timelineRace}>{entry.raceName}</Text>
+                        </View>
+                      ) : null}
+                      {entry.location ? <Text style={styles.timelineMeta}>{entry.location}</Text> : null}
+                      {entry.kind === 'animation' && entry.description ? <Text numberOfLines={2} style={styles.timelineMeta}>{entry.description}</Text> : null}
+                      {status === 'next' && at ? <StatusPill label={formatCountdown(at, now, locale)} tone="brand" style={styles.countdown} /> : null}
+                    </View>
+                    {hasDetail ? <Ionicons name="chevron-forward" size={16} color={Colors.textMuted} style={styles.timelineChevron} /> : null}
+                  </>
+                );
                 return (
                   <View key={entry.id}>
                     {live && live.nowIndex === index ? (
@@ -1047,21 +1077,17 @@ function ProgrammeSection({
                       </View>
                     ) : null}
                     <View style={[styles.timelineRow, index > 0 ? styles.timelineRowBorder : null, status === 'past' && styles.pastRow]}>
-                      <DataText style={styles.timelineTime}>{entry.time}</DataText>
-                      <View style={[styles.kindBadge, { backgroundColor: status === 'past' ? Colors.textMuted : entryColor(entry) }]}>
-                        <Ionicons name={status === 'past' ? 'checkmark' : entryIcon(entry)} size={16} color={Colors.textOnBrand} />
-                      </View>
-                      <View style={styles.timelineCopy}>
-                        <Text style={[styles.timelineKindText, { color: entryColor(entry) }]}>{guideEntryKindLabel(entry, copy)}{entryDetail(entry) ? ` · ${entryDetail(entry)}` : ''}{entry.endTime ? ` → ${entry.endTime}` : ''}</Text>
-                        {entry.eventWide ? <Text style={styles.timelineRace}>{entry.label}</Text> : showRaceName ? (
-                          <View style={styles.raceTag}>
-                            <View style={[styles.formatDot, { backgroundColor: entryColor(entry) }]} />
-                            <Text style={styles.timelineRace}>{entry.raceName}</Text>
-                          </View>
-                        ) : null}
-                        {entry.location ? <Text style={styles.timelineMeta}>{entry.location}</Text> : null}
-                        {status === 'next' && at ? <StatusPill label={formatCountdown(at, now, locale)} tone="brand" style={styles.countdown} /> : null}
-                      </View>
+                      {hasDetail ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => detailSheet.open(entry)}
+                          style={({ pressed }) => [styles.timelineMain, pressed && styles.roundActionPressed]}
+                        >
+                          {rowMain}
+                        </Pressable>
+                      ) : (
+                        <View style={styles.timelineMain}>{rowMain}</View>
+                      )}
                       <View style={styles.rowActions}>
                         {entry.kind === 'start' && entry.mapsUrl && status !== 'past' ? (
                           <Pressable
@@ -1093,6 +1119,31 @@ function ProgrammeSection({
           </View>
         );
       })}
+      <DetailSheet
+        onClose={detailSheet.close}
+        subtitle={detail ? [formatGuideDay(detail.date, locale), `${detail.time}${detail.endTime ? ` → ${detail.endTime}` : ''}`].filter(Boolean).join(' · ') : null}
+        testID="supporter-guide-programme-detail-sheet"
+        title={detail?.label ?? (detail ? guideEntryKindLabel(detail, copy) : '')}
+        visible={detailSheet.visible}
+      >
+        {detail?.location ? (
+          <DetailSheetRow
+            icon="location-outline"
+            trailing={detailMapsUrl ? (
+              <TrailSignButton
+                accessibilityLabel={`${copy.directions} - ${detail.location}`}
+                accessibilityRole="link"
+                icon={<Ionicons name="navigate-outline" size={15} color={Colors.brandPrimary} />}
+                label={copy.directions}
+                onPress={() => onOpenUrl(detailMapsUrl)}
+              />
+            ) : undefined}
+            value={detail.location}
+          />
+        ) : null}
+        {detail ? <DetailSheetRow icon="pricetag-outline" value={guideEntryKindLabel(detail, copy)} /> : null}
+        {detail?.description ? <DetailSheetNote>{detail.description}</DetailSheetNote> : null}
+      </DetailSheet>
     </>
   );
 }
@@ -1133,6 +1184,9 @@ const styles = StyleSheet.create({
   timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 10 },
   timelineRowBorder: { borderTopWidth: 1, borderTopColor: Colors.border },
   timelineTime: { width: 52, color: Colors.textPrimary, fontSize: 17, lineHeight: 22, fontWeight: '800' },
+  // Time, badge and copy of a row: pressable when the entry opens a detail sheet.
+  timelineMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  timelineChevron: { alignSelf: 'center' },
   timelineCopy: { flex: 1, minWidth: 0, gap: 2 },
   timelineKind: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   timelineKindText: { flexShrink: 1, color: Colors.brandPrimary, fontSize: 13, lineHeight: 18, fontWeight: '800' },

@@ -166,6 +166,7 @@ type ProgrammeItem = {
   startTime: string | null;
   endTime: string | null;
   location: string | null;
+  description: string | null;
 };
 
 const PROGRAMME_TYPES = new Set(["animation", "concert", "kids_race", "briefing", "village", "podium", "other"]);
@@ -187,6 +188,7 @@ function parseProgramme(value: unknown): ProgrammeItem[] {
       startTime,
       endTime: clock(row.endTime),
       location: text(row.location),
+      description: text(row.description),
     }];
   });
 }
@@ -229,6 +231,7 @@ function buildTimeline(
     entries.push({
       id: `animation-${item.id}`, raceId: "", raceName: "", kind: "animation", date: item.date ?? defaultDate, time: item.startTime!,
       label: item.title, location: item.location, eventWide: true, endTime: item.endTime, animationType: item.type,
+      description: item.description,
     });
   }
   return entries.sort((left, right) =>

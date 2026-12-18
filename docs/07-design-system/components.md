@@ -66,6 +66,7 @@ related_files:
   - apps/mobile/components/themed/TrailTabs.tsx
   - apps/mobile/components/themed/TrailSeedProvider.tsx
   - apps/mobile/components/themed/SheetHeader.tsx
+  - apps/mobile/components/themed/DetailSheet.tsx
   - apps/mobile/components/themed/AccordionHeader.tsx
   - apps/mobile/components/themed/trail/ActionPlates.tsx
   - apps/mobile/components/themed/trail/WatchButton.tsx
@@ -383,6 +384,27 @@ color, so it survives organizer RaceBook colors:
   secondary subtitle, an optional `trailing` slot (favourite, status pill) and
   a neutral `IconAction` close button with `closeLabel`. It only draws; sheets
   keep their own gestures.
+- `DetailSheet` (2026-12-18) is the bottom sheet opened by tapping a list item
+  to read its full detail. Rule: **secondary information and free text go in a
+  detail sheet; primary information stays visible in the list**. Use it rather
+  than an inline collapse or a `numberOfLines` toggle whenever a row carries
+  organizer free text (description, note, schedule) or facts that would crowd
+  the list; keep `AccordionSection` for grouping a list of items (a past day, a
+  category). It is a transparent slide `Modal` with a backdrop that closes it,
+  Android back support, `SheetHeader` (title, subtitle, close labelled by
+  `t.common.close`), a scrollable body capped at 85 % of the screen height,
+  bottom safe-area padding and an optional `footer` row pinned under the body
+  for actions. Body helpers: `DetailSheetRow` (icon in a brand disc, optional
+  small label, selectable value, optional `trailing` action) and
+  `DetailSheetNote` (free text in full, selectable, never clamped). Drive it
+  with `useDetailSheetItem<T>()` (`item`, `visible`, `open`, `close`): one
+  sheet per list, never one `Modal` per row, and the item outlives `close()`
+  so the content does not blank while the sheet slides out. A row is pressable
+  only when the sheet would show more than the list (no empty sheet) and then
+  carries a discreet forward chevron; the list keeps a two-line preview. Never
+  render it inside another `Modal`: iOS cannot stack two modals. Used by the
+  Livret supporter Programme, `RacebookServicesSection`,
+  `RacebookAidStationsSection` and `RacebookAccessSection`.
 - `AccordionSection` / `AccordionHeader` / `AccordionTrail` draw collapsible
   groups as a kilometre milestone: a 52-point row with `expanded` state, a
   40×44 borne whose 9-point cap is forest when open and grey when closed and
