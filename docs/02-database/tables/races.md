@@ -1,8 +1,9 @@
 ---
 title: races Table
+# Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: database
 
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Catalogue publication (2026-12-04): name + date + distance (+ location and source URL) is enough to publish; thin formats (no D+, GPX, aid station) are noindex on the web. Publish the edition before its formats: the edition-visibility trigger re-hides formats updated in the same statement.
 # Salon import fix (2026-11-23): the SaintéLyon-salon migration drops five empty GPX-only updates that failed the first release; its data and visibility contract are unchanged.

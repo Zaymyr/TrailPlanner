@@ -70,6 +70,13 @@ import {
   type RacebookAccessLocation,
   type RacebookAccessTransport,
 } from '../../../../components/racebook/RacebookAccessSection';
+import {
+  buildParkingBlocks,
+  buildShuttleBlocks,
+  summarizeAccessParkings,
+  summarizeAccessShuttles,
+  type AccessFormatCopy,
+} from '../../../../lib/racebookAccessFormat';
 import { RacebookAidStationsSection, type RacebookPersonalAidStationPlan } from '../../../../components/racebook/RacebookAidStationsSection';
 import {
   RacebookBibSection,
@@ -1495,23 +1502,53 @@ export default function RaceRacebookScreen() {
         ? { label: t.catalog.racebookAccessRestrictions, value: access.roadRestrictions }
         : null,
     ].filter((value): value is { label: string; value: string } => Boolean(value));
+    const accessCopy: AccessFormatCopy = {
+      parkingCount: t.catalog.racebookAccessParkingCount,
+      capacity: t.catalog.racebookAccessCapacity,
+      free: t.catalog.racebookAccessFree,
+      paid: t.catalog.racebookAccessPaid,
+      shuttleFree: t.catalog.racebookAccessShuttleFree,
+      shuttlePaid: t.catalog.racebookAccessShuttlePaid,
+      fromTime: t.catalog.racebookAccessFromTime,
+      untilTime: t.catalog.racebookAccessUntilTime,
+      frequency: t.catalog.racebookAccessFrequency,
+      departureFallback: t.catalog.racebookAccessDeparture,
+      arrivalFallback: t.catalog.racebookAccessArrival,
+      openMaps: t.catalog.racebookAccessOpenMaps,
+      openDepartureMaps: t.catalog.racebookAccessOpenDepartureMaps,
+      openArrivalMaps: t.catalog.racebookAccessOpenArrivalMaps,
+      bookShuttle: t.catalog.racebookAccessBookShuttle,
+    };
     const transportItems: RacebookAccessTransport[] = [];
     if (access.enabledSections.officialParkings && (access.parkings.length > 0 || access.officialParkings)) {
-      transportItems.push({
-        key: 'parking',
-        icon: 'car-outline',
-        title: t.catalog.racebookAccessParking,
-        description: access.parkings.length > 0 ? access.parkings.map((parking) => [parking.name, parking.location.label, parking.capacity ? `${parking.capacity} places` : null, parking.paid === false ? 'gratuit' : parking.paid === true ? 'payant' : null, parking.location.googleMapsUrl, parking.note].filter(Boolean).join(' · ')).join('\n') : access.officialParkings!,
-      });
+      // Structured parkings render one block each; the legacy free text stays as it was.
+      transportItems.push(access.parkings.length > 0
+        ? {
+            key: 'parking',
+            icon: 'car-outline',
+            title: t.catalog.racebookAccessParking,
+            description: summarizeAccessParkings(access.parkings, accessCopy, locale),
+            blocks: buildParkingBlocks(access.parkings, accessCopy, locale),
+          }
+        : { key: 'parking', icon: 'car-outline', title: t.catalog.racebookAccessParking, description: access.officialParkings! });
     }
     if (access.enabledSections.shuttles && (access.shuttleLines.length > 0 || access.shuttles || access.shuttleSchedule)) {
-      transportItems.push({
-        key: 'shuttles',
-        icon: 'bus-outline',
-        title: t.catalog.racebookAccessShuttles,
-        description: access.shuttleLines.length > 0 ? access.shuttleLines.map((line) => [`${line.from.label ?? 'Départ'} → ${line.to.label ?? 'Arrivée'}`, line.startTime && line.endTime ? `${line.startTime}–${line.endTime}` : null, line.frequencyMinutes ? `toutes les ${line.frequencyMinutes} min` : null, line.free === true ? 'gratuite' : null, line.bookingUrl, line.note].filter(Boolean).join(' · ')).join('\n') : access.shuttles ?? access.shuttleSchedule!,
-        schedule: access.shuttleLines.length > 0 ? null : access.shuttles ? access.shuttleSchedule : null,
-      });
+      transportItems.push(access.shuttleLines.length > 0
+        ? {
+            key: 'shuttles',
+            icon: 'bus-outline',
+            title: t.catalog.racebookAccessShuttles,
+            description: summarizeAccessShuttles(access.shuttleLines, accessCopy),
+            schedule: null,
+            blocks: buildShuttleBlocks(access.shuttleLines, accessCopy, locale),
+          }
+        : {
+            key: 'shuttles',
+            icon: 'bus-outline',
+            title: t.catalog.racebookAccessShuttles,
+            description: access.shuttles ?? access.shuttleSchedule!,
+            schedule: access.shuttles ? access.shuttleSchedule : null,
+          });
     }
 
     return {
@@ -1523,8 +1560,24 @@ export default function RaceRacebookScreen() {
     };
   }, [
     data,
+    locale,
+    t.catalog.racebookAccessArrival,
+    t.catalog.racebookAccessBookShuttle,
+    t.catalog.racebookAccessCapacity,
+    t.catalog.racebookAccessDeparture,
+    t.catalog.racebookAccessFree,
+    t.catalog.racebookAccessFrequency,
+    t.catalog.racebookAccessFromTime,
     t.catalog.racebookAccessImportantInfo,
+    t.catalog.racebookAccessOpenArrivalMaps,
+    t.catalog.racebookAccessOpenDepartureMaps,
+    t.catalog.racebookAccessOpenMaps,
+    t.catalog.racebookAccessPaid,
     t.catalog.racebookAccessParking,
+    t.catalog.racebookAccessParkingCount,
+    t.catalog.racebookAccessShuttleFree,
+    t.catalog.racebookAccessShuttlePaid,
+    t.catalog.racebookAccessUntilTime,
     t.catalog.racebookAccessRestrictions,
     t.catalog.racebookAccessSameLocation,
     t.catalog.racebookAccessShuttles,
