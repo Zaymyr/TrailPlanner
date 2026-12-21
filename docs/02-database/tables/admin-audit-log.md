@@ -1,7 +1,8 @@
 ---
 title: admin_audit_log Table
+# GPX D+/D- recompute (2026-12-21): new audited action `maintenance.gpx-elevation-recompute` (« Recalcul du D+/D- des GPX », family maintenance, important) declared in `lib/admin-audit.ts`; its `after` holds every changed race with previous and new D+/D-.
 scope: database
-last_verified: 2026-12-13
+last_verified: 2026-12-21
 ai_priority: medium
 related_files:
   - supabase/migrations/20261123120000_admin_audit_log.sql

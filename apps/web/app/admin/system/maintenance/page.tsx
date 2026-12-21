@@ -14,7 +14,7 @@ export default function AdminSystemMaintenancePage() {
     <>
       <AdminPageHeader
         title="Maintenance"
-        description="Relance d’une tâche planifiée, synchronisation Resend, rattrapage et nettoyage des livrets, import Betrail."
+        description="Relance d’une tâche planifiée, synchronisation Resend, rattrapage et nettoyage des livrets, recalcul du D+/D- des GPX, import Betrail."
       />
       <MaintenancePanel accessToken={accessToken} tasks={health.data?.tasks ?? null} nowMs={nowMs} />
     </>

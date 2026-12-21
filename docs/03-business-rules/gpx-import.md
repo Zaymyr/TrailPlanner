@@ -1,5 +1,6 @@
 ---
 title: GPX Import
+# GPX D+/D- recompute (2026-12-21): /admin/system/maintenance gains « Recalculer le D+/D- des GPX » (MaintenancePanel `GpxElevationCard`) on `POST /api/admin/race-catalog/gpx-elevation-recompute` (lib/gpx-elevation-recompute.ts): dry run then real run by batches of 20 races ordered by id, re-parses each private `race-gpx` object with `parseGpx` and patches only `elevation_gain_m` / `elevation_loss_m` when they differ by 1 m or more; real runs are audited (`maintenance.gpx-elevation-recompute`) with previous values; frozen Livret versions and saved plans are untouched.
 # GPX elevation hysteresis (2026-12-21): D+ / D- (web `parseGpx` stats, cumulative profile totals, mobile `parseGpxForRaceImport`) now use a 2 m hysteresis from the last retained altitude instead of a per-point 1 m threshold, which dropped every 1 m step of integer-rounded GPX (Openrunner) and under-reported D+ by about a third. Stored values change only on the next GPX import.
 scope: business-rule
 last_verified: 2026-12-21
@@ -20,6 +21,8 @@ ai_priority: high
 # Desktop fix (2026-11-13): GPX controls are visible again in the Course rail on desktop; below 900px they open from “Tracé et médias”. Import contract unchanged.
 # Fill-flow note (2026-11-13): organizer form ergonomics (ravito services, Enter-to-add, slot undo, sponsor ordering) do not alter stored data or contracts.
 related_files:
+  - apps/web/app/api/admin/race-catalog/gpx-elevation-recompute/route.ts
+  - apps/web/lib/gpx-elevation-recompute.ts
   - apps/web/app/admin/_components/catalog/race-catalog-model.ts
   - apps/web/app/admin/_components/catalog/AddRaceDialog.tsx
   - apps/web/app/admin/_components/catalog/EditRaceDialog.tsx
@@ -386,3 +389,7 @@ Partner report note (2026-11-22): the Organizer dashboard adds a « Rapport part
 ## Programme editor touch (2026-12-17)
 
 `OrganizerDashboard.tsx` mounts the new `ProgrammeEditor` at the top of the event Services module and adds `programme` to the event change list. No change to this document's subject.
+
+## Recomputing stored D+ / D- from existing GPX
+
+When a format has a GPX, the GPX D+ / D- wins over a typed value. After a change of the elevation rule, `/admin/system/maintenance` → « Recalculer le D+/D- des GPX » (`POST /api/admin/race-catalog/gpx-elevation-recompute`, admin only) re-reads every `races.gpx_storage_path` object and rewrites `elevation_gain_m` / `elevation_loss_m` with the current `parseGpx` stats. Rows whose values differ by less than 1 m, and GPX without any elevation sample, are left untouched; `gpx_path`-only legacy rows (placeholders) are ignored. It runs a dry run first, then real batches of 20 ordered by race id (`afterId` cursor). Each real batch that changes something writes one admin audit line holding the previous and new values, which is the way back. Frozen Livret publications and saved plans keep their snapshot values.

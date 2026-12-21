@@ -1,7 +1,9 @@
 ---
 title: Web App Architecture
+# GPX D+/D- recompute (2026-12-21): new audited action `maintenance.gpx-elevation-recompute` (« Recalcul du D+/D- des GPX », family maintenance, important) declared in `lib/admin-audit.ts`; its `after` holds every changed race with previous and new D+/D-.
+# GPX D+/D- recompute (2026-12-21): /admin/system/maintenance gains « Recalculer le D+/D- des GPX » (MaintenancePanel `GpxElevationCard`) on `POST /api/admin/race-catalog/gpx-elevation-recompute` (lib/gpx-elevation-recompute.ts): dry run then real run by batches of 20 races ordered by id, re-parses each private `race-gpx` object with `parseGpx` and patches only `elevation_gain_m` / `elevation_loss_m` when they differ by 1 m or more; real runs are audited (`maintenance.gpx-elevation-recompute`) with previous values; frozen Livret versions and saved plans are untouched.
 scope: architecture
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 # Consent popup (2026-12-17): the root layout mounts `EmailConsentPrompt` (components/email-consent), a one-time dialog for identified accounts never asked, 4 s after load, hidden on auth/admin/onboarding/embed/render/legal paths; « Plus tard » snoozes it for the browser session.
 # E-mail consent (2026-12-17): /sign-up gains an optional unchecked consent checkbox; /profile gains « Communications par e-mail » (profile/_components/EmailConsentSection.tsx, saved on toggle); new route `GET/PUT /api/account/email-consent`; the Resend contact routes mirror the stored consent; the maintenance Resend card copy follows.
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
