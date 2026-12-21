@@ -75,7 +75,7 @@ import {
   buildShuttleBlocks,
   summarizeAccessParkings,
   summarizeAccessShuttles,
-  type AccessFormatCopy,
+  accessFormatCopyFromCatalog,
 } from '../../../../lib/racebookAccessFormat';
 import { RacebookAidStationsSection, type RacebookPersonalAidStationPlan } from '../../../../components/racebook/RacebookAidStationsSection';
 import {
@@ -1474,6 +1474,8 @@ export default function RaceRacebookScreen() {
     }
   }, [activeCourseTab, courseTabs]);
 
+  const accessCopy = useMemo(() => accessFormatCopyFromCatalog(t.catalog), [t.catalog]);
+
   const accessPresentation = useMemo(() => {
     if (!data) return null;
 
@@ -1502,23 +1504,6 @@ export default function RaceRacebookScreen() {
         ? { label: t.catalog.racebookAccessRestrictions, value: access.roadRestrictions }
         : null,
     ].filter((value): value is { label: string; value: string } => Boolean(value));
-    const accessCopy: AccessFormatCopy = {
-      parkingCount: t.catalog.racebookAccessParkingCount,
-      capacity: t.catalog.racebookAccessCapacity,
-      free: t.catalog.racebookAccessFree,
-      paid: t.catalog.racebookAccessPaid,
-      shuttleFree: t.catalog.racebookAccessShuttleFree,
-      shuttlePaid: t.catalog.racebookAccessShuttlePaid,
-      fromTime: t.catalog.racebookAccessFromTime,
-      untilTime: t.catalog.racebookAccessUntilTime,
-      frequency: t.catalog.racebookAccessFrequency,
-      departureFallback: t.catalog.racebookAccessDeparture,
-      arrivalFallback: t.catalog.racebookAccessArrival,
-      openMaps: t.catalog.racebookAccessOpenMaps,
-      openDepartureMaps: t.catalog.racebookAccessOpenDepartureMaps,
-      openArrivalMaps: t.catalog.racebookAccessOpenArrivalMaps,
-      bookShuttle: t.catalog.racebookAccessBookShuttle,
-    };
     const transportItems: RacebookAccessTransport[] = [];
     if (access.enabledSections.officialParkings && (access.parkings.length > 0 || access.officialParkings)) {
       // Structured parkings render one block each; the legacy free text stays as it was.
@@ -1559,25 +1544,11 @@ export default function RaceRacebookScreen() {
       hasContent: locations.length > 0 || priorityItems.length > 0 || transportItems.length > 0 || Boolean(access.enabledSections.mapUrl && access.mapUrl),
     };
   }, [
+    accessCopy,
     data,
     locale,
-    t.catalog.racebookAccessArrival,
-    t.catalog.racebookAccessBookShuttle,
-    t.catalog.racebookAccessCapacity,
-    t.catalog.racebookAccessDeparture,
-    t.catalog.racebookAccessFree,
-    t.catalog.racebookAccessFrequency,
-    t.catalog.racebookAccessFromTime,
     t.catalog.racebookAccessImportantInfo,
-    t.catalog.racebookAccessOpenArrivalMaps,
-    t.catalog.racebookAccessOpenDepartureMaps,
-    t.catalog.racebookAccessOpenMaps,
-    t.catalog.racebookAccessPaid,
     t.catalog.racebookAccessParking,
-    t.catalog.racebookAccessParkingCount,
-    t.catalog.racebookAccessShuttleFree,
-    t.catalog.racebookAccessShuttlePaid,
-    t.catalog.racebookAccessUntilTime,
     t.catalog.racebookAccessRestrictions,
     t.catalog.racebookAccessSameLocation,
     t.catalog.racebookAccessShuttles,

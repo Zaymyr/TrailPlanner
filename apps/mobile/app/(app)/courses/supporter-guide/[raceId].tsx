@@ -7,6 +7,7 @@ import { Alert, Animated, BackHandler, Linking, Pressable, RefreshControl, Scrol
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { RacebookAccessSection } from '../../../../components/racebook/RacebookAccessSection';
+import { accessFormatCopyFromCatalog } from '../../../../lib/racebookAccessFormat';
 import {
   RACEBOOK_HERO_BODY_HEIGHT,
   RACEBOOK_HERO_COMPACT_BODY_HEIGHT,
@@ -817,6 +818,7 @@ export default function SupporterGuideScreen() {
                       parking: t.catalog.racebookAccessParking,
                       shuttles: t.catalog.racebookAccessShuttles,
                     },
+                    { copy: accessFormatCopyFromCatalog(t.catalog), locale },
                   )}
                   onOpenUrl={openUrl}
                   onOpenMap={() => undefined}

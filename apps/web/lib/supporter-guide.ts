@@ -5,8 +5,10 @@ import {
   toRaceDayClock,
   type SupporterGuideFormat,
   type SupporterGuideLocation,
+  type SupporterGuideParking,
   type SupporterGuidePayload,
   type SupporterGuideService,
+  type SupporterGuideShuttleLine,
   type SupporterGuideStop,
   type SupporterGuideTimelineEntry,
 } from "@trailplanner/shared";
@@ -309,6 +311,51 @@ function firstStartTime(format: Pick<SupporterGuideFormat, "startTime" | "startW
 }
 const stringArray = (value: unknown) => Array.isArray(value) ? value.flatMap((item) => text(item) ? [text(item)!] : []) : [];
 
+function mapsPoint(value: unknown) {
+  const source = record(value);
+  return { label: text(source.label), googleMapsUrl: text(source.googleMapsUrl) };
+}
+
+function parseParkings(value: unknown): SupporterGuideParking[] {
+  return (Array.isArray(value) ? value : []).flatMap((item) => {
+    const source = record(item);
+    const id = text(source.id);
+    const name = text(source.name);
+    return id && name ? [{ id, name, location: mapsPoint(source.location), capacity: number(source.capacity), paid: bool(source.paid), note: text(source.note) }] : [];
+  });
+}
+
+function parseShuttleLines(value: unknown): SupporterGuideShuttleLine[] {
+  return (Array.isArray(value) ? value : []).flatMap((item) => {
+    const source = record(item);
+    const id = text(source.id);
+    if (!id) return [];
+    return [{
+      id,
+      from: mapsPoint(source.from),
+      to: mapsPoint(source.to),
+      days: Array.isArray(source.days) ? source.days.flatMap((day) => (typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) ? [day] : [])) : [],
+      startTime: clock(source.startTime),
+      endTime: clock(source.endTime),
+      frequencyMinutes: number(source.frequencyMinutes),
+      bookingUrl: text(source.bookingUrl),
+      free: bool(source.free),
+      note: text(source.note),
+    }];
+  });
+}
+
+/** A format's own list wins when it has one, otherwise the event's (as in the RaceBook). */
+function structuredParkings(raceAccess: Record<string, unknown>, eventAccess: Record<string, unknown>) {
+  const own = parseParkings(raceAccess.parkings);
+  return own.length > 0 ? own : parseParkings(eventAccess.parkings);
+}
+
+function structuredShuttleLines(raceAccess: Record<string, unknown>, eventAccess: Record<string, unknown>) {
+  const own = parseShuttleLines(raceAccess.shuttleLines);
+  return own.length > 0 ? own : parseShuttleLines(eventAccess.shuttleLines);
+}
+
 function location(value: unknown, fallbackAddress: unknown = null): SupporterGuideLocation {
   const source = record(value);
   return {
@@ -455,6 +502,9 @@ export async function loadSupporterGuide(
       start: location(source.startLocation, source.startAddress), finish: location(source.finishLocation, source.finishAddress),
       parking: text(source.officialParkings), shuttles: text(source.shuttles), shuttleSchedule: text(source.shuttleSchedule),
       roadRestrictions: text(source.roadRestrictions), mapUrl: text(source.mapUrl), note: text(source.note),
+      // Same switches and race → event inheritance as the runner RaceBook.
+      parkings: bool(record(raceAccess.enabledSections).officialParkings) === false ? [] : structuredParkings(raceAccess, eventAccess),
+      shuttleLines: bool(record(raceAccess.enabledSections).shuttles) === false ? [] : structuredShuttleLines(raceAccess, eventAccess),
     }];
   });
   const accessByRace = new Map(access.map((item) => [item.raceId, item]));

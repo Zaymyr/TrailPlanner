@@ -2,6 +2,7 @@ import type {
   RacebookAccessDetailBlock,
   RacebookAccessDetailRow,
 } from '../components/racebook/RacebookAccessSection';
+import type { MobileTranslations } from '../locales/types';
 
 /**
  * Turns the organizer's structured parkings and shuttle lines (`access.parkings[]`,
@@ -52,6 +53,33 @@ export type AccessFormatCopy = {
 };
 
 export type AccessFormatLocale = 'fr' | 'en';
+
+type AccessCatalogKeys =
+  | 'racebookAccessParkingCount' | 'racebookAccessCapacity' | 'racebookAccessFree' | 'racebookAccessPaid'
+  | 'racebookAccessShuttleFree' | 'racebookAccessShuttlePaid' | 'racebookAccessFromTime' | 'racebookAccessUntilTime'
+  | 'racebookAccessFrequency' | 'racebookAccessDeparture' | 'racebookAccessArrival' | 'racebookAccessOpenMaps'
+  | 'racebookAccessOpenDepartureMaps' | 'racebookAccessOpenArrivalMaps' | 'racebookAccessBookShuttle';
+
+/** The access block labels from the `catalog` locale namespace (RaceBook and Livret supporter). */
+export function accessFormatCopyFromCatalog(catalog: Pick<MobileTranslations['catalog'], AccessCatalogKeys>): AccessFormatCopy {
+  return {
+    parkingCount: catalog.racebookAccessParkingCount,
+    capacity: catalog.racebookAccessCapacity,
+    free: catalog.racebookAccessFree,
+    paid: catalog.racebookAccessPaid,
+    shuttleFree: catalog.racebookAccessShuttleFree,
+    shuttlePaid: catalog.racebookAccessShuttlePaid,
+    fromTime: catalog.racebookAccessFromTime,
+    untilTime: catalog.racebookAccessUntilTime,
+    frequency: catalog.racebookAccessFrequency,
+    departureFallback: catalog.racebookAccessDeparture,
+    arrivalFallback: catalog.racebookAccessArrival,
+    openMaps: catalog.racebookAccessOpenMaps,
+    openDepartureMaps: catalog.racebookAccessOpenDepartureMaps,
+    openArrivalMaps: catalog.racebookAccessOpenArrivalMaps,
+    bookShuttle: catalog.racebookAccessBookShuttle,
+  };
+}
 
 function fill(template: string, values: Record<string, string | number>): string {
   return Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, String(value)), template);

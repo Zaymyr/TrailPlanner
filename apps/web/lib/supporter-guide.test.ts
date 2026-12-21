@@ -41,6 +41,29 @@ describe("Supporter Guide aggregator", () => {
     expect(guide?.lodgingPartner).toMatchObject({ mode: "affiliate", clickUrl: "https://affiliate.example.com" });
   });
 
+  it("publishes the structured parkings and shuttle lines, inherited from the event", async () => {
+    mocks.loadPublished.mockResolvedValue({
+      raceRow: {
+        id: raceId, name: "42 km", distance_km: 42, race_date: "2027-06-01",
+        organizer_details: { access: { enabledSections: { officialParkings: true, shuttles: true } } },
+        race_events: { organizer_details: { access: {
+          officialParkings: "Ancien texte parking",
+          parkings: [{ id: "p1", name: "Parking du lac", location: { label: "Route du lac", googleMapsUrl: "https://maps.example/p1" }, capacity: 300, paid: false, note: null }, { id: "", name: "Sans id" }],
+          shuttleLines: [{ id: "s1", from: { label: "Parking du lac", googleMapsUrl: null }, to: { label: "Départ" }, days: ["2027-06-01", "bad"], startTime: "06:00:00", endTime: null, frequencyMinutes: 15, bookingUrl: null, free: true, note: null }],
+        } } },
+      },
+      stationRows: [], supporterPointRows: [], startWaveRows: [], awardRows: [], editionServiceRows: [], partnerSlots: [],
+      publicationId: "44444444-4444-4444-8444-444444444444", publishedAt: "2027-05-20T10:00:00Z",
+      modules: { supporter_guide: true, access: true },
+    });
+    const guide = await loadSupporterGuide(config, editionId, false);
+    const access = guide?.practical.access[0];
+    expect(access?.parkings).toEqual([{ id: "p1", name: "Parking du lac", location: { label: "Route du lac", googleMapsUrl: "https://maps.example/p1" }, capacity: 300, paid: false, note: null }]);
+    expect(access?.shuttleLines).toEqual([expect.objectContaining({ id: "s1", days: ["2027-06-01"], startTime: "06:00", frequencyMinutes: 15, free: true, to: { label: "Départ", googleMapsUrl: null } })]);
+    // Older clients keep the free text.
+    expect(access?.parking).toBe("Ancien texte parking");
+  });
+
   it("resolves organizer cutoff wording over several days and sorts the programme", async () => {
     const secondRaceId = "55555555-5555-4555-8555-555555555555";
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {

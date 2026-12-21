@@ -8,6 +8,30 @@ export type SupporterGuideLocation = {
   mapsUrl: string | null;
 };
 
+/** Structured parking published by the organizer (`access.parkings[]`). */
+export type SupporterGuideParking = {
+  id: string;
+  name: string;
+  location: { label: string | null; googleMapsUrl: string | null };
+  capacity: number | null;
+  paid: boolean | null;
+  note: string | null;
+};
+
+/** Structured shuttle line published by the organizer (`access.shuttleLines[]`); days are YYYY-MM-DD. */
+export type SupporterGuideShuttleLine = {
+  id: string;
+  from: { label: string | null; googleMapsUrl: string | null };
+  to: { label: string | null; googleMapsUrl: string | null };
+  days: string[];
+  startTime: string | null;
+  endTime: string | null;
+  frequencyMinutes: number | null;
+  bookingUrl: string | null;
+  free: boolean | null;
+  note: string | null;
+};
+
 export type SupporterGuideFormat = {
   raceId: string;
   name: string;
@@ -106,7 +130,7 @@ export type SupporterGuidePayload = {
   stayServices: SupporterGuideService[];
   lodgingPartner: null | { mode: 'affiliate' | 'partner'; name: string; logoUrl: string | null; headline: string | null; clickUrl: string | null };
   practical: {
-    access: Array<{ raceId: string; raceName: string; start: SupporterGuideLocation; finish: SupporterGuideLocation; parking: string | null; shuttles: string | null; shuttleSchedule: string | null; roadRestrictions: string | null; mapUrl: string | null; note?: string | null }>;
+    access: Array<{ raceId: string; raceName: string; start: SupporterGuideLocation; finish: SupporterGuideLocation; parking: string | null; shuttles: string | null; shuttleSchedule: string | null; roadRestrictions: string | null; mapUrl: string | null; note?: string | null; parkings?: SupporterGuideParking[]; shuttleLines?: SupporterGuideShuttleLine[] }>;
     thirdPartyBibPickup: Array<{ raceId: string; raceName: string; allowed: boolean; conditions: string | null }>;
     emergencyPhone: string | null;
     links: Array<{ kind: 'official' | 'instagram' | 'facebook'; url: string }>;

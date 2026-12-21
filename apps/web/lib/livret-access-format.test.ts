@@ -5,6 +5,7 @@ import {
   buildLivretShuttleBlocks,
   formatLivretDays,
   formatLivretTimeRange,
+  LIVRET_ACCESS_FORMAT_COPY,
   summarizeLivretParkings,
   type LivretParkingInput,
   type LivretShuttleLineInput,
@@ -61,6 +62,12 @@ describe("livret access format", () => {
       { kind: "price", value: "Payant" },
     ]);
     expect(block!.actions).toEqual([{ key: "maps", kind: "maps", label: "Ouvrir dans Maps", ariaLabel: "Ouvrir dans Maps - Parking du village", url: "https://maps.example/village" }]);
+  });
+
+  it("formats the blocks in English with the given labels", () => {
+    const english = { ...LIVRET_ACCESS_FORMAT_COPY, capacity: "{count} spaces", shuttlePaid: "Paid", fromTime: "From {time}" };
+    expect(buildLivretParkingBlocks([parking()], english, "en")[0]!.rows[1]).toEqual({ kind: "capacity", value: "1,500 spaces" });
+    expect(buildLivretShuttleBlocks([shuttle()], english, "en")[0]!.rows.map((row) => row.value)).toEqual(["Sat, Jun 12", "From 08:00", "Paid"]);
   });
 
   it("keeps the days, a lone start time and a paid shuttle", () => {

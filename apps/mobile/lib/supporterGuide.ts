@@ -1,6 +1,16 @@
 import { colors } from '@pace-yourself/design-system';
 
 import type { RacebookAccessLocation, RacebookAccessPresentation, RacebookAccessTransport } from '../components/racebook/RacebookAccessSection';
+import {
+  buildParkingBlocks,
+  buildShuttleBlocks,
+  summarizeAccessParkings,
+  summarizeAccessShuttles,
+  type AccessFormatCopy,
+  type AccessFormatLocale,
+  type AccessParkingInput,
+  type AccessShuttleLineInput,
+} from './racebookAccessFormat';
 import type { RacebookServiceItem } from '../components/racebook/RacebookServicesSection';
 import type { RacebookSupporterPoint } from './racebook';
 
@@ -133,6 +143,9 @@ export type SupporterGuideAccess = {
   roadRestrictions: string | null;
   mapUrl: string | null;
   note?: string | null;
+  /** Structured organizer data; older payloads only carry the free text above. */
+  parkings?: AccessParkingInput[];
+  shuttleLines?: AccessShuttleLineInput[];
 };
 
 export type SupporterGuidePayload = {
@@ -291,6 +304,7 @@ const normalizeAddress = (value: string | null | undefined) => value?.trim().toL
 export function buildGuideAccessPresentation(
   access: SupporterGuideAccess | null | undefined,
   copy: { sameLocation: string; start: string; finish: string; importantInfo: string; restrictions: string; parking: string; shuttles: string },
+  structured?: { copy: AccessFormatCopy; locale: AccessFormatLocale },
 ): RacebookAccessPresentation | null {
   if (!access) return null;
   const startAddress = access.start.address;
@@ -307,8 +321,30 @@ export function buildGuideAccessPresentation(
     access.roadRestrictions ? { label: copy.restrictions, value: access.roadRestrictions } : null,
   ].filter((value): value is { label: string; value: string } => Boolean(value));
   const transportItems: RacebookAccessTransport[] = [];
-  if (access.parking) transportItems.push({ key: 'parking', icon: 'car-outline', title: copy.parking, description: access.parking });
-  if (access.shuttles || access.shuttleSchedule) {
+  const parkings = structured ? access.parkings ?? [] : [];
+  const shuttleLines = structured ? access.shuttleLines ?? [] : [];
+  // Structured parkings and shuttle lines: a summary in the list, one block each in the sheet (as in the RaceBook).
+  if (structured && parkings.length > 0) {
+    transportItems.push({
+      key: 'parking',
+      icon: 'car-outline',
+      title: copy.parking,
+      description: summarizeAccessParkings(parkings, structured.copy, structured.locale),
+      blocks: buildParkingBlocks(parkings, structured.copy, structured.locale),
+    });
+  } else if (access.parking) {
+    transportItems.push({ key: 'parking', icon: 'car-outline', title: copy.parking, description: access.parking });
+  }
+  if (structured && shuttleLines.length > 0) {
+    transportItems.push({
+      key: 'shuttles',
+      icon: 'bus-outline',
+      title: copy.shuttles,
+      description: summarizeAccessShuttles(shuttleLines, structured.copy),
+      schedule: null,
+      blocks: buildShuttleBlocks(shuttleLines, structured.copy, structured.locale),
+    });
+  } else if (access.shuttles || access.shuttleSchedule) {
     transportItems.push({
       key: 'shuttles',
       icon: 'bus-outline',
