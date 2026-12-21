@@ -12,6 +12,11 @@ import {
   parseOrganizerEventDetails,
   parseOrganizerRaceDetails,
 } from "./organizer-dashboard-details";
+import {
+  buildLivretParkingBlocks,
+  buildLivretShuttleBlocks,
+  type LivretAccessBlock,
+} from "./livret-access-format";
 import type { OrganizerModuleKey } from "./organizer-modules";
 
 /**
@@ -65,7 +70,8 @@ export type LivretAidStation = {
 export type LivretCourseTabKey = "route" | "start-waves" | "aid-stations" | "relay" | "awards";
 
 export type LivretAccessLocation = { key: string; label: string; value: string; mapsUrl: string | null };
-export type LivretAccessTransport = { key: "parking" | "shuttles"; title: string; lines: string[]; schedule: string | null };
+/** `blocks`: structured parkings / shuttle lines, one block each; `lines` then holds only a short summary. */
+export type LivretAccessTransport = { key: "parking" | "shuttles"; title: string; lines: string[]; schedule: string | null; blocks?: LivretAccessBlock[] };
 
 export type LivretServiceCategory = "restaurant" | "accommodation" | "recovery" | "other";
 export type LivretService = {
@@ -511,16 +517,10 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
       key: "parking",
       title: LIVRET_COPY.accessParking,
       lines: access.parkings.length > 0
-        ? access.parkings.map((parking) => [
-            parking.name,
-            parking.location.label,
-            parking.capacity ? `${parking.capacity} places` : null,
-            parking.paid === false ? "gratuit" : parking.paid === true ? "payant" : null,
-            parking.location.googleMapsUrl,
-            parking.note,
-          ].filter(present).join(" · "))
+        ? []
         : [access.officialParkings!],
       schedule: null,
+      ...(access.parkings.length > 0 ? { blocks: buildLivretParkingBlocks(access.parkings) } : {}),
     });
   }
   if (modules.access && enabled.shuttles && (access.shuttleLines.length > 0 || access.shuttles || access.shuttleSchedule)) {
@@ -528,16 +528,10 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
       key: "shuttles",
       title: LIVRET_COPY.accessShuttles,
       lines: access.shuttleLines.length > 0
-        ? access.shuttleLines.map((line) => [
-            `${line.from.label ?? "Départ"} → ${line.to.label ?? "Arrivée"}`,
-            line.startTime && line.endTime ? `${line.startTime}–${line.endTime}` : null,
-            line.frequencyMinutes ? `toutes les ${line.frequencyMinutes} min` : null,
-            line.free === true ? "gratuite" : null,
-            line.bookingUrl,
-            line.note,
-          ].filter(present).join(" · "))
+        ? []
         : [access.shuttles ?? access.shuttleSchedule!],
       schedule: access.shuttleLines.length > 0 ? null : access.shuttles ? access.shuttleSchedule : null,
+      ...(access.shuttleLines.length > 0 ? { blocks: buildLivretShuttleBlocks(access.shuttleLines) } : {}),
     });
   }
 

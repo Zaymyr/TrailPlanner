@@ -1,7 +1,8 @@
 ---
 title: Add New Mobile Screen
+# Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: workflow
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 # Consent popup (2026-12-17): new copy keys profile.emailConsentPrompt* (fr/en/types) and a root-layout sheet; no new screen or route.
 # E-mail consent (2026-12-17): new copy keys auth.marketingConsentLabel and profile.emailConsent* (fr/en/types); a new Profil > Réglages card, no new screen or route.
 # Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.

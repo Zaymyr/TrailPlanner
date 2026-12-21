@@ -1,7 +1,8 @@
 ---
 title: Mobile offline access (RaceBook, Supporter Guide, plans)
+# Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: business-rule
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 # Consent popup (2026-12-17): the root layout's e-mail consent sheet only opens after a successful `/api/account/email-consent` read; offline it stays closed and nothing is queued.
 # Recent races (2026-12-08): Mes courses « Consultées récemment » shows 3 races (device keeps 10); still device-local, never required offline.
 # Powder dosing (2026-12-08): the plan share/recap product select also reads products.serving_size_g; offline launch and cached reads are unchanged.

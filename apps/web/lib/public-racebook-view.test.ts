@@ -162,6 +162,35 @@ describe("buildPublicRacebook", () => {
     expect(runnerInfoLines).toEqual([]);
   });
 
+  it("renders structured parkings and shuttle lines as blocks, without raw URLs in the text", () => {
+    const base = source();
+    const raceDetails = base.raceRow.organizer_details as Record<string, Record<string, unknown>>;
+    const { access } = buildPublicRacebook(source({
+      raceRow: {
+        ...base.raceRow,
+        organizer_details: {
+          ...raceDetails,
+          access: {
+            ...raceDetails.access,
+            parkings: [{ id: "p1", name: "Parking P1", location: location("Route du lac", "https://maps.example.com/p1"), capacity: 300, paid: false, note: null }],
+            shuttleLines: [{ id: "s1", from: location("Parking P1", "https://maps.example.com/p1"), to: location("Départ"), days: ["2026-12-02"], startTime: "05:00", endTime: null, frequencyMinutes: 15, bookingUrl: null, free: true, note: null }],
+          },
+        },
+      },
+    }));
+
+    const [parking, shuttles] = access.transports;
+    expect(parking).toEqual(expect.objectContaining({ key: "parking", lines: [] }));
+    expect(parking!.blocks).toEqual([expect.objectContaining({
+      title: "Parking P1",
+      rows: [{ kind: "address", value: "Route du lac" }, { kind: "capacity", value: "300 places" }, { kind: "price", value: "Gratuit" }],
+      actions: [expect.objectContaining({ label: "Ouvrir dans Maps", url: "https://maps.example.com/p1" })],
+    })]);
+    expect(shuttles!.schedule).toBeNull();
+    expect(shuttles!.blocks![0]!.rows.map((row) => row.value)).toEqual(["mer. 2 déc.", "Dès 05:00", "Toutes les 15 min", "Gratuite"]);
+    expect(JSON.stringify(access.transports.map((transport) => transport.lines))).not.toContain("https://");
+  });
+
   it("lists structured services by category with the free-text sections that remain", () => {
     const { services } = buildPublicRacebook(source());
 

@@ -16,12 +16,29 @@ export type RacebookAccessLocation = {
   actionUrl: string | null;
 };
 
+export type RacebookAccessDetailRow = {
+  icon: keyof typeof Ionicons.glyphMap;
+  value: string;
+};
+
+/** One structured parking or shuttle line, rendered as its own block in the detail sheet. */
+export type RacebookAccessDetailBlock = {
+  key: string;
+  title: string;
+  rows: RacebookAccessDetailRow[];
+  note: string | null;
+  actions: { key: string; icon: keyof typeof Ionicons.glyphMap; label: string; accessibilityLabel: string; url: string }[];
+};
+
 export type RacebookAccessTransport = {
   key: 'parking' | 'shuttles';
   icon: keyof typeof Ionicons.glyphMap;
   title: string;
+  /** List preview. For structured items it is a short summary; for legacy text it is the full organizer text. */
   description: string;
   schedule?: string | null;
+  /** Structured parkings or shuttle lines; when present they replace the legacy text in the detail sheet. */
+  blocks?: RacebookAccessDetailBlock[];
 };
 
 export type RacebookAccessPresentation = {
@@ -172,6 +189,48 @@ function TransportLinks({
   );
 }
 
+function AccessDetailBlocks({
+  blocks,
+  openLinkLabel,
+  onOpenUrl,
+}: {
+  blocks: RacebookAccessDetailBlock[];
+  openLinkLabel: string;
+  onOpenUrl: (url: string) => void;
+}) {
+  return (
+    <View style={styles.blockList}>
+      {blocks.map((block, index) => {
+        const note = block.note ? extractTextLinks(block.note) : null;
+        return (
+          <View key={block.key} style={[styles.block, index > 0 ? styles.blockBorder : null]}>
+            <Text style={styles.blockTitle}>{block.title}</Text>
+            {block.rows.map((row) => (
+              <DetailSheetRow key={`${row.icon}-${row.value}`} icon={row.icon} value={row.value} />
+            ))}
+            {note && note.text ? <DetailSheetNote>{note.text}</DetailSheetNote> : null}
+            {block.actions.length > 0 || (note && note.links.length > 0) ? (
+              <View style={styles.blockActions}>
+                {block.actions.map((action) => (
+                  <TrailSignButton
+                    key={action.key}
+                    accessibilityRole="link"
+                    accessibilityLabel={action.accessibilityLabel}
+                    icon={<Ionicons name={action.icon} size={16} color={Colors.brandPrimary} />}
+                    label={action.label}
+                    onPress={() => onOpenUrl(action.url)}
+                  />
+                ))}
+                {note ? <TransportLinks label={openLinkLabel} links={note.links} onOpenUrl={onOpenUrl} /> : null}
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 function TransportCard({
   title,
   items,
@@ -193,7 +252,8 @@ function TransportCard({
     <SectionCard title={title}>
       <View style={styles.transportList}>
         {items.map((item, index) => {
-          const note = extractTextLinks(item.description);
+          const structured = Boolean(item.blocks && item.blocks.length > 0);
+          const note = structured ? { text: item.description, links: [] } : extractTextLinks(item.description);
           return (
             <View key={item.key} style={[styles.transportItem, index > 0 ? styles.transportItemBorder : null]}>
               {/* The list keeps a two-line preview; the full text and the schedule live in the detail sheet. */}
@@ -239,7 +299,8 @@ export function RacebookAccessSection({
 }: RacebookAccessSectionProps) {
   // One detail sheet for the section, never one Modal per row.
   const detail = useDetailSheetItem<RacebookAccessTransport>();
-  const detailNote = detail.item ? extractTextLinks(detail.item.description) : null;
+  const detailBlocks = detail.item?.blocks && detail.item.blocks.length > 0 ? detail.item.blocks : null;
+  const detailNote = detail.item && !detailBlocks ? extractTextLinks(detail.item.description) : null;
 
   if (!presentation?.hasContent) {
     return (
@@ -292,6 +353,9 @@ export function RacebookAccessSection({
         title={detail.item?.title ?? ''}
         visible={detail.visible}
       >
+        {detailBlocks ? (
+          <AccessDetailBlocks blocks={detailBlocks} openLinkLabel={copy.openLinkLabel} onOpenUrl={onOpenUrl} />
+        ) : null}
         {detailNote ? <DetailSheetNote>{detailNote.text}</DetailSheetNote> : null}
         {detail.item?.schedule ? (
           <DetailSheetRow icon="time-outline" label={copy.scheduleLabel} value={detail.item.schedule} />
@@ -331,4 +395,9 @@ const styles = StyleSheet.create({
   transportTitle: { color: Colors.textPrimary, fontSize: 15, fontWeight: '700' },
   transportLinks: { marginLeft: 46, gap: 6 },
   transportText: { color: Colors.textSecondary, fontSize: 14, lineHeight: 20 },
+  blockList: { gap: 0 },
+  block: { gap: 8 },
+  blockBorder: { marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: Colors.border },
+  blockTitle: { color: Colors.textPrimary, fontSize: 16, fontWeight: '700' },
+  blockActions: { gap: 6, marginTop: 2 },
 });

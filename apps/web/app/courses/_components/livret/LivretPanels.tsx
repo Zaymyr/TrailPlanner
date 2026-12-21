@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
 import { extractTextLinks } from "../../../../lib/public-racebook-text";
+import type { LivretAccessBlock } from "../../../../lib/livret-access-format";
 import type { LivretServiceCategory, PublicRacebook } from "../../../../lib/public-racebook-view";
-import { AccessIcon, AlertIcon, BusIcon, CarIcon, ClockIcon, CourseIcon, ExternalIcon, GlobeIcon, PhoneIcon, PinIcon, ServiceCategoryIcon } from "./icons";
+import { AccessIcon, AlertIcon, BusIcon, CalendarIcon, CarIcon, ClockIcon, CourseIcon, InfoIcon, ExternalIcon, GlobeIcon, PeopleIcon, PhoneIcon, PinIcon, ServiceCategoryIcon } from "./icons";
 
 /**
  * Presentational blocks shared by the web Livret coureur (race page) and the
@@ -48,6 +49,65 @@ export type LivretAccessLabels = {
   openLink: string;
   empty: string;
 };
+
+const ACCESS_ROW_ICONS: Record<LivretAccessBlock["rows"][number]["kind"], (props: { className?: string }) => ReactNode> = {
+  address: PinIcon,
+  capacity: PeopleIcon,
+  price: InfoIcon,
+  days: CalendarIcon,
+  time: ClockIcon,
+  frequency: ClockIcon,
+};
+
+/** One block per structured parking or shuttle line: its own rows, note and labelled actions. */
+function LivretAccessBlocks({ blocks, openLinkLabel }: { blocks: LivretAccessBlock[]; openLinkLabel: string }) {
+  return (
+    <ul className="divide-y divide-border rounded-xl border border-border">
+      {blocks.map((block) => {
+        const note = block.note ? extractTextLinks(block.note) : null;
+        return (
+          <li key={block.key} className="space-y-2 p-3">
+            <p className="font-semibold text-foreground">{block.title}</p>
+            {block.rows.length > 0 ? (
+              <ul className="space-y-1">
+                {block.rows.map((row) => {
+                  const Icon = ACCESS_ROW_ICONS[row.kind];
+                  return (
+                    <li key={`${row.kind}-${row.value}`} className="flex items-start gap-2 text-sm leading-6 text-foreground">
+                      <span className="mt-1 text-brand"><Icon className="h-4 w-4" /></span>
+                      <span>{row.value}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : null}
+            {note && note.text ? <p className="whitespace-pre-line text-sm leading-6 text-muted-foreground">{note.text}</p> : null}
+            {block.actions.length > 0 || (note && note.links.length > 0) ? (
+              <div className="flex flex-wrap gap-2">
+                {block.actions.map((action) => (
+                  <a
+                    key={action.key}
+                    href={action.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={action.ariaLabel}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-surface px-3 text-sm font-semibold text-brand transition hover:border-brand"
+                  >
+                    {action.kind === "booking" ? <ExternalIcon className="h-4 w-4" /> : <AccessIcon className="h-4 w-4" />}
+                    {action.label}
+                  </a>
+                ))}
+                {note?.links.map((link) => (
+                  <LivretExternalAction key={link} href={link} icon={<ExternalIcon className="h-4 w-4" />}>{openLinkLabel}</LivretExternalAction>
+                ))}
+              </div>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** Accès: « À retenir », « Départ et arrivée », « Venir sur place ». */
 export function LivretAccessPanel({ access, labels }: { access: PublicRacebook["access"]; labels: LivretAccessLabels }) {
@@ -121,6 +181,7 @@ export function LivretAccessPanel({ access, labels }: { access: PublicRacebook["
                       </div>
                     );
                   })}
+                  {transport.blocks && transport.blocks.length > 0 ? <LivretAccessBlocks blocks={transport.blocks} openLinkLabel={labels.openLink} /> : null}
                   {transport.schedule ? (
                     <div className="flex items-start gap-2 rounded-xl border border-brand-border bg-brand-surface p-3">
                       <ClockIcon className="mt-0.5 h-4 w-4 text-brand" />
