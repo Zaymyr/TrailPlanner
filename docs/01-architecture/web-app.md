@@ -1,5 +1,6 @@
 ---
 title: Web App Architecture
+# GPX D+/D- recompute (2026-12-21): new audited action `maintenance.gpx-elevation-recompute` (« Recalcul du D+/D- des GPX », family maintenance, important) declared in `lib/admin-audit.ts`; its `after` holds every changed race with previous and new D+/D-.
 # GPX D+/D- recompute (2026-12-21): /admin/system/maintenance gains « Recalculer le D+/D- des GPX » (MaintenancePanel `GpxElevationCard`) on `POST /api/admin/race-catalog/gpx-elevation-recompute` (lib/gpx-elevation-recompute.ts): dry run then real run by batches of 20 races ordered by id, re-parses each private `race-gpx` object with `parseGpx` and patches only `elevation_gain_m` / `elevation_loss_m` when they differ by 1 m or more; real runs are audited (`maintenance.gpx-elevation-recompute`) with previous values; frozen Livret versions and saved plans are untouched.
 scope: architecture
 last_verified: 2026-12-21
