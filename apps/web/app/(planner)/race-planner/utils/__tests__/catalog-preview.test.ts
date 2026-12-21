@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { elevationGainFromProfile, mapCatalogAidStations, resolvePreviewElevationGain } from "../catalog-preview";
+import { catalogCourseToParsedGpx, elevationGainFromProfile, mapCatalogAidStations, resolvePreviewElevationGain } from "../catalog-preview";
 
 const profile = [
   { distanceKm: 0, elevationM: 300 },
@@ -34,5 +34,22 @@ describe("catalog preview helpers", () => {
     expect(resolvePreviewElevationGain(470, profile, 2200)).toBe(470);
     expect(resolvePreviewElevationGain(null, profile, 2200)).toBe(290);
     expect(resolvePreviewElevationGain(undefined, [], 2200)).toBe(2200);
+  });
+});
+
+describe("catalogCourseToParsedGpx", () => {
+  it("adds the finish after the waypoint stations and keeps the profile without coordinates", () => {
+    const parsed = catalogCourseToParsedGpx(
+      { distanceKm: 15.04, elevationGainM: 290, elevationProfile: profile, waypointAidStations: [{ name: "Ravito", distanceKm: 7 }], finishName: null },
+      "Arrivée",
+    );
+
+    expect(parsed.distanceKm).toBe(15);
+    expect(parsed.aidStations).toEqual([
+      expect.objectContaining({ name: "Ravito", distanceKm: 7 }),
+      expect.objectContaining({ name: "Arrivée", distanceKm: 15 }),
+    ]);
+    expect(parsed.elevationProfile.length).toBeGreaterThanOrEqual(2);
+    expect(parsed.elevationProfile.every((point) => !("lat" in point))).toBe(true);
   });
 });

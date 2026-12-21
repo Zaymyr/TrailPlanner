@@ -21,8 +21,8 @@ import {
   sanitizeSectionSegments,
   sanitizeSegmentPlan,
 } from "../utils/plan-sanitizers";
-import { parseGpx as parseGpxLocal } from "../utils/gpx";
-import { mapCatalogAidStations, resolvePreviewElevationGain, type CatalogAidStationRow } from "../utils/catalog-preview";
+import { catalogCourseToParsedGpx, mapCatalogAidStations, resolvePreviewElevationGain, type CatalogAidStationRow } from "../utils/catalog-preview";
+import type { CatalogCourse } from "../../../../lib/race-gpx-course";
 import { trackPlanPersisted } from "../../../../lib/product-analytics";
 
 const productListSchema = z.object({ products: z.array(fuelProductSchema) });
@@ -724,16 +724,20 @@ export const useRacePlan = ({
     try {
       // The catalog aid stations live in `race_aid_stations`, not in the GPX: load them like
       // `POST /api/plans/from-catalog` does for an account, so the preview shows the same ravitos as the estimate.
-      const [gpxResponse, aidStationsResponse] = await Promise.all([
-        fetch(`/api/race-catalog/${raceId}/gpx`),
+      // The course comes pre-parsed from the server (no coordinates): the raw GPX is only served when the
+      // organizer allowed its download.
+      const [courseResponse, aidStationsResponse] = await Promise.all([
+        fetch(`/api/race-catalog/${raceId}/course`),
         fetch(`/api/race-catalog/${raceId}/aid-stations`).catch(() => null),
       ]);
-      if (!gpxResponse.ok) {
+      const course = courseResponse.ok
+        ? ((await courseResponse.json().catch(() => null)) as { course?: CatalogCourse } | null)?.course ?? null
+        : null;
+      if (!course) {
         setAccountError(racePlannerCopy.raceCatalog.errors.createFailed);
         return false;
       }
-      const gpxContent = await gpxResponse.text();
-      const parsedGpx = parseGpxLocal(gpxContent, racePlannerCopy);
+      const parsedGpx = catalogCourseToParsedGpx(course, racePlannerCopy.defaults.finish);
       const catalogAidStationRows: CatalogAidStationRow[] = aidStationsResponse?.ok
         ? (((await aidStationsResponse.json().catch(() => null)) as { aidStations?: CatalogAidStationRow[] } | null)?.aidStations ?? [])
         : [];

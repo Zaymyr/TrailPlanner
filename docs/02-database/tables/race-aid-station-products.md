@@ -160,3 +160,5 @@ The race planner mounts `CoursePlanWeather` (display-only forecast weather at ea
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`.
 
 No change to this table from the new-plan automatic fill (2026-11-30): it keeps the default product pool, so organizer ravito products are still opt-in. See [Nutrition Algorithm](../../03-business-rules/nutrition-algorithm.md).
+
+Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
