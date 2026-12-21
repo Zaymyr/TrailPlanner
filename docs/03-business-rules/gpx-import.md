@@ -1,7 +1,8 @@
 ---
 title: GPX Import
+# GPX elevation hysteresis (2026-12-21): D+ / D- (web `parseGpx` stats, cumulative profile totals, mobile `parseGpxForRaceImport`) now use a 2 m hysteresis from the last retained altitude instead of a per-point 1 m threshold, which dropped every 1 m step of integer-rounded GPX (Openrunner) and under-reported D+ by about a third. Stored values change only on the next GPX import.
 scope: business-rule
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
 # Video generator header (2026-11-20): the admin video generator page header now uses the shared generate/publish switch; GPX rules unchanged.
@@ -120,7 +121,7 @@ This document describes how GPX files are parsed, stored, and converted into rac
 - validates latitude and longitude ranges;
 - unwraps CDATA sections used by some GPX producers for track, waypoint, and description text;
 - computes cumulative distance with haversine distance;
-- computes elevation gain/loss with a 1 m threshold;
+- computes elevation gain/loss with a 2 m hysteresis (`ELEVATION_HYSTERESIS_M`): an altitude change counts only once it is at least 2 m away from the last retained altitude, so integer-rounded 1 m steps add up while GPS jitter is filtered. `buildCumulativeElevationTotals` uses the same accumulator, so the profile cumulative D+ at the finish equals the stored `elevation_gain_m`;
 - returns bounds, min/max altitude, start coordinate, waypoints, and point source.
 
 The parser does not use a DOM/XML parser; it uses regex-based extraction tuned to GPX envelope and point tags.

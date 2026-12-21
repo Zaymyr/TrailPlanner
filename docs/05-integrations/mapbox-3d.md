@@ -1,7 +1,8 @@
 ---
 title: Mapbox 3D Admin Course Viewer
+# GPX elevation hysteresis (2026-12-21): D+ / D- (web `parseGpx` stats, cumulative profile totals, mobile `parseGpxForRaceImport`) now use a 2 m hysteresis from the last retained altitude instead of a per-point 1 m threshold, which dropped every 1 m step of integer-rounded GPX (Openrunner) and under-reported D+ by about a third. Stored values change only on the next GPX import.
 scope: integration
-last_verified: 2026-11-22
+last_verified: 2026-12-21
 # Generator header and publication marks (2026-11-20): the generator header uses the shared « Générer une vidéo / Publier » switch and the race picker labels a format already published on Instagram (« publiée le … »).
 ai_priority: high
 related_files:

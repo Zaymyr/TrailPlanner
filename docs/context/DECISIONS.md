@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-21 — D+ / D- GPX calculé avec une hystérésis de 2 m
+
+**Contexte.** Sur le Tiken Trail, le 56 km affichait 814 m de D+ alors que le profil du tracé en annonce près de 1 200. Le calcul ignorait tout écart de 1 m entre deux points ; or les GPX Openrunner donnent des altitudes entières, donc chaque montée faite de marches de 1 m disparaissait.
+
+**Décision.** Quand un GPX existe, son D+ / D- prime sur la saisie (déjà le cas à l'import). Le calcul passe à une hystérésis de 2 m depuis la dernière altitude retenue, identique sur le web (`parseGpx`, totaux cumulés du profil) et le mobile.
+
+**Conséquence.** Les valeurs stockées ne changent qu'au prochain import du GPX : il faut recharger le GPX des formats concernés (ou lancer un recalcul en lot). Le 56 km Tiken passe de 814 à 1 210 m.
+
 ## 2026-12-18 — Fiche détail (bottom sheet) à la place des dépliables dans les Livrets
 
 **Contexte.** Les textes libres saisis par l'organisateur (description d'une animation, d'un service, consignes d'un ravito, parking et navettes) étaient coupés à deux lignes ou cachés dans des dépliables. La description d'un élément du programme n'était même pas publiée.

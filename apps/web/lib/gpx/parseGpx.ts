@@ -170,30 +170,64 @@ export const haversineMeters = (lat1: number, lon1: number, lat2: number, lon2: 
   return earthRadiusM * c;
 };
 
-export const buildCumulativeElevationTotals = (points: GpxPoint[]): GpxElevationTotalsPoint[] => {
-  const elevationThreshold = 1;
-  let previousEle: number | null = null;
-  let cumulativeGainM = 0;
-  let cumulativeLossM = 0;
+/**
+ * Elevation hysteresis used for every GPX D+ / D- total.
+ *
+ * Elevation only counts once it has moved at least this far from the last
+ * retained reference altitude. A per-point threshold (`diff > 1`) silently drops
+ * every 1 m step, which is how most route planners (e.g. Openrunner) export
+ * integer-rounded elevations, and under-reports D+ by roughly a third. The
+ * hysteresis keeps small steps that add up while still filtering GPS jitter.
+ */
+export const ELEVATION_HYSTERESIS_M = 2;
 
-  return points.map((point) => {
-    if (point.ele !== null) {
-      if (previousEle !== null) {
-        const diff = point.ele - previousEle;
-        if (diff > elevationThreshold) {
-          cumulativeGainM += diff;
-        } else if (diff < -elevationThreshold) {
-          cumulativeLossM += Math.abs(diff);
-        }
+export type ElevationAccumulator = {
+  push: (elevation: number | null) => void;
+  readonly gainM: number;
+  readonly lossM: number;
+};
+
+export const createElevationAccumulator = (thresholdM = ELEVATION_HYSTERESIS_M): ElevationAccumulator => {
+  let referenceEle: number | null = null;
+  let gainM = 0;
+  let lossM = 0;
+
+  return {
+    push(elevation) {
+      if (elevation === null || !Number.isFinite(elevation)) return;
+      if (referenceEle === null) {
+        referenceEle = elevation;
+        return;
       }
 
-      previousEle = point.ele;
-    }
+      const diff = elevation - referenceEle;
+      if (diff >= thresholdM) {
+        gainM += diff;
+        referenceEle = elevation;
+      } else if (diff <= -thresholdM) {
+        lossM -= diff;
+        referenceEle = elevation;
+      }
+    },
+    get gainM() {
+      return gainM;
+    },
+    get lossM() {
+      return lossM;
+    },
+  };
+};
+
+export const buildCumulativeElevationTotals = (points: GpxPoint[]): GpxElevationTotalsPoint[] => {
+  const accumulator = createElevationAccumulator();
+
+  return points.map((point) => {
+    accumulator.push(point.ele);
 
     return {
       distanceKm: point.distKmCum,
-      cumulativeGainM: Number(cumulativeGainM.toFixed(1)),
-      cumulativeLossM: Number(cumulativeLossM.toFixed(1)),
+      cumulativeGainM: Number(accumulator.gainM.toFixed(1)),
+      cumulativeLossM: Number(accumulator.lossM.toFixed(1)),
     };
   });
 };
@@ -204,16 +238,13 @@ export const parseGpx = (content: string): ParsedGpx => {
 
   const points: GpxPoint[] = [];
   let totalMeters = 0;
-  let gainM = 0;
-  let lossM = 0;
+  const elevationTotals = createElevationAccumulator();
   let minAltM: number | null = null;
   let maxAltM: number | null = null;
   let boundsMinLat: number | null = null;
   let boundsMinLng: number | null = null;
   let boundsMaxLat: number | null = null;
   let boundsMaxLng: number | null = null;
-  const elevationThreshold = 1;
-  let previousEle: number | null = null;
   const trackNameMatch =
     normalized.content.match(
       /<(?:[\w.-]+:)?metadata\b[\s\S]*?<(?:[\w.-]+:)?name\b[^>]*>([\s\S]*?)<\/(?:[\w.-]+:)?name>[\s\S]*?<\/(?:[\w.-]+:)?metadata>/i
@@ -232,17 +263,7 @@ export const parseGpx = (content: string): ParsedGpx => {
     if (ele !== null) {
       minAltM = minAltM === null ? ele : Math.min(minAltM, ele);
       maxAltM = maxAltM === null ? ele : Math.max(maxAltM, ele);
-
-      if (previousEle !== null) {
-        const diff = ele - previousEle;
-        if (diff > elevationThreshold) {
-          gainM += diff;
-        } else if (diff < -elevationThreshold) {
-          lossM += Math.abs(diff);
-        }
-      }
-
-      previousEle = ele;
+      elevationTotals.push(ele);
     }
 
     boundsMinLat = boundsMinLat === null ? lat : Math.min(boundsMinLat, lat);
@@ -336,8 +357,8 @@ export const parseGpx = (content: string): ParsedGpx => {
     waypoints,
     stats: {
       distanceKm: Number((totalMeters / 1000).toFixed(2)),
-      gainM: Number(gainM.toFixed(1)),
-      lossM: Number(lossM.toFixed(1)),
+      gainM: Number(elevationTotals.gainM.toFixed(1)),
+      lossM: Number(elevationTotals.lossM.toFixed(1)),
       minAltM: roundNullable(minAltM),
       maxAltM: roundNullable(maxAltM),
       startLat: points[0]?.lat ?? null,
