@@ -8,6 +8,11 @@ import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { useToast } from "../../../../components/ui/Toast";
 import { CRON_RUN_KEYS, SCHEDULED_TASKS, type CronRunKey, type ScheduledTask } from "../../../../lib/admin-system-health";
 import { formatRelativePast } from "../../../../lib/admin-overview";
+import {
+  gpxElevationRecomputeResponseSchema,
+  type GpxElevationChange,
+  type GpxElevationRecomputeResponse,
+} from "../../../../lib/gpx-elevation-recompute";
 import { adminFetch } from "../../publications/publications-api";
 import { DashboardCard } from "../overview/OverviewCards";
 import {
@@ -254,6 +259,116 @@ function RacebookCards({ accessToken, onConfirm }: { accessToken: string; onConf
 }
 
 // ---------------------------------------------------------------------------------------------
+// GPX D+ / D- recompute
+
+type ElevationRun = {
+  mode: "dryRun" | "real";
+  running: boolean;
+  processed: number;
+  unchanged: number;
+  withoutElevation: number;
+  changes: GpxElevationChange[];
+  failures: GpxElevationRecomputeResponse["failures"];
+  error: string | null;
+};
+
+const formatMeters = (value: number | null) => (value === null ? "—" : `${Math.round(value)} m`);
+
+function GpxElevationCard({ accessToken, onConfirm }: { accessToken: string; onConfirm: (state: ConfirmState) => void }) {
+  const [run, setRun] = useState<ElevationRun | null>(null);
+  const [dryRunDone, setDryRunDone] = useState<number | null>(null);
+  const stopRef = useRef(false);
+
+  const start = async (mode: "dryRun" | "real") => {
+    stopRef.current = false;
+    let state: ElevationRun = { mode, running: true, processed: 0, unchanged: 0, withoutElevation: 0, changes: [], failures: [], error: null };
+    let afterId: string | null = null;
+    setRun(state);
+    do {
+      try {
+        const batch: GpxElevationRecomputeResponse = await adminFetch(
+          accessToken,
+          "/api/admin/race-catalog/gpx-elevation-recompute",
+          gpxElevationRecomputeResponseSchema,
+          { method: "POST", body: { dryRun: mode === "dryRun", afterId } },
+          "Le recalcul a échoué."
+        );
+        state = {
+          ...state,
+          processed: state.processed + batch.processed,
+          unchanged: state.unchanged + batch.unchanged,
+          withoutElevation: state.withoutElevation + batch.withoutElevation,
+          changes: [...state.changes, ...batch.changes],
+          failures: [...state.failures, ...batch.failures],
+        };
+        afterId = batch.nextAfterId;
+      } catch (error) {
+        setRun({ ...state, running: false, error: errorMessage(error, "Le recalcul a échoué.") });
+        return;
+      }
+      setRun({ ...state, running: afterId !== null && !stopRef.current });
+    } while (afterId !== null && !stopRef.current);
+    setRun({ ...state, running: false });
+    if (mode === "dryRun" && afterId === null) setDryRunDone(state.changes.length);
+  };
+
+  return (
+    <ActionCard id="gpx-elevation" title="Recalculer le D+/D- des GPX">
+      <p className="text-muted-foreground">
+        Relit le GPX de chaque format qui en a un et remplace son D+/D- par la valeur calculée (hystérésis de 2 m) : quand un GPX existe, il prime sur la valeur saisie.
+        Un écart de moins de 1 m est ignoré, un GPX sans altitude n’est pas touché. Les livrets déjà publiés (versions figées) et les plans enregistrés ne changent pas.
+        Commence par la simulation, qui n’écrit rien.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" className={DISABLED} disabled={run?.running} onClick={() => void start("dryRun")}>Simuler le recalcul</Button>
+        <Button
+          type="button"
+          className={DISABLED}
+          disabled={run?.running || dryRunDone === null || dryRunDone === 0}
+          title={dryRunDone === null ? "Lance d’abord la simulation" : undefined}
+          onClick={() => onConfirm({
+            title: "Mettre à jour le D+/D- des formats ?",
+            description: `La simulation prévoit ${dryRunDone ?? 0} format(s) à corriger. Les anciennes valeurs sont gardées dans le journal d’audit.`,
+            confirmLabel: "Mettre à jour",
+            danger: true,
+            onConfirm: () => void start("real"),
+          })}
+        >
+          Appliquer le recalcul
+        </Button>
+        {run?.running ? <Button type="button" variant="ghost" onClick={() => { stopRef.current = true; }}>Arrêter après le lot en cours</Button> : null}
+      </div>
+      {run ? (
+        <ResultBox tone={run.error ? "error" : run.failures.length ? "warning" : "ok"}>
+          <p className="font-semibold">
+            {run.mode === "dryRun" ? "Simulation" : "Recalcul"} {run.running ? "en cours" : run.error ? "interrompu" : "terminé"}
+          </p>
+          <p>
+            {run.processed} format(s) avec GPX lus : {run.changes.length} {run.mode === "dryRun" ? "à corriger" : "corrigé(s)"}, {run.unchanged} déjà juste(s),
+            {" "}{run.withoutElevation} sans altitude, {run.failures.length} en échec.
+          </p>
+          {run.error ? <p>{run.error}</p> : null}
+          {run.changes.length ? (
+            <ul className="mt-1 max-h-60 list-disc overflow-auto pl-5">
+              {run.changes.map((change) => (
+                <li key={change.raceId}>
+                  {change.name ?? change.raceId} : D+ {formatMeters(change.before.gainM)} → {formatMeters(change.after.gainM)}, D- {formatMeters(change.before.lossM)} → {formatMeters(change.after.lossM)}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {run.failures.length ? (
+            <ul className="mt-1 list-disc pl-5">
+              {run.failures.slice(0, 10).map((failure) => <li key={failure.raceId}>{failure.name ?? failure.raceId} : {failure.message}</li>)}
+            </ul>
+          ) : null}
+        </ResultBox>
+      ) : null}
+    </ActionCard>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
 // Manual cron run
 
 function CronRunCard({ accessToken, tasks, onConfirm, nowMs }: { accessToken: string; tasks: ScheduledTask[] | null; onConfirm: (state: ConfirmState) => void; nowMs: number }) {
@@ -350,6 +465,7 @@ export function MaintenancePanel({ accessToken, tasks, nowMs }: { accessToken: s
       <CronRunCard accessToken={accessToken} tasks={tasks} onConfirm={setConfirm} nowMs={nowMs} />
       <ResendSyncCard accessToken={accessToken} onConfirm={setConfirm} />
       <RacebookCards accessToken={accessToken} onConfirm={setConfirm} />
+      <GpxElevationCard accessToken={accessToken} onConfirm={setConfirm} />
       <BetrailCard />
       <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />
     </div>

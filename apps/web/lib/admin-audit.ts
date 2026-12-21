@@ -116,6 +116,7 @@ export const AUDIT_ACTIONS = {
   "survey.send": { label: "Questionnaire envoyé", family: "survey", important: true },
   "maintenance.resend-sync": { label: "Synchro Resend", family: "maintenance", important: true },
   "maintenance.livret-backfill": { label: "Rattrapage des livrets", family: "maintenance", important: true },
+  "maintenance.gpx-elevation-recompute": { label: "Recalcul du D+/D- des GPX", family: "maintenance", important: true },
   "maintenance.livret-cleanup": { label: "Nettoyage des livrets", family: "maintenance", important: true },
   "maintenance.cron-run": { label: "Tâche planifiée relancée", family: "maintenance", important: true },
   "simulation.runner-mode": { label: "Mode de simulation des droits", family: "simulation" },
