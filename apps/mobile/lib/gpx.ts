@@ -215,9 +215,11 @@ export const parseGpxForRaceImport = (content: string): MobileGpxParseResult => 
   let distanceM = 0;
   let gainM = 0;
   let lossM = 0;
-  let previousEle: number | null = null;
+  // Same 2 m hysteresis as apps/web/lib/gpx/parseGpx.ts (ELEVATION_HYSTERESIS_M): a
+  // per-point threshold drops every 1 m step of integer-rounded GPX elevations.
+  let referenceEle: number | null = null;
   let hasElevation = false;
-  const elevationThresholdM = 1;
+  const elevationHysteresisM = 2;
   const previewPoints: MobileGpxPreviewPoint[] = [];
 
   for (let index = 0; index < points.length; index += 1) {
@@ -231,16 +233,18 @@ export const parseGpxForRaceImport = (content: string): MobileGpxParseResult => 
     if (point.ele !== null) {
       hasElevation = true;
 
-      if (previousEle !== null) {
-        const diff = point.ele - previousEle;
-        if (diff > elevationThresholdM) {
+      if (referenceEle === null) {
+        referenceEle = point.ele;
+      } else {
+        const diff = point.ele - referenceEle;
+        if (diff >= elevationHysteresisM) {
           gainM += diff;
-        } else if (diff < -elevationThresholdM) {
-          lossM += Math.abs(diff);
+          referenceEle = point.ele;
+        } else if (diff <= -elevationHysteresisM) {
+          lossM -= diff;
+          referenceEle = point.ele;
         }
       }
-
-      previousEle = point.ele;
     }
 
     previewPoints.push({

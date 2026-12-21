@@ -1,7 +1,8 @@
 ---
 title: Mobile App Architecture
+# GPX elevation hysteresis (2026-12-21): D+ / D- (web `parseGpx` stats, cumulative profile totals, mobile `parseGpxForRaceImport`) now use a 2 m hysteresis from the last retained altitude instead of a per-point 1 m threshold, which dropped every 1 m step of integer-rounded GPX (Openrunner) and under-reported D+ by about a third. Stored values change only on the next GPX import.
 scope: architecture
-last_verified: 2026-12-17
+last_verified: 2026-12-21
 # Consent popup (2026-12-17): the root layout mounts `EmailConsentPromptSheet` (components/account), a one-time bottom sheet asking identified accounts never asked (`marketing_email_prompted_at` null) for promos/deals e-mails, 4 s after the layout is idle (same eligibility as the launch announcement, never over it); copy profile.emailConsentPrompt* (fr/en/types).
 # E-mail consent (2026-12-17): signup gains an optional unchecked consent checkbox (auth metadata via lib/marketingEmailConsent.ts, guest upgrade writes the profile); Profil > Réglages gains « Communications par e-mail » (ProfileEmailConsentSection, identified accounts only) calling the web `/api/account/email-consent`; copy keys auth.marketingConsentLabel and profile.emailConsent* (fr/en/types).
 # Mobile session replay (2026-12-17): PostHog session replay on iOS/Android through the native `posthog-react-native-session-replay` 1.6.0 module (matches posthog-react-native 4.45); `lib/posthogSessionReplay.ts` enables it only when that module is linked, so the OTA bundle stays inert on older binaries; text inputs, images and WebViews masked, the profile birth date wrapped in `PostHogMaskView`. Needs a new native binary, no runtime bump.
