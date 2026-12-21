@@ -594,6 +594,16 @@ function RaceForm({
                 },
               })
             }
+            allowGpxDownload={values.organizerDetails.gpxDisplay.allowDownload}
+            onAllowGpxDownloadChange={(allowDownload) =>
+              onChange({
+                ...values,
+                organizerDetails: {
+                  ...values.organizerDetails,
+                  gpxDisplay: { ...values.organizerDetails.gpxDisplay, allowDownload },
+                },
+              })
+            }
           />
         ) : null}
       </div>
@@ -633,6 +643,8 @@ function OrganizerGpxPanel({
   showElevationProfileInRacebook,
   onShowRouteInRacebookChange,
   onShowElevationProfileInRacebookChange,
+  allowGpxDownload,
+  onAllowGpxDownloadChange,
 }: {
   title: string;
   statusText?: string;
@@ -651,6 +663,8 @@ function OrganizerGpxPanel({
   showElevationProfileInRacebook: boolean;
   onShowRouteInRacebookChange: (checked: boolean) => void;
   onShowElevationProfileInRacebookChange: (checked: boolean) => void;
+  allowGpxDownload: boolean;
+  onAllowGpxDownloadChange: (checked: boolean) => void;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   return (
@@ -694,6 +708,13 @@ function OrganizerGpxPanel({
             label="Afficher le profil altimétrique"
             checked={showElevationProfileInRacebook}
             onCheckedChange={onShowElevationProfileInRacebookChange}
+            disabled={disabled || !hasGpx}
+          />
+          <SwitchRow
+            label="Autoriser le téléchargement du GPX"
+            description="Affiche une icône de téléchargement du fichier sur la fiche course et le Livret."
+            checked={allowGpxDownload}
+            onCheckedChange={onAllowGpxDownloadChange}
             disabled={disabled || !hasGpx}
           />
         </div>

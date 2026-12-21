@@ -30,6 +30,7 @@ import {
 } from "./public-races";
 import { getSupabaseServiceConfig, type SupabaseServiceConfig } from "./supabase";
 import { PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
+import { publicRaceGpxDownloadPath } from "./race-gpx-download";
 
 const PUBLIC_RACE_GPX_FETCH_TIMEOUT_MS = 15_000;
 
@@ -150,6 +151,8 @@ export type PublicRaceDetail = PublicRace & {
   instagramUrl: string | null;
   facebookUrl: string | null;
   routePreview: PublicRaceRoutePreview | null;
+  /** Public GPX download link, only when the organizer allowed it (`gpxDisplay.allowDownload`) and a GPX is stored. */
+  gpxDownloadUrl: string | null;
   racebookAvailable: boolean;
   aidStations: PublicRaceAidStationSummary[];
   aidStationDetails: PublicRaceAidStation[] | null;
@@ -317,6 +320,7 @@ const emptyDetail = (race: PublicRace): PublicRaceDetail => ({
   instagramUrl: null,
   facebookUrl: null,
   routePreview: null,
+  gpxDownloadUrl: null,
   racebookAvailable: false,
   aidStations: [],
   aidStationDetails: null,
@@ -552,6 +556,8 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
       instagramUrl: eventDetails.instagramUrl,
       facebookUrl: eventDetails.facebookUrl,
       routePreview,
+      gpxDownloadUrl:
+        raceDetails.gpxDisplay.allowDownload && sourceRace.gpx_storage_path ? publicRaceGpxDownloadPath(race.id) : null,
       racebookAvailable: racebookIsLive,
       aidStations,
       aidStationDetails,

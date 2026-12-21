@@ -20,6 +20,7 @@ import { CourseRaceDayWeather } from "../../../components/course-weather/CourseR
 import { CourseTerrainBlock } from "../../../components/course-terrain/CourseTerrainBlock";
 import { RaceAidStationsTimeline } from "../_components/RaceAidStationsTimeline";
 import { RaceLivret } from "../_components/livret/RaceLivret";
+import { GpxDownloadLink } from "../_components/livret/LivretPanels";
 import { HERO_ESTIMATE_CTA_ID, RaceHeroSummary } from "../_components/RaceHeroSummary";
 import { RaceRouteExplorer } from "../_components/RaceRouteExplorer";
 import { RaceSectionTabs } from "../_components/RaceSectionTabs";
@@ -361,7 +362,10 @@ export default async function RacePage({ params }: PageProps) {
           ) : (
           <>
           <section id="route" className="scroll-mt-16 space-y-3" aria-labelledby="course-route-heading">
-            <h2 id="course-route-heading" className="text-xl font-bold text-foreground sm:text-2xl">Parcours et profil</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="course-route-heading" className="text-xl font-bold text-foreground sm:text-2xl">Parcours et profil</h2>
+              {race.gpxDownloadUrl ? <GpxDownloadLink href={race.gpxDownloadUrl} /> : null}
+            </div>
             {race.routePreview?.points.length ? (
               <div className="space-y-3">
                 <RaceRouteExplorer

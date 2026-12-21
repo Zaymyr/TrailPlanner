@@ -334,10 +334,13 @@ export const organizerRaceDetailsSchema = z.object({
     .object({
       showRoute: z.boolean().default(true),
       showElevationProfile: z.boolean().default(true),
+      /** Public GPX download icon on the course page and Livret. Off unless the organizer allows it. */
+      allowDownload: z.boolean().default(false),
     })
     .default({
       showRoute: true,
       showElevationProfile: true,
+      allowDownload: false,
     }),
   schedule: z
     .object({

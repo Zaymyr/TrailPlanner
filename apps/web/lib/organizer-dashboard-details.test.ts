@@ -12,15 +12,18 @@ import {
 } from "./organizer-dashboard-details";
 
 describe("parseOrganizerRaceDetails", () => {
-  it("defaults both RaceBook GPX visuals to visible and preserves organizer choices", () => {
+  it("defaults both RaceBook GPX visuals to visible, the GPX download to forbidden, and preserves organizer choices", () => {
     expect(parseOrganizerRaceDetails({}).gpxDisplay).toEqual({
       showRoute: true,
       showElevationProfile: true,
+      allowDownload: false,
     });
     expect(parseOrganizerRaceDetails({ gpxDisplay: { showRoute: false, showElevationProfile: true } }).gpxDisplay).toEqual({
       showRoute: false,
       showElevationProfile: true,
+      allowDownload: false,
     });
+    expect(parseOrganizerRaceDetails({ gpxDisplay: { allowDownload: true } }).gpxDisplay.allowDownload).toBe(true);
   });
 
   it("keeps legacy schedules compatible and normalizes structured finish cutoffs", () => {

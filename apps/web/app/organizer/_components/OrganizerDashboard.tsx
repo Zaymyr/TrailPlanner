@@ -1990,7 +1990,7 @@ export function OrganizerDashboard({
 
       const organizerDetails = {
         ...raceForm.organizerDetails,
-        gpxDisplay: { showRoute: false, showElevationProfile: false },
+        gpxDisplay: { showRoute: false, showElevationProfile: false, allowDownload: false },
       };
       setRaceForm((current) => ({ ...current, organizerDetails }));
       setEventDetail((current) =>
