@@ -236,7 +236,7 @@ The preview hash includes the SHA-256 digest of each recoverable GPX payload, no
 
 The organizer-side runner preview has been removed, but the GPX map and elevation profile remain inside the always-expanded `Course` editor because they validate the uploaded source file and drive ravito interpolation.
 
-The same editor stores `organizer_details.gpxDisplay.showRoute` and `showElevationProfile` per format. Both are backward-compatible `true` defaults. These switches independently hide the mobile RaceBook map and elevation profile without deleting the source GPX, changing parsed metrics, or hiding the Organizer validation previews.
+The same editor stores `organizer_details.gpxDisplay.showRoute` and `showElevationProfile` per format. Both are backward-compatible `true` defaults. `allowDownload` (default `false`) lets the organizer offer the source GPX as a public download (`GET /api/race-catalog/[id]/gpx/download`). These switches independently hide the mobile RaceBook map and elevation profile without deleting the source GPX, changing parsed metrics, or hiding the Organizer validation previews.
 
 When a source GPX exists, the editor also exposes a confirmed delete action. Successful deletion removes the Organizer map/profile previews immediately and turns both RaceBook display preferences off; importing a later GPX remains an explicit organizer action.
 

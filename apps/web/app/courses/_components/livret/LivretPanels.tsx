@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { extractTextLinks } from "../../../../lib/public-racebook-text";
 import type { LivretAccessBlock } from "../../../../lib/livret-access-format";
 import type { LivretServiceCategory, PublicRacebook } from "../../../../lib/public-racebook-view";
-import { AccessIcon, AlertIcon, BusIcon, CalendarIcon, CarIcon, ClockIcon, CourseIcon, InfoIcon, ExternalIcon, GlobeIcon, PeopleIcon, PhoneIcon, PinIcon, ServiceCategoryIcon } from "./icons";
+import { AccessIcon, AlertIcon, BusIcon, CalendarIcon, CarIcon, ClockIcon, CourseIcon, DownloadIcon, InfoIcon, ExternalIcon, GlobeIcon, PeopleIcon, PhoneIcon, PinIcon, ServiceCategoryIcon } from "./icons";
 
 /**
  * Presentational blocks shared by the web Livret coureur (race page) and the
@@ -20,6 +20,19 @@ export const LivretCardTitle = ({ children, icon }: { children: ReactNode; icon?
     {icon ? <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-surface text-brand">{icon}</span> : null}
     {children}
   </h3>
+);
+
+/** Icon link to the GPX file, shown only when the organizer allowed the download (`gpxDisplay.allowDownload`). */
+export const GpxDownloadLink = ({ href, label = "Télécharger le GPX" }: { href: string; label?: string }) => (
+  <a
+    href={href}
+    download
+    aria-label={label}
+    title={label}
+    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-brand-border bg-brand-surface text-brand transition hover:border-brand focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+  >
+    <DownloadIcon className="h-5 w-5" />
+  </a>
 );
 
 export const LivretEmpty = ({ children }: { children: ReactNode }) => (

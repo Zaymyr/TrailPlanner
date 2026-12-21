@@ -78,6 +78,9 @@ export const PeopleIcon = (props: IconProps) => (
 export const ExternalIcon = (props: IconProps) => (
   <Icon {...props}><path d="M9 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-4M14 4h6v6M20 4 11 13" /></Icon>
 );
+export const DownloadIcon = (props: IconProps) => (
+  <Icon {...props}><path d="M12 4v11" /><path d="m7.5 10.5 4.5 4.5 4.5-4.5" /><path d="M5 19h14" /></Icon>
+);
 export const StopwatchIcon = (props: IconProps) => (
   <Icon {...props}><circle cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 1.5M9.5 2.5h5M12 2.5V6" /></Icon>
 );

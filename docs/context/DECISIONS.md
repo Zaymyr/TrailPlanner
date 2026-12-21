@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-21 — Téléchargement du GPX autorisé par l'organisateur, interdit par défaut
+
+**Contexte.** Faustin veut que l'organisateur choisisse si le fichier GPX d'un format peut être téléchargé depuis la fiche course. Le tracé et le profil restent affichés : seul le téléchargement est contrôlé.
+
+**Décision.** Nouveau réglage `races.organizer_details.gpxDisplay.allowDownload` (défaut `false`, sans migration), interrupteur dans l'espace organisateur à côté de « Afficher le parcours / le profil ». Autorisé : une icône de téléchargement apparaît sur `/courses/[slug]` (et l'onglet Parcours du Livret web), servie par `GET /api/race-catalog/[id]/gpx/download`. Interdit : pas d'icône, la route répond 404. Pas de réglage côté `/admin`.
+
+**Conséquence.** Le réglage est lu en direct, sans republier le Livret. La route `GET /api/race-catalog/[id]/gpx` utilisée par le planificateur reste ouverte (le plan en a besoin) : le fichier n'est donc pas protégé techniquement, seul le téléchargement proposé l'est.
+
 ## 2026-12-21 — D+ / D- GPX calculé avec une hystérésis de 2 m
 
 **Contexte.** Sur le Tiken Trail, le 56 km affichait 814 m de D+ alors que le profil du tracé en annonce près de 1 200. Le calcul ignorait tout écart de 1 m entre deux points ; or les GPX Openrunner donnent des altitudes entières, donc chaque montée faite de marches de 1 m disparaissait.

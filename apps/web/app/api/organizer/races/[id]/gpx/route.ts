@@ -193,6 +193,7 @@ export async function DELETE(request: NextRequest, context: { params: { id?: str
           gpxDisplay: {
             showRoute: false,
             showElevationProfile: false,
+            allowDownload: false,
           },
         },
       }),

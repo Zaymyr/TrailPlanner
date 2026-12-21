@@ -42,6 +42,7 @@ import {
   LivretAccessPanel,
   LivretCard,
   LivretCardTitle,
+  GpxDownloadLink,
   LivretEmpty,
   LivretExternalAction,
   LivretServicesPanel,
@@ -309,7 +310,10 @@ function CoursePanel({
       <>
         {course.showRoute && points.length >= 2 ? (
           <LivretCard className="space-y-3">
-            <LivretCardTitle>{copy.courseMap}</LivretCardTitle>
+            <div className="flex items-center justify-between gap-3">
+              <LivretCardTitle>{copy.courseMap}</LivretCardTitle>
+              {race.gpxDownloadUrl ? <GpxDownloadLink href={race.gpxDownloadUrl} /> : null}
+            </div>
             <MountWhenShown placeholderClassName="h-56 animate-pulse rounded-md bg-muted sm:h-96">
               <RaceRouteExplorer
                 points={points.map((point) => ({ ...point, elevationM: point.elevationM ?? 0 }))}
@@ -321,7 +325,10 @@ function CoursePanel({
         ) : null}
         {course.showElevationProfile && points.length >= 2 ? (
           <div className="space-y-2">
-            <h3 className="px-1 text-base font-bold text-foreground">{copy.courseProfile}</h3>
+            <div className="flex items-center justify-between gap-3 px-1">
+              <h3 className="text-base font-bold text-foreground">{copy.courseProfile}</h3>
+              {race.gpxDownloadUrl && !(course.showRoute && points.length >= 2) ? <GpxDownloadLink href={race.gpxDownloadUrl} /> : null}
+            </div>
             <PublicElevationProfile
               points={points}
               aidStations={race.aidStations}

@@ -115,3 +115,5 @@ Switch-row normalization around route visibility does not change Leaflet renderi
 The Organizer course timeline uses persisted kilometers and existing GPX-derived station values only; it does not alter Leaflet geometry or map attribution.
 
 Organizer finishing styles do not change Leaflet rendering or attribution.
+
+GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (default `false`, organizer switch beside the route/profile switches) only adds or removes the public GPX download icon of `/courses/[slug]` and the web Livret (`PublicRaceDetail.gpxDownloadUrl`, `GET /api/race-catalog/[id]/gpx/download`, 404 when not allowed). No schema, RLS, visibility or publication change for this table or flow.
