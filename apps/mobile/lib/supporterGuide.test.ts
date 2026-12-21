@@ -73,6 +73,31 @@ describe('Supporter Guide presentation', () => {
     expect(presentation?.locations[0]?.actionUrl).toContain('google.com/maps/search');
     expect(presentation?.transportItems[0]).toMatchObject({ key: 'shuttles', schedule: '6h' });
   });
+
+  it('shows structured parkings and shuttle lines as blocks when the screen passes the block labels', () => {
+    const access = {
+      raceId: 'ultra', raceName: 'Ultra',
+      start: { label: null, address: null, latitude: null, longitude: null, mapsUrl: null },
+      finish: { label: null, address: null, latitude: null, longitude: null, mapsUrl: null },
+      parking: 'Ancien texte', shuttles: null, shuttleSchedule: null, roadRestrictions: null, mapUrl: null,
+      parkings: [{ id: 'p1', name: 'Parking du lac', location: { label: 'Route du lac', googleMapsUrl: 'https://maps.example/p1' }, capacity: 300, paid: false, note: null }],
+      shuttleLines: [{ id: 's1', from: { label: 'Lac', googleMapsUrl: null }, to: { label: 'Départ', googleMapsUrl: null }, days: ['2027-06-12'], startTime: '06:00', endTime: null, frequencyMinutes: null, bookingUrl: null, free: null, note: null }],
+    };
+    const copy = { sameLocation: 'Même lieu', start: 'Départ', finish: 'Arrivée', importantInfo: 'Info', restrictions: 'Restrictions', parking: 'Parkings', shuttles: 'Navettes' };
+    const blockCopy = {
+      parkingCount: '{count} parkings', capacity: '{count} places', free: 'Gratuit', paid: 'Payant', shuttleFree: 'Gratuite', shuttlePaid: 'Payante',
+      fromTime: 'Dès {time}', untilTime: 'Jusqu’à {time}', frequency: 'Toutes les {minutes} min', departureFallback: 'Départ', arrivalFallback: 'Arrivée',
+      openMaps: 'Ouvrir dans Maps', openDepartureMaps: 'Itinéraire vers le départ', openArrivalMaps: 'Itinéraire vers l’arrivée', bookShuttle: 'Réserver ma navette',
+    };
+
+    const structured = buildGuideAccessPresentation(access, copy, { copy: blockCopy, locale: 'fr' });
+    expect(structured?.transportItems.map((item) => item.description)).toEqual(['Parking du lac · 300 places', 'Lac → Départ']);
+    expect(structured?.transportItems[0]?.blocks?.[0]?.actions[0]?.url).toBe('https://maps.example/p1');
+    expect(structured?.transportItems[1]?.blocks?.[0]?.rows.map((row) => row.value)).toEqual(['sam. 12 juin', 'Dès 06:00']);
+
+    // Without the block labels the free text stays, as before.
+    expect(buildGuideAccessPresentation(access, copy)?.transportItems[0]).toMatchObject({ description: 'Ancien texte' });
+  });
 });
 
 describe('Supporter Guide live programme', () => {

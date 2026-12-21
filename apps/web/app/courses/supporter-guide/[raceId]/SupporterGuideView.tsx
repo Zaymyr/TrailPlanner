@@ -5,6 +5,7 @@ import type { SupporterGuidePayload, SupporterGuideStop, SupporterGuideTimelineE
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { readStoredSession } from "../../../../lib/auth-storage";
+import { buildLivretParkingBlocks, buildLivretShuttleBlocks, LIVRET_ACCESS_FORMAT_COPY, type LivretAccessFormatCopy } from "../../../../lib/livret-access-format";
 import type { LivretServiceCategory, PublicRacebook } from "../../../../lib/public-racebook-view";
 import {
   BibIcon,
@@ -77,6 +78,28 @@ const COPY = {
   },
 } as const;
 
+/** Labels of the structured parking and shuttle blocks (same wording as the app). */
+const ACCESS_FORMAT_COPY: Record<Locale, LivretAccessFormatCopy> = {
+  fr: LIVRET_ACCESS_FORMAT_COPY,
+  en: {
+    parkingCount: "{count} car parks",
+    capacity: "{count} spaces",
+    free: "Free",
+    paid: "Paid",
+    shuttleFree: "Free",
+    shuttlePaid: "Paid",
+    fromTime: "From {time}",
+    untilTime: "Until {time}",
+    frequency: "Every {minutes} min",
+    departure: "Departure",
+    arrival: "Arrival",
+    openMaps: "Open in Maps",
+    openDepartureMaps: "Directions to departure",
+    openArrivalMaps: "Directions to arrival",
+    bookShuttle: "Book my shuttle",
+  },
+};
+
 const tag = (locale: Locale) => (locale === "fr" ? "fr-FR" : "en-US");
 const isoDay = (value: string | null | undefined) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
@@ -118,7 +141,10 @@ const directionsUrl = (location: GuideAccess["start"]) =>
 const normalizeAddress = (value: string | null) => value?.trim().toLocaleLowerCase().replace(/\s+/g, " ") ?? "";
 
 /** Same grouping as the app's Accès section: « À retenir », « Départ et arrivée », « Venir sur place ». */
-function toAccessView(access: GuideAccess, labels: typeof COPY[Locale]["accessItems"]): PublicRacebook["access"] {
+function toAccessView(access: GuideAccess, labels: typeof COPY[Locale]["accessItems"], locale: Locale): PublicRacebook["access"] {
+  const parkings = access.parkings ?? [];
+  const shuttleLines = access.shuttleLines ?? [];
+  const formatCopy = ACCESS_FORMAT_COPY[locale];
   const sameLocation = Boolean(access.start.address && normalizeAddress(access.start.address) === normalizeAddress(access.finish.address));
   return {
     locations: sameLocation
@@ -132,10 +158,15 @@ function toAccessView(access: GuideAccess, labels: typeof COPY[Locale]["accessIt
       ...(access.roadRestrictions ? [{ label: labels.restrictions, value: access.roadRestrictions }] : []),
     ],
     transports: [
-      ...(access.parking ? [{ key: "parking" as const, title: labels.parking, lines: [access.parking], schedule: null }] : []),
-      ...(access.shuttles || access.shuttleSchedule
-        ? [{ key: "shuttles" as const, title: labels.shuttles, lines: [access.shuttles ?? access.shuttleSchedule!], schedule: access.shuttles ? access.shuttleSchedule : null }]
-        : []),
+      // Structured parkings and shuttle lines show one block each; otherwise the organizer's free text.
+      ...(parkings.length > 0
+        ? [{ key: "parking" as const, title: labels.parking, lines: [], schedule: null, blocks: buildLivretParkingBlocks(parkings, formatCopy, locale) }]
+        : access.parking ? [{ key: "parking" as const, title: labels.parking, lines: [access.parking], schedule: null }] : []),
+      ...(shuttleLines.length > 0
+        ? [{ key: "shuttles" as const, title: labels.shuttles, lines: [], schedule: null, blocks: buildLivretShuttleBlocks(shuttleLines, formatCopy, locale) }]
+        : access.shuttles || access.shuttleSchedule
+          ? [{ key: "shuttles" as const, title: labels.shuttles, lines: [access.shuttles ?? access.shuttleSchedule!], schedule: access.shuttles ? access.shuttleSchedule : null }]
+          : []),
     ],
     generalMapUrl: access.mapUrl,
   };
@@ -396,7 +427,7 @@ export function SupporterGuideView({ raceId }: { raceId: string }) {
           {practicalHasOwnContent && currentFormat ? (
             <>
               {practicalAccess
-                ? <LivretAccessPanel access={toAccessView(practicalAccess, labels.accessItems)} labels={labels.access} />
+                ? <LivretAccessPanel access={toAccessView(practicalAccess, labels.accessItems, locale)} labels={labels.access} />
                 : <LivretEmpty>{labels.emptyPractical}</LivretEmpty>}
               {guide.practical.thirdPartyBibPickup.filter((item) => item.raceId === currentFormat.raceId).map((item) => (
                 <LivretCard key={item.raceId} className="space-y-2">
