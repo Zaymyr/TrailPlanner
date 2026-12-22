@@ -60,7 +60,12 @@ function argumentValue(flag) {
 
 function changedFiles() {
   const base = argumentValue("--base");
-  const committed = base
+  // --worktree compares the branch point with the files on disk, so committed
+  // and uncommitted changes are checked together (used by the Claude Stop hook).
+  const includeWorktree = base && process.argv.includes("--worktree");
+  const committed = includeWorktree
+    ? commandOutput("git", ["diff", "--name-only", commandOutput("git", ["merge-base", base, "HEAD"])])
+    : base
     ? commandOutput("git", ["diff", "--name-only", `${base}...HEAD`])
     : commandOutput("git", ["diff", "--name-only", "HEAD"]);
   const untracked = commandOutput("git", ["ls-files", "--others", "--exclude-standard"]);

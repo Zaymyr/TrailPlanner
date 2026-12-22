@@ -1,7 +1,7 @@
 ---
 title: Agentic Development
 scope: workflow
-last_verified: 2026-11-19
+last_verified: 2026-12-22
 ai_priority: high
 related_files:
   - AGENTS.md
@@ -23,6 +23,11 @@ related_files:
   - .claude/agents/senior-developer.md
   - .claude/agents/reviewer.md
   - .claude/agents/architect.md
+  - .claude/settings.json
+  - .claude/hooks/docs-check.mjs
+  - .claude/skills/supabase/SKILL.md
+  - .claude/skills/supabase-postgres-best-practices/SKILL.md
+  - .claude/skills/mobile-ux-ui-auditor/SKILL.md
   - .github/pull_request_template.md
   - .github/CODEOWNERS
 related_tables: []
@@ -44,6 +49,8 @@ Use this workflow when an AI agent implements or reviews a production change. It
 - Parallel work: several agents may run at once when each owns a registered worktree, a `dev/*` branch, and a claimed file scope that overlaps no other active claim (see [Parallel agent work](#parallel-agent-work)).
 - Model tiers: light, standard, strong, and exceptional roles are defined once in root `AGENTS.md` and mapped to `.codex/agents/` (Codex) and `.claude/agents/` (Claude Code; the exceptional architect runs on `fable`).
 - Canonical entry point: every assistant starts from root `AGENTS.md`; vendor-specific files are pointers, not independent rule sets.
+- Shared skills: the canonical skills live in `.agents/skills/`, which Codex reads. Claude Code only loads `.claude/skills/`, so each skill has a short pointer file there with the same `name` and `description`. Pointers are used instead of symlinks because the primary checkout is on Windows.
+- Documentation hook: `.claude/settings.json` runs `.claude/hooks/docs-check.mjs` when Claude Code finishes a turn. It checks everything changed since the branch left `origin/main`, committed or not, and sends Claude back once if a related doc is missing.
 - User-owned working state: modifications and untracked files present before the task are preserved and excluded from the task unless the user explicitly says otherwise.
 - One PR per task: agent work is developed on `dev/*`, pushed to a single pull request into `main`, and validated on that PR's Vercel Preview and `development` OTA. Merging is the production release (see [Release Flow](release-flow.md)); agents never merge without the user's explicit go.
 
@@ -106,6 +113,8 @@ Rules:
 ## Validation
 
 - Run `npm run docs:check` to verify the `related_files` protocol for local changes.
+- Run `npm run docs:check -- --base origin/main --worktree` to check committed and uncommitted changes together, as the Claude Code hook does.
+- After adding or updating a skill in `.agents/skills/`, add its pointer in `.claude/skills/` or copy its new `description` there, then confirm it appears in a new Claude Code session.
 - For parallel work, run `node scripts/agent-scope.mjs verify <task>`; for changes to the scope tool itself, run `node --test scripts/agent-scope.test.mjs`.
 - Run `npm run verify` before requesting review.
 - Confirm every acceptance criterion has observable evidence rather than relying on the agent's narrative.

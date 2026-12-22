@@ -2,6 +2,7 @@
 title: Ship a Feature
 scope: workflow
 last_verified: 2026-12-17
+# Docs check hook (2026-12-22): only the web CI paragraph on docs:check was re-verified.
 # Mobile session replay (2026-12-17): adding a native module (here `posthog-react-native-session-replay`) ships only in a new EAS binary; the JS must detect the module so the production OTA stays safe on older binaries of the same runtime.
 ai_priority: medium
 related_files:
@@ -97,7 +98,7 @@ git log --branches --not --remotes --oneline
 
    For every `worktree` path in the first command, run `git -C <path> status --short --branch`. Stop the release when any worktree is dirty or when any commit is local-only. Resolve each item by committing and pushing it, integrating it into the release branch, or obtaining an explicit user decision to abandon it. A clean current directory alone is not sufficient evidence.
 
-The web CI workflow runs on pull requests and on `main`; it also accepts a manual dispatch. It fetches Git history and runs `npm run docs:check` against the pull-request base commit or the previous `main` commit, then runs lint, typecheck, the complete web Vitest suite, and the production build. The mobile pre-check runs on pull requests and on `main` when mobile code, shared packages, workspace manifests, the lockfile, Turbo configuration, or its workflow changes. It blocks on mobile lint, typecheck, unit tests, and Expo dependency compatibility. Keep targeted local tests for fast feedback, but do not remove these full gates from CI.
+The web CI workflow runs on pull requests and on `main`; it also accepts a manual dispatch. It fetches Git history and runs `npm run docs:check` against the pull-request base commit or the previous `main` commit (locally, Claude Code runs the same check when it finishes a turn; see [Agentic Development](agentic-development.md)), then runs lint, typecheck, the complete web Vitest suite, and the production build. The mobile pre-check runs on pull requests and on `main` when mobile code, shared packages, workspace manifests, the lockfile, Turbo configuration, or its workflow changes. It blocks on mobile lint, typecheck, unit tests, and Expo dependency compatibility. Keep targeted local tests for fast feedback, but do not remove these full gates from CI.
 
 For delivery, follow [Release Flow](release-flow.md): one PR into `main` per task, validated on its own Preview and `development` OTA, then merged. The release workflow deploys only what the merged range contains, in order (migrations, web, OTA), and reports on the PR. Vercel's Git integration builds nothing (`git.deploymentEnabled: false`): Previews and production are built in GitHub Actions and uploaded prebuilt, so Vercel bills no build minutes.
 
