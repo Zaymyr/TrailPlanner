@@ -6,6 +6,7 @@ import { z } from "zod";
 import { parseGpx } from "../../../../../lib/gpx/parseGpx";
 import { normalizeImportedWaypoints } from "../../../../../lib/gpx/normalizeImportedWaypoints";
 import { checkRateLimit, withSecurityHeaders } from "../../../../../lib/http";
+import { isRaceGpxDownloadAllowed } from "../../../../../lib/race-gpx-download";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -21,8 +22,14 @@ const paramsSchema = z.object({
 const catalogRaceSchema = z.object({
   id: z.string().uuid(),
   gpx_storage_path: z.string().nullable().optional(),
+  organizer_details: z.unknown().nullable().optional(),
 });
 
+/**
+ * Raw GPX of a live catalog race, served only when the organizer allowed its download
+ * (`organizer_details.gpxDisplay.allowDownload`, off by default): 404 otherwise. The visitor planner
+ * reads `GET /api/race-catalog/[id]/course` instead, which carries no coordinates.
+ */
 export async function GET(_request: NextRequest, context: { params: { id?: string } }) {
   const supabaseAnon = getSupabaseAnonConfig();
   const supabaseService = getSupabaseServiceConfig();
@@ -39,7 +46,7 @@ export async function GET(_request: NextRequest, context: { params: { id?: strin
   }
 
   const raceResponse = await fetch(
-    `${supabaseAnon.supabaseUrl}/rest/v1/races?id=eq.${parsedParams.data.id}&is_live=eq.true&select=id,gpx_storage_path&limit=1`,
+    `${supabaseAnon.supabaseUrl}/rest/v1/races?id=eq.${parsedParams.data.id}&is_live=eq.true&select=id,gpx_storage_path,organizer_details&limit=1`,
     {
       headers: {
         apikey: supabaseAnon.supabaseAnonKey,
@@ -55,7 +62,7 @@ export async function GET(_request: NextRequest, context: { params: { id?: strin
 
   const race = z.array(catalogRaceSchema).parse(await raceResponse.json())?.[0];
 
-  if (!race) {
+  if (!race || !isRaceGpxDownloadAllowed(race.organizer_details)) {
     return withSecurityHeaders(NextResponse.json({ message: "Race not found." }, { status: 404 }));
   }
 

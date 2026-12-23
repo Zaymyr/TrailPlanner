@@ -1,3 +1,6 @@
+import type { CatalogCourse } from "../../../../lib/race-gpx-course";
+import type { ParsedGpx } from "./gpx-standard";
+import { dedupeAidStations, sanitizeElevationProfile } from "./plan-sanitizers";
 import type { AidStation, ElevationPoint } from "../types";
 
 /** Row returned by `GET /api/race-catalog/[id]/aid-stations` (public catalog aid stations). */
@@ -54,3 +57,19 @@ export function resolvePreviewElevationGain(
   if (profile.length > 1) return elevationGainFromProfile(profile);
   return fallback;
 }
+
+/**
+ * Planner shape of the server-parsed catalog course (`GET /api/race-catalog/[id]/course`): same aid stations
+ * (waypoints + finish) and elevation profile as the former client-side parse of the raw GPX, without coordinates.
+ */
+export const catalogCourseToParsedGpx = (course: CatalogCourse, defaultFinishName: string): ParsedGpx => {
+  const distanceKm = Number(course.distanceKm.toFixed(1));
+  return {
+    distanceKm,
+    aidStations: dedupeAidStations([
+      ...course.waypointAidStations.map((station) => ({ name: station.name, distanceKm: station.distanceKm })),
+      { name: course.finishName || defaultFinishName, distanceKm, waterRefill: true },
+    ]),
+    elevationProfile: sanitizeElevationProfile(course.elevationProfile),
+  };
+};

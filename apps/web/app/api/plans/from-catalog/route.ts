@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getUserEntitlements } from "../../../../lib/entitlements";
 import { getRunnerMonetizationEnabled } from "../../../../lib/runner-access";
 import { parseGpx } from "../../../../lib/gpx/parseGpx";
-import { normalizeImportedWaypoints } from "../../../../lib/gpx/normalizeImportedWaypoints";
+import { mapWaypointsToAidStations } from "../../../../lib/race-gpx-course";
 import { checkRateLimitAsync, withSecurityHeaders } from "../../../../lib/http";
 import { loadOrganizerAidStationProductsForStations } from "../../../../lib/organizer-aid-station-products";
 import { parseOrganizerAidStationDetails } from "../../../../lib/organizer-dashboard-details";
@@ -86,18 +86,6 @@ const loadExistingRacePlan = async (
   const parsed = planRowSchema.safeParse(rows[0]);
   return parsed.success ? parsed.data : null;
 };
-
-const mapWaypointsToAidStations = (
-  points: Array<{ lat: number; lng: number; distKmCum: number }>,
-  waypoints: Array<{ lat: number; lng: number; name?: string | null; desc?: string | null }>
-) =>
-  normalizeImportedWaypoints(points, waypoints).aidStations.map((station) => ({
-    name: station.name,
-    distanceKm: station.distanceKm,
-    waterRefill: true,
-    solidRefill: true,
-    assistanceAllowed: true,
-  }));
 
 export async function POST(request: NextRequest) {
   const supabaseAnon = getSupabaseAnonConfig();

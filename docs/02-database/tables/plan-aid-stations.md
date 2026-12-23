@@ -111,3 +111,5 @@ where plan_id = '<plan-id>';
 - [GPX Import](../../03-business-rules/gpx-import.md)
 - [Organizer Race Management](../../03-business-rules/organizer-race-management.md)
 - [Relationships](../relationships.md)
+
+Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
