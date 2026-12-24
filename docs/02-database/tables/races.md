@@ -5,7 +5,8 @@ title: races Table
 scope: database
 
 last_verified: 2026-12-21
-# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
+# Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list was lenient until 2026-12-24.
 # Catalogue publication (2026-12-04): name + date + distance (+ location and source URL) is enough to publish; thin formats (no D+, GPX, aid station) are noindex on the web. Publish the edition before its formats: the edition-visibility trigger re-hides formats updated in the same statement.
 # Salon import fix (2026-11-23): the SaintéLyon-salon migration drops five empty GPX-only updates that failed the first release; its data and visibility contract are unchanged.
 # Event hubs (2026-11-22): the hub reads `racebook_is_live` of its featured formats (service role, explicit columns) for the Livret coureur promise; landing pages list only dated upcoming formats; no format column or visibility rule changes.

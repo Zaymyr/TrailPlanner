@@ -196,7 +196,8 @@ export default async function RacePage({ params }: PageProps) {
   // route / ravitos / practical sections when the format has one.
   const [detail, races, racebook] = await Promise.all([
     getPublicRaceDetail(resolution.race),
-    getPublicRaces(),
+    // Only feeds related links here: a failed catalogue read must not take the course page down.
+    getPublicRaces().catch((): PublicRace[] => []),
     getPublicRacebook(resolution.race.id),
   ]);
   if (!detail) notFound();

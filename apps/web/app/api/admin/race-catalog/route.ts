@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { withSecurityHeaders } from "../../../../lib/http";
+import { pagedReadParams, readAllRowsById } from "../../../../lib/supabase-paged-read";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -40,6 +41,9 @@ const raceRowSchema = z.object({
   race_events: raceEventSchema.nullable().optional(),
 });
 
+/** Supabase answered with an error status. */
+class CatalogReadError extends Error {}
+
 export async function GET(request: NextRequest) {
   const supabaseConfig = getSupabaseAnonConfig();
   const supabaseService = getSupabaseServiceConfig();
@@ -69,38 +73,34 @@ export async function GET(request: NextRequest) {
       apikey: supabaseService.supabaseServiceRoleKey,
       Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
     };
-    const [response, eventsResponse] = await Promise.all([
-      fetch(
-        `${supabaseConfig.supabaseUrl}/rest/v1/races?select=id,name,event_id,location_text,location,distance_km,elevation_gain_m,elevation_loss_m,trace_provider,trace_id,external_site_url,thumbnail_url,gpx_storage_path,is_live,slug,created_at,race_events(id,name,short_name,location,race_date,thumbnail_url,is_live)&order=name.asc`,
-        {
+    // Read page by page: a single request is silently cut at 1,000 rows by PostgREST.
+    const readAll = <T extends { id: string }>(path: string, schema: z.ZodType<T>) =>
+      readAllRowsById(async (afterId) => {
+        const response = await fetch(`${supabaseConfig.supabaseUrl}/rest/v1/${path}&${pagedReadParams(afterId)}`, {
           headers,
           cache: "no-store",
-        }
+        });
+        if (!response.ok) throw new CatalogReadError(await response.text());
+        return z.array(schema).parse(await response.json());
+      });
+    const byName = (left: { name: string }, right: { name: string }) => left.name.localeCompare(right.name, "fr");
+
+    const [rows, events] = await Promise.all([
+      readAll(
+        "races?select=id,name,event_id,location_text,location,distance_km,elevation_gain_m,elevation_loss_m,trace_provider,trace_id,external_site_url,thumbnail_url,gpx_storage_path,is_live,slug,created_at,race_events(id,name,short_name,location,race_date,thumbnail_url,is_live)",
+        raceRowSchema,
       ),
-      fetch(
-        `${supabaseConfig.supabaseUrl}/rest/v1/race_events?select=id,name,short_name,location,race_date,thumbnail_url,is_live&order=name.asc`,
-        {
-          headers,
-          cache: "no-store",
-        }
-      ),
+      readAll("race_events?select=id,name,short_name,location,race_date,thumbnail_url,is_live", raceEventSchema),
     ]);
-
-    if (!response.ok) {
-      console.error("Unable to load race catalog", await response.text());
-      return withSecurityHeaders(NextResponse.json({ message: "Unable to load race catalog." }, { status: 502 }));
-    }
-
-    if (!eventsResponse.ok) {
-      console.error("Unable to load race events", await eventsResponse.text());
-      return withSecurityHeaders(NextResponse.json({ message: "Unable to load race events." }, { status: 502 }));
-    }
-
-    const rows = z.array(raceRowSchema).parse(await response.json());
-    const events = z.array(raceEventSchema).parse(await eventsResponse.json());
+    rows.sort(byName);
+    events.sort(byName);
 
     return withSecurityHeaders(NextResponse.json({ races: rows, events }));
   } catch (error) {
+    if (error instanceof CatalogReadError) {
+      console.error("Unable to load race catalog", error.message);
+      return withSecurityHeaders(NextResponse.json({ message: "Unable to load race catalog." }, { status: 502 }));
+    }
     console.error("Unexpected error while loading race catalog", error);
     return withSecurityHeaders(NextResponse.json({ message: "Unable to load race catalog." }, { status: 500 }));
   }

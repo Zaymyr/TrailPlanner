@@ -1,11 +1,47 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const supabaseMocks = vi.hoisted(() => ({
   fetchSupabaseUser: vi.fn(),
 }));
+
+describe("GET /api/race-catalog", () => {
+  const catalogRace = (id: string, name: string) => ({
+    id: `${id}1111111-1111-4111-8111-111111111111`, name, distance_km: 10, elevation_gain_m: 250,
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns every page sorted by name and keeps the search on each page", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json([catalogRace("a", "Trail Z")]))
+      .mockResolvedValueOnce(Response.json([catalogRace("b", "Trail A")]))
+      .mockResolvedValueOnce(Response.json([])));
+
+    const response = await GET(new NextRequest("http://localhost/api/race-catalog?search=trail"));
+
+    expect(response.status).toBe(200);
+    const { races } = await response.json() as { races: Array<{ name: string }> };
+    expect(races.map((race) => race.name)).toEqual(["Trail A", "Trail Z"]);
+    const urls = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
+    expect(urls).toHaveLength(3);
+    expect(urls.every((url) => url.includes("trail") && url.includes("is_live=eq.true"))).toBe(true);
+    expect(urls[1]).toContain("id=gt.a1111111-1111-4111-8111-111111111111");
+  });
+
+  it("answers 502 instead of a partial list when a later page fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json([catalogRace("a", "Trail Z")]))
+      .mockResolvedValueOnce(new Response("upstream", { status: 503 })));
+
+    expect((await GET(new NextRequest("http://localhost/api/race-catalog"))).status).toBe(502);
+  });
+});
 
 describe("POST /api/race-catalog", () => {
   beforeEach(() => {
