@@ -43,10 +43,10 @@ describe("organizer dashboard UTF-8 copy", () => {
   });
 
   it("keeps the website import review copy free from mojibake sequences", () => {
-    const absolutePath = resolve(process.cwd(), "app/organizer/_components/OrganizerDashboard.tsx");
+    const absolutePath = resolve(process.cwd(), "app/organizer/_components/dashboard/website-import-dialog.tsx");
     const source = readFileSync(absolutePath, "utf8").replace(/\r\n/g, "\n");
-    const start = source.indexOf("<Dialog\n        open={websiteImportOpen");
-    const end = source.lastIndexOf("\n    </div>\n  );");
+    const start = source.indexOf("<Dialog\n      open\n");
+    const end = source.lastIndexOf("\n    </Dialog>\n  );");
     const websiteImportSection = source.slice(start, end);
 
     expect(start).toBeGreaterThanOrEqual(0);

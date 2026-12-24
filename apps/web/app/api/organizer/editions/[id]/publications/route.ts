@@ -9,6 +9,7 @@ import { invalidateRacebookCache } from "../../../../../../lib/racebook-cache";
 import { hasBlockingRacebookPublicationIssue } from "../../../../../../lib/racebook-publication-checks";
 import {
   buildRacebookPublishedSnapshot,
+  loadEditionPublicationStates,
   loadRacebookPublication,
   loadRacebookPublicationChecks,
   loadRacebookPublicationState,
@@ -20,21 +21,42 @@ import {
 const editionSchema = z.object({ id: z.string().uuid(), event_id: z.string().uuid() });
 const stateSchema = z.object({ race_id: z.string().uuid(), draft_revision: z.coerce.number().int(), published_source_revision: z.coerce.number().int().nullable() });
 
-export async function POST(request: NextRequest, context: { params: { id?: string } }) {
+async function authorize(request: NextRequest, context: { params: { id?: string } }) {
   const auth = await requireOrganizerAuth(request);
-  if ("error" in auth) return auth.error;
+  if ("error" in auth) return auth;
   const params = uuidParamSchema.safeParse(context.params);
-  if (!params.success) return jsonError("Invalid edition id.", 400);
+  if (!params.success) return { error: jsonError("Invalid edition id.", 400) };
 
   const editionResponse = await fetch(
     `${auth.serviceConfig.supabaseUrl}/rest/v1/race_event_editions?id=eq.${params.data.id}&select=id,event_id&limit=1`,
     { headers: serviceHeaders(auth.serviceConfig, ""), cache: "no-store" },
   );
-  if (!editionResponse.ok) return jsonError("Impossible de vérifier cette édition.", 502);
+  if (!editionResponse.ok) return { error: jsonError("Impossible de vérifier cette édition.", 502) };
   const edition = z.array(editionSchema).parse(await editionResponse.json())[0] ?? null;
-  if (!edition) return jsonError("Édition introuvable.", 404);
+  if (!edition) return { error: jsonError("Édition introuvable.", 404) };
   const membership = await requireEventOrganizer(auth.serviceConfig, auth.user, edition.event_id);
-  if (membership !== true) return membership.error;
+  if (membership !== true) return membership;
+  return { ...auth, edition };
+}
+
+/** Publication state of every format of the edition, for the dashboard header. */
+export async function GET(request: NextRequest, context: { params: { id?: string } }) {
+  const auth = await authorize(request, context);
+  if ("error" in auth) return auth.error;
+  try {
+    return withSecurityHeaders(NextResponse.json({
+      states: await loadEditionPublicationStates(auth.serviceConfig, auth.edition.id),
+    }));
+  } catch (error) {
+    console.error("Unable to load edition publication states", error);
+    return jsonError("Impossible de charger l’état de publication.", 502);
+  }
+}
+
+export async function POST(request: NextRequest, context: { params: { id?: string } }) {
+  const auth = await authorize(request, context);
+  if ("error" in auth) return auth.error;
+  const { edition } = auth;
 
   const [readiness, entitlement] = await Promise.all([
     validateOrganizerEditionPublication(auth.serviceConfig, edition.event_id, edition.id),

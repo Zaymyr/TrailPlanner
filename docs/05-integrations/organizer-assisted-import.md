@@ -25,6 +25,7 @@ related_files:
   - supabase/migrations/20261202170000_open_organizer_import_with_daily_quota.sql
   - apps/web/app/organizer/_components/dashboard/legacy-conversion-panel.tsx
   - apps/web/app/organizer/_components/OrganizerDashboard.tsx
+  - apps/web/app/organizer/_components/dashboard/website-import-dialog.tsx
   - apps/web/app/organizer/_components/dashboard/organizer-import-documents.ts
   - apps/web/app/organizer/_components/dashboard/organizer-import-documents.test.ts
   - apps/web/app/organizer/_components/dashboard/types.ts
@@ -113,3 +114,9 @@ Client: the dialog shows the analyses left (or, when none is left, the local tim
 Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.
 
 GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (default `false`, organizer switch beside the route/profile switches) only adds or removes the public GPX download icon of `/courses/[slug]` and the web Livret (`PublicRaceDetail.gpxDownloadUrl`, `GET /api/race-catalog/[id]/gpx/download`, 404 when not allowed). No schema, RLS, visibility or publication change for this table or flow.
+
+## Import dialog module (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The dialog, its quota reading, its two passes and its analytics live in `dashboard/website-import-dialog.tsx`, loaded and mounted only while open: closing it aborts the reading in progress and drops the draft. The dashboard passes the prefilled URL (`?importUrl=` or the event website), saves pending edits before an import is applied, and reloads the event afterwards. Requests and server rules are unchanged.

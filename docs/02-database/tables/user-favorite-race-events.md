@@ -193,3 +193,9 @@ Catalog scroll performance (2026-11-09): the Courses list renders memoized `Cata
 Past/upcoming classification of followed events (catalog and `Mes courses`) uses the event end date: the latest of `race_events.race_date` and its formats' `races.race_date` (`getCatalogEventEndDate`).
 
 The upcoming-race banner of the mobile catalog (2026-11-29) reads only these favorites: the user can favorite the race they take part in, whereas a recently viewed race, the demo included, no longer feeds it.
+
+## Organizer dashboard loading and saving (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The dashboard and its event-detail read were reorganized (same requests, permissions and fields), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#data-safety-of-the-dashboard-saves-2026-12-24). No change to this document's subject.

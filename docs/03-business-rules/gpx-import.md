@@ -395,3 +395,9 @@ Partner report note (2026-11-22): the Organizer dashboard adds a « Rapport part
 When a format has a GPX, the GPX D+ / D- wins over a typed value. After a change of the elevation rule, `/admin/system/maintenance` → « Recalculer le D+/D- des GPX » (`POST /api/admin/race-catalog/gpx-elevation-recompute`, admin only) re-reads every `races.gpx_storage_path` object and rewrites `elevation_gain_m` / `elevation_loss_m` with the current `parseGpx` stats. Rows whose values differ by less than 1 m, and GPX without any elevation sample, are left untouched; `gpx_path`-only legacy rows (placeholders) are ignored. It runs a dry run first, then real batches of 20 ordered by race id (`afterId` cursor). Each real batch that changes something writes one admin audit line holding the previous and new values, which is the way back. Frozen Livret publications and saved plans keep their snapshot values.
 
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
+
+## Organizer dashboard loading and saving (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The dashboard and its event-detail read were reorganized (same requests, permissions and fields), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#data-safety-of-the-dashboard-saves-2026-12-24). No change to this document's subject.

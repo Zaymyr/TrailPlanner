@@ -9,13 +9,8 @@ import { filterCommandItems } from "../../../components/ui/command-palette-filte
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../../components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../components/ui/dialog";
 import { cn } from "../../../components/utils";
-import {
-  OnboardingOverlay,
-  type OnboardingOverlayCopy,
-} from "../../../components/race-planner/OnboardingOverlay";
-import { buildCumulativeElevationTotals, GpxParseError, parseGpx } from "../../../lib/gpx/parseGpx";
+import type { OnboardingOverlayCopy } from "../../../components/race-planner/OnboardingOverlay";
 import { type FuelType } from "../../../lib/fuel-types";
-import { normalizeImportedWaypoints } from "../../../lib/gpx/normalizeImportedWaypoints";
 import {
   defaultOrganizerAidStationDetails,
   defaultOrganizerRaceDetails,
@@ -37,6 +32,17 @@ import {
   type OrganizerRaceModuleKey,
 } from "../../../lib/organizer-modules";
 import { useVerifiedSession } from "../../hooks/useVerifiedSession";
+import { useEditionPublicationStates } from "./dashboard/use-edition-publication-states";
+import { useOrganizerSession } from "./dashboard/use-organizer-session";
+import {
+  collectSavedDraftIds,
+  getCoursePointKey,
+  getLoadedCourseCollections,
+  getMissingCourseCollections,
+  withDraftKeys,
+  withSavedDraftIds,
+  type CourseCollection,
+} from "./dashboard/course-collections";
 import {
   getChangedFieldNames,
   getDaysUntilDate,
@@ -48,7 +54,7 @@ import {
   trackOrganizerRaceUpdated,
 } from "../../../lib/product-analytics";
 import { buildOrganizerCompletion, type OrganizerCompletionSummary, type OrganizerModuleId } from "./completion";
-import { ADD_FORMAT_TAB_ID, emptyProductForm, EVENT_TAB_ID, MAX_EVENT_IMAGE_SIZE_BYTES } from "./dashboard/constants";
+import { ADD_FORMAT_TAB_ID, emptyProductForm, EVENT_TAB_ID, MAX_EVENT_IMAGE_SIZE_BYTES, WEBSITE_IMPORT_REQUIRED_FIELD_LABELS } from "./dashboard/constants";
 import { ContextualHelp, OrganizerToast, type RacebookVisibilityState } from "./dashboard/controls";
 import { trackOrganizerFieldSearchNoResult, trackOrganizerFieldSearchSelected } from "./dashboard/field-search-analytics";
 import { buildOrganizerFieldSearch, type OrganizerFieldTarget } from "./dashboard/field-search-index";
@@ -64,12 +70,11 @@ import {
   writeOrganizerGpxPreviewCache,
   writeOrganizerProductCatalogCache,
   writeOrganizerRaceSidecarsCache,
-  type OrganizerRaceSidecars,
+  type OrganizerLoadedSidecars,
 } from "./dashboard/data-cache";
-import { AccessEditor, BibPickupEditor, EquipmentEditor, RaceBibPickupEditor } from "./dashboard/detail-editors";
 import { EventInfoEditor, FormatsEditor } from "./dashboard/event-format-editors";
 import { isValidInstagramUrl, normalizeInstagramUrl } from "./dashboard/form-kit/validation";
-import { ConfirmDialog, MultiFileField, SaveStatus, SectionHeader, SelectField } from "./dashboard/form-kit";
+import { ConfirmDialog, SaveStatus, SectionHeader, SelectField } from "./dashboard/form-kit";
 import {
   aidStationRowsToDrafts,
   applyGpxStatsToRaceForm,
@@ -104,32 +109,9 @@ import {
   toNumberOrNull,
   type OrganizerAidStationRow,
 } from "./dashboard/helpers";
-import {
-  isOrganizerImportDocumentMimeType,
-  removeTemporaryOrganizerImportDocuments,
-  uploadTemporaryOrganizerImportDocuments,
-  WEBSITE_IMPORT_MAX_DOCUMENT_BYTES,
-  type OrganizerImportDocumentReference,
-  type OrganizerImportUploadProgress,
-} from "./dashboard/organizer-import-documents";
 import { shouldOpenOrganizerOnboarding } from "./dashboard/onboarding";
-import { OrganizerInvoicesDialog } from "./dashboard/invoices-dialog";
-import { OrganizerAnalyticsPanel } from "./dashboard/analytics-panel";
-import { SponsorReportCard } from "./dashboard/sponsor-report-card";
-import { PublicationReview, type PublicationAffiliateSlot } from "./dashboard/publication-review";
+import type { PublicationAffiliateSlot } from "./dashboard/publication-review";
 import { hasBlockingRacebookPublicationIssue, type RacebookPublicationIssue } from "../../../lib/racebook-publication-checks";
-import {
-  buildInitialWebsiteImportFieldSelections,
-  buildInitialWebsiteImportFormatDecisions,
-} from "./dashboard/website-import-review-details";
-import { describeWebsiteImportQuota, describeWebsiteImportWaiting } from "./dashboard/website-import-status";
-import {
-  trackWebsiteImportAllowanceExhausted,
-  trackWebsiteImportApplied,
-  trackWebsiteImportFailed,
-  trackWebsiteImportFormatsFound,
-  trackWebsiteImportStarted,
-} from "./dashboard/website-import-analytics";
 import {
   CompletionTabsPanel,
   OrganizerNoMembershipCard,
@@ -154,12 +136,6 @@ import type {
   RelayPointDraft,
   StationProduct,
   SupporterPointDraft,
-  WebsiteImportDiscoveryResponse,
-  WebsiteImportFieldSelection,
-  WebsiteImportFormatDecision,
-  WebsiteImportQuota,
-  WebsiteImportReviewWorkflow,
-  WebsiteImportWorkflow,
 } from "./dashboard/types";
 
 const MAX_RACE_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
@@ -214,11 +190,6 @@ const getEventValidationMessage = (form: EventFormValues) => !form.name.trim()
               ? "Le numéro du contact d’urgence est invalide."
               : null;
 type OrganizerPricingIntent = "publication" | "notification" | "upgrade";
-const WEBSITE_IMPORT_REQUIRED_FIELD_LABELS: Record<string, string> = {
-  race_date: "date",
-  distance_km: "distance",
-  elevation_gain_m: "D+",
-};
 const EMPTY_DIRTY_MODULES = new Set<OrganizerModuleId>();
 const ORGANIZER_ONBOARDING_COPY: OnboardingOverlayCopy = {
   closeLabel: "Passer le guide",
@@ -301,13 +272,42 @@ const BrandingEditor = dynamic(
   () => import("./dashboard/branding-editor").then((module) => module.BrandingEditor),
   { loading: editorLoading }
 );
-const WebsiteImportFieldReview = dynamic(
-  () => import("./dashboard/website-import-review-details").then((module) => module.WebsiteImportFieldReview),
+const AccessEditor = dynamic(
+  () => import("./dashboard/detail-editors").then((module) => module.AccessEditor),
   { loading: editorLoading }
 );
-const WebsiteImportFormatDiscoveryReview = dynamic(
-  () => import("./dashboard/website-import-review-details").then((module) => module.WebsiteImportFormatDiscoveryReview),
+const BibPickupEditor = dynamic(
+  () => import("./dashboard/detail-editors").then((module) => module.BibPickupEditor),
   { loading: editorLoading }
+);
+const EquipmentEditor = dynamic(
+  () => import("./dashboard/detail-editors").then((module) => module.EquipmentEditor),
+  { loading: editorLoading }
+);
+const RaceBibPickupEditor = dynamic(
+  () => import("./dashboard/detail-editors").then((module) => module.RaceBibPickupEditor),
+  { loading: editorLoading }
+);
+const OrganizerAnalyticsPanel = dynamic(
+  () => import("./dashboard/analytics-panel").then((module) => module.OrganizerAnalyticsPanel),
+  { loading: editorLoading }
+);
+const SponsorReportCard = dynamic(
+  () => import("./dashboard/sponsor-report-card").then((module) => module.SponsorReportCard),
+  { loading: editorLoading }
+);
+const PublicationReview = dynamic(
+  () => import("./dashboard/publication-review").then((module) => module.PublicationReview),
+  { loading: editorLoading }
+);
+const OrganizerInvoicesDialog = dynamic(
+  () => import("./dashboard/invoices-dialog").then((module) => module.OrganizerInvoicesDialog)
+);
+const OnboardingOverlay = dynamic(
+  () => import("../../../components/race-planner/OnboardingOverlay").then((module) => module.OnboardingOverlay)
+);
+const WebsiteImportDialog = dynamic(
+  () => import("./dashboard/website-import-dialog").then((module) => module.WebsiteImportDialog)
 );
 
 type OrganizerSaveOptions = {
@@ -364,21 +364,34 @@ const ORGANIZER_OFFER_DETAILS: Record<PaidOrganizerTier, { description: string; 
   },
 };
 
+type LoadedCourse = { raceId: string; collections: CourseCollection[] } | null;
+
+const COURSE_COLLECTION_PATHS: Record<CourseCollection, string> = {
+  aidStations: "aid-stations",
+  relayPoints: "relay-points",
+  stationProducts: "aid-station-products",
+  supporterPoints: "supporter-points",
+};
+
 const paidOrganizerTiers: PaidOrganizerTier[] = ["essential", "complete", "signature"];
 
-export function OrganizerDashboard({
-  requestedEventId = null,
-  requestedImportUrl = null,
-}: {
+type OrganizerDashboardProps = {
   requestedEventId?: string | null;
   requestedImportUrl?: string | null;
-}) {
-  const { session, isLoading } = useVerifiedSession();
+};
+
+/** Remounts the workspace when the signed-in user changes, so no state crosses two accounts. */
+export function OrganizerDashboard(props: OrganizerDashboardProps) {
+  const { session } = useVerifiedSession();
+  return <OrganizerWorkspace key={session?.id ?? "signed-out"} {...props} />;
+}
+
+function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null }: OrganizerDashboardProps) {
+  const { session, isLoading, isAuthenticated, authHeaders, getAccessToken, organizerFetch } = useOrganizerSession();
   const [memberships, setMemberships] = useState<MembershipRow[]>([]);
   const [claims, setClaims] = useState<ClaimRow[]>([]);
   const [editionRequests, setEditionRequests] = useState<EditionRequestRow[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequestRow[]>([]);
-  const [publicationStatesByRace, setPublicationStatesByRace] = useState<Record<string, RacebookPublicationState>>({});
   const [publicationHistory, setPublicationHistory] = useState<RacebookPublicationHistoryItem[]>([]);
   const [publicationHistoryRaceId, setPublicationHistoryRaceId] = useState<string | null>(null);
   const [publicationDialog, setPublicationDialog] = useState<{
@@ -421,7 +434,7 @@ export function OrganizerDashboard({
   const [pendingFieldTarget, setPendingFieldTarget] = useState<OrganizerFieldTarget | null>(null);
   const [stationProducts, setStationProducts] = useState<StationProduct[]>([]);
   const [catalogProducts, setCatalogProducts] = useState<FuelProduct[]>([]);
-  const [sidecarLoadedRaceId, setSidecarLoadedRaceId] = useState<string | null>(null);
+  const [loadedCourse, setLoadedCourseState] = useState<LoadedCourse>(null);
   const [gpxLoadedRaceKey, setGpxLoadedRaceKey] = useState<string | null>(null);
   const [productPickerStationId, setProductPickerStationId] = useState<string | null>(null);
   const [productSearch, setProductSearch] = useState("");
@@ -462,23 +475,8 @@ export function OrganizerDashboard({
   const [eventUpdates, setEventUpdates] = useState<OrganizerRaceEventUpdate[]>([]);
   const [sponsorSummary, setSponsorSummary] = useState<{ editionId: string; sponsors: number; clicks: number } | null>(null);
   const [brandingSummary, setBrandingSummary] = useState<{ editionId: string; configured: boolean; unpublished: boolean } | null>(null);
-  const [websiteImportOpen, setWebsiteImportOpen] = useState(false);
-  const [websiteImportUrl, setWebsiteImportUrl] = useState("");
-  const [websiteImportFormatUrls, setWebsiteImportFormatUrls] = useState<string[]>([""]);
-  const [websiteImportDocuments, setWebsiteImportDocuments] = useState<File[]>([]);
-  const [websiteImportUploadProgress, setWebsiteImportUploadProgress] = useState<OrganizerImportUploadProgress | null>(null);
-  const [websiteImportWorkflow, setWebsiteImportWorkflow] = useState<WebsiteImportWorkflow | null>(null);
-  const [websiteImportFormatDecisions, setWebsiteImportFormatDecisions] = useState<WebsiteImportFormatDecision[]>([]);
-  const [websiteImportFieldSelections, setWebsiteImportFieldSelections] = useState<Record<string, WebsiteImportFieldSelection>>({});
-  const [websiteImportError, setWebsiteImportError] = useState<string | null>(null);
-  const [websiteImportBusyAction, setWebsiteImportBusyAction] = useState<
-    "discover" | "confirm" | "analyze" | "apply" | null
-  >(null);
-  const [websiteImportQuota, setWebsiteImportQuota] = useState<WebsiteImportQuota | null>(null);
-  const [websiteImportElapsedSeconds, setWebsiteImportElapsedSeconds] = useState(0);
-  const [websiteImportReadingStarted, setWebsiteImportReadingStarted] = useState(false);
-  const [websiteImportQuotaRefresh, setWebsiteImportQuotaRefresh] = useState(0);
-  const websiteImportExhaustedTrackedRef = useRef(false);
+  // Mounted only while open: closing it drops the whole import draft.
+  const [websiteImport, setWebsiteImport] = useState<{ initialUrl: string } | null>(null);
   const handledWebsiteImport = useRef<string | null>(null);
   const selectedEventIdRef = useRef<string | null>(null);
   const activeRaceIdRef = useRef<string | null>(null);
@@ -487,11 +485,10 @@ export function OrganizerDashboard({
   const organizerLoadAbortRef = useRef<AbortController | null>(null);
   const eventLoadAbortRef = useRef<AbortController | null>(null);
   const eventUpdatesAbortRef = useRef<AbortController | null>(null);
-  const websiteImportAbortRef = useRef<AbortController | null>(null);
   const dirtyRevisionByScopeRef = useRef<Record<string, number>>({});
   const backgroundSaveQueuesRef = useRef<Record<string, Promise<boolean>>>({});
   const saveCurrentScopeInBackgroundRef = useRef<() => void>(() => undefined);
-  const sidecarRequestsRef = useRef(new Map<string, Promise<OrganizerRaceSidecars | null>>());
+  const sidecarRequestsRef = useRef(new Map<string, Promise<OrganizerLoadedSidecars>>());
   const catalogProductsRequestRef = useRef<Promise<FuelProduct[] | null> | null>(null);
   const gpxRequestsRef = useRef(new Map<string, Promise<GpxPreview | null>>());
   const cacheOwnerIdRef = useRef<string | null>(null);
@@ -500,8 +497,10 @@ export function OrganizerDashboard({
   const resetSidecarsForRaceIdRef = useRef<string | null>(null);
   const requestedBootstrapEventIdRef = useRef(requestedEventId);
   const skipNextEventLoadRef = useRef<string | null>(null);
+  const syncedEditionIdRef = useRef<string | null>(null);
+  const loadedCourseRef = useRef<LoadedCourse>(null);
+  const savedDraftIdsRef = useRef(new Map<string, string>());
 
-  const accessToken = session?.accessToken ?? null;
   const isAdmin = session?.role === "admin" || session?.roles?.includes("admin") === true;
   selectedEventIdRef.current = selectedEventId;
   activeTabRef.current = activeTab;
@@ -537,6 +536,8 @@ export function OrganizerDashboard({
     ) ??
     null;
   activeRaceIdRef.current = activeRace?.id ?? null;
+  const sidecarLoadedRaceId = loadedCourse?.raceId ?? null;
+  const editionRaceIdsKey = websiteImportExistingRaces.map((race) => race.id).sort().join(",");
 
   useEffect(() => {
     if (activeTab === EVENT_TAB_ID || activeTab === ADD_FORMAT_TAB_ID) return;
@@ -620,7 +621,11 @@ export function OrganizerDashboard({
   const currentScopeDirtyModules = activeDirtyScopeKey
     ? dirtyModulesByScope[activeDirtyScopeKey] ?? EMPTY_DIRTY_MODULES
     : EMPTY_DIRTY_MODULES;
-  const activeRaceSidecarsReady = Boolean(activeRace && sidecarLoadedRaceId === activeRace.id);
+  const activeRaceSidecarsReady = Boolean(
+    activeRace
+    && sidecarLoadedRaceId === activeRace.id
+    && getMissingCourseCollections(moduleSettings?.races[activeRace.id], loadedCourse?.collections ?? []).length === 0
+  );
   const currentScopeSidecarsReady =
     !currentScopeDirtyModules.has("aidStations") || activeRaceSidecarsReady;
   const currentScopeRevision = activeDirtyScopeKey ? dirtyRevisionByScopeRef.current[activeDirtyScopeKey] ?? 0 : 0;
@@ -659,10 +664,16 @@ export function OrganizerDashboard({
 
   const eventDraft = buildEventDraft(eventDetail, eventForm, activeRace, raceForm, selectedEditionYear);
   const productsById = useMemo(() => buildProductsById(catalogProducts, stationProducts), [catalogProducts, stationProducts]);
-  const authHeaders = useMemo((): Record<string, string> => (accessToken ? { Authorization: `Bearer ${accessToken}` } : {}), [accessToken]);
+  const publicationStates = useEditionPublicationStates({
+    editionId: isAuthenticated ? activeEdition?.id ?? null : null,
+    raceIdsKey: editionRaceIdsKey,
+    authHeaders,
+    organizerFetch,
+  });
+  const { statesByRace: publicationStatesByRace, setStatesByRace: setPublicationStatesByRace } = publicationStates;
   const loadPublicationState = useCallback(async (raceId: string, includeHistory = false) => {
-    if (!accessToken) return null;
-    const response = await fetch(`/api/organizer/races/${raceId}/publications?limit=${includeHistory ? 10 : 1}`, {
+    if (!isAuthenticated) return null;
+    const response = await organizerFetch(`/api/organizer/races/${raceId}/publications?limit=${includeHistory ? 10 : 1}`, {
       headers: authHeaders,
       cache: "no-store",
     });
@@ -677,31 +688,7 @@ export function OrganizerDashboard({
       setPublicationHistory(payload.publications ?? []);
     }
     return payload.state;
-  }, [accessToken, authHeaders]);
-
-  useEffect(() => {
-    const raceIds = websiteImportExistingRaces.map((race) => race.id);
-    if (!accessToken || raceIds.length === 0) {
-      setPublicationStatesByRace({});
-      setPublicationHistory([]);
-      setPublicationHistoryRaceId(null);
-      return;
-    }
-    let cancelled = false;
-    void Promise.all(raceIds.map(async (raceId) => {
-      const response = await fetch(`/api/organizer/races/${raceId}/publications?limit=1`, {
-        headers: authHeaders,
-        cache: "no-store",
-      });
-      if (!response.ok) return null;
-      const payload = (await response.json()) as { state: RacebookPublicationState };
-      return [raceId, payload.state] as const;
-    })).then((entries) => {
-      if (cancelled) return;
-      setPublicationStatesByRace(Object.fromEntries(entries.filter((entry): entry is readonly [string, RacebookPublicationState] => entry !== null)));
-    });
-    return () => { cancelled = true; };
-  }, [accessToken, activeEdition?.id, authHeaders, websiteImportExistingRaces]);
+  }, [isAuthenticated, authHeaders, organizerFetch, setPublicationStatesByRace]);
 
   const sanitizeRaceDetailsForSave = (details: RaceFormValues["organizerDetails"]) => ({
     ...details,
@@ -815,69 +802,6 @@ export function OrganizerDashboard({
     setEventUpdateError(null);
   }, [eventUpdatesDialogOpen]);
 
-  useEffect(() => {
-    if (websiteImportOpen) return;
-    websiteImportAbortRef.current?.abort();
-    websiteImportAbortRef.current = null;
-    setWebsiteImportUploadProgress(null);
-    setWebsiteImportWorkflow(null);
-    setWebsiteImportFormatDecisions([]);
-    setWebsiteImportFieldSelections({});
-    setWebsiteImportError(null);
-    setWebsiteImportBusyAction(null);
-    setWebsiteImportQuota(null);
-    setWebsiteImportReadingStarted(false);
-    websiteImportExhaustedTrackedRef.current = false;
-  }, [websiteImportOpen]);
-
-  // The allowance is read each time the dialog opens, and again after a failed or cancelled
-  // analysis (a failure gives its slot back). Unknown allowance: nothing shown, the server decides.
-  useEffect(() => {
-    if (!websiteImportOpen || !selectedEventId || !accessToken) return;
-    const controller = new AbortController();
-    void (async () => {
-      try {
-        const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
-          method: "POST",
-          headers: { ...authHeaders, "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({ action: "quota" }),
-        });
-        const data = (await response.json().catch(() => null)) as { quota?: WebsiteImportQuota } | null;
-        if (!controller.signal.aborted) setWebsiteImportQuota(response.ok && data?.quota ? data.quota : null);
-      } catch {
-        if (!controller.signal.aborted) setWebsiteImportQuota(null);
-      }
-    })();
-    return () => controller.abort();
-  }, [accessToken, authHeaders, selectedEventId, websiteImportOpen, websiteImportQuotaRefresh]);
-
-  useEffect(() => {
-    // Only when the source step (and its disabled launch) is on screen, not after a third analysis succeeded.
-    if (!websiteImportOpen || !selectedEventId || websiteImportWorkflow !== null || websiteImportExhaustedTrackedRef.current) return;
-    if (!websiteImportQuota || websiteImportQuota.exempt || websiteImportQuota.remaining > 0) return;
-    websiteImportExhaustedTrackedRef.current = true;
-    trackWebsiteImportAllowanceExhausted(
-      { eventId: selectedEventId, editionYear: selectedEditionYear },
-      { trigger: "dialog_opened", limit: websiteImportQuota.limit }
-    );
-  }, [selectedEditionYear, selectedEventId, websiteImportOpen, websiteImportQuota, websiteImportWorkflow]);
-
-  // Elapsed time of the reading itself (after any document upload): the status changes with it.
-  const websiteImportReading = websiteImportBusyAction === "discover" && websiteImportReadingStarted;
-  useEffect(() => {
-    if (!websiteImportReading) return;
-    const startedAt = Date.now();
-    setWebsiteImportElapsedSeconds(0);
-    const timer = window.setInterval(() => setWebsiteImportElapsedSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, [websiteImportReading]);
-  const websiteImportQuotaLine = describeWebsiteImportQuota(websiteImportQuota);
-  const websiteImportWaiting = describeWebsiteImportWaiting(websiteImportElapsedSeconds, {
-    hasPages: websiteImportUrl.trim().length > 0 || websiteImportFormatUrls.some((url) => url.trim().length > 0),
-    hasDocuments: websiteImportDocuments.length > 0,
-  });
-
   const applyLoadedEvent = useCallback((
     event: OrganizerEventDetail,
     preferredTabId = activeTabRef.current,
@@ -892,6 +816,7 @@ export function OrganizerDashboard({
     const resolvedEdition = getEventEdition(nextEvent, resolvedEditionYear);
     const nextEventForm = eventToForm(nextEvent, resolvedEdition);
     setEventForm(nextEventForm);
+    syncedEditionIdRef.current = resolvedEdition?.id ?? null;
     setNewRaceForm(createRaceFormFromEventDefaults(nextEventForm));
     setNewRaceImageFile(null);
     setNewRaceGpxFile(null);
@@ -905,19 +830,20 @@ export function OrganizerDashboard({
   }, []);
 
   const loadOrganizerData = useCallback(async () => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     organizerLoadAbortRef.current?.abort();
     const controller = new AbortController();
     organizerLoadAbortRef.current = controller;
     setStatus("loading");
     setError(null);
     try {
-      const bootstrapEventId = requestedBootstrapEventIdRef.current;
+      // Without an explicit event the API answers with the first one: ask for the open event again.
+      const bootstrapEventId = requestedBootstrapEventIdRef.current ?? selectedEventIdRef.current;
       requestedBootstrapEventIdRef.current = null;
       const query = bootstrapEventId ? `?eventId=${encodeURIComponent(bootstrapEventId)}` : "";
-      let response = await fetch(`/api/organizer/bootstrap${query}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
+      let response = await organizerFetch(`/api/organizer/bootstrap${query}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
       if (bootstrapEventId && response.status === 403) {
-        response = await fetch("/api/organizer/bootstrap", { headers: authHeaders, cache: "no-store", signal: controller.signal });
+        response = await organizerFetch("/api/organizer/bootstrap", { headers: authHeaders, cache: "no-store", signal: controller.signal });
       }
       const data = (await response.json().catch(() => null)) as {
         claims?: ClaimRow[];
@@ -956,7 +882,7 @@ export function OrganizerDashboard({
         setStatus("idle");
       }
     }
-  }, [accessToken, applyLoadedEvent, authHeaders]);
+  }, [isAuthenticated, applyLoadedEvent, authHeaders, organizerFetch]);
 
   useEffect(() => {
     void loadOrganizerData();
@@ -964,12 +890,12 @@ export function OrganizerDashboard({
   }, [loadOrganizerData]);
 
   const loadEventUpdates = useCallback(async (eventId: string, editionId: string) => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     eventUpdatesAbortRef.current?.abort();
     const controller = new AbortController();
     eventUpdatesAbortRef.current = controller;
     try {
-      const response = await fetch(`/api/organizer/events/${eventId}/updates?editionId=${encodeURIComponent(editionId)}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
+      const response = await organizerFetch(`/api/organizer/events/${eventId}/updates?editionId=${encodeURIComponent(editionId)}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
       const data = (await response.json().catch(() => null)) as
         | {
             favoriteCount?: number;
@@ -996,21 +922,21 @@ export function OrganizerDashboard({
     } finally {
       if (eventUpdatesAbortRef.current === controller) eventUpdatesAbortRef.current = null;
     }
-  }, [accessToken, authHeaders, showToast]);
+  }, [isAuthenticated, authHeaders, organizerFetch, showToast]);
 
   const loadEvent = useCallback(async (
     eventId: string,
     preferredTabId = activeTabRef.current,
     preferredEditionYear = selectedEditionYearRef.current
   ) => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     eventLoadAbortRef.current?.abort();
     const controller = new AbortController();
     eventLoadAbortRef.current = controller;
     setStatus("loading");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/events/${eventId}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
+      const response = await organizerFetch(`/api/organizer/events/${eventId}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
       const data = (await response.json().catch(() => null)) as { event?: OrganizerEventDetail; message?: string } | null;
       if (!response.ok || !data?.event) {
         setError(data?.message ?? "Impossible de charger l'événement.");
@@ -1027,7 +953,7 @@ export function OrganizerDashboard({
         setStatus("idle");
       }
     }
-  }, [accessToken, applyLoadedEvent, authHeaders]);
+  }, [isAuthenticated, applyLoadedEvent, authHeaders, organizerFetch]);
 
   useEffect(() => {
     if (!selectedEventId) return;
@@ -1040,14 +966,14 @@ export function OrganizerDashboard({
   }, [loadEvent, selectedEventId]);
 
   useEffect(() => {
-    if (!activeEdition?.id || !accessToken) {
+    if (!activeEdition?.id || !isAuthenticated) {
       setModuleSettings(null);
       setModuleSettingsDraft({});
       return;
     }
     const controller = new AbortController();
     const loadModuleSettings = async () => {
-      const response = await fetch(`/api/organizer/editions/${activeEdition.id}/module-settings`, {
+      const response = await organizerFetch(`/api/organizer/editions/${activeEdition.id}/module-settings`, {
         headers: authHeaders,
         cache: "no-store",
         signal: controller.signal,
@@ -1068,7 +994,8 @@ export function OrganizerDashboard({
       }
     });
     return () => controller.abort();
-  }, [accessToken, activeEdition?.id, authHeaders, showToast]);
+    // `editionRaceIdsKey`: the settings list the formats of the edition, a new one must be added to them.
+  }, [isAuthenticated, activeEdition?.id, authHeaders, editionRaceIdsKey, organizerFetch, showToast]);
 
   const stageModuleSetting = (moduleKey: OrganizerModuleKey, enabled: boolean, persistedEnabled: boolean) => {
     if (!moduleSettings) return;
@@ -1116,7 +1043,7 @@ export function OrganizerDashboard({
 
     setModuleSettingsSaving(true);
     try {
-      const response = await fetch(`/api/organizer/editions/${activeEdition.id}/module-settings`, {
+      const response = await organizerFetch(`/api/organizer/editions/${activeEdition.id}/module-settings`, {
         method: "PATCH",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1130,6 +1057,7 @@ export function OrganizerDashboard({
         throw new Error((data && "message" in data ? data.message : null) ?? "Impossible de modifier cette section.");
       }
       setModuleSettings(data);
+      publicationStates.refreshSoon();
       setModuleSettingsDraft({});
       setModuleSettingsOpen(false);
       showToast("success", draftEntries.length === 0 ? "Configuration enregistrée." : `${draftEntries.length} section${draftEntries.length > 1 ? "s" : ""} mise${draftEntries.length > 1 ? "s" : ""} à jour.`);
@@ -1175,7 +1103,7 @@ export function OrganizerDashboard({
     if (isAdmin) return;
 
     try {
-      const response = await fetch(`/api/organizer/events/${eventId}/onboarding`, {
+      const response = await organizerFetch(`/api/organizer/events/${eventId}/onboarding`, {
         method: "PATCH",
         headers: authHeaders,
       });
@@ -1192,7 +1120,7 @@ export function OrganizerDashboard({
       console.error("Unable to save organizer onboarding progress", caught);
       showToast("error", "Guide fermé, mais sa progression n’a pas pu être mémorisée.");
     }
-  }, [authHeaders, isAdmin, showToast]);
+  }, [authHeaders, isAdmin, organizerFetch, showToast]);
 
   const replayOrganizerOnboarding = useCallback(() => {
     setOrganizerOnboardingStep(0);
@@ -1241,7 +1169,7 @@ export function OrganizerDashboard({
   }, [completion, eventDetail, isAdmin, organizerOnboardingOpen, selectedEventId, selectedMembership, status]);
 
   useEffect(() => {
-    if (!selectedEventId || !accessToken || typeof window === "undefined") return;
+    if (!selectedEventId || !isAuthenticated || typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("organizerPayment") !== "success") return;
     const returnedEditionId = params.get("editionId");
@@ -1254,16 +1182,16 @@ export function OrganizerDashboard({
     let retryTimer: number | null = null;
     const refreshEntitlement = async () => {
       attempts += 1;
-      const response = await fetch(`/api/organizer/events/${selectedEventId}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
+      const response = await organizerFetch(`/api/organizer/events/${selectedEventId}`, { headers: authHeaders, cache: "no-store", signal: controller.signal });
       const data = (await response.json().catch(() => null)) as { event?: OrganizerEventDetail } | null;
       if (controller.signal.aborted || !response.ok || !data?.event) return;
       const returnedEdition = (data.event.editions ?? []).find((edition) => edition.id === returnedEditionId);
       if (returnedEdition?.entitlement?.status === "active" && returnedEdition.entitlement.tier === targetTier) {
-        trackOrganizerPurchaseVerified({ targetTier, editionYear: selectedEditionYear });
+        trackOrganizerPurchaseVerified({ targetTier, editionYear: selectedEditionYearRef.current });
         let refreshedEvent = data.event;
         let publishedCount = 0;
         if (publishAfterPayment) {
-          const publicationResponse = await fetch(`/api/organizer/editions/${returnedEditionId}/publications`, {
+          const publicationResponse = await organizerFetch(`/api/organizer/editions/${returnedEditionId}/publications`, {
             method: "POST",
             headers: authHeaders,
             signal: controller.signal,
@@ -1287,7 +1215,7 @@ export function OrganizerDashboard({
             };
           }
         }
-        applyLoadedEvent(refreshedEvent, activeTab, selectedEditionYear);
+        applyLoadedEvent(refreshedEvent);
         showToast(
           "success",
           publishedCount > 0
@@ -1317,12 +1245,17 @@ export function OrganizerDashboard({
       controller.abort();
       if (retryTimer !== null) window.clearTimeout(retryTimer);
     };
-  }, [accessToken, activeTab, applyLoadedEvent, authHeaders, selectedEditionYear, selectedEventId, showToast]);
+    // The open tab and edition are read through refs: changing them must not restart the
+    // verification, which would publish a second time.
+  }, [isAuthenticated, applyLoadedEvent, authHeaders, organizerFetch, selectedEventId, showToast]);
 
+  // Only when another edition is shown: a save also updates `eventDetail`, and must not put back
+  // the dates it sent over the ones typed since.
   useEffect(() => {
     if (!eventDetail || !selectedEditionYear) return;
     const edition = getEventEdition(eventDetail, selectedEditionYear);
-    if (!edition) return;
+    if (!edition || syncedEditionIdRef.current === edition.id) return;
+    syncedEditionIdRef.current = edition.id;
     setEventForm((current) => ({
       ...current,
       editionStartDate: edition.start_date,
@@ -1332,89 +1265,86 @@ export function OrganizerDashboard({
   }, [eventDetail, selectedEditionYear]);
 
   useEffect(() => {
-    if (!eventUpdatesDialogOpen || !selectedEventId || !activeEdition?.id || !accessToken) return;
+    if (!eventUpdatesDialogOpen || !selectedEventId || !activeEdition?.id || !isAuthenticated) return;
     setEventFavoriteCount(null);
     setEventUpdates([]);
     void loadEventUpdates(selectedEventId, activeEdition.id);
     return () => eventUpdatesAbortRef.current?.abort();
-  }, [eventUpdatesDialogOpen, selectedEventId, activeEdition?.id, accessToken, loadEventUpdates]);
+  }, [eventUpdatesDialogOpen, selectedEventId, activeEdition?.id, isAuthenticated, loadEventUpdates]);
 
-  const applyRaceSidecars = useCallback((raceId: string, sidecars: OrganizerRaceSidecars, previewOverride: GpxPreview | null) => {
-    if (activeRaceIdRef.current !== raceId) return;
-    setAidStations(syncAidStationsWithGpxPreview(sidecars.aidStations, previewOverride));
-    setRelayPoints(sidecars.relayPoints);
-    setSupporterPoints(sidecars.supporterPoints);
-    setStationProducts(sidecars.stationProducts);
-    setSidecarLoadedRaceId(raceId);
+  const setLoadedCourse = useCallback((next: LoadedCourse) => {
+    loadedCourseRef.current = next;
+    setLoadedCourseState(next);
   }, []);
 
-  const loadRaceSidecar = useCallback(async (raceId: string, previewOverride: GpxPreview | null = null) => {
-    if (!accessToken) return;
-    const cached = readOrganizerRaceSidecarsCache(raceId);
-    if (cached) {
-      applyRaceSidecars(raceId, cached, previewOverride);
-      return;
-    }
+  const applyCourseCollections = useCallback((raceId: string, sidecars: OrganizerLoadedSidecars, previewOverride: GpxPreview | null) => {
+    if (activeRaceIdRef.current !== raceId) return;
+    if (sidecars.aidStations) setAidStations(syncAidStationsWithGpxPreview(sidecars.aidStations, previewOverride));
+    if (sidecars.relayPoints) setRelayPoints(sidecars.relayPoints);
+    if (sidecars.supporterPoints) setSupporterPoints(sidecars.supporterPoints);
+    if (sidecars.stationProducts) setStationProducts(sidecars.stationProducts);
+    const loaded = loadedCourseRef.current?.raceId === raceId ? loadedCourseRef.current.collections : [];
+    setLoadedCourse({ raceId, collections: [...new Set([...loaded, ...getLoadedCourseCollections(sidecars)])] });
+  }, [setLoadedCourse]);
 
-    let request = sidecarRequestsRef.current.get(raceId);
-    if (!request) {
-      const requestGeneration = cacheGenerationRef.current;
-      request = fetch(`/api/organizer/races/${raceId}/aid-stations`, { headers: authHeaders, cache: "no-store" })
-        .then(async (aidResponse) => {
-          if (cacheGenerationRef.current !== requestGeneration) return null;
-          if (!aidResponse.ok) return null;
-          const aidData = (await aidResponse.json()) as { aidStations?: OrganizerAidStationRow[] };
-          let relayPoints: RelayPointDraft[] = [];
-          let products: StationProduct[] = [];
-          const raceModules = moduleSettings?.races[raceId];
-          const [relayResponse, productsResponse, supporterResponse] = await Promise.all([
-            raceModules?.relay
-              ? fetch(`/api/organizer/races/${raceId}/relay-points`, { headers: authHeaders, cache: "no-store" })
-              : Promise.resolve(null),
-            raceModules?.official_products
-              ? fetch(`/api/organizer/races/${raceId}/aid-station-products`, { headers: authHeaders, cache: "no-store" })
-              : Promise.resolve(null),
-            (raceModules?.supporter_points ?? true)
-              ? fetch(`/api/organizer/races/${raceId}/supporter-points`, { headers: authHeaders, cache: "no-store" })
-              : Promise.resolve(null),
-          ]);
-          if (relayResponse) {
-            if (!relayResponse.ok) return null;
-            const relayData = (await relayResponse.json()) as { relayPoints?: RelayPointDraft[] };
-            relayPoints = relayData.relayPoints ?? [];
-          }
-          if (productsResponse) {
-            if (!productsResponse.ok) return null;
-            const productsData = (await productsResponse.json()) as { products?: StationProduct[] };
-            products = productsData.products ?? [];
-          }
-          let supporterPoints: SupporterPointDraft[] = [];
-          if (supporterResponse) {
-            if (!supporterResponse.ok) return null;
-            const supporterData = (await supporterResponse.json()) as { supporterPoints?: SupporterPointDraft[] };
-            supporterPoints = supporterData.supporterPoints ?? [];
-          }
-          const sidecars: OrganizerRaceSidecars = {
-            aidStations: aidStationRowsToDrafts(aidData.aidStations ?? []),
-            relayPoints,
-            stationProducts: products,
-            supporterPoints,
-          };
-          if (cacheGenerationRef.current !== requestGeneration) return null;
-          writeOrganizerRaceSidecarsCache(raceId, sidecars);
-          return sidecars;
-        })
-        .finally(() => {
-          if (sidecarRequestsRef.current.get(raceId) === request) sidecarRequestsRef.current.delete(raceId);
-        });
-      sidecarRequestsRef.current.set(raceId, request);
+  /** Loads, in parallel, only the collections still missing: those already on screen may hold edits. */
+  const loadRaceSidecar = useCallback(async (raceId: string, previewOverride: GpxPreview | null = null) => {
+    if (!isAuthenticated) return;
+    const getMissing = () => getMissingCourseCollections(
+      moduleSettings?.races[raceId],
+      loadedCourseRef.current?.raceId === raceId ? loadedCourseRef.current.collections : []
+    );
+    const requestGeneration = cacheGenerationRef.current;
+    const cached = readOrganizerRaceSidecarsCache(raceId) ?? {};
+    const loadCollection = async (collection: CourseCollection): Promise<OrganizerLoadedSidecars> => {
+      if (cached[collection] !== undefined) return { [collection]: cached[collection] };
+      const requestKey = `${raceId}:${collection}`;
+      let request = sidecarRequestsRef.current.get(requestKey);
+      if (!request) {
+        request = organizerFetch(`/api/organizer/races/${raceId}/${COURSE_COLLECTION_PATHS[collection]}`, { headers: authHeaders, cache: "no-store" })
+          .then(async (response) => {
+            if (!response.ok) throw new Error(`Unable to load ${collection} (HTTP ${response.status})`);
+            const data = (await response.json()) as {
+              aidStations?: OrganizerAidStationRow[];
+              relayPoints?: RelayPointDraft[];
+              products?: StationProduct[];
+              supporterPoints?: SupporterPointDraft[];
+            };
+            const loaded: OrganizerLoadedSidecars =
+              collection === "aidStations" ? { aidStations: aidStationRowsToDrafts(data.aidStations ?? []) }
+                : collection === "relayPoints" ? { relayPoints: data.relayPoints ?? [] }
+                  : collection === "stationProducts" ? { stationProducts: data.products ?? [] }
+                    : { supporterPoints: data.supporterPoints ?? [] };
+            if (cacheGenerationRef.current === requestGeneration) {
+              writeOrganizerRaceSidecarsCache(raceId, { ...readOrganizerRaceSidecarsCache(raceId), ...loaded });
+            }
+            return loaded;
+          })
+          .finally(() => {
+            if (sidecarRequestsRef.current.get(requestKey) === request) sidecarRequestsRef.current.delete(requestKey);
+          });
+        sidecarRequestsRef.current.set(requestKey, request);
+      }
+      return request;
+    };
+    const results = await Promise.allSettled(getMissing().map(loadCollection));
+    if (cacheGenerationRef.current !== requestGeneration || activeRaceIdRef.current !== raceId) return;
+    const stillMissing = new Set(getMissing());
+    const sidecars: OrganizerLoadedSidecars = Object.assign({}, ...results.map((result) => result.status === "fulfilled" ? result.value : {}));
+    for (const collection of getLoadedCourseCollections(sidecars)) {
+      if (!stillMissing.has(collection)) delete sidecars[collection];
     }
-    const sidecars = await request;
-    if (sidecars) applyRaceSidecars(raceId, sidecars, previewOverride);
-  }, [accessToken, applyRaceSidecars, authHeaders, moduleSettings]);
+    if (getLoadedCourseCollections(sidecars).length > 0) applyCourseCollections(raceId, sidecars, previewOverride);
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    // Before the section settings arrive, a refused optional section is expected.
+    if (failure && moduleSettings?.races[raceId]) {
+      console.error("Unable to load organizer course points", failure.reason);
+      showToast("error", "Impossible de charger tous les points de course. Recharge la page pour réessayer.");
+    }
+  }, [applyCourseCollections, authHeaders, isAuthenticated, moduleSettings, organizerFetch, showToast]);
 
   const loadCatalogProducts = useCallback(async () => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     const cached = readOrganizerProductCatalogCache();
     if (cached) {
       setCatalogProducts(cached);
@@ -1422,7 +1352,7 @@ export function OrganizerDashboard({
     }
     if (!catalogProductsRequestRef.current) {
       const requestGeneration = cacheGenerationRef.current;
-      const request = fetch("/api/products", { headers: authHeaders, cache: "no-store" })
+      const request = organizerFetch("/api/products", { headers: authHeaders, cache: "no-store" })
         .then(async (response) => {
           if (cacheGenerationRef.current !== requestGeneration) return null;
           if (!response.ok) return null;
@@ -1439,10 +1369,10 @@ export function OrganizerDashboard({
     }
     const products = await catalogProductsRequestRef.current;
     if (products) setCatalogProducts(products);
-  }, [accessToken, authHeaders]);
+  }, [isAuthenticated, authHeaders, organizerFetch]);
 
   const loadRaceGpxPreview = useCallback(async (raceId: string, gpxStoragePath: string) => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     const cached = readOrganizerGpxPreviewCache(raceId, gpxStoragePath);
     if (cached) {
       if (activeRaceIdRef.current === raceId) {
@@ -1455,7 +1385,7 @@ export function OrganizerDashboard({
     let request = gpxRequestsRef.current.get(requestKey);
     if (!request) {
       const requestGeneration = cacheGenerationRef.current;
-      request = fetch(`/api/organizer/races/${raceId}/gpx`, { headers: authHeaders, cache: "no-store" })
+      request = organizerFetch(`/api/organizer/races/${raceId}/gpx`, { headers: authHeaders, cache: "no-store" })
         .then(async (response) => {
           if (cacheGenerationRef.current !== requestGeneration) return null;
           if (!response.ok) return null;
@@ -1481,7 +1411,7 @@ export function OrganizerDashboard({
       console.error("Unable to load organizer GPX preview", caught);
       if (activeRaceIdRef.current === raceId) setGpxPreview(null);
     }
-  }, [accessToken, authHeaders]);
+  }, [isAuthenticated, authHeaders, organizerFetch]);
 
   useEffect(() => {
     const nextRaceId = activeRace?.id ?? null;
@@ -1495,7 +1425,7 @@ export function OrganizerDashboard({
       setStationProducts([]);
       setSupporterPoints([]);
       setGpxPreview(null);
-      setSidecarLoadedRaceId(null);
+      setLoadedCourse(null);
       setGpxLoadedRaceKey(null);
       return;
     }
@@ -1504,11 +1434,11 @@ export function OrganizerDashboard({
     setStationProducts([]);
     setSupporterPoints([]);
     setGpxPreview(null);
-    setSidecarLoadedRaceId(null);
+    setLoadedCourse(null);
     setGpxLoadedRaceKey(null);
     setRaceForm(raceToForm(activeRace));
     setExpandedStationKey(null);
-  }, [activeRace]);
+  }, [activeRace, setLoadedCourse]);
 
   useEffect(() => {
     const previousTier = previousActiveTierRef.current;
@@ -1516,14 +1446,17 @@ export function OrganizerDashboard({
     if (!activeRace || previousTier === activeTier || activeTier !== "signature") return;
 
     invalidateOrganizerRaceSidecarsCache(activeRace.id);
-    sidecarRequestsRef.current.delete(activeRace.id);
-    setSidecarLoadedRaceId(null);
-  }, [activeRace, activeTier]);
+    // The new offer unlocks relays and products: load them again, keep the points being edited.
+    const loaded = loadedCourseRef.current;
+    if (loaded) {
+      setLoadedCourse({ ...loaded, collections: loaded.collections.filter((key) => key === "aidStations" || key === "supporterPoints") });
+    }
+  }, [activeRace, activeTier, setLoadedCourse]);
 
   useEffect(() => {
     if (!activeRace) return;
     const needsSidecar = activeModule === "aidStations" || activeModule === "products";
-    if (needsSidecar && sidecarLoadedRaceId !== activeRace.id) {
+    if (needsSidecar && !activeRaceSidecarsReady) {
       void loadRaceSidecar(activeRace.id);
     }
     if (needsSidecar && activeRace && moduleSettings?.races[activeRace.id]?.official_products) void loadCatalogProducts();
@@ -1532,7 +1465,7 @@ export function OrganizerDashboard({
     if (needsGpx && activeRace.gpx_storage_path && gpxLoadedRaceKey !== `${activeRace.id}:${activeRace.gpx_storage_path}`) {
       void loadRaceGpxPreview(activeRace.id, activeRace.gpx_storage_path);
     }
-  }, [activeModule, activeRace, gpxLoadedRaceKey, loadCatalogProducts, loadRaceGpxPreview, loadRaceSidecar, moduleSettings, sidecarLoadedRaceId]);
+  }, [activeModule, activeRace, activeRaceSidecarsReady, gpxLoadedRaceKey, loadCatalogProducts, loadRaceGpxPreview, loadRaceSidecar, moduleSettings]);
 
   useEffect(() => {
     const shiftOneYear = (value?: string | null) => {
@@ -1552,7 +1485,8 @@ export function OrganizerDashboard({
   }, [gpxPreview]);
 
   const saveEvent = async (override?: Partial<EventFormValues>, options: OrganizerSaveOptions = {}) => {
-    if (!accessToken || !selectedEventId) return false;
+    // The form belongs to the loaded event: never write it to another one.
+    if (!isAuthenticated || !selectedEventId || eventDetail?.id !== selectedEventId) return false;
     const candidateForm = { ...eventForm, ...override };
     const nextForm = {
       ...candidateForm,
@@ -1609,7 +1543,7 @@ export function OrganizerDashboard({
       setError(null);
     }
     try {
-      const response = await fetch(`/api/organizer/events/${selectedEventId}`, {
+      const response = await organizerFetch(`/api/organizer/events/${selectedEventId}`, {
         method: "PATCH",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1653,6 +1587,7 @@ export function OrganizerDashboard({
         changedFields,
         saveMode: options.background ? "background" : "manual",
       });
+      publicationStates.markChanged(websiteImportExistingRaces.map((race) => race.id));
       clearDirty(["event", "equipment", "bibPickup", "access", "services"], options.scopeRevision);
       if (options.reloadEvent === true) await loadEvent(selectedEventId, EVENT_TAB_ID);
       return true;
@@ -1662,7 +1597,7 @@ export function OrganizerDashboard({
   };
 
   const saveRace = async (override?: Partial<RaceFormValues>, options: OrganizerSaveOptions = {}) => {
-    if (!accessToken || !activeRace || !selectedEventId) return false;
+    if (!isAuthenticated || !activeRace || !selectedEventId) return false;
     const mergedForm = {
       ...raceForm,
       ...override,
@@ -1727,7 +1662,7 @@ export function OrganizerDashboard({
       setError(null);
     }
     try {
-      const response = await fetch(`/api/organizer/races/${activeRace.id}`, {
+      const response = await organizerFetch(`/api/organizer/races/${activeRace.id}`, {
         method: "PATCH",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1777,6 +1712,7 @@ export function OrganizerDashboard({
         changedFields,
         saveMode: options.background ? "background" : "manual",
       });
+      publicationStates.markChanged([activeRace.id]);
       clearDirty(RACE_DETAILS_MODULE_IDS, options.scopeRevision);
       if (options.reloadEvent === true) {
         await loadEvent(selectedEventId, activeRace.edition_group_id, getRaceEditionYear(activeRace, eventDetail?.editions));
@@ -1789,7 +1725,7 @@ export function OrganizerDashboard({
 
   const createRace = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!accessToken || !selectedEventId) return;
+    if (!isAuthenticated || !selectedEventId) return;
     if (!activeEdition) {
       showToast("error", "Sélectionne une édition avant de créer un format.");
       return;
@@ -1801,7 +1737,7 @@ export function OrganizerDashboard({
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch("/api/organizer/races", {
+      const response = await organizerFetch("/api/organizer/races", {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1851,7 +1787,7 @@ export function OrganizerDashboard({
   };
 
   const requestNewEdition = async (duplicatePreviousEdition: boolean) => {
-    if (!accessToken || !selectedEventId || !selectedEditionYear) return false;
+    if (!isAuthenticated || !selectedEventId || !selectedEditionYear) return false;
     if (!newEditionDate.trim() || !newEditionEndDate.trim() || newEditionEndDate < newEditionDate) {
       showToast("error", "Ajoute une plage de dates valide pour la nouvelle édition.");
       return false;
@@ -1859,7 +1795,7 @@ export function OrganizerDashboard({
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch("/api/organizer/edition-requests", {
+      const response = await organizerFetch("/api/organizer/edition-requests", {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1895,13 +1831,13 @@ export function OrganizerDashboard({
   };
 
   const uploadRaceGpxFile = async (raceId: string, file: File) => {
-    if (!accessToken) return { ok: false };
+    if (!isAuthenticated) return { ok: false };
     setStatus("uploading");
     setError(null);
     try {
       const formData = new FormData();
       formData.append("gpx", file);
-      const response = await fetch(`/api/organizer/races/${raceId}/gpx`, { method: "PUT", headers: authHeaders, body: formData });
+      const response = await organizerFetch(`/api/organizer/races/${raceId}/gpx`, { method: "PUT", headers: authHeaders, body: formData });
       const data = (await response.json().catch(() => null)) as
         | (GpxPreview & { race?: RaceFormat; message?: string; appliedAidStationCount?: number })
         | null;
@@ -1948,6 +1884,7 @@ export function OrganizerDashboard({
             : current
         );
       }
+      publicationStates.refreshSoon();
       invalidateOrganizerGpxPreviewCache(activeRace.id);
       if (normalizedPreview && data?.race?.gpx_storage_path) {
         writeOrganizerGpxPreviewCache(activeRace.id, data.race.gpx_storage_path, normalizedPreview);
@@ -1964,6 +1901,7 @@ export function OrganizerDashboard({
       );
       if (appliedCount > 0) {
         invalidateOrganizerRaceSidecarsCache(activeRace.id);
+        setLoadedCourse(null);
         await loadRaceSidecar(activeRace.id, normalizedPreview);
       }
     } finally {
@@ -1973,12 +1911,12 @@ export function OrganizerDashboard({
   };
 
   const deleteGpx = async () => {
-    if (!activeRace || !selectedEventId || !accessToken) return;
+    if (!activeRace || !selectedEventId || !isAuthenticated) return;
 
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/races/${activeRace.id}/gpx`, {
+      const response = await organizerFetch(`/api/organizer/races/${activeRace.id}/gpx`, {
         method: "DELETE",
         headers: authHeaders,
       });
@@ -2014,6 +1952,7 @@ export function OrganizerDashboard({
       setGpxPreview(null);
       setGpxLoadedRaceKey(null);
       invalidateOrganizerGpxPreviewCache(activeRace.id);
+      publicationStates.refreshSoon();
       showToast("success", "GPX supprimé. Les ravitaillements et les métriques ont été conservés.");
     } finally {
       setStatus("idle");
@@ -2022,7 +1961,7 @@ export function OrganizerDashboard({
 
   const uploadEventImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
-    if (!file || !accessToken || !selectedEventId) return;
+    if (!file || !isAuthenticated || !selectedEventId) return;
     if (file.type !== "image/png") {
       showToast("error", "Ajoute une image PNG.");
       event.target.value = "";
@@ -2039,7 +1978,7 @@ export function OrganizerDashboard({
       const formData = new FormData();
       formData.append("image", file);
       if (selectedEditionYear) formData.append("selectedEditionYear", selectedEditionYear);
-      const response = await fetch(`/api/organizer/events/${selectedEventId}/image`, { method: "PUT", headers: authHeaders, body: formData });
+      const response = await organizerFetch(`/api/organizer/events/${selectedEventId}/image`, { method: "PUT", headers: authHeaders, body: formData });
       const data = (await response.json().catch(() => null)) as { thumbnailUrl?: string; message?: string } | null;
       if (!response.ok || !data?.thumbnailUrl) {
         showToast("error", data?.message ?? "Impossible d'envoyer l'image.");
@@ -2049,6 +1988,7 @@ export function OrganizerDashboard({
       setEventDetail((current) =>
         current?.id === selectedEventId ? { ...current, thumbnail_url: data.thumbnailUrl ?? current.thumbnail_url } : current
       );
+      publicationStates.refreshSoon();
       showToast("success", "Image événement mise à jour.");
     } finally {
       setStatus("idle");
@@ -2057,7 +1997,7 @@ export function OrganizerDashboard({
   };
 
   const uploadRaceImageFile = async (raceId: string, file: File) => {
-    if (!accessToken) return null;
+    if (!isAuthenticated) return null;
     if (!validateRaceImage(file)) return null;
 
     setStatus("uploading");
@@ -2065,7 +2005,7 @@ export function OrganizerDashboard({
     try {
       const formData = new FormData();
       formData.append("image", file);
-      const response = await fetch(`/api/organizer/races/${raceId}/image`, { method: "PUT", headers: authHeaders, body: formData });
+      const response = await organizerFetch(`/api/organizer/races/${raceId}/image`, { method: "PUT", headers: authHeaders, body: formData });
       const data = (await response.json().catch(() => null)) as { thumbnailUrl?: string; message?: string } | null;
       if (!response.ok || !data?.thumbnailUrl) {
         showToast("error", data?.message ?? "Impossible d'envoyer l'image du format.");
@@ -2094,6 +2034,7 @@ export function OrganizerDashboard({
             }
           : current
       );
+      publicationStates.refreshSoon();
       showToast("success", "Image du format mise à jour.");
     } finally {
       event.target.value = "";
@@ -2121,6 +2062,11 @@ export function OrganizerDashboard({
       return;
     }
     try {
+      // Only read here: the parser is not worth loading with the page.
+      const [{ buildCumulativeElevationTotals, parseGpx }, { normalizeImportedWaypoints }] = await Promise.all([
+        import("../../../lib/gpx/parseGpx"),
+        import("../../../lib/gpx/normalizeImportedWaypoints"),
+      ]);
       const parsed = parseGpx(await file.text());
       const cumulativeTotals = buildCumulativeElevationTotals(parsed.points);
       const detectedAidStations =
@@ -2150,7 +2096,7 @@ export function OrganizerDashboard({
       showToast("success", "GPX analysé. Distance et dénivelés préremplis.");
     } catch (error) {
       const message =
-        error instanceof GpxParseError ? error.message : error instanceof Error ? error.message : "Impossible de lire le GPX.";
+        error instanceof Error ? error.message : "Impossible de lire le GPX.";
       showToast("error", message);
     } finally {
       event.target.value = "";
@@ -2158,12 +2104,12 @@ export function OrganizerDashboard({
   };
 
   const deleteActiveRace = async () => {
-    if (!accessToken || !activeRace || !selectedEventId) return;
+    if (!isAuthenticated || !activeRace || !selectedEventId) return;
 
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/races/${activeRace.id}`, {
+      const response = await organizerFetch(`/api/organizer/races/${activeRace.id}`, {
         method: "DELETE",
         headers: authHeaders,
       });
@@ -2185,13 +2131,13 @@ export function OrganizerDashboard({
   };
 
   const deleteSelectedEvent = async () => {
-    if (!accessToken || !selectedEventId) return false;
+    if (!isAuthenticated || !selectedEventId) return false;
 
     const deletedEventId = selectedEventId;
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/events/${deletedEventId}`, {
+      const response = await organizerFetch(`/api/organizer/events/${deletedEventId}`, {
         method: "DELETE",
         headers: authHeaders,
       });
@@ -2204,7 +2150,8 @@ export function OrganizerDashboard({
       const nextMemberships = memberships.filter((membership) => membership.event_id !== deletedEventId);
       for (const race of eventDetail?.races ?? []) invalidateOrganizerRaceDataCache(race.id);
       setMemberships(nextMemberships);
-      setSelectedEventId(nextMemberships[0]?.event_id ?? null);
+      selectedEventIdRef.current = nextMemberships[0]?.event_id ?? null;
+      setSelectedEventId(selectedEventIdRef.current);
       setEventDetail(null);
       setActiveTab(EVENT_TAB_ID);
       setActiveModule("event");
@@ -2223,19 +2170,36 @@ export function OrganizerDashboard({
   };
 
   const saveAidStations = async (options: OrganizerSaveOptions = {}) => {
-    if (!accessToken || !activeRace) return false;
+    if (!isAuthenticated || !activeRace) return false;
     if (!options.background) {
       setStatus("saving");
       setError(null);
     }
     try {
       const raceModules = moduleSettings?.races[activeRace.id];
-      let savedAidStations = aidStations;
+      const savedIds = savedDraftIdsRef.current;
+      const submitted = {
+        aidStations: withSavedDraftIds(aidStations, savedIds),
+        relayPoints: withSavedDraftIds(relayPoints, savedIds),
+        supporterPoints: withSavedDraftIds(supporterPoints, savedIds),
+      };
+      // A list that was never loaded is not empty: saving it would delete the stored points.
+      const loadedCollections = loadedCourse?.raceId === activeRace.id ? loadedCourse.collections : [];
+      const savesRelay = Boolean(raceModules?.relay) && loadedCollections.includes("relayPoints");
+      const cachedSidecars = readOrganizerRaceSidecarsCache(activeRace.id);
+      // Coming back to this format before the end of the save must show what was typed.
+      writeOrganizerRaceSidecarsCache(activeRace.id, {
+        ...cachedSidecars,
+        aidStations: submitted.aidStations,
+        ...(loadedCollections.includes("relayPoints") ? { relayPoints: submitted.relayPoints } : {}),
+        ...(loadedCollections.includes("supporterPoints") ? { supporterPoints: submitted.supporterPoints } : {}),
+      });
+      let savedAidStations = submitted.aidStations;
       if (raceModules?.aid_stations ?? true) {
-        const response = await fetch(`/api/organizer/races/${activeRace.id}/aid-stations`, {
+        const response = await organizerFetch(`/api/organizer/races/${activeRace.id}/aid-stations`, {
           method: "PUT",
           headers: { ...authHeaders, "Content-Type": "application/json" },
-          body: JSON.stringify({ aidStations }),
+          body: JSON.stringify({ aidStations: submitted.aidStations }),
         });
         const data = (await response.json().catch(() => null)) as { aidStations?: OrganizerAidStationRow[]; message?: string } | null;
         if (!response.ok) {
@@ -2243,13 +2207,14 @@ export function OrganizerDashboard({
           return false;
         }
         savedAidStations = aidStationRowsToDrafts(data?.aidStations ?? []);
+        collectSavedDraftIds(submitted.aidStations, savedAidStations, savedIds);
       }
-      let savedRelayPoints: RelayPointDraft[] = [];
-      if (raceModules?.relay) {
-        const relayResponse = await fetch(`/api/organizer/races/${activeRace.id}/relay-points`, {
+      let savedRelayPoints = submitted.relayPoints;
+      if (savesRelay) {
+        const relayResponse = await organizerFetch(`/api/organizer/races/${activeRace.id}/relay-points`, {
           method: "PUT",
           headers: { ...authHeaders, "Content-Type": "application/json" },
-          body: JSON.stringify({ relayPoints }),
+          body: JSON.stringify({ relayPoints: submitted.relayPoints }),
         });
         const relayData = (await relayResponse.json().catch(() => null)) as { relayPoints?: RelayPointDraft[]; message?: string } | null;
         if (!relayResponse.ok) {
@@ -2257,13 +2222,14 @@ export function OrganizerDashboard({
           return false;
         }
         savedRelayPoints = relayData?.relayPoints ?? [];
+        collectSavedDraftIds(submitted.relayPoints, savedRelayPoints, savedIds);
       }
-      let savedSupporterPoints = supporterPoints;
-      if (raceModules?.supporter_points ?? true) {
-        const supporterResponse = await fetch(`/api/organizer/races/${activeRace.id}/supporter-points`, {
+      let savedSupporterPoints = submitted.supporterPoints;
+      if ((raceModules?.supporter_points ?? true) && loadedCollections.includes("supporterPoints")) {
+        const supporterResponse = await organizerFetch(`/api/organizer/races/${activeRace.id}/supporter-points`, {
           method: "PUT",
           headers: { ...authHeaders, "Content-Type": "application/json" },
-          body: JSON.stringify({ supporterPoints }),
+          body: JSON.stringify({ supporterPoints: submitted.supporterPoints }),
         });
         const supporterData = (await supporterResponse.json().catch(() => null)) as { supporterPoints?: SupporterPointDraft[]; message?: string } | null;
         if (!supporterResponse.ok) {
@@ -2271,6 +2237,7 @@ export function OrganizerDashboard({
           return false;
         }
         savedSupporterPoints = supporterData?.supporterPoints ?? [];
+        collectSavedDraftIds(submitted.supporterPoints, savedSupporterPoints, savedIds);
       }
       setEventDetail((current) =>
         current?.id === selectedEventId
@@ -2284,14 +2251,25 @@ export function OrganizerDashboard({
       );
       if (!options.background) showToast("success", "Points de course mis à jour.");
       const savedStationIds = new Set(savedAidStations.map((station) => station.id).filter(Boolean));
-      const sidecars: OrganizerRaceSidecars = {
-        aidStations: savedAidStations,
-        relayPoints: savedRelayPoints,
-        stationProducts: stationProducts.filter((link) => savedStationIds.has(link.aidStationId)),
-        supporterPoints: savedSupporterPoints,
+      const savedProducts = (readOrganizerRaceSidecarsCache(activeRace.id)?.stationProducts ?? stationProducts)
+        .filter((link) => savedStationIds.has(link.aidStationId));
+      const sidecars: OrganizerLoadedSidecars = {
+        aidStations: withDraftKeys(savedAidStations, savedIds),
+        ...(loadedCollections.includes("relayPoints") ? { relayPoints: withDraftKeys(savedRelayPoints, savedIds) } : {}),
+        ...(loadedCollections.includes("stationProducts") ? { stationProducts: savedProducts } : {}),
+        ...(loadedCollections.includes("supporterPoints") ? { supporterPoints: withDraftKeys(savedSupporterPoints, savedIds) } : {}),
       };
       writeOrganizerRaceSidecarsCache(activeRace.id, sidecars);
-      applyRaceSidecars(activeRace.id, sidecars, gpxPreview);
+      const currentRevision = activeDirtyScopeKey ? dirtyRevisionByScopeRef.current[activeDirtyScopeKey] ?? 0 : 0;
+      if (options.scopeRevision === undefined || currentRevision === options.scopeRevision) {
+        applyCourseCollections(activeRace.id, sidecars, gpxPreview);
+      } else if (activeRaceIdRef.current === activeRace.id) {
+        // Edited since the save started: keep the text, only learn the ids. The next save sends it.
+        setAidStations((current) => withSavedDraftIds(current, savedIds));
+        setRelayPoints((current) => withSavedDraftIds(current, savedIds));
+        setSupporterPoints((current) => withSavedDraftIds(current, savedIds));
+      }
+      publicationStates.markChanged([activeRace.id]);
       trackOrganizerRaceUpdated({
         eventId: selectedEventId ?? "",
         raceId: activeRace.id,
@@ -2310,9 +2288,16 @@ export function OrganizerDashboard({
     }
   };
 
+  /** Only the product links change: the course points on screen may hold edits not saved yet. */
+  const applySavedStationProducts = (raceId: string, products: StationProduct[]) => {
+    writeOrganizerRaceSidecarsCache(raceId, { ...readOrganizerRaceSidecarsCache(raceId), stationProducts: products });
+    applyCourseCollections(raceId, { stationProducts: products }, null);
+    publicationStates.markChanged([raceId]);
+  };
+
   const replaceStationProducts = async (aidStationId: string, products: Array<{ productId: string; notes?: string | null }>) => {
-    if (!accessToken || !activeRace) return false;
-    const response = await fetch(`/api/organizer/races/${activeRace.id}/aid-station-products`, {
+    if (!isAuthenticated || !activeRace) return false;
+    const response = await organizerFetch(`/api/organizer/races/${activeRace.id}/aid-station-products`, {
       method: "PUT",
       headers: { ...authHeaders, "Content-Type": "application/json" },
       body: JSON.stringify({ aidStationId, products }),
@@ -2323,21 +2308,16 @@ export function OrganizerDashboard({
       return false;
     }
     const data = (await response.json().catch(() => null)) as { products?: StationProduct[] } | null;
-    const currentSidecars = readOrganizerRaceSidecarsCache(activeRace.id) ?? { aidStations, relayPoints, stationProducts, supporterPoints };
+    const currentProducts = readOrganizerRaceSidecarsCache(activeRace.id)?.stationProducts ?? stationProducts;
     const productsById = new Map([
       ...catalogProducts.map((product) => [product.id, product] as const),
-      ...currentSidecars.stationProducts.flatMap((link) => (link.product ? [[link.productId, link.product] as const] : [])),
+      ...currentProducts.flatMap((link) => (link.product ? [[link.productId, link.product] as const] : [])),
     ]);
     const replacement = (data?.products ?? []).map((link) => ({ ...link, product: productsById.get(link.productId) ?? null }));
-    const sidecars = {
-      ...currentSidecars,
-      stationProducts: [
-        ...currentSidecars.stationProducts.filter((link) => link.aidStationId !== aidStationId),
-        ...replacement,
-      ],
-    };
-    writeOrganizerRaceSidecarsCache(activeRace.id, sidecars);
-    applyRaceSidecars(activeRace.id, sidecars, gpxPreview);
+    applySavedStationProducts(activeRace.id, [
+      ...currentProducts.filter((link) => link.aidStationId !== aidStationId),
+      ...replacement,
+    ]);
     return true;
   };
 
@@ -2366,11 +2346,11 @@ export function OrganizerDashboard({
 
   const createStationProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!accessToken || !activeRace || !productStationId) return;
+    if (!isAuthenticated || !activeRace || !productStationId) return;
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/races/${activeRace.id}/aid-station-products`, {
+      const response = await organizerFetch(`/api/organizer/races/${activeRace.id}/aid-station-products`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -2389,13 +2369,8 @@ export function OrganizerDashboard({
         return;
       }
       if (data?.product && data.stationProduct) {
-        const currentSidecars = readOrganizerRaceSidecarsCache(activeRace.id) ?? { aidStations, relayPoints, stationProducts, supporterPoints };
-        const sidecars = {
-          ...currentSidecars,
-          stationProducts: [...currentSidecars.stationProducts, { ...data.stationProduct, product: data.product }],
-        };
-        writeOrganizerRaceSidecarsCache(activeRace.id, sidecars);
-        applyRaceSidecars(activeRace.id, sidecars, gpxPreview);
+        const currentProducts = readOrganizerRaceSidecarsCache(activeRace.id)?.stationProducts ?? stationProducts;
+        applySavedStationProducts(activeRace.id, [...currentProducts, { ...data.stationProduct, product: data.product }]);
       } else {
         invalidateOrganizerRaceSidecarsCache(activeRace.id);
       }
@@ -2516,13 +2491,13 @@ export function OrganizerDashboard({
   };
 
   const setEditionVisibility = async (isVisible: boolean) => {
-    if (!accessToken || !selectedEventId || !activeEdition) return false;
+    if (!isAuthenticated || !selectedEventId || !activeEdition) return false;
     if (!(await saveBeforeNavigation())) return false;
 
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/editions/${activeEdition.id}`, {
+      const response = await organizerFetch(`/api/organizer/editions/${activeEdition.id}`, {
         method: "PATCH",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ isVisible }),
@@ -2536,6 +2511,7 @@ export function OrganizerDashboard({
         return false;
       }
 
+      publicationStates.refreshSoon();
       const editionId = activeEdition.id;
       setEventDetail((current) => current?.id === selectedEventId
         ? {
@@ -2572,13 +2548,13 @@ export function OrganizerDashboard({
   };
 
   const deleteSelectedEdition = async () => {
-    if (!accessToken || !selectedEventId || !activeEdition) return false;
+    if (!isAuthenticated || !selectedEventId || !activeEdition) return false;
 
     const deletedEditionId = activeEdition.id;
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/editions/${deletedEditionId}`, {
+      const response = await organizerFetch(`/api/organizer/editions/${deletedEditionId}`, {
         method: "DELETE",
         headers: authHeaders,
       });
@@ -2651,7 +2627,7 @@ export function OrganizerDashboard({
       ? {
         tabId: activeSeries.id,
         name: activeSeries.seriesName || activeRace.name,
-        stations: aidStations.map((station, index) => ({ key: station.id ?? `new-${index}`, name: station.name, distanceKm: station.distanceKm })),
+        stations: aidStations.map((station, index) => ({ key: getCoursePointKey(station, `new-${index}`), name: station.name, distanceKm: station.distanceKm })),
       }
       : null,
   }), [activeEdition?.id, activeRace, activeSeries, aidStations, enabledCompletionModules, selectedEditionYear, sidecarLoadedRaceId, workspaceRaceSeriesGroups]);
@@ -2754,7 +2730,7 @@ export function OrganizerDashboard({
     setCheckoutError(null);
     setError(null);
     try {
-      if (!accessToken) {
+      if (!isAuthenticated) {
         const message = "Ta session a expiré. Reconnecte-toi avant de lancer le paiement.";
         setCheckoutError(message);
         showToast("error", message);
@@ -2770,7 +2746,7 @@ export function OrganizerDashboard({
         setCheckoutError("Le paiement n’a pas été lancé car les modifications en cours n’ont pas pu être enregistrées.");
         return;
       }
-      const response = await fetch("/api/organizer/publication-checkout", {
+      const response = await organizerFetch("/api/organizer/publication-checkout", {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -2807,7 +2783,7 @@ export function OrganizerDashboard({
 
   const setRacebookVisibility = async (raceId: string, visibility: RacebookVisibilityState) => {
     if (shouldSaveActiveRaceBeforeRacebookChange(activeRace?.id, raceId) && !(await saveBeforeNavigation())) return;
-    if (!accessToken || !selectedEventId) return;
+    if (!isAuthenticated || !selectedEventId) return;
 
     if (visibility === "public" && activeTier === "visibility") {
       openPricingDialog("publication");
@@ -2822,7 +2798,7 @@ export function OrganizerDashboard({
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/races/${raceId}`, {
+      const response = await organizerFetch(`/api/organizer/races/${raceId}`, {
         method: "PATCH",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -2866,7 +2842,7 @@ export function OrganizerDashboard({
   };
 
   const submitEventUpdate = async () => {
-    if (!selectedEventId || !activeEdition?.id || !accessToken) return;
+    if (!selectedEventId || !activeEdition?.id || !isAuthenticated) return;
 
     const message = eventUpdateMessage.trim();
     if (!message) {
@@ -2881,7 +2857,7 @@ export function OrganizerDashboard({
     setEventUpdateSending(true);
     setEventUpdateError(null);
     try {
-      const response = await fetch(`/api/organizer/events/${selectedEventId}/updates`, {
+      const response = await organizerFetch(`/api/organizer/events/${selectedEventId}/updates`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ message, raceId: eventUpdateRaceId, editionId: activeEdition?.id }),
@@ -2914,12 +2890,12 @@ export function OrganizerDashboard({
   };
 
   const deleteEventUpdate = async (update: OrganizerRaceEventUpdate) => {
-    if (!selectedEventId || !accessToken || eventUpdateDeletingId) return;
+    if (!selectedEventId || !isAuthenticated || eventUpdateDeletingId) return;
 
     setEventUpdateDeletingId(update.id);
     setEventUpdateError(null);
     try {
-      const response = await fetch(
+      const response = await organizerFetch(
         `/api/organizer/events/${selectedEventId}/updates?updateId=${encodeURIComponent(update.id)}&editionId=${encodeURIComponent(activeEdition?.id ?? "")}`,
         {
           method: "DELETE",
@@ -2943,26 +2919,27 @@ export function OrganizerDashboard({
   };
 
   const openWebsiteImportDialog = () => {
-    websiteImportAbortRef.current?.abort();
-    websiteImportAbortRef.current = null;
-    setWebsiteImportError(null);
-    setWebsiteImportWorkflow(null);
-    setWebsiteImportFormatDecisions([]);
-    setWebsiteImportFieldSelections({});
-    setWebsiteImportUrl(eventForm.organizerDetails.officialWebsiteUrl ?? "");
-    setWebsiteImportFormatUrls([""]);
-    setWebsiteImportDocuments([]);
-    setWebsiteImportUploadProgress(null);
-    setWebsiteImportOpen(true);
+    setWebsiteImport({ initialUrl: eventForm.organizerDetails.officialWebsiteUrl ?? "" });
   };
 
+  // `?importUrl=` prefills the source and opens the dialog; the organizer launches the analysis
+  // (it spends one of the daily analyses, so it never starts without a click).
+  useEffect(() => {
+    if (!requestedImportUrl || !requestedEventId || eventDetail?.id !== requestedEventId || !isAuthenticated) return;
+    const bootstrapKey = `${requestedEventId}:${requestedImportUrl}`;
+    if (handledWebsiteImport.current === bootstrapKey) return;
+    handledWebsiteImport.current = bootstrapKey;
+    setWebsiteImport({ initialUrl: requestedImportUrl });
+    window.history.replaceState({}, "", "/organizer");
+  }, [isAuthenticated, eventDetail?.id, requestedEventId, requestedImportUrl]);
+
   const publishRaceRacebook = async (raceId: string, makePublic = false) => {
-    if (!accessToken || status !== "idle") return false;
+    if (!isAuthenticated || status !== "idle") return false;
     if (!(await saveBeforeNavigation())) return false;
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/races/${raceId}/publications`, {
+      const response = await organizerFetch(`/api/organizer/races/${raceId}/publications`, {
         method: "POST",
         headers: { ...authHeaders, "Content-Type": "application/json" },
         body: JSON.stringify({ makePublic }),
@@ -3006,10 +2983,10 @@ export function OrganizerDashboard({
   };
 
   const openRacePublicationDialog = async (raceId: string, label: string) => {
-    if (!accessToken || status !== "idle" || autosaveState !== "saved") return;
+    if (!isAuthenticated || status !== "idle" || autosaveState !== "saved") return;
     setPublicationDialog({ raceId, label, changedFields: [], checks: [], affiliateSlots: [], partnersOptionAvailable: false, loading: true });
     try {
-      const response = await fetch(`/api/organizer/races/${raceId}/publications?limit=1&includeChanges=true`, {
+      const response = await organizerFetch(`/api/organizer/races/${raceId}/publications?limit=1&includeChanges=true`, {
         headers: authHeaders,
         cache: "no-store",
       });
@@ -3047,7 +3024,7 @@ export function OrganizerDashboard({
     label: string,
     intent: "history" | "restore",
   ) => {
-    if (!accessToken) return;
+    if (!isAuthenticated) return;
     setPublicationHistoryDialog({ raceId, label, intent });
     setPublicationHistoryRaceId(null);
     setPublicationHistory([]);
@@ -3063,7 +3040,7 @@ export function OrganizerDashboard({
     const { raceId, publication } = restorePublication;
     setStatus("saving");
     try {
-      const response = await fetch(`/api/organizer/races/${raceId}/publications/${publication.id}/restore`, {
+      const response = await organizerFetch(`/api/organizer/races/${raceId}/publications/${publication.id}/restore`, {
         method: "POST",
         headers: authHeaders,
       });
@@ -3085,13 +3062,13 @@ export function OrganizerDashboard({
   };
 
   const publishEditionRacebooks = async () => {
-    if (!accessToken || !activeEdition?.id || !selectedEventId || status !== "idle") return;
+    if (!isAuthenticated || !activeEdition?.id || !selectedEventId || status !== "idle") return;
     if (!(await saveBeforeNavigation())) return;
 
     setStatus("saving");
     setError(null);
     try {
-      const response = await fetch(`/api/organizer/editions/${activeEdition.id}/publications`, {
+      const response = await organizerFetch(`/api/organizer/editions/${activeEdition.id}/publications`, {
         method: "POST",
         headers: authHeaders,
       });
@@ -3120,317 +3097,6 @@ export function OrganizerDashboard({
       showToast("error", "Impossible de publier les Livrets coureurs de cette édition.");
     } finally {
       setStatus("idle");
-    }
-  };
-
-  const discoverWebsiteImport = async () => {
-    if (!selectedEventId || !accessToken) return;
-    if (!activeEdition?.id) {
-      setWebsiteImportError("Sélectionne une édition avant de lancer l’import.");
-      return;
-    }
-    const url = websiteImportUrl.trim();
-    const additionalUrls = websiteImportFormatUrls.map((additionalUrl) => additionalUrl.trim()).filter(Boolean);
-    if (!url && additionalUrls.length === 0 && websiteImportDocuments.length === 0) {
-      setWebsiteImportError("Ajoute un site, une URL officielle supplémentaire ou un document avant de lancer l'analyse.");
-      return;
-    }
-    if ([url, ...additionalUrls].some((candidate) => candidate && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(candidate))) {
-      setWebsiteImportError("Chaque adresse doit être complète et commencer par https:// (par exemple https://montrail.fr).");
-      return;
-    }
-    if (!describeWebsiteImportQuota(websiteImportQuota).canLaunch) return;
-
-    const analyticsContext = { eventId: selectedEventId, editionYear: selectedEditionYear };
-    setWebsiteImportBusyAction("discover");
-    setWebsiteImportError(null);
-    setWebsiteImportUrl(url);
-    setWebsiteImportUploadProgress(null);
-    websiteImportAbortRef.current?.abort();
-    const controller = new AbortController();
-    websiteImportAbortRef.current = controller;
-    let uploadedDocuments: OrganizerImportDocumentReference[] = [];
-    let discoverySucceeded = false;
-    trackWebsiteImportStarted(analyticsContext, {
-      urlCount: (url ? 1 : 0) + additionalUrls.length,
-      documentCount: websiteImportDocuments.length,
-    });
-    try {
-      if (websiteImportDocuments.length > 0) {
-        if (!session?.id) throw new Error("Session organisateur introuvable.");
-        uploadedDocuments = await uploadTemporaryOrganizerImportDocuments({
-          documents: websiteImportDocuments,
-          userId: session.id,
-          accessToken,
-          signal: controller.signal,
-          onProgress: setWebsiteImportUploadProgress,
-        });
-        // The upload is done: from here the dialog shows the reading status instead of the upload bar.
-        setWebsiteImportUploadProgress(null);
-      }
-      setWebsiteImportReadingStarted(true);
-      const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          action: "discover-formats",
-          url,
-          additionalUrls,
-          documents: uploadedDocuments,
-          editionId: activeEdition.id,
-        }),
-      });
-      const data = (await response.json().catch(() => null)) as WebsiteImportDiscoveryResponse | null;
-      if (data?.quota) setWebsiteImportQuota(data.quota);
-      if (!response.ok || data?.workflow?.step !== "formats") {
-        setWebsiteImportWorkflow(null);
-        setWebsiteImportFormatDecisions([]);
-        setWebsiteImportFieldSelections({});
-        setWebsiteImportError(
-          data?.message ??
-            (response.status === 413
-              ? "Le serveur a refusé l'analyse du document. Vérifie qu'il ne dépasse pas 25 Mo puis réessaie."
-              : `L'analyse a échoué côté serveur (HTTP ${response.status}). Réessaie dans quelques instants.`)
-        );
-        // A 429 carrying the allowance means it is used up; a 429 without it is the per-minute rate limit.
-        if (response.status === 429 && data?.quota) {
-          if (!websiteImportExhaustedTrackedRef.current) {
-            websiteImportExhaustedTrackedRef.current = true;
-            trackWebsiteImportAllowanceExhausted(analyticsContext, { trigger: "launch_refused", limit: data.quota.limit });
-          }
-        } else {
-          trackWebsiteImportFailed(analyticsContext, { step: "discover", httpStatus: response.status });
-          // A failed analysis gives its slot back: read the allowance again.
-          if (!data?.quota) setWebsiteImportQuotaRefresh((value) => value + 1);
-        }
-        return;
-      }
-
-      discoverySucceeded = true;
-      trackWebsiteImportFormatsFound(analyticsContext, {
-        formatCount: data.workflow.candidates.length,
-        assisted: data.workflow.assisted,
-      });
-      setWebsiteImportWorkflow(data.workflow);
-      setWebsiteImportFormatDecisions(
-        buildInitialWebsiteImportFormatDecisions(data.workflow.candidates, websiteImportExistingRaces)
-      );
-      setWebsiteImportFieldSelections({});
-    } catch (caught) {
-      if (controller.signal.aborted) {
-        setWebsiteImportError("Analyse annulée.");
-        return;
-      }
-      console.error("Unable to discover organizer import formats", caught);
-      trackWebsiteImportFailed(analyticsContext, { step: "discover", httpStatus: 0 });
-      setWebsiteImportWorkflow(null);
-      setWebsiteImportFormatDecisions([]);
-      setWebsiteImportFieldSelections({});
-      setWebsiteImportError("La connexion au serveur a été interrompue pendant l'analyse. Réessaie dans quelques instants.");
-      setWebsiteImportQuotaRefresh((value) => value + 1);
-    } finally {
-      if (!discoverySucceeded) await removeTemporaryOrganizerImportDocuments(uploadedDocuments, accessToken);
-      if (websiteImportAbortRef.current === controller) {
-        websiteImportAbortRef.current = null;
-        setWebsiteImportBusyAction(null);
-        setWebsiteImportUploadProgress(null);
-        setWebsiteImportReadingStarted(false);
-      }
-    }
-  };
-
-  // `?importUrl=` prefills the source and opens the dialog; the organizer launches the analysis
-  // (it spends one of the daily analyses, so it never starts without a click).
-  useEffect(() => {
-    if (!requestedImportUrl || !requestedEventId || eventDetail?.id !== requestedEventId || !accessToken) return;
-    const bootstrapKey = `${requestedEventId}:${requestedImportUrl}`;
-    if (handledWebsiteImport.current === bootstrapKey) return;
-    handledWebsiteImport.current = bootstrapKey;
-    websiteImportAbortRef.current?.abort();
-    websiteImportAbortRef.current = null;
-    setWebsiteImportError(null);
-    setWebsiteImportWorkflow(null);
-    setWebsiteImportFormatDecisions([]);
-    setWebsiteImportFieldSelections({});
-    setWebsiteImportUrl(requestedImportUrl);
-    setWebsiteImportFormatUrls([""]);
-    setWebsiteImportDocuments([]);
-    setWebsiteImportUploadProgress(null);
-    setWebsiteImportOpen(true);
-    window.history.replaceState({}, "", "/organizer");
-  }, [accessToken, eventDetail?.id, requestedEventId, requestedImportUrl]);
-
-  const analyzeWebsiteImportFields = async (sessionId: string) => {
-    if (!selectedEventId || !accessToken) return;
-    setWebsiteImportBusyAction("analyze");
-    setWebsiteImportError(null);
-    try {
-      const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "analyze-fields", sessionId }),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { workflow?: WebsiteImportReviewWorkflow; message?: string }
-        | null;
-      if (!response.ok || data?.workflow?.step !== "review") {
-        trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "analyze", httpStatus: response.status });
-        setWebsiteImportError(data?.message ?? "Les formats ont été confirmés, mais l’analyse des champs a échoué. Relance l’analyse.");
-        return;
-      }
-      setWebsiteImportWorkflow(data.workflow);
-      setWebsiteImportFieldSelections(buildInitialWebsiteImportFieldSelections(data.workflow));
-    } catch (caught) {
-      console.error("Unable to analyze organizer import fields", caught);
-      trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "analyze", httpStatus: 0 });
-      setWebsiteImportError("Les formats ont été confirmés, mais l’analyse des champs a été interrompue.");
-    } finally {
-      setWebsiteImportBusyAction(null);
-    }
-  };
-
-  const confirmWebsiteImportFormats = async () => {
-    if (!selectedEventId || !accessToken || websiteImportWorkflow?.step !== "formats") return;
-    const invalidDecision = websiteImportFormatDecisions.find(
-      (decision) =>
-        decision.mode !== "ignore" &&
-        (!decision.name.trim() || (decision.mode === "bind-existing" && !decision.targetRaceId))
-    );
-    if (invalidDecision) {
-      setWebsiteImportError("Chaque format conservé doit avoir un nom et, pour un rattachement, une cible existante.");
-      return;
-    }
-    if (!websiteImportFormatDecisions.some((decision) => decision.mode !== "ignore")) {
-      setWebsiteImportError("Confirme au moins un format, ou ajoute manuellement le format manquant.");
-      return;
-    }
-
-    setWebsiteImportBusyAction("confirm");
-    setWebsiteImportError(null);
-    try {
-      const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "confirm-formats",
-          sessionId: websiteImportWorkflow.sessionId,
-          discoverySnapshot: websiteImportWorkflow.discoverySnapshot,
-          discoverySignature: websiteImportWorkflow.discoverySignature,
-          confirmedFormats: websiteImportFormatDecisions.map((decision) => ({
-            candidateKeys: decision.candidateKeys,
-            mode: decision.mode,
-            targetRaceId: decision.targetRaceId,
-            name: decision.name.trim() || "Format ignoré",
-          })),
-        }),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | { workflow?: WebsiteImportWorkflow; message?: string }
-        | null;
-      if (!response.ok || data?.workflow?.step !== "fields") {
-        trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "confirm", httpStatus: response.status });
-        setWebsiteImportError(data?.message ?? "Impossible de confirmer les formats détectés.");
-        return;
-      }
-      setWebsiteImportWorkflow(data.workflow);
-      for (const race of eventDetail?.races ?? []) invalidateOrganizerRaceDataCache(race.id);
-      await loadEvent(selectedEventId, activeTab, selectedEditionYear);
-      await analyzeWebsiteImportFields(data.workflow.sessionId);
-    } catch (caught) {
-      console.error("Unable to confirm organizer import formats", caught);
-      trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "confirm", httpStatus: 0 });
-      setWebsiteImportError("La confirmation des formats a été interrompue.");
-    } finally {
-      setWebsiteImportBusyAction((current) => current === "confirm" ? null : current);
-    }
-  };
-
-  const updateWebsiteImportFormatDecision = (
-    groupId: string,
-    change: Partial<WebsiteImportFormatDecision>
-  ) => {
-    setWebsiteImportFormatDecisions((current) =>
-      current.map((decision) => decision.groupId === groupId ? { ...decision, ...change } : decision)
-    );
-    setWebsiteImportError(null);
-  };
-
-  const addManualWebsiteImportFormat = () => {
-    setWebsiteImportFormatDecisions((current) => [
-      ...current,
-      {
-        groupId: `manual-${crypto.randomUUID()}`,
-        candidateKeys: [],
-        mode: "create",
-        targetRaceId: null,
-        name: `Format ${current.filter((decision) => decision.mode !== "ignore").length + 1}`,
-        manual: true,
-      },
-    ]);
-  };
-
-  const removeWebsiteImportFormatDecision = (groupId: string) => {
-    setWebsiteImportFormatDecisions((current) => current.filter((decision) => decision.groupId !== groupId));
-  };
-
-  const mergeWebsiteImportFormatDecision = (groupId: string, targetGroupId: string) => {
-    setWebsiteImportFormatDecisions((current) => {
-      const source = current.find((decision) => decision.groupId === groupId);
-      if (!source || groupId === targetGroupId) return current;
-      return current
-        .filter((decision) => decision.groupId !== groupId)
-        .map((decision) =>
-          decision.groupId === targetGroupId
-            ? { ...decision, candidateKeys: Array.from(new Set([...decision.candidateKeys, ...source.candidateKeys])) }
-            : decision
-        );
-    });
-  };
-
-  const separateWebsiteImportCandidate = (groupId: string, candidateKey: string) => {
-    if (websiteImportWorkflow?.step !== "formats") return;
-    const candidate = websiteImportWorkflow.candidates.find(
-      (item) => item.candidateKey === candidateKey
-    );
-    setWebsiteImportFormatDecisions((current) => {
-      const source = current.find((decision) => decision.groupId === groupId);
-      if (!source || source.candidateKeys.length < 2) return current;
-      return [
-        ...current.map((decision) =>
-          decision.groupId === groupId
-            ? { ...decision, candidateKeys: decision.candidateKeys.filter((key) => key !== candidateKey) }
-            : decision
-        ),
-        {
-          groupId: `candidate-${candidateKey}-${crypto.randomUUID()}`,
-          candidateKeys: [candidateKey],
-          mode: "create" as const,
-          targetRaceId: null,
-          name: candidate?.names[0] ?? "Format séparé",
-        },
-      ];
-    });
-  };
-
-  const closeWebsiteImportDialog = async () => {
-    if (websiteImportBusyAction === "discover") {
-      websiteImportAbortRef.current?.abort();
-      setWebsiteImportOpen(false);
-      return;
-    }
-    if (websiteImportBusyAction !== null) return;
-    const sessionId = websiteImportWorkflow?.sessionId;
-    setWebsiteImportOpen(false);
-    if (!sessionId || !selectedEventId || !accessToken) return;
-    try {
-      await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "cancel", sessionId }),
-      });
-    } catch (caught) {
-      console.error("Unable to cancel organizer import session", caught);
     }
   };
 
@@ -3515,62 +3181,6 @@ export function OrganizerDashboard({
       : null;
   const moduleSettingsChangesCount = Object.keys(moduleSettingsDraft).length;
 
-  const applyWebsiteImport = async () => {
-    if (!selectedEventId || !accessToken || websiteImportWorkflow?.step !== "review") return;
-    if (!(await saveBeforeNavigation())) return;
-
-    setWebsiteImportBusyAction("apply");
-    setWebsiteImportError(null);
-    try {
-      const response = await fetch(`/api/organizer/events/${selectedEventId}/website-import`, {
-        method: "POST",
-        headers: { ...authHeaders, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "apply-fields",
-          sessionId: websiteImportWorkflow.sessionId,
-          fieldSnapshot: websiteImportWorkflow.fieldSnapshot,
-          fieldSignature: websiteImportWorkflow.fieldSignature,
-          selections: Object.values(websiteImportFieldSelections),
-        }),
-      });
-      const data = (await response.json().catch(() => null)) as
-        | {
-            applied?: {
-              eventUpdated: boolean;
-              formatsUpdated: number;
-              draftsRemaining: number;
-              formatsCompleted: number;
-            };
-            message?: string;
-          }
-        | null;
-
-      if (!response.ok || !data?.applied) {
-        trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "apply", httpStatus: response.status });
-        setWebsiteImportError(data?.message ?? "Impossible d’intégrer les informations sélectionnées.");
-        return;
-      }
-
-      trackWebsiteImportApplied(
-        { eventId: selectedEventId, editionYear: selectedEditionYear },
-        { eventUpdated: data.applied.eventUpdated, formatsUpdated: data.applied.formatsUpdated }
-      );
-      showToast(
-        "success",
-        `Import appliqué : ${data.applied.formatsUpdated} format(s) enrichi(s), ${data.applied.formatsCompleted} complet(s), ${data.applied.draftsRemaining} brouillon(s) restant(s).`
-      );
-      setWebsiteImportOpen(false);
-      for (const race of eventDetail?.races ?? []) invalidateOrganizerRaceDataCache(race.id);
-      await loadEvent(selectedEventId, activeTab, selectedEditionYear);
-    } catch (caught) {
-      console.error("Unable to apply organizer website import", caught);
-      trackWebsiteImportFailed({ eventId: selectedEventId, editionYear: selectedEditionYear }, { step: "apply", httpStatus: 0 });
-      setWebsiteImportError("Impossible d’intégrer les informations sélectionnées.");
-    } finally {
-      setWebsiteImportBusyAction(null);
-    }
-  };
-
   if (isLoading) return <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground">Vérification de session...</div>;
   if (!session) return <OrganizerSignedOutCard />;
 
@@ -3600,12 +3210,14 @@ export function OrganizerDashboard({
   return (
     <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-8 sm:px-6">
       <OrganizerToast toast={toast} />
-      <OrganizerInvoicesDialog
-        open={invoicesDialogOpen}
-        onOpenChange={setInvoicesDialogOpen}
-        eventId={selectedEventId}
-        accessToken={accessToken}
-      />
+      {invoicesDialogOpen ? (
+        <OrganizerInvoicesDialog
+          open
+          onOpenChange={setInvoicesDialogOpen}
+          eventId={selectedEventId}
+          authHeaders={authHeaders}
+        />
+      ) : null}
       <OrganizerSummaryHeader
         selectedMembership={selectedMembership}
         event={eventDraft}
@@ -4034,7 +3646,7 @@ export function OrganizerDashboard({
           />
         </CardHeader>
         <CardContent className="px-3 pb-4 sm:px-6 sm:pb-6">
-          {!eventDetail || !eventDraft ? (
+          {!eventDetail || !eventDraft || eventDetail.id !== selectedEventId ? (
             <p className="text-sm text-muted-foreground">Chargement de l&apos;événement...</p>
           ) : activeModule === "event" ? (
             <EventInfoEditor
@@ -4116,11 +3728,12 @@ export function OrganizerDashboard({
               expandedStationKey={expandedStationKey}
               onExpandedStationKeyChange={setExpandedStationKey}
               onAddStation={(draft) => {
-                const nextKey = `new-${aidStations.length}`;
+                const nextKey = crypto.randomUUID();
                 setAidStations((current) =>
                   sortAidStationsByDistance([
                     ...current,
                     {
+                      draftKey: nextKey,
                       name: draft.name,
                       distanceKm: draft.distanceKm,
                       waterRefill: true,
@@ -4155,6 +3768,7 @@ export function OrganizerDashboard({
                 setRelayPoints((current) => [
                   ...current,
                   {
+                    draftKey: crypto.randomUUID(),
                     name: `Point de relais ${current.length + 1}`,
                     distanceKm,
                     raceAidStationId: null,
@@ -4169,6 +3783,7 @@ export function OrganizerDashboard({
                 setSupporterPoints((current) => [
                   ...current,
                   {
+                    draftKey: crypto.randomUUID(),
                     name: `Point supporter ${current.length + 1}`,
                     distanceKm: null,
                     encouragementAllowed: true,
@@ -4206,6 +3821,7 @@ export function OrganizerDashboard({
                   ? [
                       ...current,
                       {
+                        draftKey: crypto.randomUUID(),
                         name: station.name,
                         distanceKm: station.distanceKm,
                         raceAidStationId: station.id,
@@ -4397,12 +4013,12 @@ export function OrganizerDashboard({
         disabled={status === "saving"}
       />
 
-      </> : activeEdition?.id && accessToken ? (
+      </> : activeEdition?.id && isAuthenticated ? (
         <div className="space-y-3">
         <Button type="button" variant="ghost" onClick={() => setDashboardView("content")}>← Revenir au contenu</Button>
         <OrganizerAnalyticsPanel
           editionId={activeEdition.id}
-          accessToken={accessToken}
+          authHeaders={authHeaders}
           access={activeEdition.analyticsAccess ?? { allowed: activeTier === "signature", source: activeTier === "signature" ? "tier" : null }}
           races={websiteImportExistingRaces}
           onOpenPricing={() => openPricingDialog("upgrade")}
@@ -4540,19 +4156,21 @@ export function OrganizerDashboard({
         </DialogContent>
       </Dialog>
 
-      <OnboardingOverlay
-        open={organizerOnboardingOpen}
-        step={organizerOnboardingStep}
-        copy={ORGANIZER_ONBOARDING_COPY}
-        targetId={ORGANIZER_ONBOARDING_TARGETS[organizerOnboardingStep] ?? null}
-        onClose={closeOrganizerOnboarding}
-        onNext={nextOrganizerOnboardingStep}
-        onPrevious={previousOrganizerOnboardingStep}
-        secondaryFinishAction={{
-          label: "Terminer",
-          onClick: closeOrganizerOnboarding,
-        }}
-      />
+      {organizerOnboardingOpen ? (
+        <OnboardingOverlay
+          open
+          step={organizerOnboardingStep}
+          copy={ORGANIZER_ONBOARDING_COPY}
+          targetId={ORGANIZER_ONBOARDING_TARGETS[organizerOnboardingStep] ?? null}
+          onClose={closeOrganizerOnboarding}
+          onNext={nextOrganizerOnboardingStep}
+          onPrevious={previousOrganizerOnboardingStep}
+          secondaryFinishAction={{
+            label: "Terminer",
+            onClick: closeOrganizerOnboarding,
+          }}
+        />
+      ) : null}
 
       <Dialog open={eventUpdatesDialogOpen} onOpenChange={setEventUpdatesDialogOpen}>
         <DialogContent>
@@ -4660,313 +4278,28 @@ export function OrganizerDashboard({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={websiteImportOpen}
-        onOpenChange={(open) => {
-          if (!open) void closeWebsiteImportDialog();
-          else setWebsiteImportOpen(true);
-        }}
-      >
-        <DialogContent
-          className={
-            websiteImportWorkflow
-              ? "!my-0 !flex h-[calc(100dvh-2rem)] min-h-0 w-[min(96vw,72rem)] !max-w-[72rem] flex-col overflow-hidden sm:h-[90dvh]"
-              : "!flex max-h-[85dvh] min-h-0 w-[min(92vw,40rem)] !max-w-[40rem] flex-col overflow-hidden"
-          }
-        >
-          <DialogHeader className="shrink-0">
-            <DialogTitle>Importer les informations officielles</DialogTitle>
-            <DialogDescription>
-              {!websiteImportWorkflow
-                ? "Lecture assistée de tes pages et documents officiels. Tu confirmeras d’abord les formats, puis chaque information : rien n’est publié sans ton accord."
-                : websiteImportWorkflow.step === "formats"
-                  ? "Confirme le nombre de formats avant de créer les brouillons et d’analyser leurs informations."
-                  : "Valide les informations champ par champ à partir de leurs sources et preuves."}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain pr-2" tabIndex={0}>
-            <div className="space-y-4 pb-2">
-              {!websiteImportWorkflow ? (
-                <>
-                  <div className="space-y-1">
-                    <label htmlFor="organizer-website-import-url" className="text-sm font-medium text-foreground">
-                      URL générale de l’événement
-                    </label>
-                    <input
-                      id="organizer-website-import-url"
-                      type="url"
-                      className="h-10 w-full rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      value={websiteImportUrl}
-                      placeholder="https://..."
-                      onChange={(event) => setWebsiteImportUrl(event.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      Le site général aide à découvrir les formats et les informations communes.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-medium text-foreground">URLs officielles supplémentaires</p>
-                        <p className="text-xs text-muted-foreground">
-                          Optionnel : ajoute une page événement, règlement, programme, logistique, inscription, archive ou format.
-                        </p>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-8 px-3 text-xs"
-                        onClick={() => setWebsiteImportFormatUrls((urls) => [...urls, ""])}
-                        disabled={websiteImportFormatUrls.length >= 12}
-                      >
-                        Ajouter une URL
-                      </Button>
-                    </div>
-                    {websiteImportFormatUrls.map((formatUrl, index) => (
-                      <div key={`website-import-format-url-${index}`} className="flex gap-2">
-                        <input
-                          aria-label={`URL officielle supplémentaire ${index + 1}`}
-                          type="url"
-                          className="h-10 min-w-0 flex-1 rounded-md border border-border bg-card px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          value={formatUrl}
-                          placeholder={`https://.../page-officielle-${index + 1}`}
-                          onChange={(event) =>
-                            setWebsiteImportFormatUrls((urls) =>
-                              urls.map((currentUrl, currentIndex) => currentIndex === index ? event.target.value : currentUrl)
-                            )
-                          }
-                        />
-                        {websiteImportFormatUrls.length > 1 ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="h-10 px-3 text-xs"
-                            onClick={() => setWebsiteImportFormatUrls((urls) => urls.filter((_, currentIndex) => currentIndex !== index))}
-                            aria-label={`Retirer l’URL officielle supplémentaire ${index + 1}`}
-                          >
-                            Retirer
-                          </Button>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="space-y-2 rounded-md border border-border/60 bg-muted/20 p-3">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">Documents officiels</p>
-                      <p className="text-xs text-muted-foreground">Règlement, roadbook, programme, PDF ou images · 25 Mo maximum par document.</p>
-                    </div>
-                    <MultiFileField
-                      label="Ajouter des documents officiels"
-                      accept="application/pdf,image/jpeg,image/png,image/webp"
-                      value={websiteImportDocuments}
-                      maxSizeLabel="PDF, JPEG, PNG ou WebP · 25 Mo maximum par document · 8 documents maximum"
-                      onChange={(files) => {
-                        const unsupportedFile = files.find((file) => !isOrganizerImportDocumentMimeType(file.type));
-                        if (unsupportedFile) {
-                          setWebsiteImportError(`Le format du document ${unsupportedFile.name} n’est pas pris en charge.`);
-                          return;
-                        }
-                        const invalidFile = files.find((file) => file.size > WEBSITE_IMPORT_MAX_DOCUMENT_BYTES);
-                        if (invalidFile) {
-                          setWebsiteImportError(`Le document ${invalidFile.name} dépasse la limite de 25 Mo.`);
-                          return;
-                        }
-                        if (files.length > 8) {
-                          setWebsiteImportError("Ajoute au maximum 8 documents.");
-                          return;
-                        }
-                        setWebsiteImportDocuments(files);
-                        setWebsiteImportError(null);
-                      }}
-                      onRemove={(file) => {
-                        setWebsiteImportDocuments((files) => files.filter((candidate) => candidate !== file));
-                        setWebsiteImportError(null);
-                      }}
-                    />
-                    {websiteImportUploadProgress ? (
-                      <div className="space-y-1" aria-live="polite">
-                        <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                          <span className="truncate">
-                            Envoi {websiteImportUploadProgress.fileIndex + 1}/{websiteImportUploadProgress.fileCount} · {websiteImportUploadProgress.fileName}
-                          </span>
-                          <span>{websiteImportUploadProgress.percentage}%</span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={websiteImportUploadProgress.percentage}>
-                          <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${websiteImportUploadProgress.percentage}%` }} />
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-
-                  {websiteImportReading ? (
-                    <div className="space-y-1 rounded-md border border-primary/25 bg-primary/5 p-3" aria-live="polite">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-medium text-foreground">{websiteImportWaiting.title}</p>
-                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{websiteImportWaiting.elapsed}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">{websiteImportWaiting.detail}</p>
-                      <p className="text-xs text-muted-foreground">
-                        Si tu annules maintenant, la lecture déjà lancée peut quand même compter dans tes analyses du jour.
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {websiteImportQuotaLine.text ? (
-                    <p className={websiteImportQuotaLine.canLaunch ? "text-xs text-muted-foreground" : "rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900"}>
-                      {websiteImportQuotaLine.text}
-                    </p>
-                  ) : null}
-                </>
-              ) : null}
-
-              {websiteImportError ? (
-                <p className="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-700">{websiteImportError}</p>
-              ) : null}
-
-              {websiteImportWorkflow?.step === "formats" && websiteImportWorkflow.sourceAudit?.length ? (
-                <details className="rounded-md border border-border/70 bg-card px-3 py-2 text-xs text-foreground" open>
-                  <summary className="cursor-pointer font-medium">
-                    Sources analysées ({websiteImportWorkflow.sourceAudit.length})
-                  </summary>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    {websiteImportWorkflow.sourceAudit.map((source, index) => (
-                      <div key={`${source.sourceUrl ?? source.title ?? "source"}-${index}`} className="rounded-md border border-border/60 bg-muted/20 p-2">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            {source.sourceUrl ? (
-                              <a className="break-all font-medium text-primary underline-offset-2 hover:underline" href={source.sourceUrl} target="_blank" rel="noreferrer">
-                                {source.title || source.sourceUrl}
-                              </a>
-                            ) : (
-                              <p className="font-medium">{source.title || "Document officiel"}</p>
-                            )}
-                            <p className="text-muted-foreground">{source.roleLabel}</p>
-                          </div>
-                          {!source.verifiable ? (
-                            <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-900">
-                              Scan · à vérifier
-                            </span>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-muted-foreground">
-                          {source.assertionCount === 0
-                            ? "Aucune information retenue"
-                            : `${source.assertionCount} information${source.assertionCount > 1 ? "s" : ""} relevée${source.assertionCount > 1 ? "s" : ""}`}
-                          {source.editionYear ? ` · édition ${source.editionYear}` : ""}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              ) : null}
-
-              {websiteImportWorkflow && "warnings" in websiteImportWorkflow && websiteImportWorkflow.warnings?.length ? (
-                <details className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                  <summary className="cursor-pointer font-medium">
-                    Points à vérifier ({websiteImportWorkflow.warnings.length})
-                  </summary>
-                  <div className="mt-2 space-y-1">
-                    {websiteImportWorkflow.warnings.map((warning, index) => <p key={`${warning}-${index}`}>{warning}</p>)}
-                  </div>
-                </details>
-              ) : null}
-
-              {websiteImportWorkflow?.step === "formats" ? (
-                <WebsiteImportFormatDiscoveryReview
-                  workflow={websiteImportWorkflow}
-                  decisions={websiteImportFormatDecisions}
-                  existingRaces={websiteImportExistingRaces}
-                  onChange={updateWebsiteImportFormatDecision}
-                  onAddManual={addManualWebsiteImportFormat}
-                  onMerge={mergeWebsiteImportFormatDecision}
-                  onSeparate={separateWebsiteImportCandidate}
-                  onRemove={removeWebsiteImportFormatDecision}
-                />
-              ) : null}
-
-              {websiteImportWorkflow?.step === "fields" ? (
-                <div className="space-y-3 rounded-lg border border-border/70 bg-card p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">Formats confirmés</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Les nouveaux formats existent maintenant comme brouillons masqués. L’analyse des champs peut être relancée sans les recréer.
-                    </p>
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {websiteImportWorkflow.confirmedFormats.map((format) => (
-                      <div key={format.raceId} className="rounded-md border border-border/60 bg-background p-3">
-                        <p className="text-sm font-medium text-foreground">{format.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {format.missingRequiredFields.length > 0
-                            ? `Brouillon · ${format.missingRequiredFields.map((field) => WEBSITE_IMPORT_REQUIRED_FIELD_LABELS[field] ?? field).join(", ")} à compléter`
-                            : "Informations minimales complètes"}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {websiteImportWorkflow?.step === "review" ? (
-                <WebsiteImportFieldReview
-                  workflow={websiteImportWorkflow}
-                  selections={websiteImportFieldSelections}
-                  onSelectionChange={(key, selection) =>
-                    setWebsiteImportFieldSelections((current) => ({ ...current, [key]: selection }))
-                  }
-                />
-              ) : null}
-            </div>
-          </div>
-
-          <DialogFooter className="shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void closeWebsiteImportDialog()}
-              disabled={websiteImportBusyAction !== null && websiteImportBusyAction !== "discover"}
-            >
-              {websiteImportBusyAction === "discover" && websiteImportUploadProgress ? "Annuler l’envoi" : "Annuler"}
-            </Button>
-            {!websiteImportWorkflow ? (
-              <Button
-                type="button"
-                onClick={() => void discoverWebsiteImport()}
-                disabled={websiteImportBusyAction !== null || !websiteImportQuotaLine.canLaunch}
-              >
-                {websiteImportBusyAction === "discover"
-                  ? websiteImportUploadProgress
-                    ? `Envoi ${websiteImportUploadProgress.percentage}%`
-                    : "Lecture en cours…"
-                  : "Découvrir les formats"}
-              </Button>
-            ) : websiteImportWorkflow.step === "formats" ? (
-              <Button
-                type="button"
-                onClick={() => void confirmWebsiteImportFormats()}
-                disabled={websiteImportBusyAction !== null || !websiteImportFormatDecisions.some((decision) => decision.mode !== "ignore")}
-              >
-                {websiteImportBusyAction === "confirm" ? "Création des brouillons..." : "Confirmer les formats"}
-              </Button>
-            ) : websiteImportWorkflow.step === "fields" ? (
-              <Button
-                type="button"
-                onClick={() => void analyzeWebsiteImportFields(websiteImportWorkflow.sessionId)}
-                disabled={websiteImportBusyAction !== null}
-              >
-                {websiteImportBusyAction === "analyze" ? "Analyse..." : "Relancer l’analyse des champs"}
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => void applyWebsiteImport()} disabled={websiteImportBusyAction !== null}>
-                {websiteImportBusyAction === "apply" ? "Application..." : "Appliquer les choix"}
-              </Button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {websiteImport && selectedEventId ? (
+        <WebsiteImportDialog
+          initialUrl={websiteImport.initialUrl}
+          eventId={selectedEventId}
+          editionId={activeEdition?.id ?? null}
+          editionYear={selectedEditionYear}
+          existingRaces={websiteImportExistingRaces}
+          userId={session.id ?? null}
+          authHeaders={authHeaders}
+          getAccessToken={getAccessToken}
+          organizerFetch={organizerFetch}
+          onBeforeApply={saveBeforeNavigation}
+          onDataChanged={async () => {
+            for (const race of eventDetail?.races ?? []) invalidateOrganizerRaceDataCache(race.id);
+            setLoadedCourse(null);
+            publicationStates.refreshSoon();
+            await loadEvent(selectedEventId, activeTab, selectedEditionYear);
+          }}
+          onClose={() => setWebsiteImport(null)}
+          onToast={showToast}
+        />
+      ) : null}
 
     </div>
   );

@@ -12,6 +12,7 @@ import { formatKm, getGpxCoordinateAtDistance, normalizeClockInputValue } from "
 import { StationProductsBlock } from "./products-editor";
 import { AddressAutocompleteField } from "./address-autocomplete-field";
 import { LegacyConversionPanel } from "./legacy-conversion-panel";
+import { getCoursePointKey } from "./course-collections";
 import type {
   AidStationDraft,
   ProductFormValues,
@@ -130,8 +131,8 @@ export function AidStationsEditor({
     const index = aidStations.findIndex((station) => station.name === pendingSelection.name && station.distanceKm === pendingSelection.distanceKm);
     if (index < 0) return;
     const station = aidStations[index];
-    onExpandedStationKeyChange(station.id ?? `new-${index}`);
-    if (station.id) setPendingSelection(null);
+    onExpandedStationKeyChange(getCoursePointKey(station, `new-${index}`));
+    setPendingSelection(null);
   }, [aidStations, onExpandedStationKeyChange, pendingSelection]);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
   useEffect(() => {
@@ -163,9 +164,9 @@ export function AidStationsEditor({
   const courseTimelinePoints: Array<{ key: string; kind: TimelineKind; name: string; distanceKm: number; time: string; dayOffset: number | null; index: number }> = [
     { key: "start", kind: "start" as const, name: "Départ", distanceKm: 0, time: startTime, dayOffset: 0, index: -1 },
     { key: "sas", kind: "sas" as const, name: startWaveCount > 0 ? `${startWaveCount} SAS de départ` : "Aucun SAS", distanceKm: 0, time: "", dayOffset: null, index: -1 },
-    ...aidStations.map((station, index) => ({ key: station.id ?? `new-${index}`, kind: "aid" as const, name: station.name || `Ravito ${index + 1}`, distanceKm: station.distanceKm, time: station.organizerDetails.cutoffTime ?? "", dayOffset: station.organizerDetails.cutoffDayOffset, index })),
-    ...supporterPoints.map((point, index) => ({ key: point.id ?? `supporter-${index}`, kind: "supporter" as const, name: point.name || `Suivi ${index + 1}`, distanceKm: point.distanceKm ?? 0, time: "", dayOffset: null, index })),
-    ...relayPoints.filter((point) => !point.raceAidStationId).map((point, index) => ({ key: point.id ?? `relay-${index}`, kind: "relay" as const, name: point.name || `Relais ${index + 1}`, distanceKm: point.distanceKm, time: point.cutoffTime, dayOffset: null, index })),
+    ...aidStations.map((station, index) => ({ key: getCoursePointKey(station, `new-${index}`), kind: "aid" as const, name: station.name || `Ravito ${index + 1}`, distanceKm: station.distanceKm, time: station.organizerDetails.cutoffTime ?? "", dayOffset: station.organizerDetails.cutoffDayOffset, index })),
+    ...supporterPoints.map((point, index) => ({ key: getCoursePointKey(point, `supporter-${index}`), kind: "supporter" as const, name: point.name || `Suivi ${index + 1}`, distanceKm: point.distanceKm ?? 0, time: "", dayOffset: null, index })),
+    ...relayPoints.filter((point) => !point.raceAidStationId).map((point, index) => ({ key: getCoursePointKey(point, `relay-${index}`), kind: "relay" as const, name: point.name || `Relais ${index + 1}`, distanceKm: point.distanceKm, time: point.cutoffTime, dayOffset: null, index })),
     { key: "finish", kind: "finish" as const, name: "Arrivée", distanceKm: activeRace.distance_km, time: finishCutoffTime, dayOffset: finishCutoffDayOffset, index: -1 },
   ].sort((left, right) => left.distanceKm - right.distanceKm || TIMELINE_KIND_ORDER[left.kind] - TIMELINE_KIND_ORDER[right.kind]);
   const linkedRelayStationIds = new Set(relayPoints.map((point) => point.raceAidStationId).filter(Boolean));
@@ -198,9 +199,9 @@ export function AidStationsEditor({
       document.getElementById("course-finish-cutoff")?.focus();
     }
   };
-  const selectedAidStationIndex = Math.max(0, aidStations.findIndex((station, index) => (station.id ?? `new-${index}`) === expandedStationKey));
+  const selectedAidStationIndex = Math.max(0, aidStations.findIndex((station, index) => getCoursePointKey(station, `new-${index}`) === expandedStationKey));
   const selectedAidStation = aidStations[selectedAidStationIndex] ?? null;
-  const selectedAidStationKey = selectedAidStation ? selectedAidStation.id ?? `new-${selectedAidStationIndex}` : null;
+  const selectedAidStationKey = selectedAidStation ? getCoursePointKey(selectedAidStation, `new-${selectedAidStationIndex}`) : null;
   const selectedProductsSlot = selectedAidStation?.id ? (
     <StationProductsBlock
       station={selectedAidStation}
@@ -408,7 +409,7 @@ export function AidStationsEditor({
                 {relayPoints.map((point, index) => {
                   const linkedStation = point.raceAidStationId ? aidStations.find((station) => station.id === point.raceAidStationId) : null;
                   return (
-                    <article key={point.id ?? `relay-${index}`} className="rounded-xl border border-border bg-background p-4">
+                    <article key={getCoursePointKey(point, `relay-${index}`)} className="rounded-xl border border-border bg-background p-4">
                       <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(8rem,1fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_2.5rem]">
                         <TextField label="Nom du point" value={point.name} onChange={(value) => onUpdateRelayPoint(index, { ...point, name: value })} disabled={Boolean(linkedStation)} />
                         <NumberField label="Distance km" value={point.distanceKm} onChange={(value) => onUpdateRelayPoint(index, { ...point, distanceKm: value })} disabled={Boolean(linkedStation)} />
@@ -528,7 +529,7 @@ function SupporterPointsEditor({
           && (point.encouragementAllowed || point.assistanceAllowed)
         );
         return (
-          <article key={point.id ?? `supporter-${index}`} className="space-y-4 rounded-[1.5rem] border border-border bg-card p-4 shadow-sm">
+          <article key={getCoursePointKey(point, `supporter-${index}`)} className="space-y-4 rounded-[1.5rem] border border-border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <AidStationBadge step={index + 1} variant="ravito" />

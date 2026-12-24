@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 
-import { extractOrganizerAttribution, buildOrganizerCreationHref } from "../../lib/organizer-acquisition";
 import { loadPublishedOrganizerSocialProofs } from "../../lib/organizer-social-proof-server";
 import { OrganizerLandingPage } from "./organizer-landing-page";
 import { buildOrganizerStructuredData } from "./organizer-structured-data";
@@ -30,12 +29,10 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-type OrganizersLandingPageProps = {
-  searchParams?: Record<string, string | string[] | undefined>;
-};
+// Prerendered: campaign parameters are read in the browser. Social proofs follow within five minutes.
+export const revalidate = 300;
 
-export default async function OrganizersLandingPage({ searchParams }: OrganizersLandingPageProps) {
-  const attribution = extractOrganizerAttribution(searchParams);
+export default async function OrganizersLandingPage() {
   const socialProofs = await loadPublishedOrganizerSocialProofs();
 
   const structuredData = buildOrganizerStructuredData(canonicalPath, description);
@@ -46,11 +43,7 @@ export default async function OrganizersLandingPage({ searchParams }: Organizers
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
-      <OrganizerLandingPage
-        attribution={attribution}
-        creationHref={buildOrganizerCreationHref(attribution)}
-        socialProofs={socialProofs}
-      />
+      <OrganizerLandingPage socialProofs={socialProofs} />
     </>
   );
 }

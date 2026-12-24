@@ -31,7 +31,7 @@ type AnalyticsSummary = AnalyticsPayload["summary"];
 
 type Props = {
   editionId: string;
-  accessToken: string;
+  authHeaders: Record<string, string>;
   access: { allowed: boolean; source: "tier" | "complimentary" | null };
   races: RaceFormat[];
   onOpenPricing: () => void;
@@ -57,7 +57,7 @@ export function OrganizerAnalyticsSummaryCards({ summary }: { summary: Analytics
   );
 }
 
-export function OrganizerAnalyticsPanel({ editionId, accessToken, access, races, onOpenPricing }: Props) {
+export function OrganizerAnalyticsPanel({ editionId, authHeaders, access, races, onOpenPricing }: Props) {
   const [range, setRange] = useState<AnalyticsRange>("30d");
   const [raceId, setRaceId] = useState("");
   const [data, setData] = useState<AnalyticsPayload | null>(null);
@@ -75,7 +75,7 @@ export function OrganizerAnalyticsPanel({ editionId, accessToken, access, races,
     if (raceId) params.set("raceId", raceId);
     setState("loading");
     fetch(`/api/organizer/editions/${editionId}/analytics?${params.toString()}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: authHeaders,
       cache: "no-store",
       signal: controller.signal,
     })
@@ -91,7 +91,7 @@ export function OrganizerAnalyticsPanel({ editionId, accessToken, access, races,
         setState("error");
       });
     return () => controller.abort();
-  }, [access.allowed, accessToken, editionId, raceId, range]);
+  }, [access.allowed, authHeaders, editionId, raceId, range]);
 
   const hasTrafficData = useMemo(() => data !== null && (
     data.summary.uniqueReaders > 0 || data.summary.totalOpens > 0 || data.daily.some((point) => point.uniqueReaders > 0 || point.totalOpens > 0)

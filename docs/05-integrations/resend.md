@@ -210,3 +210,9 @@ Admin console (2026-11-23, lot 5): `GET /api/admin/user-notifications` lists the
 ## Admin audit journal (lot 7)
 
 `app/api/admin/race-requests/route.ts`, `app/api/admin/resend/sync/route.ts`, `app/api/admin/user-notifications/route.ts` now export their write handlers through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`race-request.status`, `maintenance.resend-sync`, `message.send`) to the admin action journal ([`admin_audit_log`](../02-database/tables/admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+## Session renewal at token expiry (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`useVerifiedSession` also checks the session one second after the access token expires, see [Session Management](../04-auth-and-security/session-management.md). No change to this document's subject.

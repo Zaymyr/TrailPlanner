@@ -16,13 +16,16 @@ export type OrganizerRaceSidecars = {
   supporterPoints: SupporterPointDraft[];
 };
 
+/** A missing collection has not been loaded: it must never be read, or saved, as an empty list. */
+export type OrganizerLoadedSidecars = Partial<OrganizerRaceSidecars>;
+
 type CacheEntry<T> = {
   value: T;
   writtenAt: number;
 };
 
 let productCatalogEntry: CacheEntry<FuelProduct[]> | null = null;
-const raceSidecarEntries = new Map<string, CacheEntry<OrganizerRaceSidecars>>();
+const raceSidecarEntries = new Map<string, CacheEntry<OrganizerLoadedSidecars>>();
 const gpxPreviewEntries = new Map<string, Map<string, CacheEntry<GpxPreview>>>();
 
 const readFreshEntry = <T>(entry: CacheEntry<T> | undefined | null, staleTimeMs: number, now: number) => {
@@ -80,7 +83,7 @@ export const readOrganizerRaceSidecarsCache = (raceId: string, now = Date.now())
 
 export const writeOrganizerRaceSidecarsCache = (
   raceId: string,
-  sidecars: OrganizerRaceSidecars,
+  sidecars: OrganizerLoadedSidecars,
   now = Date.now()
 ) => {
   purgeExpiredEntries(raceSidecarEntries, ORGANIZER_RACE_SIDECARS_STALE_TIME_MS, now);

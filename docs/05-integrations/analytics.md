@@ -47,6 +47,7 @@ related_files:
   - apps/web/app/admin/components/TimeSeriesLineChart.test.ts
   - apps/web/lib/posthog-config.ts
   - apps/web/lib/posthog-browser.ts
+  - apps/web/lib/posthog-browser.test.ts
   - apps/web/app/posthog-provider.tsx
   - apps/web/app/analytics.tsx
   - apps/web/app/organisateurs/organizer-landing-page.tsx
@@ -226,6 +227,8 @@ Identified Web and mobile users are marked with PostHog's `$internal_or_test_use
 ## Web Consent
 
 `apps/web/app/posthog-provider.tsx` and `apps/web/app/analytics.tsx` listen for the cookie consent event and only load analytics when consent allows it.
+
+`posthog-js` is not part of the page bundles: `lib/posthog-browser.ts` downloads it once consent is known. Calls made through `getPostHogBrowserClient()` during the download are queued (200 at most) and replayed in order with their original timestamp; withdrawing consent empties the queue. Consent is checked again before `init`, and a refusal stored by an earlier visit is lifted by a new consent. Autocapture and page-leave start with the library, so an interaction made before it is there is not autocaptured; the named product events are.
 
 Vercel analytics are loaded through:
 
@@ -663,3 +666,9 @@ Admin race favorites (2026-12-17): `/admin/analytics` shows « Top courses en fa
 Secondary information and organizer free text open in a bottom sheet instead of an inline collapse: `apps/mobile/components/themed/DetailSheet.tsx` (`DetailSheet`, `DetailSheetRow`, `DetailSheetNote`, `useDetailSheetItem`). Primary information stays visible in the list; a row is pressable (discreet forward chevron) only when it has something more to show. Four lists use it, each with one sheet for the whole list: the Livret supporter Programme (animations with a description or a place; « Y aller » builds a Maps search from the place and the edition town), `RacebookServicesSection` (services with a description; directions / website / call as labelled buttons through the same `onOpenUrl`), `RacebookAidStationsSection` (ravitos with organizer details, replacing the single-open inline expansion) and `RacebookAccessSection` (parking and shuttle rows, replacing the accordions; pasted links stay in the list and in the sheet footer). Both Livrets share the three RaceBook sections. `SupporterGuideTimelineEntry` gains an optional `description` (animation entries only, `schemaVersion` still 1): `parseProgramme()` in `apps/web/lib/supporter-guide.ts` now publishes the organizer's programme description, shown in full on the web Livret supporter and in the mobile sheet. No migration, no organizer editor change, no new analytics event: `racebook aid station opened` and `racebook access detail opened` now fire on each sheet opening. The last ravito viewed remains the target passed to the plan hand-off (`targetAidStationId`), but returning to the Livret no longer reopens it.
 
 GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (default `false`, organizer switch beside the route/profile switches) only adds or removes the public GPX download icon of `/courses/[slug]` and the web Livret (`PublicRaceDetail.gpxDownloadUrl`, `GET /api/race-catalog/[id]/gpx/download`, 404 when not allowed). No schema, RLS, visibility or publication change for this table or flow.
+
+## Organizer dashboard and landing (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer dashboard changes how it loads and saves; event names and properties are unchanged, including the assisted-import events now sent from `dashboard/website-import-dialog.tsx`. The analytics panel receives the shared request headers instead of a token. On `/organisateurs`, the UTM properties come from the browser URL.

@@ -76,3 +76,9 @@ where publication_id = :publication_id;
 - [cleanup queue](racebook-publication-asset-cleanup-queue.md)
 
 Publication checks and partner slots (2026-11-09): pre-publication checks and the Matériel/hébergement partner slots read the built snapshot and their own table only. They do not read, write or change this domain's rows or contracts.
+
+## Edition publication states (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`lib/racebook-publications.ts` adds the read-only `loadEditionPublicationStates`, see [racebook_publication_states](../../02-database/tables/racebook-publication-states.md). No change to this document's subject.

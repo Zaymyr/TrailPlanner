@@ -161,3 +161,9 @@ Les factures, virements et règlements se font dans **Ventes & facturation** (`/
 La section **Services** de l'événement commence par une timeline « Programme & animations » : animations, concerts, courses enfants, briefing, village… Chaque créneau a un type, un titre, une date, une heure de début (obligatoire), une heure de fin, un lieu et une description facultatifs. Les créneaux sont triés par jour puis par heure, un clic ouvre leur détail, « + Ajouter un créneau » ouvre un brouillon à enregistrer. Les données vont dans `race_events.organizer_details.programme` (60 créneaux maximum, schéma `organizerProgrammeItemSchema`), enregistrées avec les autres informations de l'événement, et alimentent la timeline du Livret supporter (`lib/supporter-guide.ts`), qui ignore un créneau sans titre ou sans heure de début. Jusqu'ici seul l'import assisté remplissait ce champ. La recherche de paramètre trouve « Programme & animations ».
 
 GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (default `false`, organizer switch beside the route/profile switches) only adds or removes the public GPX download icon of `/courses/[slug]` and the web Livret (`PublicRaceDetail.gpxDownloadUrl`, `GET /api/race-catalog/[id]/gpx/download`, 404 when not allowed). No schema, RLS, visibility or publication change for this table or flow.
+
+## Organizer dashboard loading and saving (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The dashboard and its event-detail read were reorganized (same requests, permissions and fields), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#data-safety-of-the-dashboard-saves-2026-12-24). No change to this document's subject.

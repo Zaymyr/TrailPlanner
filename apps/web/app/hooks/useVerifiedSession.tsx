@@ -10,6 +10,7 @@ import {
   persistSessionToStorage,
   readStoredSession,
 } from "../../lib/auth-storage";
+import { readAccessTokenExpiry } from "../../lib/access-token-expiry";
 import { clearRacePlannerStorage } from "../../lib/race-planner-storage";
 import { defaultEntitlements, fetchEntitlements } from "../../lib/entitlements-client";
 import type { UserEntitlements } from "../../lib/entitlements";
@@ -59,6 +60,10 @@ const FOCUS_REVERIFY_MIN_INTERVAL_MS = 5 * 60 * 1000;
 const VerifiedSessionContext = createContext<VerifiedSessionContextValue | null>(null);
 const RESEND_CONTACT_SYNCED_KEY_PREFIX = "trailplanner.resendContactSynced";
 const SESSION_VERIFICATION_TIMEOUT_MS = 10_000;
+// /api/auth/session renews a token only once Supabase rejects it: check just after its expiry,
+// so an open form does not keep saving with a dead token until the next focus or interval.
+const EXPIRY_RENEWAL_MARGIN_MS = 1_000;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 const syncResendContactOnce = async (session: VerifiedSession): Promise<void> => {
   if (typeof window === "undefined") return;
@@ -290,6 +295,15 @@ const useVerifiedSessionState = (): VerifiedSessionContextValue => {
       window.clearInterval(refreshInterval);
     };
   }, [clearSession, refresh]);
+
+  const accessToken = session?.accessToken;
+  useEffect(() => {
+    const expiresAt = accessToken ? readAccessTokenExpiry(accessToken) : null;
+    if (expiresAt === null) return;
+    const delay = Math.min(Math.max(expiresAt - Date.now() + EXPIRY_RENEWAL_MARGIN_MS, 0), MAX_TIMEOUT_MS);
+    const timer = window.setTimeout(() => void refresh(), delay);
+    return () => window.clearTimeout(timer);
+  }, [accessToken, refresh]);
 
   return { session, isLoading, refresh, clearSession, entitlements, isEntitlementsLoading, refreshEntitlements };
 };

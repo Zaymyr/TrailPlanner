@@ -138,6 +138,12 @@ related_files:
   - apps/web/lib/organizer-acquisition.test.ts
   - apps/web/app/organizer/page.tsx
   - apps/web/app/organizer/_components/OrganizerDashboard.tsx
+  - apps/web/app/organizer/_components/dashboard/course-collections.ts
+  - apps/web/app/organizer/_components/dashboard/use-edition-publication-states.ts
+  - apps/web/app/organizer/_components/dashboard/use-organizer-session.ts
+  - apps/web/app/organizer/_components/dashboard/website-import-dialog.tsx
+  - apps/web/app/organizer/_components/organizer-dashboard-data-safety.test.ts
+  - apps/web/lib/organizer-event-detail.ts
   - apps/web/app/organizer/_components/dashboard/types.ts
   - apps/web/app/organizer/_components/dashboard/constants.ts
   - apps/web/app/organizer/_components/dashboard/helpers.ts
@@ -482,7 +488,7 @@ The initial dashboard read uses `GET /api/organizer/bootstrap`. It preserves the
 
 Both the bootstrap and subsequent event-detail reload include `racebook_preview_is_visible` alongside `racebook_is_live` for every format. `Masqué` stores `is_live = false`, `racebook_preview_is_visible = false`, and `racebook_is_live = false`. `Privé` stores `is_live = false`, `racebook_preview_is_visible = true`, and `racebook_is_live = false`, so runners receive the course for plan creation while only active organizers receive the RaceBook preview action. `Public` atomically stores all three flags as true after the existing readiness and entitlement checks.
 
-Module-scoped reads reuse a bounded route-local in-memory cache: the product catalog is fresh for 5 minutes, complete ravito/relay/station-product sidecars are isolated by race id for 2 minutes, and parsed GPX previews are isolated by race id plus `gpx_storage_path` for 10 minutes. LRU eviction caps sidecars and GPX at 20 races, with at most three GPX paths per race; expired entries are purged on writes. A GPX path replacement therefore misses without comparing payload contents. Successful mutations invalidate the affected race snapshot; changing the authenticated user clears every Organizer cache entry.
+Module-scoped reads reuse a bounded route-local in-memory cache: the product catalog is fresh for 5 minutes, ravito/relay/station-product/supporter sidecars are isolated by race id for 2 minutes and hold only the collections actually loaded, and parsed GPX previews are isolated by race id plus `gpx_storage_path` for 10 minutes. LRU eviction caps sidecars and GPX at 20 races, with at most three GPX paths per race; expired entries are purged on writes. A GPX path replacement therefore misses without comparing payload contents. Successful mutations invalidate the affected race snapshot; changing the authenticated user clears every Organizer cache entry.
 
 ## Publication and Completion Rules
 
@@ -711,6 +717,9 @@ Structured services, equipment items, aid stations, and sponsors use valid local
 - Start and finish times shown above the `Départ, ravitos, suivi coureur & relais` tabs belong to `races.organizer_details.schedule`; saving only `race_aid_stations` silently drops those edits on tab or format navigation. An existing SAS disables the common departure input because the earliest SAS time prevails.
 - Background navigation must keep dirty revisions and save queues scoped by event/race. A completed save from one format must not clear newer edits from another format or reload the previous tab over the current one.
 - Structured collection autosaves must compare the saved revision with the current revision before accepting a normalized response; a pending edit must trigger the next serialized save.
+- A collection that was not loaded is not an empty one. Autosave waits for every collection the enabled sections need (`getRequiredCourseCollections`), and relays are written only when their section is on and their list was loaded: a PUT of an unloaded list would delete the stored points.
+- Never key a loading effect of the dashboard on the access token. `useOrganizerSession` returns `authHeaders` with a stable identity and a live `Authorization` getter; depending on the token itself reloads the event over the text being typed at each renewal.
+- When a save returns after further typing, adopt only the ids of the new points (`collectSavedDraftIds`, `withSavedDraftIds`). This relies on the PUT routes returning rows sorted by distance, then by submission order.
 - Ignore late ravito/product/GPX responses when their race id is no longer active; immediate tab navigation otherwise lets stale sidecars overwrite the newly selected course.
 - Keep per-format header completion based on each format's persisted ravito count. Reusing only the active tab's loaded ravito state makes completion points move between formats during navigation.
 - Keep completion percentage eligibility separate from tile status. Optional data may turn its tile green, but it must not move a bar; a checked empty format-equipment override is the deliberate conditional exception and must lower that format until one item is added.
@@ -921,3 +930,17 @@ Event `organizer_details.programme[].type` gains `podium` (animation/concert/kid
 Secondary information and organizer free text open in a bottom sheet instead of an inline collapse: `apps/mobile/components/themed/DetailSheet.tsx` (`DetailSheet`, `DetailSheetRow`, `DetailSheetNote`, `useDetailSheetItem`). Primary information stays visible in the list; a row is pressable (discreet forward chevron) only when it has something more to show. Four lists use it, each with one sheet for the whole list: the Livret supporter Programme (animations with a description or a place; « Y aller » builds a Maps search from the place and the edition town), `RacebookServicesSection` (services with a description; directions / website / call as labelled buttons through the same `onOpenUrl`), `RacebookAidStationsSection` (ravitos with organizer details, replacing the single-open inline expansion) and `RacebookAccessSection` (parking and shuttle rows, replacing the accordions; pasted links stay in the list and in the sheet footer). Both Livrets share the three RaceBook sections. `SupporterGuideTimelineEntry` gains an optional `description` (animation entries only, `schemaVersion` still 1): `parseProgramme()` in `apps/web/lib/supporter-guide.ts` now publishes the organizer's programme description, shown in full on the web Livret supporter and in the mobile sheet. No migration, no organizer editor change, no new analytics event: `racebook aid station opened` and `racebook access detail opened` now fire on each sheet opening. The last ravito viewed remains the target passed to the plan hand-off (`targetAidStationId`), but returning to the Livret no longer reopens it.
 
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
+
+## Data safety of the dashboard saves (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+What the organizer types is never replaced by a server response that is older than it:
+
+- a renewed session token neither reloads the event nor changes the open event or tab;
+- a request refused because the token expired is replayed once with the renewed token;
+- a course-point save that ends after further typing keeps the text and only learns the ids of the new points, so the next save updates them instead of recreating them;
+- edition dates are copied into the form only when another edition is shown;
+- an event form is saved only to the event it was loaded from.
+
+If a collection cannot be loaded, the points of the format stay read-only for the autosave and a message asks to reload. After a payment, the verification does not restart when the tab or edition changes, so the edition is published once. The regression tests are in `organizer-dashboard-data-safety.test.ts`.

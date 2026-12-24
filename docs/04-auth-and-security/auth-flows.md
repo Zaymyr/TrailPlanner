@@ -267,3 +267,9 @@ Return paths (2026-11-16): `/organizers` and `/organizer` (with a validated even
 `/sign-up?next=…&intent=unlock` is opened by the planner's visitor preview when the runner clicks « Débloquer mon plan complet ». `apps/web/app/sign-up/page.tsx` reads `intent` after mount (the page stays prerendered) and only changes the `AuthCard` copy: title « Étape 1/2 : ton compte », description « Ton aperçu est gardé. Juste après : paiement unique pour débloquer tous tes ravitos, sans abonnement. » (English equivalents for the `en` locale). The parameter is presentation only: it grants nothing, is not forwarded to the auth endpoints and changes no endpoint, return-path normalization, rate limit or session handling. The unlock intent itself is stored in the local guest draft, so it survives a switch to sign-in or OAuth; the redirect to `/premium?planId=…` after the plan exists is described in [runner-monetization.md](../03-business-rules/runner-monetization.md#web-free-plan-preview-2026-11-23).
 
 Guest account sheet (2026-11-29): the Premium price now opens the same branded sheet as the plan wall (source `premium`); its `onConvert` stores the Premium auth intent right before sign-up or sign-in opens, and closing the sheet stores nothing. The plan wall opened from a catalog event sheet returns to the catalog with that sheet reopened when dismissed (`catalogOriginHref`).
+
+## Session renewal at token expiry (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`useVerifiedSession` also checks the session one second after the access token expires, see [Session Management](../04-auth-and-security/session-management.md). No change to this document's subject.

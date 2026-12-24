@@ -2,11 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties, SVGProps } from "react";
+import { useEffect, useMemo, useState, type CSSProperties, type SVGProps } from "react";
 import type { Route } from "next";
 
 import { trackGoogleAnalyticsEvent } from "../../lib/google-analytics";
-import type { OrganizerAttribution } from "../../lib/organizer-acquisition";
+import {
+  buildOrganizerCreationHref,
+  extractOrganizerAttribution,
+  type OrganizerAttribution,
+} from "../../lib/organizer-acquisition";
 import { ANDROID_APP_STORE_URL, PUBLIC_IOS_APP_STORE_URL } from "../../lib/app-store";
 import { ORGANIZER_TIER_PRICE_EUR } from "../../lib/organizer-modules";
 import type { OrganizerSocialProof } from "../../lib/organizer-social-proof";
@@ -22,8 +26,6 @@ import { ScrollScene } from "../../components/motion/ScrollScene";
 import { OrganizerDemoRequestForm } from "./organizer-demo-request-form";
 
 type OrganizerLandingPageProps = {
-  attribution: OrganizerAttribution;
-  creationHref: string;
   socialProofs: OrganizerSocialProof[];
 };
 
@@ -179,7 +181,13 @@ const CheckIcon = (props: SVGProps<SVGSVGElement>) => (
 
 const enterDelay = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 
-export function OrganizerLandingPage({ attribution, creationHref, socialProofs }: OrganizerLandingPageProps) {
+export function OrganizerLandingPage({ socialProofs }: OrganizerLandingPageProps) {
+  // Read in the browser so the page itself can be prerendered and cached.
+  const [attribution, setAttribution] = useState<OrganizerAttribution>({});
+  useEffect(() => {
+    setAttribution(extractOrganizerAttribution(new URLSearchParams(window.location.search)));
+  }, []);
+  const creationHref = useMemo(() => buildOrganizerCreationHref(attribution), [attribution]);
   const featuredProof = socialProofs[0] ?? null;
 
   const trackCta = (kind: "primary" | "secondary", placement: "hero" | "demo" | "final" | "pricing", destination: string) => {

@@ -27,24 +27,24 @@ export function OrganizerInvoicesDialog({
   open,
   onOpenChange,
   eventId,
-  accessToken,
+  authHeaders,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   eventId: string | null;
-  accessToken: string | null;
+  authHeaders: Record<string, string>;
 }) {
   const [invoices, setInvoices] = useState<InvoiceSummary[]>([]);
   const [status, setStatus] = useState<"idle" | "loading" | "downloading">("idle");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open || !eventId || !accessToken) return;
+    if (!open || !eventId) return;
     const controller = new AbortController();
     setStatus("loading");
     setError(null);
     fetch(`/api/organizer/invoices?eventId=${encodeURIComponent(eventId)}`, {
-      headers: { Authorization: `Bearer ${accessToken}` },
+      headers: authHeaders,
       cache: "no-store",
       signal: controller.signal,
     }).then(async (response) => {
@@ -57,15 +57,14 @@ export function OrganizerInvoicesDialog({
       if (!controller.signal.aborted) setStatus("idle");
     });
     return () => controller.abort();
-  }, [accessToken, eventId, open]);
+  }, [authHeaders, eventId, open]);
 
   const download = async (paymentId: string) => {
-    if (!accessToken) return;
     setStatus("downloading");
     setError(null);
     try {
       const response = await fetch(`/api/organizer/invoices/${paymentId}/download`, {
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: authHeaders,
         cache: "no-store",
       });
       const data = await response.json().catch(() => null) as { url?: string; message?: string } | null;
