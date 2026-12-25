@@ -49,7 +49,7 @@ related_tables:
 - Fuel type: enum used by allocation logic.
 - Live product: product visible to users.
 - Archived product: hidden from normal reads.
-- User product: product with `created_by` set.
+- User product: product with `created_by` set. When its creator deletes their account, a live product stays with `created_by = null` and a non-live one is deleted.
 - Organizer-scoped product: non-live user product created for one event/ravito context and linked through `race_aid_station_products`.
 - Official/shared catalog product: product with `is_official = true`, shown as validated official catalog data in clients.
 - Official source name: exact label from the brand site/import stored in `official_name`.

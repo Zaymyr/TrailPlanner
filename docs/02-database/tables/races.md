@@ -166,7 +166,7 @@ The table originates as `race_catalog`; later migrations rename and extend it. I
 
 - `event_id -> race_events(id)` is expected by current code; its original migration is not visible.
 - `edition_id -> race_event_editions(id) on delete cascade`
-- `created_by -> auth.users(id)` for private/user-created races.
+- `created_by -> auth.users(id)` for private/user-created races, without an `on delete` action. Account deletion removes private unused races and sets `created_by` to null on the others (see [auth-flows.md](../../04-auth-and-security/auth-flows.md#account-deletion)).
 - `racebook_publication_approved_by -> auth.users(id) on delete set null`
 - Child source stations reference `races(id)` with cascade delete.
 - Child relay points reference `races(id)` with cascade delete.

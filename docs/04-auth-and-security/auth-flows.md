@@ -2,6 +2,7 @@
 title: Auth Flows
 scope: auth
 last_verified: 2026-12-17
+# Account deletion (2026-12-24): `DELETE /api/account/delete` keeps shared catalog rows without their creator and can be retried.
 # Consent popup (2026-12-17): e-mail sign-ups always send `marketing_email_consent_shown: "true"` so no consent popup follows them; OAuth sign-ups see the popup once.
 # Marketing e-mail consent (2026-12-17): web and mobile e-mail sign-up show an optional, unchecked consent checkbox sent as auth metadata; the per-user Resend contact route now mirrors the stored consent instead of subscribing every identified user.
 # Supporter onboarding (2026-11-18): the welcome chooser asks « Je cours » / « J’accompagne un coureur » and routes to the Livret coureur or the Livret supporter; a new `supporter` tour (status `user_profiles.supporter_onboarding_status`, migration 20261118200000) runs a spotlight tour on the Livret supporter.
@@ -21,6 +22,8 @@ related_files:
   - apps/web/app/api/auth/password-reset-request/route.test.ts
   - apps/web/app/api/auth/password-update/route.ts
   - apps/web/app/api/auth/session/route.ts
+  - apps/web/app/api/account/delete/route.ts
+  - apps/web/app/api/account/delete/route.test.ts
   - apps/web/app/api/account/merge-guest/route.ts
   - apps/web/app/api/account/merge-guest/route.test.ts
   - apps/web/lib/guest-merge.ts
@@ -80,6 +83,22 @@ Launch information is fetched by a user-scoped mobile hook only after a cached a
 Guests may browse catalog data but cannot create a runner plan. Plan creation requires a non-anonymous account and the runner profile defaults needed for generation (name, comfortable pace, water capacity and carbohydrate target; body/UTMB values remain optional). New sign-ups do not start a trial; existing trial dates remain honored unchanged. The protected plan-access API resolves global entitlement, a canonical course/edition unlock, or historical read-only detail access server-side. Admin free/premium simulation is trusted `app_metadata` plus current JWT session only.
 
 When an anonymous account is merged into an identified account, `/api/account/merge-guest` moves its owned `user_notifications.user_id` references to the identified user before deleting the source Auth user. Notification UUIDs remain unchanged for idempotency, and `created_by` remains untouched so the original administrative actor is preserved.
+
+## Account Deletion
+
+<!-- NEEDS REVIEW: 2026-12-24 — only this section and its two gotchas were written for the account deletion change; the rest of this doc was not re-read, so last_verified is not bumped. -->
+
+`DELETE /api/account/delete` (mobile Profile) verifies the bearer token, resolves what may be removed, then deletes the user's data and finally the Auth user. Tables with an `on delete cascade` foreign key to `auth.users` or `user_profiles` follow the Auth deletion.
+
+| Data | Outcome |
+|---|---|
+| Plans and their GPX files, `race_requests`, profile | Deleted |
+| Private races (not live, no event, not planned by anyone else) and their GPX files | Deleted; a GPX file still used by a surviving race stays |
+| Other races created by the user | Kept, `created_by` set to null |
+| Live products created by the user | Kept, `created_by` set to null |
+| Non-live products created by the user | Deleted |
+
+Every step can run again: if one fails, the route answers 500, the Auth user still exists, and a second call finishes the deletion.
 
 ## Purpose
 
@@ -202,6 +221,8 @@ Mobile Profile admin/debug presentation follows the same boundary: it accepts on
 
 ## Gotchas
 
+- `races.created_by` has no `on delete` action: any race still pointing to the user blocks `auth.admin.deleteUser`. A new table that references `auth.users` needs an explicit `on delete` action, or a step in the account deletion route.
+- When a table is dropped, search the service-role routes for its name: PostgREST only reports a missing table at runtime.
 - Plan onboarding now selects an existing catalog format only; it no longer creates a private race from a GPX, and this removal does not change session conversion or onboarding-status persistence.
 - Token storage exists in browser localStorage, but session verification is server-backed.
 - Session readiness does not imply that premium entitlements have finished loading; consumers that require the resolved rights must also observe `isEntitlementsLoading`.
