@@ -3,6 +3,7 @@ import { colors, radius, spacing } from '@pace-yourself/design-system';
 import { ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 import { useI18n } from '../lib/i18n';
+import { PAGED_READ_SIZE, readAllRowsById } from '../lib/pagedRead';
 import { supabase } from '../lib/supabase';
 import { Button } from './themed/Button';
 import { Field } from './themed/Field';
@@ -24,9 +25,12 @@ export function RaceSelector({ visible, onClose, onSelect }: Props) {
     setLoading(true);
     setHasLoadError(false);
     try {
-      const { data, error } = await supabase.from('races').select('id, name, distance_km, elevation_gain_m, location_text').eq('is_live', true).eq('is_public', true).order('name');
-      if (error) throw error;
-      setRaces((data ?? []) as RaceRow[]);
+      // Read page by page: a single request is silently cut at 1,000 rows.
+      const rows = await readAllRowsById<RaceRow>((afterId) => {
+        const query = supabase.from('races').select('id, name, distance_km, elevation_gain_m, location_text').eq('is_live', true).eq('is_public', true);
+        return (afterId ? query.gt('id', afterId) : query).order('id').limit(PAGED_READ_SIZE);
+      });
+      setRaces(rows.sort((left, right) => left.name.localeCompare(right.name, 'fr')));
     } catch {
       setHasLoadError(true);
     } finally {
