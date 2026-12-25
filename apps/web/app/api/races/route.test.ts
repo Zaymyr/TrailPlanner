@@ -27,7 +27,35 @@ describe("GET /api/races", () => {
     expect(requestUrl.searchParams.get("is_live")).toBe("eq.true");
     expect(requestUrl.searchParams.get("is_public")).toBe("eq.true");
     expect(requestUrl.searchParams.get("or")).toBeNull();
-    expect(requestUrl.searchParams.get("order")).toBe("name.asc");
+    expect(requestUrl.searchParams.get("order")).toBe("id.asc");
+  });
+
+  it("returns every page sorted by name", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json([{ id: "a", name: "Zegama" }, { id: "b", name: "Écotrail" }]))
+      .mockResolvedValueOnce(Response.json([{ id: "c", name: "Annecy" }]))
+      .mockResolvedValueOnce(Response.json([])));
+
+    const response = await GET(new NextRequest("http://localhost/api/races", {
+      headers: { authorization: "Bearer user-token" },
+    }));
+
+    const { races } = await response.json() as { races: Array<{ name: string }> };
+    expect(races.map((race) => race.name)).toEqual(["Annecy", "Écotrail", "Zegama"]);
+    expect(String(vi.mocked(fetch).mock.calls[1]?.[0])).toContain("id=gt.b");
+  });
+
+  it("answers 502 instead of a partial list when a later page fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json([{ id: "a", name: "Zegama" }]))
+      .mockResolvedValueOnce(new Response("upstream", { status: 503 })));
+
+    const response = await GET(new NextRequest("http://localhost/api/races", {
+      headers: { authorization: "Bearer user-token" },
+    }));
+
+    expect(response.status).toBe(502);
   });
 });
 

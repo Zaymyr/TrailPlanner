@@ -4,8 +4,9 @@ title: Public Race Discovery
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: business-rule
 last_verified: 2026-12-21
+# Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
 # AI-citable answers (2026-12-15): every course page renders a server-side answer summary under the hero and a visible « Questions fréquentes » block (distance/D+, cutoffs, finishing time, aid stations, date and start) mirrored in FAQPage JSON-LD (`race-faq.ts`); `/llms.txt` maps the site for AI assistants.
-# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list was lenient until 2026-12-24.
 # Search-intent metadata (2026-12-15): the course title hook names only the sections the page shows, led by « parcours » (« · parcours, temps & ravitos », shortened from the end); the meta description names « barrières horaires » when the page shows a finish or aid-station cutoff and no longer promises a trace or aid stations the format lacks.
 # Thin catalogue races (2026-12-04): publication minimum is name + date + distance (+ location and source URL enforced in base); a format without D+, GPX or aid station stays listed but its course page is noindex, out of the sitemap, and its meta description promises nothing it does not show.
 # Event hubs and landing pages (2026-11-22): permanent year-free event hubs (race_events.slug) are the indexable event pages and edition pages canonicalize to them; region (INSEE code) and month landing pages join the distance pages, all upcoming-only, paginated, ItemList, five-format minimum.
@@ -50,6 +51,8 @@ related_files:
   - supabase/migrations/20261113200326_add_race_event_edition_slugs.sql
   - supabase/tests/race_event_edition_slug_redirects_checks.sql
   - apps/web/lib/public-races.ts
+  - apps/web/lib/supabase-paged-read.ts
+  - apps/web/lib/supabase-paged-read.test.ts
   - apps/web/lib/public-race-cache.ts
   - apps/web/lib/public-race-cache.test.ts
   - apps/web/lib/public-race-events.ts
@@ -233,7 +236,7 @@ Every yearly edition used to be its own indexable URL (`hoka-utmb-mont-blanc-202
 - Titles: `buildEventHubMetadataTitle` uses the event name without a trailing year and appends the featured year only while that edition is upcoming; the description (≤ 160) gives the next (or last) edition date, format count and distance range.
 - Structured data: the hub publishes the featured edition's `SportsEvent` under the edition `@id` (the one the format pages' `superEvent` references) with the hub as `url`/`mainEntityOfPage`, plus a `BreadcrumbList`. No `EventSeries`: it is an Event subtype that Google validates for `startDate`/`location` like the partial nested Events removed on 2026-11-16. Past featured editions keep the no-`eventStatus`/no-`Offer` rule.
 - Links: the course page breadcrumb, a « Toutes les éditions et formats de … » link, and the catalog/landing cards « Voir l’événement » point to the hub. Format URLs keep their yearly slugs (follow-up: a year-free format pattern would need a format-series identity and is not attempted).
-- Resilience: event slugs are read by a separate lenient query; if the column is missing (web deployed before the migration) hub links fall back to edition URLs and edition pages stay self-canonical.
+- Resilience: event slugs are read by a separate query; if the column is missing (web deployed before the migration) hub links fall back to edition URLs and edition pages stay self-canonical.
 - Besides race pages, the sitemap lists the carb calculator and its embed guide (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
 - The Trail TST demo hub is reachable, `noindex,follow`, without `SportsEvent`, and absent from the sitemap.
 
@@ -343,6 +346,9 @@ Not carried over to the web race page: gear checklist ticks, the linked personal
 
 ## Gotchas
 
+- Never read a whole catalogue table in one Supabase request: PostgREST silently cuts the response at 1,000 rows. Until 2026-12-24 this hid every format past the first 1,000 by date from `/courses`, the landing pages and the sitemap, and turned event hubs whose formats were all past the cut into 404. Use `readAllRowsById` (`lib/supabase-paged-read.ts`): it pages on `id` (offsets could skip or repeat rows between cached pages of different ages), stops only on an empty page and fails as a whole.
+- `getPublicRaces` throws `PublicRacesUnavailableError` when any page fails. Let it propagate in ISR pages, the sitemap and `/llms.txt` so the last good version stays online; catch it only where the catalogue is secondary (related races on `/courses/[slug]`) or where the route must answer JSON (`/api/race-estimate`, 503).
+- Do not add `Prefer: count=exact` to these reads: a partial range answers 206, which Next does not store in its data cache.
 - Do not index a thin format (no D+, no GPX, no aid station) or list its course URL in the sitemap, and never let a meta description promise a time estimate, a route or aid stations the page does not display. Keep it listed: publication is not blocked by missing D+ or GPX.
 
 - Keep nested `subEvent`/`superEvent` as bare `@id` references. Adding `@type` or a name back turns them into partial Events that Search Console flags (missing `startDate`, `organizer`, …).

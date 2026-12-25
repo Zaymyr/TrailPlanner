@@ -2,7 +2,8 @@
 title: race_slug_redirects Table
 scope: database
 last_verified: 2026-12-15
-# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
+# Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list was lenient until 2026-12-24.
 # Course FAQ (2026-12-15): the course page adds a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD, built from the already loaded detail after slug resolution; no read, schema, slug, redirect or RLS change.
 # Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
 # Readable import slugs (2026-12-15): formats created by the organizer import no longer keep `organizer-import-<uuid>`; a BEFORE INSERT trigger derives `event-format-year`, and existing ones were renamed (old slugs recorded here, 308).
@@ -36,7 +37,7 @@ Catalogue data quality (2026-11-22): after canonical resolution the page marks t
 
 Readable import slugs (2026-12-15): `confirm_organizer_import_formats` still inserts `organizer-import-<uuid>` placeholders, but the BEFORE INSERT trigger `assign_readable_import_race_slug` replaces them with `public.build_readable_race_slug(event, format, date)` (event and format names through `build_race_event_slug`, the event part dropped when the format name already contains it, then `-YYYY`), made unique by `public.next_free_race_slug` (`-2`, `-3`… skipping current slugs and reserved former slugs). The migration renamed the existing placeholder slugs in creation order; `record_race_slug_redirect` stored each old slug, so former URLs answer 308.
 
-Event hubs (2026-11-22): `lib/public-races.ts` adds the parent event's hub slug (`eventSlug`, separate lenient `race_events?select=id,slug` read) and the derived `regionSlug` to the catalog DTO; the course breadcrumb links the hub. Format slug resolution, former-slug redirects and visibility rechecks are unchanged.
+Event hubs (2026-11-22): `lib/public-races.ts` adds the parent event's hub slug (`eventSlug`, separate `race_events?select=id,slug` read) and the derived `regionSlug` to the catalog DTO; the course breadcrumb links the hub. Format slug resolution, former-slug redirects and visibility rechecks are unchanged.
 
 ## Purpose
 

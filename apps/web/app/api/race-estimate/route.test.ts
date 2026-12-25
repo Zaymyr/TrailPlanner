@@ -65,4 +65,10 @@ describe("POST /api/race-estimate", () => {
     expect(response.status).toBe(404);
     expect(getPublicRaceDetail).not.toHaveBeenCalled();
   });
+
+  it("answers 503, not 404, when the catalogue cannot be read", async () => {
+    getPublicRaces.mockRejectedValue(new Error("unavailable"));
+    const response = await post({ catalogRaceId: raceId, flatPaceMinPerKm: 6 });
+    expect(response.status).toBe(503);
+  });
 });

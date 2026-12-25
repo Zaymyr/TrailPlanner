@@ -35,7 +35,9 @@ export async function POST(request: NextRequest) {
   if (!parsed.success) return json({ message: "Invalid request." }, 400);
   const { catalogRaceId, flatPaceMinPerKm, utmbIndex } = parsed.data;
 
-  const race = (await getPublicRaces()).find((candidate) => candidate.id === catalogRaceId);
+  const races = await getPublicRaces().catch(() => null);
+  if (!races) return json({ message: "Race catalog temporarily unavailable." }, 503);
+  const race = races.find((candidate) => candidate.id === catalogRaceId);
   if (!race) return json({ message: "Race not found." }, 404);
   const detail = await getPublicRaceDetail(race);
   if (!detail) return json({ message: "Race not found." }, 404);

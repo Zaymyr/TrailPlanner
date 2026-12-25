@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getSupabaseServiceConfig } from "./supabase";
 import { PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
 import { getFrenchRegionByCode } from "./race-landing-pages";
+import { chunkIds, pagedReadParams, readAllRowsById } from "./supabase-paged-read";
 
 const raceSchema = z.object({
   id: z.string().uuid(),
@@ -143,9 +144,13 @@ export const PUBLIC_RACES_FETCH_TIMEOUT_MS = 8_000;
  * instead of caching a 404 or an empty page during a transient outage.
  */
 export class PublicRacesUnavailableError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
+  /** HTTP status answered by Supabase, null when it did not answer or the body was invalid. */
+  readonly status: number | null;
+
+  constructor(message: string, options?: { cause?: unknown; status?: number }) {
     super(message, options);
     this.name = "PublicRacesUnavailableError";
+    this.status = options?.status ?? null;
   }
 }
 
@@ -307,20 +312,81 @@ export const getPublicRaceRegistrationUrl = (race: PublicRace) => {
   return candidates.find((value): value is string => Boolean(value && /^https?:\/\//i.test(value))) ?? null;
 };
 
+/**
+ * One catalogue read, all or nothing: any failure throws, so that ISR and the
+ * data cache keep their last good version instead of publishing a catalogue
+ * with missing races.
+ */
+const fetchCatalogRows = async <T>(path: string, schema: z.ZodType<T>): Promise<T[]> => {
+  const config = getSupabaseServiceConfig();
+  if (!config) return [];
+
+  let response: Response;
+  let body: unknown;
+  try {
+    response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
+      headers: {
+        apikey: config.supabaseServiceRoleKey,
+        Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+      },
+      next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+      signal: publicRacesFetchSignal(),
+    });
+    body = response.ok ? await response.json() : null;
+  } catch (error) {
+    throw new PublicRacesUnavailableError("Supabase public catalog read failed", { cause: error });
+  }
+
+  if (!response.ok) {
+    throw new PublicRacesUnavailableError(`Supabase public catalog read failed (${response.status})`, { status: response.status });
+  }
+  const parsed = z.array(schema).safeParse(body);
+  if (!parsed.success) {
+    throw new PublicRacesUnavailableError("Unable to parse public race catalog", { cause: parsed.error });
+  }
+  return parsed.data;
+};
+
+const fetchAllCatalogRows = <T extends { id: string }>(path: string, schema: z.ZodType<T>): Promise<T[]> =>
+  readAllRowsById((afterId) => fetchCatalogRows(`${path}&${pagedReadParams(afterId)}`, schema));
+
+/** Same leniency as `fetchEventSlugs`: only a missing slug column disables hub links. */
+const fetchAllEventSlugs = async (): Promise<Map<string, string>> => {
+  try {
+    const rows = await fetchAllCatalogRows("race_events?select=id,slug&is_live=eq.true", eventSlugSchema);
+    return new Map(rows.map((row) => [row.id, row.slug]));
+  } catch (error) {
+    if (error instanceof PublicRacesUnavailableError && error.status === 400) return new Map();
+    throw error;
+  }
+};
+
+/** Pages are read by id: restore the catalogue order (date ascending, undated last, then name). */
+const compareCatalogRaces = (left: z.infer<typeof raceSchema>, right: z.infer<typeof raceSchema>) => {
+  if (left.race_date !== right.race_date) {
+    if (!left.race_date) return 1;
+    if (!right.race_date) return -1;
+    return left.race_date < right.race_date ? -1 : 1;
+  }
+  return left.name.localeCompare(right.name, "fr") || (left.id < right.id ? -1 : 1);
+};
+
+/**
+ * Every web-public race. Throws `PublicRacesUnavailableError` when any part of
+ * the catalogue cannot be read: it never returns a partial list.
+ */
 export async function getPublicRaces(): Promise<PublicRace[]> {
-  const [races, events, eventSlugs] = await Promise.all([
-    fetchPublicRows(
-      `races?select=${raceSelect}&web_catalog_is_live=eq.true&is_public=eq.true&order=race_date.asc.nullslast,name.asc`,
-      raceSchema,
-    ),
-    fetchPublicRows(`race_events?select=${eventSelect}&is_live=eq.true`, eventSchema),
-    fetchEventSlugs("is_live=eq.true"),
+  const [raceRows, events, eventSlugs] = await Promise.all([
+    fetchAllCatalogRows(`races?select=${raceSelect}&web_catalog_is_live=eq.true&is_public=eq.true`, raceSchema),
+    fetchAllCatalogRows(`race_events?select=${eventSelect}&is_live=eq.true`, eventSchema),
+    fetchAllEventSlugs(),
   ]);
+  const races = [...raceRows].sort(compareCatalogRaces);
   const eventsById = new Map(events.map((event) => [event.id, event]));
-  const editionIds = Array.from(new Set(races.map((race) => race.edition_id).filter((id): id is string => Boolean(id))));
-  const editions = editionIds.length
-    ? await fetchPublicEditionRows(`race_event_editions?select=id,slug,updated_at&id=in.(${editionIds.map(encodeURIComponent).join(",")})`)
-    : [];
+  const editionIds = Array.from(new Set(races.map((race) => race.edition_id).filter((id): id is string => Boolean(id)))).sort();
+  const editions = (await Promise.all(chunkIds(editionIds).map((ids) =>
+    fetchCatalogRows(`race_event_editions?select=id,slug,updated_at&id=in.(${ids.map(encodeURIComponent).join(",")})`, editionSchema),
+  ))).flat();
   const editionsById = new Map(editions.map((edition) => [edition.id, edition]));
 
   return races

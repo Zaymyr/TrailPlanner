@@ -29,6 +29,24 @@ const race = {
 const jsonResponse = (body: unknown) =>
   new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
+/** One-page table: the read after the last id is empty, as PostgREST answers it. */
+const singlePage = (url: string, rows: unknown[]) => jsonResponse(url.includes("id=gt.") ? [] : rows);
+
+/** PostgREST behaviour that matters here: id order, `id=gt.`, `limit`, `id=in.()` and the server row cap. */
+const postgrest = (tables: Record<string, Array<{ id: string }>>, maxRows = 1_000) =>
+  vi.fn().mockImplementation((url: string) => {
+    const { pathname, searchParams } = new URL(url);
+    const table = pathname.split("/").at(-1) as string;
+    const after = searchParams.getAll("id").find((value) => value.startsWith("gt."))?.slice(3);
+    const only = searchParams.getAll("id").find((value) => value.startsWith("in."))?.slice(4, -1).split(",");
+    const rows = [...(tables[table] ?? [])]
+      .sort((left, right) => (left.id < right.id ? -1 : 1))
+      .filter((row) => (!after || row.id > after) && (!only || only.includes(row.id)));
+    return jsonResponse(rows.slice(0, Math.min(Number(searchParams.get("limit") ?? Infinity), maxRows)));
+  });
+
+const uuid = (prefix: string, index: number) => `${prefix}-0000-4000-8000-${String(index).padStart(12, "0")}`;
+
 describe("public race slug resolution", () => {
   beforeEach(() => {
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
@@ -46,9 +64,10 @@ describe("public race slug resolution", () => {
     const hiddenEventId = "33333333-3333-4333-8333-333333333333";
     const fetchMock = vi.fn().mockImplementation((url: string) => {
       if (url.includes("race_events?")) {
-        return jsonResponse([
+        return singlePage(url, [
           {
             id: visibleEventId,
+            slug: "evenement-public",
             name: "Événement public",
             location: "Annecy",
             location_city: "Annecy",
@@ -62,7 +81,7 @@ describe("public race slug resolution", () => {
         ]);
       }
 
-      return jsonResponse([
+      return singlePage(url, [
         race,
         { ...race, id: "44444444-4444-4444-8444-444444444444", slug: "visible", event_id: visibleEventId },
         { ...race, id: "55555555-5555-4555-8555-555555555555", slug: "cache", event_id: hiddenEventId },
@@ -98,8 +117,9 @@ describe("public race slug resolution", () => {
         return jsonResponse([{ id: hiddenEditionId, slug: "festival-public-2026", updated_at: null }]);
       }
       if (url.includes("race_events?")) {
-        return jsonResponse([{
+        return singlePage(url, [{
           id: eventId,
+          slug: "festival-public",
           name: "Festival public",
           location: "Annecy",
           race_date: "2026-09-12",
@@ -107,7 +127,7 @@ describe("public race slug resolution", () => {
           website_url: null,
         }]);
       }
-      return jsonResponse([
+      return singlePage(url, [
         { ...race, id: "55555555-5555-4555-8555-555555555555", event_id: eventId, edition_id: hiddenEditionId, slug: "edition-cachee" },
       ]);
     });
@@ -165,7 +185,7 @@ describe("public race slug resolution", () => {
     const fetchMock = vi.fn().mockImplementation((url: string) => {
       if (url.includes("race_events?select=id,slug&")) return new Response("column race_events.slug does not exist", { status: 400 });
       if (url.includes("race_events?")) {
-        return jsonResponse([{
+        return singlePage(url, [{
           id: eventId,
           name: "Festival public",
           location: "Rennes",
@@ -178,7 +198,7 @@ describe("public race slug resolution", () => {
           website_url: null,
         }]);
       }
-      return jsonResponse([{ ...race, id: "66666666-6666-4666-8666-666666666666", event_id: eventId, slug: "trail-breton" }]);
+      return singlePage(url, [{ ...race, id: "66666666-6666-4666-8666-666666666666", event_id: eventId, slug: "trail-breton" }]);
     });
     vi.stubGlobal("fetch", fetchMock);
 
@@ -229,11 +249,81 @@ describe("public race slug resolution", () => {
     await expect(resolvePublicRaceSlug(race.slug)).rejects.toBeInstanceOf(PublicRacesUnavailableError);
   });
 
-  it("keeps the catalog list lenient when Supabase is unreachable", async () => {
+  it("fails the whole catalog read when Supabase is unreachable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("fetch failed")));
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-    await expect(getPublicRaces()).resolves.toEqual([]);
+    await expect(getPublicRaces()).rejects.toBeInstanceOf(PublicRacesUnavailableError);
+  });
+
+  describe("beyond the PostgREST row cap", () => {
+    const total = 1_626;
+    const lateEventId = uuid("eeeeeeee", 1);
+    const lateEditionId = uuid("dddddddd", 1);
+    // Ids run against the dates: the last races read are the first ones to run.
+    const manyRaces = Array.from({ length: total }, (_, index) => ({
+      ...race,
+      id: uuid("aaaaaaaa", total - index),
+      slug: `trail-${index}`,
+      name: `Trail ${index}`,
+      race_date: new Date(Date.UTC(2023, 0, 1 + index)).toISOString().slice(0, 10),
+      event_id: index >= total - 5 ? lateEventId : null,
+      edition_id: index >= total - 5 ? lateEditionId : null,
+    }));
+    const tables = {
+      races: manyRaces,
+      race_events: [{
+        id: lateEventId, slug: "marathon-du-mont-blanc", name: "Marathon du Mont-Blanc", location: "Chamonix",
+        race_date: null, thumbnail_url: null, website_url: null,
+      }],
+      race_event_editions: [{ id: lateEditionId, slug: "marathon-du-mont-blanc-2027", updated_at: null }],
+    };
+
+    it("returns every race once, in date order, including an event entirely past the cap", async () => {
+      vi.stubGlobal("fetch", postgrest(tables));
+
+      const races = await getPublicRaces();
+
+      expect(races.map((item) => item.slug)).toEqual(manyRaces.map((item) => item.slug));
+      expect(races.filter((item) => item.eventSlug === "marathon-du-mont-blanc")).toHaveLength(5);
+      expect(races.at(-1)?.eventEditionSlug).toBe("marathon-du-mont-blanc-2027");
+    });
+
+    it("does not stop on a short page when the server cap is lower than the page size", async () => {
+      vi.stubGlobal("fetch", postgrest(tables, 100));
+
+      await expect(getPublicRaces()).resolves.toHaveLength(total);
+    });
+
+    it("lists undated races last and keeps races sharing a date and a name", async () => {
+      const twins = [3, 1, 2].map((index) => ({ ...race, id: uuid("bbbbbbbb", index), slug: `twin-${index}` }));
+      const undated = { ...race, id: uuid("00000000", 1), slug: "undated", race_date: null };
+      vi.stubGlobal("fetch", postgrest({ races: [undated, ...twins] }));
+
+      expect((await getPublicRaces()).map((item) => item.slug)).toEqual(["twin-1", "twin-2", "twin-3", "undated"]);
+    });
+
+    it("never returns a partial catalog when a later page fails", async () => {
+      const server = postgrest(tables);
+      vi.stubGlobal("fetch", vi.fn().mockImplementation((url: string) =>
+        url.includes("/races?") && url.includes("id=gt.") ? new Response("upstream", { status: 503 }) : server(url)));
+
+      await expect(getPublicRaces()).rejects.toBeInstanceOf(PublicRacesUnavailableError);
+    });
+
+    it("reads editions in short id lists", async () => {
+      const editions = Array.from({ length: 250 }, (_, index) => ({ id: uuid("dddddddd", index), slug: `edition-${index}`, updated_at: null }));
+      const fetchMock = postgrest({
+        ...tables,
+        races: editions.map((edition, index) => ({ ...race, id: uuid("aaaaaaaa", index), slug: `trail-${index}`, event_id: lateEventId, edition_id: edition.id })),
+        race_event_editions: editions,
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      const races = await getPublicRaces();
+
+      expect(races.every((item) => item.eventEditionSlug)).toBe(true);
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("race_event_editions?"))).toHaveLength(3);
+    });
   });
 
   it("preserves not-found behavior when the mapped race is no longer public", async () => {

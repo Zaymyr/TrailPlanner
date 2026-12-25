@@ -13,6 +13,7 @@ import {
   OPTIMIZED_IMAGE_EXTENSION,
   optimizeImageFile,
 } from "../../../lib/optimized-image";
+import { pagedReadParams, readAllRowsById } from "../../../lib/supabase-paged-read";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -54,6 +55,9 @@ const raceRowSchema = z.object({
     .optional(),
 });
 
+/** Supabase answered with an error status. */
+class CatalogReadError extends Error {}
+
 export async function GET(request: NextRequest) {
   const supabaseConfig = getSupabaseAnonConfig();
 
@@ -80,25 +84,28 @@ export async function GET(request: NextRequest) {
     : "";
 
   try {
-    const response = await fetch(
-      `${supabaseConfig.supabaseUrl}/rest/v1/races?select=id,name,location_text,location,distance_km,elevation_gain_m,elevation_loss_m,trace_provider,trace_id,external_site_url,thumbnail_url,gpx_storage_path,event_id,race_date,race_events(id,name,location,race_date,thumbnail_url)&is_live=eq.true&order=name.asc${filter}`,
-      {
-        headers: {
-          apikey: supabaseConfig.supabaseAnonKey,
-        },
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      console.error("Unable to load race catalog", await response.text());
-      return withSecurityHeaders(NextResponse.json({ message: "Unable to load race catalog." }, { status: 502 }));
-    }
-
-    const rows = z.array(raceRowSchema).parse(await response.json());
+    // Read page by page: a single request is silently cut at 1,000 rows by PostgREST.
+    const rows = await readAllRowsById(async (afterId) => {
+      const response = await fetch(
+        `${supabaseConfig.supabaseUrl}/rest/v1/races?select=id,name,location_text,location,distance_km,elevation_gain_m,elevation_loss_m,trace_provider,trace_id,external_site_url,thumbnail_url,gpx_storage_path,event_id,race_date,race_events(id,name,location,race_date,thumbnail_url)&is_live=eq.true&${pagedReadParams(afterId)}${filter}`,
+        {
+          headers: {
+            apikey: supabaseConfig.supabaseAnonKey,
+          },
+          cache: "no-store",
+        }
+      );
+      if (!response.ok) throw new CatalogReadError(await response.text());
+      return z.array(raceRowSchema).parse(await response.json());
+    });
+    rows.sort((left, right) => left.name.localeCompare(right.name, "fr"));
 
     return withSecurityHeaders(NextResponse.json({ races: rows }));
   } catch (error) {
+    if (error instanceof CatalogReadError) {
+      console.error("Unable to load race catalog", error.message);
+      return withSecurityHeaders(NextResponse.json({ message: "Unable to load race catalog." }, { status: 502 }));
+    }
     console.error("Unexpected error while loading race catalog", error);
     return withSecurityHeaders(NextResponse.json({ message: "Unable to load race catalog." }, { status: 500 }));
   }

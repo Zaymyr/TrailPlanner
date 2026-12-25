@@ -2,7 +2,8 @@
 title: race_event_editions
 scope: database
 last_verified: 2026-12-15
-# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list stays lenient.
+# Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
+# Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list was lenient until 2026-12-24.
 # Event hubs (2026-11-22): edition slugs must never equal an event hub slug (race_events.slug); edition pages canonicalize to the hub; the hub reads is_visible only for its Livret coureur promise.
 # Assisted legacy conversion (2026-11-15): requests name an edition belonging to the event and require its effective assisted-import capability; no edition row changes.
 ai_priority: high
