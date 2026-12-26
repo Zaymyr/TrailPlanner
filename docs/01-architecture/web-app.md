@@ -1471,3 +1471,10 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 
 - `getOrganizerChecklist` (`completion.ts`) splits the unfinished sections between `minimumLeft` and `suggestions`; `OrganizerProgressRail` renders both. `OrganizerCompletionSummary.minimumModules` keeps the two minimum sections, not filtered by the hidden sections.
 - In the header Actions menu, entries marked `data-keep-menu-open` do not close it: « Supprimer… » uses this to unfold the two deletions, folded again when the menu closes. Below `lg`, the menu is placed from the row of buttons so that it stays inside narrow screens.
+
+## Organizer mobile header and touch targets (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `OrganizerModuleSummary.missingHint` (`completion.ts`) holds the words shown by `OrganizerProgressRail` for an unfinished minimum section.
+- `globals.css` sets 44 px targets under `pointer: coarse`, scoped by `body:has([data-organizer-dashboard])` to the dashboard and its dialogs. Small round controls and switches take `organizer-hit-area` instead: their look is unchanged and an `::after` enlarges the area that reacts. That element must be positioned (`relative`).

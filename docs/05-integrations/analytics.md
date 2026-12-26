@@ -678,3 +678,9 @@ The organizer dashboard changes how it loads and saves; event names and properti
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Presentation only (loading and error states, field labels, contrast), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#loading-states-and-field-labels-2026-12-26). No change to this document's subject.
+
+## Organizer mobile header and touch targets (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Presentation only (text sizes, touch targets, mobile header), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#organizer-mobile-header-and-touch-targets-2026-12-26). No change to this document's subject.

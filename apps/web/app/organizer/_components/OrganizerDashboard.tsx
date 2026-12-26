@@ -3218,7 +3218,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
   const modifiedFormatCount = websiteImportExistingRaces.filter((race) => publicationStatesByRace[race.id]?.hasUnpublishedChanges).length;
 
   return (
-    <div data-organizer-dashboard className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-8 sm:px-6">
+    <div data-organizer-dashboard className="mx-auto flex max-w-[1440px] flex-col gap-3 py-2 sm:gap-5 sm:px-6 sm:py-8">
       <OrganizerToast toast={toast} />
       {invoicesDialogOpen ? (
         <OrganizerInvoicesDialog
@@ -3497,7 +3497,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
             activeModule={activeModule}
             onOpenFieldSearch={openFieldSearch}
           />
-          <Button type="button" variant="ghost" className="w-full" onClick={openModuleSettingsDialog} disabled={!moduleSettings} title="Choisir les sections affichées dans le Livret coureur sans supprimer leur contenu.">
+          <Button type="button" variant="ghost" className="hidden w-full min-[1320px]:inline-flex" onClick={openModuleSettingsDialog} disabled={!moduleSettings} title="Choisir les sections affichées dans le Livret coureur sans supprimer leur contenu.">
             Gérer les sections
           </Button>
         </div>
@@ -3554,9 +3554,9 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
                                     <p className="text-sm font-medium text-foreground">{module.label}</p>
                                     <ContextualHelp text={module.description} />
                                   </div>
-                                  {state === "draftOnly" ? <span className="shrink-0 text-[11px] text-muted-foreground">{ORGANIZER_TIER_LABEL[module.minimumTier]}</span> : null}
+                                  {state === "draftOnly" ? <span className="shrink-0 text-xs text-muted-foreground">{ORGANIZER_TIER_LABEL[module.minimumTier]}</span> : null}
                                 </div>
-                                {module.mixed ? <p className="mt-1 text-[11px] font-medium text-amber-700">Réglages différents selon les formats</p> : null}
+                                {module.mixed ? <p className="mt-1 text-xs font-medium text-amber-700">Réglages différents selon les formats</p> : null}
                               </div>
                               <button
                                 type="button"
@@ -3565,7 +3565,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
                                 aria-label={`${module.enabled ? "Masquer" : "Activer"} ${module.label}`}
                                 disabled={moduleSettingsSaving || (module.scope === "race" && websiteImportExistingRaces.length === 0)}
                                 onClick={() => stageModuleSetting(module.key, !module.enabled, module.persistedEnabled)}
-                                className={`relative h-6 w-11 shrink-0 rounded-full transition ${module.enabled ? "bg-brand" : "bg-muted-foreground/85"} disabled:cursor-wait disabled:opacity-50`}
+                                className={`organizer-hit-area relative h-6 w-11 shrink-0 rounded-full transition ${module.enabled ? "bg-brand" : "bg-muted-foreground/85"} disabled:cursor-wait disabled:opacity-50`}
                               >
                                 <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${module.enabled ? "left-[22px]" : "left-0.5"}`} />
                               </button>
@@ -3644,7 +3644,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
               savedAt={lastAutosavedAt?.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
               onRetry={() => { setAutosaveState("idle"); saveCurrentScopeInBackground(); }}
             />{activeModuleChoice?.state === "draftOnly" ? (
-                <span className="rounded-full bg-muted px-2 py-1 text-[11px] font-semibold text-muted-foreground" title={`Cette section restera privée jusqu’au passage à ${ORGANIZER_TIER_LABEL[activeModuleChoice.minimumTier]}.`}>
+                <span className="rounded-full bg-muted px-2 py-1 text-xs font-semibold text-muted-foreground" title={`Cette section restera privée jusqu’au passage à ${ORGANIZER_TIER_LABEL[activeModuleChoice.minimumTier]}.`}>
                   Privé · {ORGANIZER_TIER_LABEL[activeModuleChoice.minimumTier]}
                 </span>
               ) : null}{activeModule === "formats" && activeRace ? <details className="relative z-20">

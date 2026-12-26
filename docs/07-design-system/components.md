@@ -672,3 +672,9 @@ Compact `FileField` actions wrap beneath metadata so the control remains contain
 - `Dialog`: `DialogTitle` names its `DialogContent` through a generated id. Pass `aria-label` on `DialogContent` when there is no title; a custom `id` on the title needs the same `aria-labelledby` on the content.
 - Organizer `SegmentedChoice`: `showLabel` displays the field name; four options or more wrap in two columns.
 - `SwitchRow` and the other organizer switches use `bg-muted-foreground/85` when off.
+
+## Organizer mobile header and touch targets (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+On touch devices, organizer controls are at least 44 px high (`globals.css`). A control that must stay visually small (« ? » help, switches) takes the `organizer-hit-area` class with `relative`: only the area that reacts grows.

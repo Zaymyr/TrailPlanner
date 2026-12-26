@@ -108,7 +108,7 @@ function RequiredToggle({ checked, onChange, label }: { checked: boolean; onChan
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-1 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+      className="organizer-hit-area relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-1 text-xs font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
     >
       <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition", checked ? "bg-brand" : "bg-muted-foreground/85")} aria-hidden="true">
         <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-card shadow-sm transition", checked ? "left-[1.125rem]" : "left-0.5")} />
@@ -198,7 +198,7 @@ function EquipmentFields({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-muted-foreground">Suggestions :</span>
             {availableSuggestions.map((suggestion) => (
-              <button key={suggestion} type="button" className="rounded-full border border-border bg-card px-2.5 py-0.5 text-xs font-medium text-brand hover:border-brand-border" onClick={() => addItem(suggestion, newItemRequired)}>+ {suggestion}</button>
+              <button key={suggestion} type="button" className="rounded-full border border-border bg-card px-2.5 py-1 text-xs font-medium text-brand hover:border-brand-border" onClick={() => addItem(suggestion, newItemRequired)}>+ {suggestion}</button>
             ))}
           </div>
         ) : null}
@@ -215,7 +215,7 @@ function EquipmentFields({
             aria-checked={weatherVariantsOpen}
             aria-label="Variantes météo"
             onClick={() => setWeatherVariantsOpen((current) => !current)}
-            className={cn("relative h-5 w-9 rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", weatherVariantsOpen ? "bg-brand" : "bg-muted-foreground/85")}
+            className={cn("organizer-hit-area relative h-5 w-9 rounded-full transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", weatherVariantsOpen ? "bg-brand" : "bg-muted-foreground/85")}
           >
             <span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-card shadow-sm transition", weatherVariantsOpen ? "left-[1.125rem]" : "left-0.5")} />
           </button>
@@ -513,7 +513,7 @@ function BibPickupFields({
                   </details>
                 </div>
                 <div className="space-y-1">
-                  <div className="hidden grid-cols-[10rem_6.25rem_1rem_6.25rem_2rem] items-center gap-2 px-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
+                  <div className="hidden grid-cols-[10rem_6.25rem_1rem_6.25rem_2rem] items-center gap-2 px-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
                     <span>Jour</span><span>Début</span><span aria-hidden>→</span><span>Fin</span><span className="sr-only">Action</span>
                   </div>
                   {pickupLocation.slots.length === 0 ? (

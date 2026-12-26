@@ -50,6 +50,36 @@ button {
   body:has([data-organizer-dashboard]) :is(input, select, textarea) {
     font-size: 1rem;
   }
+
+  /* Comfortable targets for fingers, in the organizer space and its dialogs. */
+  body:has([data-organizer-dashboard])
+    :is([data-organizer-dashboard], [role="dialog"])
+    :is(
+      button:not([role="switch"], .organizer-hit-area),
+      summary,
+      select,
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], .sr-only),
+      label:has(> input:is([type="checkbox"], [type="radio"]))
+    ) {
+    min-height: 2.75rem !important; /* also over the compact !min-h-* variants */
+  }
+
+  body:has([data-organizer-dashboard])
+    :is([data-organizer-dashboard], [role="dialog"])
+    :is(button:not([role="switch"], .organizer-hit-area), summary, label:has(> input[type="radio"])) {
+    min-width: 2.75rem;
+  }
+
+  /* Small round controls keep their size: only the area that reacts grows. */
+  .organizer-hit-area::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
 }
 
 .tutorial-highlight {

@@ -245,7 +245,7 @@ export function WebsiteImportFormatDiscoveryReview({
                   Retirer cet ajout
                 </button>
               ) : (
-                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${confidenceTone(confidence)}`}>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${confidenceTone(confidence)}`}>
                   Existence · {confidenceLabels[confidence].replace("Confiance ", "")}
                 </span>
               )}
@@ -384,7 +384,7 @@ function FieldReportReview({
           </p>
           <h3 className="font-semibold text-foreground">{report.name}</h3>
         </div>
-        <div className="flex flex-wrap gap-1.5 text-[11px] font-medium">
+        <div className="flex flex-wrap gap-1.5 text-xs font-medium">
           {(["safe", "review", "conflict", "missing"] as const).filter((status) => counts[status] > 0).map((status) => (
             <span key={status} className={`rounded-full border px-2 py-0.5 ${statusTone(status)}`}>
               {statusLabels[status]} {counts[status]}
@@ -428,7 +428,7 @@ function FieldReportReview({
                     </p>
                   )}
                 </div>
-                <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusTone(resolution.status)}`}>
+                <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusTone(resolution.status)}`}>
                   {statusLabels[resolution.status]}
                 </span>
               </div>
@@ -484,16 +484,16 @@ function FieldReportReview({
                           </span>
                           <span className="flex flex-wrap gap-1.5">
                             {!claim.verified ? (
-                              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900">
                                 À vérifier
                               </span>
                             ) : null}
                             {recommended ? (
-                              <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                              <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                                 Recommandation
                               </span>
                             ) : null}
-                            <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${confidenceTone(claim.confidence)}`}>
+                            <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${confidenceTone(claim.confidence)}`}>
                               {confidenceLabels[claim.confidence]}
                             </span>
                           </span>

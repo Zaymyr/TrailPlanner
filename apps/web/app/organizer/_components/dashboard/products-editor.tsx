@@ -109,7 +109,7 @@ export function StationProductsBlock({
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{product?.name ?? link.productId}</p>
                   {product ? (
-                    <p className="truncate text-[11px] text-muted-foreground">
+                    <p className="truncate text-xs text-muted-foreground">
                   {fuelTypeLabels[product.fuelType]} - {formatProductAmount(product.carbsGrams, "g glucides")} - {formatProductAmount(product.sodiumMg, "mg sodium")}
                     </p>
                   ) : null}
@@ -282,7 +282,7 @@ export function ProductPickerModal({
                 <section key={group.brand} className="space-y-2">
                   <div className="flex items-center justify-between gap-3">
                     <h3 className="text-sm font-semibold text-foreground">{group.brand}</h3>
-                    <span className="rounded-full border border-border bg-background px-2 py-1 text-[11px] font-semibold text-muted-foreground">{group.items.length}</span>
+                    <span className="rounded-full border border-border bg-background px-2 py-1 text-xs font-semibold text-muted-foreground">{group.items.length}</span>
                   </div>
                   <div className="grid gap-3">
                     {group.items.map((product) => {
@@ -295,7 +295,7 @@ export function ProductPickerModal({
                               <p className="break-words text-sm font-semibold text-foreground">{product.name}</p>
                               <p className="text-xs text-muted-foreground">{fuelTypeLabels[product.fuelType]}</p>
                             </div>
-                            <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                            <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                               <span className="rounded-full border border-border bg-card px-2 py-1">{formatProductAmount(product.carbsGrams, "g glucides")}</span>
                               <span className="rounded-full border border-border bg-card px-2 py-1">{formatProductAmount(product.sodiumMg, "mg sodium")}</span>
                               <span className="rounded-full border border-border bg-card px-2 py-1">{formatProductAmount(product.caloriesKcal, "kcal")}</span>

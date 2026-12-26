@@ -305,18 +305,20 @@ export function OrganizerSummaryHeader({
       <div id="organizer-onboarding-overview" className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-4 lg:gap-y-3">
         <div className="min-w-0">
           <p className="sr-only">Espace organisateur</p>
+          <div className="flex min-w-0 items-center gap-2 sm:block">
           <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
             {selectedMembership?.race_events?.name ?? event?.name ?? "Événement"}
           </h1>
-          <span className={cn("ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", publicFormatCount > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
+          <span className={cn("inline-flex shrink-0 rounded-full sm:ml-2 px-2 py-0.5 text-xs font-semibold", publicFormatCount > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
             {publicFormatCount > 0 ? `En ligne · ${publicFormatCount} format${publicFormatCount > 1 ? "s" : ""} public${publicFormatCount > 1 ? "s" : ""}` : "Brouillon"}
           </span>
+          </div>
           <p className="text-xs text-muted-foreground sm:text-sm">
             {[event?.location, dateLabel].filter(Boolean).join(" · ") || "Lieu et dates à compléter"}
           </p>
         </div>
 
-        <div id="organizer-onboarding-selectors" className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(12rem,1fr)_8rem] lg:min-w-[22rem] lg:max-w-md">
+        <div id="organizer-onboarding-selectors" className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_6rem] gap-2 sm:grid-cols-[minmax(12rem,1fr)_8rem] lg:min-w-[22rem] lg:max-w-md">
           <OrganizerEventCombobox memberships={memberships} selectedEventId={selectedEventId} onSelectedEventChange={onSelectedEventChange} />
           <div>
             <label htmlFor="organizer-event-edition-select" className="mb-1 block text-xs font-medium text-muted-foreground">Édition</label>
@@ -329,7 +331,7 @@ export function OrganizerSummaryHeader({
           {raceRows.length > 0 && (!canPublishRacebook || modifiedFormatCount > 0) ? (
             <Button type="button" onClick={onRequestPublication} disabled={!editionIsVisible || status !== "idle"} className="!h-11" title="Publier atomiquement tous les formats modifiés de cette édition.">
               {canPublishRacebook
-                ? `Publier tous les formats modifiés (${modifiedFormatCount})`
+                ? <><span className="sm:hidden">Publier ({modifiedFormatCount})</span><span className="hidden sm:inline">Publier tous les formats modifiés ({modifiedFormatCount})</span></>
                 : "Choisir une offre"}
             </Button>
           ) : allFormatsPublic && previewSlug ? (
@@ -337,7 +339,7 @@ export function OrganizerSummaryHeader({
               <Button type="button" className="!h-11">Voir le Livret coureur</Button>
             </Link>
           ) : null}
-          {supporterGuideRaceId ? <a href={`/api/supporter-guide/qr?raceId=${supporterGuideRaceId}`} download className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand underline-offset-4 hover:underline">Télécharger le QR</a> : null}
+          {supporterGuideRaceId ? <a href={`/api/supporter-guide/qr?raceId=${supporterGuideRaceId}`} download className="hidden min-h-11 items-center px-2 text-sm font-semibold text-brand underline-offset-4 hover:underline sm:inline-flex">Télécharger le QR</a> : null}
           <details ref={actionsMenuRef} open={actionsMenuOpen} onToggle={(event) => setActionsMenuOpen(event.currentTarget.open)} className="group lg:relative">
             <summary ref={actionsSummaryRef} aria-haspopup="menu" aria-expanded={actionsMenuOpen} title="Ouvrir les actions utilisées moins souvent." className="inline-flex h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring marker:content-none">
               Actions
@@ -362,6 +364,7 @@ export function OrganizerSummaryHeader({
                 <Button role="menuitem" type="button" variant="ghost" onClick={onManageSections} disabled={manageSectionsDisabled} className="!justify-start" title="Choisir les sections affichées dans le Livret coureur sans supprimer leur contenu.">
                   Gérer les sections
                 </Button>
+                {supporterGuideRaceId ? <a role="menuitem" href={`/api/supporter-guide/qr?raceId=${supporterGuideRaceId}`} download className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-brand hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:hidden">Télécharger le QR</a> : null}
                 {onImportWebsite ? (
                   <Button role="menuitem" type="button" variant="ghost" onClick={onImportWebsite} className="!justify-start" title="Préremplir le Livret coureur depuis ton site et tes documents officiels.">Importer les informations</Button>
                 ) : null}
@@ -987,7 +990,7 @@ export function CompletionTabsPanel({
       <span className={cn("h-2 w-2 shrink-0 rounded-full", statusTone(module.status))} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block leading-snug">{module.title}</span>
-        {activeModule === module.id ? <span className="mt-0.5 block text-[11px] font-medium text-muted-foreground">{module.countLabel}</span> : null}
+        {activeModule === module.id ? <span className="mt-0.5 block text-xs font-medium text-muted-foreground">{module.countLabel}</span> : null}
       </span>
       {dirtyModules.has(module.id) ? <span className="sr-only">Modifications à sauvegarder</span> : null}
     </button>
@@ -1007,7 +1010,7 @@ export function CompletionTabsPanel({
             <path d="m21 21-4.3-4.3" />
           </svg>
           <span className="min-w-0 flex-1 truncate">Rechercher un paramètre…</span>
-          <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[11px] sm:inline">Ctrl K</kbd>
+          <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs sm:inline">Ctrl K</kbd>
         </button>
       ) : null}
       <div id="organizer-onboarding-scope-navigation" className="min-[1320px]:hidden">
@@ -1052,7 +1055,7 @@ export function CompletionTabsPanel({
         {isEventTab ? <div className="border-t border-border py-2">{renderModules(completion.eventModules)}</div> : null}
 
         <div className="min-w-0 border-t border-border pt-2">
-          <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Formats de course</p>
+          <p className="px-2 pb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Formats de course</p>
           <div className="space-y-1">
             {formatTabs.map((tab) => (
               <div key={tab.id}>
@@ -1076,7 +1079,7 @@ export function CompletionTabsPanel({
                   <span className="line-clamp-2 block leading-snug">{tab.label}</span>
                   {tab.visibility ? (
                     <span className={cn(
-                      "mt-0.5 block text-[11px] font-medium",
+                      "mt-0.5 block text-xs font-medium",
                       tab.visibility === "hidden" ? "text-slate-500" : "text-muted-foreground"
                     )}>
                       {FORMAT_VISIBILITY_LABEL[tab.visibility]}
@@ -1119,7 +1122,7 @@ function ChecklistItems({ modules, required = false }: { modules: OrganizerCompl
       {modules.map((module) => (
         <li key={module.id} className="flex items-start gap-2 text-sm text-foreground">
           <span className={cn("mt-1 h-3.5 w-3.5 shrink-0 rounded border", required ? "border-amber-500 bg-amber-50" : "border-border-strong bg-card")} aria-hidden="true" />
-          <span>{module.title}<span className="ml-1 text-xs text-muted-foreground">{module.countLabel}</span></span>
+          <span>{module.title}<span className="ml-1 text-xs text-muted-foreground">{(required && module.missingHint) || module.countLabel}</span></span>
         </li>
       ))}
     </ul>
@@ -1187,7 +1190,7 @@ export function OrganizerModuleGrid({
           onClick={() => onSelectModule(module.id)}
         >
           <h2 className="pr-5 text-sm font-bold leading-snug text-foreground">{module.title}</h2>
-          <p className="mt-1 text-[11px] font-semibold leading-snug text-foreground/80">{getStatusLabel(module)}</p>
+          <p className="mt-1 text-xs font-semibold leading-snug text-foreground/80">{getStatusLabel(module)}</p>
           <p className="mt-0.5 text-xs font-medium leading-snug text-muted-foreground">{module.countLabel}</p>
           {isDirty(module.id) ? <span className="sr-only">Modifications à sauvegarder</span> : null}
         </button>
@@ -1203,7 +1206,7 @@ function InlineProgressBar({ score, className }: { score: number; className?: st
     <div className={cn("h-5 overflow-hidden rounded-full", progressTone.track, className)}>
       <div
         className={cn(
-          "flex h-full min-w-10 items-center justify-end rounded-full px-2 text-[11px] font-semibold leading-none transition-all",
+          "flex h-full min-w-10 items-center justify-end rounded-full px-2 text-xs font-semibold leading-none transition-all",
           progressTone.fill,
           progressTone.text
         )}

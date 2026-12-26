@@ -396,6 +396,8 @@ function RaceForm({
   const formRef = useRef<HTMLFormElement>(null);
   const hasValidationError = missingName || missingDistance || missingElevationGain || missingRaceDate || invalidExternalSiteUrl;
   const [usesCustomRaceDate, setUsesCustomRaceDate] = useState(Boolean(values.raceDate && editionStartDate && values.raceDate !== editionStartDate));
+  // « comme l’édition » is shown only for a date that is really stored: an empty or different one stays editable.
+  const showsRaceDateField = usesCustomRaceDate || values.raceDate !== editionStartDate;
   const [usesCustomLocation, setUsesCustomLocation] = useState(
     Boolean(values.locationText.trim() && values.locationText.trim() !== inheritedLocationText.trim())
   );
@@ -479,14 +481,14 @@ function RaceForm({
               </div>
               <div className="space-y-2 lg:col-span-5">
                 {editionStartDate ? (
-                  <div className="flex min-h-9 flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-foreground">Date</span><Button type="button" variant="ghost" className="!min-h-9 !px-2" disabled={disabled} onClick={() => { const next = !usesCustomRaceDate; setUsesCustomRaceDate(next); if (!next) onChange({ ...values, raceDate: editionStartDate }); }}>{usesCustomRaceDate ? "Utiliser l’édition" : "Changer"}</Button></div>
+                  <div className="flex min-h-9 flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium text-foreground">Date</span><Button type="button" variant="ghost" className="!min-h-9 !px-2" disabled={disabled} onClick={() => { const next = !showsRaceDateField; setUsesCustomRaceDate(next); if (!next) onChange({ ...values, raceDate: editionStartDate }); }}>{showsRaceDateField ? "Utiliser l’édition" : "Changer"}</Button></div>
                 ) : null}
-                {usesCustomRaceDate || !editionStartDate ? (
+                {showsRaceDateField || !editionStartDate ? (
                   <TextField
                     label="Date du format"
                     type="date"
                     value={values.raceDate}
-                    onChange={(value) => onChange({ ...values, raceDate: value })}
+                    onChange={(value) => { setUsesCustomRaceDate(true); onChange({ ...values, raceDate: value }); }}
                     required={requireRaceDate}
                     invalid={validationVisible && missingRaceDate}
                     errorMessage="Indique la date du format."

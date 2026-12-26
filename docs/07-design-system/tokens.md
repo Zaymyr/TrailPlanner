@@ -194,3 +194,9 @@ It also exposes CSS-variable theme colors such as `background`, `foreground`, `b
 
 - `--muted-foreground` and `--icon-muted` are `0 0% 40%` (42 % before): small muted text reaches 4.5:1 on `--background` and `--surface-muted`, not only on white cards. Do not lighten them, and do not fade readable text with `opacity`.
 - On touch devices, organizer fields are 16 px (`body:has([data-organizer-dashboard])`).
+
+## Organizer mobile header and touch targets (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+In the organizer space, the smallest text is 12 px (`text-xs`); help texts use 13 px and field errors 14 px (`text-sm`). No token value changed.

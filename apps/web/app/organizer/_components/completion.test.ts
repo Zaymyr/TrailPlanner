@@ -403,6 +403,12 @@ describe("organizer completion", () => {
     const incompleteEvent = { ...baseEvent, races: [{ ...race, distance_km: 0 }] };
     const left = getOrganizerChecklist(buildOrganizerCompletion(incompleteEvent, null, [], [], undefined, { event: new Set(["event"]), races: {} }));
     expect(left.minimumLeft.map((module) => module.id)).toEqual(["formats"]);
+    expect(left.minimumLeft[0]?.missingHint).toBe("à compléter : distance");
+    const hintFor = (overrides: Partial<typeof baseEvent>) =>
+      getOrganizerChecklist(buildOrganizerCompletion({ ...baseEvent, ...overrides }, null, [], [])).minimumLeft.map((module) => module.missingHint);
+    expect(hintFor({ location: "", races: [] })).toEqual(["à compléter : lieu", "ajoute un premier format"]);
+    // Only the format closest to complete is described: one is enough.
+    expect(hintFor({ races: [{ ...race, name: "80K", race_date: null, distance_km: 0 }, { ...race, location_text: "" }] })).toEqual(["42K, à compléter : lieu"]);
     expect(left.suggestions).toEqual([]);
   });
 

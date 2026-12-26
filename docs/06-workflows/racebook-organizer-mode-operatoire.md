@@ -179,3 +179,9 @@ Presentation only (loading and error states, field labels, contrast), see [Organ
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 La checklist « À faire » ne compte que le minimum requis : les informations de l’événement et au moins un format complet. Les autres sections à remplir sont proposées à part, sous « Pour enrichir ton Livret ». Dans le menu « Actions », la suppression d’une édition ou d’un événement se trouve sous « Supprimer… ».
+
+## Organizer mobile header and touch targets (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Sur téléphone, le bouton de publication affiche « Publier (n) ». « Télécharger le QR » et « Gérer les sections » se trouvent dans le menu « Actions ». Dans « À faire », chaque section requise incomplète indique les champs à compléter.

@@ -34,7 +34,7 @@ export function TerrainBand({ segments, distanceKm }: { segments: CourseTerrainS
           />
         ))}
       </div>
-      <div className="mt-1 flex justify-between text-[11px] text-muted-foreground" aria-hidden="true">
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
         {ticks.map((tick) => <span key={tick}>{formatKm(tick)} km</span>)}
       </div>
     </div>

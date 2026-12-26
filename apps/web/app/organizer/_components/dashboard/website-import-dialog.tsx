@@ -668,7 +668,7 @@ export function WebsiteImportDialog({
                           <p className="text-muted-foreground">{source.roleLabel}</p>
                         </div>
                         {!source.verifiable ? (
-                          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] text-amber-900">
+                          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs text-amber-900">
                             Scan · à vérifier
                           </span>
                         ) : null}

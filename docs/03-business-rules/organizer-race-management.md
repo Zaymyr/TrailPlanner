@@ -960,3 +960,12 @@ If a collection cannot be loaded, the points of the format stay read-only for th
 - « À faire » counts only the minimum: the event information and at least one complete format (the rule of `informationComplete`), whatever the open tab or the hidden sections. The other unfinished sections are listed apart under « Pour enrichir ton Livret », recommended ones first, five at most.
 - The « Actions » menu is grouped (Livret coureur, Événement, Aide et compte). The two deletions are folded under « Supprimer… » and keep their typed confirmation.
 - When the partner slots cannot be loaded, the editor shows the reason and « Réessayer » instead of staying on « Chargement… ». A save that fails on the network shows an error message.
+
+## Organizer mobile header and touch targets (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- In « À faire », an unfinished minimum section names what is missing (« à compléter : date, distance ») instead of counting formats and GPX files. A GPX is not part of the minimum. With several formats, only the one closest to complete is named, because one complete format is enough.
+- On phones, the event and the edition share one line, the publish button reads « Publier (n) » and « Télécharger le QR » is in the Actions menu. Below 1320 px, « Gérer les sections » is only in that menu.
+- No text of the organizer space is under 12 px; help texts are 13 px and field errors 14 px. On touch devices, controls react on at least 44 px.
+- A format shows « comme l’édition » only when its stored date is the edition start date. Without a stored date, the date field is open and « Utiliser l’édition » fills it in.
