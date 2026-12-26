@@ -171,3 +171,9 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The dashboard and its event-detail read were reorganized (same requests, permissions and fields), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#data-safety-of-the-dashboard-saves-2026-12-24). No change to this document's subject.
+
+## Organizer accessibility fixes (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Presentation only (loading and error states, field labels, contrast), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#loading-states-and-field-labels-2026-12-26). No change to this document's subject.

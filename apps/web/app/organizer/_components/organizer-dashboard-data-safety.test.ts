@@ -269,3 +269,36 @@ describe("organizer dashboard requests", () => {
     expect(window.location.search).not.toContain("organizerPayment");
   });
 });
+
+describe("organizer dashboard says what it knows", () => {
+  const start = () => render(createElement(OrganizerDashboard));
+
+  it("never announces an account without race while the account is loading", async () => {
+    const release = hold("GET /api/organizer/bootstrap");
+    start();
+    expect(screen.getByRole("status").textContent).toContain("Chargement de ton espace organisateur");
+    expect(screen.queryByText(/encore rattachée à ce compte/)).toBeNull();
+    await release();
+    await waitFor(() => expect(field("organizer-event-name").value).toBe("Premier"));
+  });
+
+  it("offers to retry when the account could not be loaded", async () => {
+    failures["GET /api/organizer/bootstrap"] = 500;
+    start();
+    const retry = await screen.findByRole("button", { name: "Réessayer" });
+    expect(screen.getByRole("alert").textContent).toBe("Impossible de charger le compte organisateur.");
+    expect(screen.queryByText(/encore rattachée à ce compte/)).toBeNull();
+    failures = {};
+    fireEvent.click(retry);
+    await waitFor(() => expect(field("organizer-event-name").value).toBe("Premier"));
+  });
+
+  it("names the sections dialog and shows the name of the supporters field", async () => {
+    await open();
+    fireEvent.click(screen.getAllByRole("button", { name: "Gérer les sections" })[0]);
+    const dialog = await screen.findByRole("dialog", { name: "Sections du Livret coureur" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await openStations();
+    expect(screen.getByText("Accès des accompagnants", { selector: "legend" }).className).not.toContain("sr-only");
+  });
+});

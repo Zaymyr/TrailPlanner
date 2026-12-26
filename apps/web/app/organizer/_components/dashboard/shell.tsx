@@ -42,6 +42,36 @@ const getProgressTone = (score: number) => {
   };
 };
 
+/** Same outline and at least a full screen tall: the footer does not jump when the dashboard arrives. */
+export function OrganizerLoadingScreen({ label }: { label: string }) {
+  return (
+    <div role="status" className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-4 py-8 sm:px-6">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true" className="h-80 animate-pulse rounded-2xl bg-card/70 motion-reduce:animate-none lg:h-[135px]" />
+      <div aria-hidden="true" className="grid flex-1 gap-4 min-[1320px]:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="h-52 animate-pulse rounded-2xl bg-card/70 motion-reduce:animate-none min-[1320px]:h-[700px]" />
+        <div className="h-[515px] animate-pulse rounded-2xl bg-card/70 motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
+}
+
+export function OrganizerLoadErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8">
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>Dashboard organisateur</CardTitle>
+          <CardDescription role="alert">{message}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button type="button" onClick={onRetry}>Réessayer</Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export function OrganizerSignedOutCard() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">

@@ -8,6 +8,7 @@ import { cn } from "../utils";
 type DialogContextValue = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  titleId: string;
 };
 
 const DialogContext = React.createContext<DialogContextValue | null>(null);
@@ -18,9 +19,10 @@ type DialogProps = {
   children: React.ReactNode;
 };
 
-const Dialog = ({ open, onOpenChange, children }: DialogProps) => (
-  <DialogContext.Provider value={{ open, onOpenChange }}>{children}</DialogContext.Provider>
-);
+const Dialog = ({ open, onOpenChange, children }: DialogProps) => {
+  const titleId = React.useId();
+  return <DialogContext.Provider value={{ open, onOpenChange, titleId }}>{children}</DialogContext.Provider>;
+};
 
 type DialogContentProps = React.HTMLAttributes<HTMLDivElement>;
 
@@ -85,6 +87,7 @@ const DialogContent = ({ className, children, onKeyDown, ...props }: DialogConte
         ref={contentRef}
         role="dialog"
         aria-modal="true"
+        aria-labelledby={props["aria-label"] ? undefined : context.titleId}
         tabIndex={-1}
         className={cn(
           "relative z-10 mx-auto my-8 grid w-full max-w-lg gap-4 rounded-lg border border-border bg-card p-6 text-foreground shadow-lg",
@@ -123,9 +126,11 @@ const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   <div className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)} {...props} />
 );
 
-const DialogTitle = ({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => (
-  <h2 className={cn("text-lg font-semibold", className)} {...props} />
-);
+/** Names its dialog for screen readers. A custom `id` needs the same `aria-labelledby` on `DialogContent`. */
+const DialogTitle = ({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) => {
+  const context = React.useContext(DialogContext);
+  return <h2 id={context?.titleId} className={cn("text-lg font-semibold", className)} {...props} />;
+};
 
 const DialogDescription = ({ className, ...props }: React.HTMLAttributes<HTMLParagraphElement>) => (
   <p className={cn("text-sm text-muted-foreground", className)} {...props} />

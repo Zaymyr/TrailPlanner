@@ -95,6 +95,7 @@ export function SegmentedChoice<T extends string>({
   onChange,
   disabled,
   className,
+  showLabel = false,
 }: {
   label: string;
   value: T;
@@ -102,20 +103,25 @@ export function SegmentedChoice<T extends string>({
   onChange: (value: T) => void;
   disabled?: boolean;
   className?: string;
+  /** Shows the field name above the choices, when nothing else on screen names them. */
+  showLabel?: boolean;
 }) {
   const groupName = useId();
+  // Four choices do not fit on one line in a half-width column: they wrap two by two.
+  const isWrapped = options.length > 3;
 
   return (
     <fieldset className={cn("min-w-0", className)} disabled={disabled} data-organizer-field={organizerFieldAnchor(label)}>
-      <legend className="sr-only">{label}</legend>
-      <div className="inline-grid auto-cols-fr grid-flow-col rounded-md border border-border bg-surface-muted p-0.5" role="radiogroup" aria-label={label}>
+      <legend className={showLabel ? "mb-1.5 text-sm font-medium" : "sr-only"}>{label}</legend>
+      <div className={cn("rounded-md border border-border bg-surface-muted p-0.5", isWrapped ? "grid grid-cols-2" : "inline-grid auto-cols-fr grid-flow-col")} role="radiogroup" aria-label={label}>
         {options.map((option) => {
           const checked = option.value === value;
           return (
             <label
               key={option.value}
               className={cn(
-                "cursor-pointer whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-semibold transition focus-within:outline focus-within:outline-2 focus-within:outline-ring",
+                "cursor-pointer rounded px-2.5 py-1.5 text-xs font-semibold transition focus-within:outline focus-within:outline-2 focus-within:outline-ring",
+                isWrapped ? "flex min-h-10 items-center justify-center text-center" : "whitespace-nowrap",
                 checked ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 disabled && "cursor-not-allowed opacity-60"
               )}
@@ -180,7 +186,7 @@ export function LiveToggle({
       className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:border-brand-border disabled:cursor-not-allowed disabled:opacity-60"
       aria-pressed={checked}
     >
-      <span className={cn("relative h-5 w-9 rounded-full transition", checked ? "bg-brand" : "bg-muted")}>
+      <span className={cn("relative h-5 w-9 rounded-full transition", checked ? "bg-brand" : "bg-muted-foreground/85")}>
         <span
           className={cn(
             "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition",

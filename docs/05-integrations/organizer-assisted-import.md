@@ -120,3 +120,9 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The dialog, its quota reading, its two passes and its analytics live in `dashboard/website-import-dialog.tsx`, loaded and mounted only while open: closing it aborts the reading in progress and drops the draft. The dashboard passes the prefilled URL (`?importUrl=` or the event website), saves pending edits before an import is applied, and reloads the event afterwards. Requests and server rules are unchanged.
+
+## Organizer accessibility fixes (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Presentation only (loading and error states, field labels, contrast), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#loading-states-and-field-labels-2026-12-26). No change to this document's subject.

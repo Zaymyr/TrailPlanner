@@ -944,3 +944,11 @@ What the organizer types is never replaced by a server response that is older th
 - an event form is saved only to the event it was loaded from.
 
 If a collection cannot be loaded, the points of the format stay read-only for the autosave and a message asks to reload. After a payment, the verification does not restart when the tab or edition changes, so the edition is published once. The regression tests are in `organizer-dashboard-data-safety.test.ts`.
+
+## Loading states and field labels (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- « Aucune course n'est encore rattachée à ce compte » is shown only after the account has been loaded; a loading failure shows its message and a retry button instead.
+- « Accès des accompagnants » (aid station) and « Bâtons » (key rules) show their name above the choices. `SegmentedChoice` lays out four choices or more two by two; values and saves are unchanged.
+- Switches that are off use a grey track with at least 3:1 contrast. Every dialog is named by its title.

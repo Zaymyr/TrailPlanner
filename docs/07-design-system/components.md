@@ -664,3 +664,11 @@ Compact `FileField` actions wrap beneath metadata so the control remains contain
 - `CourseTerrainSummary`: legend chips « 48 % sentier · 28 % piste » (classes rounding to 0 % skipped, off_path chip hatched with the same explanation as tooltip), « Corrigé par l'organisateur » when `hasOrganizerOverrides`, attribution « © OpenStreetMap contributors » linked to `attributionUrl`. `pending` shows « Analyse du terrain en cours »; `unavailable`, loading and errors render nothing.
 - `CourseTerrainBlock`: hook + band + summary. Mounts: planner course step (`terrainContent` slot of `CourseProfileSection`, under the elevation chart, insets 46 px / 14 px matching `ElevationProfileChart`, only when `activePlan?.catalogRaceId ?? pendingCatalogRace?.id` exists) and the public `/courses/[slug]` page (client-fetched, inside the `PublicElevationProfile` card through its `footer` slot, insets 50/720 and 20/720 of its width, ISR unchanged). Light theme tokens only, no `dark:` classes.
 - Tests: `course-terrain-model.test.ts`.
+
+## Organizer accessibility fixes (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `Dialog`: `DialogTitle` names its `DialogContent` through a generated id. Pass `aria-label` on `DialogContent` when there is no title; a custom `id` on the title needs the same `aria-labelledby` on the content.
+- Organizer `SegmentedChoice`: `showLabel` displays the field name; four options or more wrap in two columns.
+- `SwitchRow` and the other organizer switches use `bg-muted-foreground/85` when off.

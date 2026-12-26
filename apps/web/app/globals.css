@@ -9,7 +9,7 @@
   --card: 0 0% 100%;
   --card-foreground: 0 0% 10%;
   --muted: 43 26% 95%;
-  --muted-foreground: 0 0% 42%;
+  --muted-foreground: 0 0% 40%;
   --surface-muted: 47 18% 90%;
   --border: 44 13% 83%;
   --border-strong: 44 7% 67%;
@@ -18,7 +18,7 @@
   --primary: 96 57% 20%;
   --primary-foreground: 0 0% 100%;
   --icon: 0 0% 10%;
-  --icon-muted: 0 0% 42%;
+  --icon-muted: 0 0% 40%;
   --brand: 96 57% 20%;
   --brand-light: 96 51% 32%;
   --brand-surface: 90 35% 91%;
@@ -43,6 +43,13 @@ input,
 select,
 button {
   font: inherit;
+}
+
+/* iOS zooms the page on any field under 16px. The organizer dialogs are portaled into <body>, hence :has(). */
+@media (pointer: coarse) {
+  body:has([data-organizer-dashboard]) :is(input, select, textarea) {
+    font-size: 1rem;
+  }
 }
 
 .tutorial-highlight {

@@ -1455,3 +1455,12 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 - `lib/organizer-event-detail.ts` owns the event projection shared by the bootstrap and `GET /api/organizer/events/[id]`.
 - Lazy chunks: detail editors, analytics panel, partner report, publication review, invoices, onboarding overlay, GPX parser, and the assisted import (`dashboard/website-import-dialog.tsx`, mounted only while open). `event-format-editors.tsx` stays in the page chunk: it is the first screen.
 - `/organisateurs` is prerendered with a 300 s revalidation. UTM parameters are read in the browser after hydration and then added to the creation links, events and demo request; do not read `searchParams` in its page, that makes it dynamic again.
+
+## Organizer accessibility fixes (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `RootChrome`: the skip link is hidden by default and revealed only while it holds keyboard focus. Earlier, one Tab press left it over the page until the next click.
+- `OrganizerDashboard` shows `OrganizerLoadingScreen` (at least one screen tall, so the footer does not jump) until the first bootstrap succeeds, and `OrganizerLoadErrorCard` with « Réessayer » when it fails. `OrganizerNoMembershipCard` appears only once the account has been read.
+- The dashboard root carries `data-organizer-dashboard`: `globals.css` uses it to set fields to 16 px on touch devices (`pointer: coarse`), dialogs portaled into `<body>` included, because iOS zooms on smaller fields.
+- `motion.css`: the inactive steps of the pinned phone story (`/organisateurs`, `/coureurs`) take the muted text colour instead of 32 % opacity, so they stay readable.

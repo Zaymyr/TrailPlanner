@@ -114,6 +114,8 @@ import type { PublicationAffiliateSlot } from "./dashboard/publication-review";
 import { hasBlockingRacebookPublicationIssue, type RacebookPublicationIssue } from "../../../lib/racebook-publication-checks";
 import {
   CompletionTabsPanel,
+  OrganizerLoadErrorCard,
+  OrganizerLoadingScreen,
   OrganizerNoMembershipCard,
   OrganizerProgressRail,
   OrganizerSignedOutCard,
@@ -389,6 +391,7 @@ export function OrganizerDashboard(props: OrganizerDashboardProps) {
 function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null }: OrganizerDashboardProps) {
   const { session, isLoading, isAuthenticated, authHeaders, getAccessToken, organizerFetch } = useOrganizerSession();
   const [memberships, setMemberships] = useState<MembershipRow[]>([]);
+  const [organizerLoaded, setOrganizerLoaded] = useState(false);
   const [claims, setClaims] = useState<ClaimRow[]>([]);
   const [editionRequests, setEditionRequests] = useState<EditionRequestRow[]>([]);
   const [publicationRequests, setPublicationRequests] = useState<PublicationRequestRow[]>([]);
@@ -862,6 +865,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
       setEditionRequests(data?.editionRequests ?? []);
       setPublicationRequests(data?.publicationRequests ?? []);
       setMemberships(nextMemberships);
+      setOrganizerLoaded(true);
       if (data?.event) {
         skipNextEventLoadRef.current = selectedEventIdRef.current === data.event.id ? null : data.event.id;
         applyLoadedEvent(data.event, EVENT_TAB_ID);
@@ -3181,8 +3185,14 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
       : null;
   const moduleSettingsChangesCount = Object.keys(moduleSettingsDraft).length;
 
-  if (isLoading) return <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground">Vérification de session...</div>;
+  if (isLoading) return <OrganizerLoadingScreen label="Vérification de la session…" />;
   if (!session) return <OrganizerSignedOutCard />;
+  // "No race on this account" is only true once the account has been read.
+  if (!organizerLoaded) {
+    return error
+      ? <OrganizerLoadErrorCard message={error} onRetry={() => void loadOrganizerData()} />
+      : <OrganizerLoadingScreen label="Chargement de ton espace organisateur…" />;
+  }
 
   const pendingClaims = claims.filter((claim) => claim.status === "pending");
   const rejectedClaims = claims.filter((claim) => claim.status === "rejected");
@@ -3208,7 +3218,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
   const modifiedFormatCount = websiteImportExistingRaces.filter((race) => publicationStatesByRace[race.id]?.hasUnpublishedChanges).length;
 
   return (
-    <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-8 sm:px-6">
+    <div data-organizer-dashboard className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-8 sm:px-6">
       <OrganizerToast toast={toast} />
       {invoicesDialogOpen ? (
         <OrganizerInvoicesDialog
@@ -3555,7 +3565,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
                                 aria-label={`${module.enabled ? "Masquer" : "Activer"} ${module.label}`}
                                 disabled={moduleSettingsSaving || (module.scope === "race" && websiteImportExistingRaces.length === 0)}
                                 onClick={() => stageModuleSetting(module.key, !module.enabled, module.persistedEnabled)}
-                                className={`relative h-6 w-11 shrink-0 rounded-full transition ${module.enabled ? "bg-brand" : "bg-muted"} disabled:cursor-wait disabled:opacity-50`}
+                                className={`relative h-6 w-11 shrink-0 rounded-full transition ${module.enabled ? "bg-brand" : "bg-muted-foreground/85"} disabled:cursor-wait disabled:opacity-50`}
                               >
                                 <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${module.enabled ? "left-[22px]" : "left-0.5"}`} />
                               </button>
