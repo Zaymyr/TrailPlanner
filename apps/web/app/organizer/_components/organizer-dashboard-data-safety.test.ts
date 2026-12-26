@@ -301,4 +301,13 @@ describe("organizer dashboard says what it knows", () => {
     await openStations();
     expect(screen.getByText("Accès des accompagnants", { selector: "legend" }).className).not.toContain("sr-only");
   });
+
+  it("keeps deletions out of sight until they are asked for", async () => {
+    await open();
+    fireEvent.click(screen.getByText("Actions", { selector: "summary" }));
+    expect(screen.queryByText("Supprimer l’événement")).toBeNull();
+    fireEvent.click(screen.getByText("Supprimer…"));
+    fireEvent.click(screen.getByText("Supprimer l’événement"));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
 });

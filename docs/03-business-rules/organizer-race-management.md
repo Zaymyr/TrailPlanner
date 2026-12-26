@@ -952,3 +952,11 @@ If a collection cannot be loaded, the points of the format stay read-only for th
 - « Aucune course n'est encore rattachée à ce compte » is shown only after the account has been loaded; a loading failure shows its message and a retry button instead.
 - « Accès des accompagnants » (aid station) and « Bâtons » (key rules) show their name above the choices. `SegmentedChoice` lays out four choices or more two by two; values and saves are unchanged.
 - Switches that are off use a grey track with at least 3:1 contrast. Every dialog is named by its title.
+
+## Organizer checklist and actions menu (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- « À faire » counts only the minimum: the event information and at least one complete format (the rule of `informationComplete`), whatever the open tab or the hidden sections. The other unfinished sections are listed apart under « Pour enrichir ton Livret », recommended ones first, five at most.
+- The « Actions » menu is grouped (Livret coureur, Événement, Aide et compte). The two deletions are folded under « Supprimer… » and keep their typed confirmation.
+- When the partner slots cannot be loaded, the editor shows the reason and « Réessayer » instead of staying on « Chargement… ». A save that fails on the network shows an error message.

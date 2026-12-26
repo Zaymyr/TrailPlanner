@@ -122,3 +122,9 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `lib/racebook-publications.ts` adds the read-only `loadEditionPublicationStates`, see [racebook_publication_states](../../02-database/tables/racebook-publication-states.md). No change to this document's subject.
+
+## Loading failure in the editor (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`PartnerSlotsEditor` shows the loading error with a « Réessayer » button instead of staying on its loading text, and reports a save that fails on the network. Slot storage and the API are unchanged.

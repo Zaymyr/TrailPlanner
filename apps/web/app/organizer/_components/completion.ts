@@ -106,6 +106,8 @@ export type OrganizerCompletionSummary = {
   raceProgress: OrganizerRaceProgress[];
   raceProgressScore: number;
   informationComplete: boolean;
+  /** The sections behind `informationComplete`, whatever the open tab or the hidden sections. */
+  minimumModules: OrganizerModuleSummary[];
   requiredComplete: boolean;
   modules: OrganizerModuleSummary[];
   eventModules: OrganizerModuleSummary[];
@@ -162,6 +164,22 @@ const isEventCompleteForProgress = (event: CompletionEvent) => {
     hasText(edition?.start_date ?? event.race_date) &&
     hasText(edition?.end_date ?? (event.organizerDetails ?? defaultOrganizerEventDetails).dateRange.endDate) &&
     event.races.some(isRaceIdentityComplete);
+};
+
+const isMinimumModule = (id: OrganizerModuleId) => id === "event" || id === "formats";
+
+const MODULE_LEVEL_ORDER: Record<OrganizerModuleLevel, number> = { required: 0, recommended: 1, optional: 2 };
+
+/** What is left to fill in: the minimum first, the rest as suggestions (never counted as required). */
+export const getOrganizerChecklist = (completion: OrganizerCompletionSummary) => {
+  const isLeft = (module: OrganizerModuleSummary) => module.status !== "complete";
+  return {
+    minimumTotal: completion.minimumModules.length,
+    minimumLeft: completion.minimumModules.filter(isLeft),
+    suggestions: completion.modules
+      .filter((module) => !isMinimumModule(module.id) && isLeft(module))
+      .sort((a, b) => MODULE_LEVEL_ORDER[a.level] - MODULE_LEVEL_ORDER[b.level]),
+  };
 };
 
 const statusFrom = (filled: number, total: number, requiredFilled = total): OrganizerModuleStatus => {
@@ -659,6 +677,7 @@ export function buildOrganizerCompletion(
     raceProgress,
     raceProgressScore,
     informationComplete: isEventCompleteForProgress(event),
+    minimumModules: modules.filter((module) => isMinimumModule(module.id)),
     requiredComplete: isEventReadyToPublish(event),
     modules: visibleModules,
     eventModules: visibleEventModules,

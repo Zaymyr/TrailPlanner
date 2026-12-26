@@ -1464,3 +1464,10 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 - `OrganizerDashboard` shows `OrganizerLoadingScreen` (at least one screen tall, so the footer does not jump) until the first bootstrap succeeds, and `OrganizerLoadErrorCard` with « Réessayer » when it fails. `OrganizerNoMembershipCard` appears only once the account has been read.
 - The dashboard root carries `data-organizer-dashboard`: `globals.css` uses it to set fields to 16 px on touch devices (`pointer: coarse`), dialogs portaled into `<body>` included, because iOS zooms on smaller fields.
 - `motion.css`: the inactive steps of the pinned phone story (`/organisateurs`, `/coureurs`) take the muted text colour instead of 32 % opacity, so they stay readable.
+
+## Organizer checklist and actions menu (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `getOrganizerChecklist` (`completion.ts`) splits the unfinished sections between `minimumLeft` and `suggestions`; `OrganizerProgressRail` renders both. `OrganizerCompletionSummary.minimumModules` keeps the two minimum sections, not filtered by the hidden sections.
+- In the header Actions menu, entries marked `data-keep-menu-open` do not close it: « Supprimer… » uses this to unfold the two deletions, folded again when the menu closes. Below `lg`, the menu is placed from the row of buttons so that it stays inside narrow screens.

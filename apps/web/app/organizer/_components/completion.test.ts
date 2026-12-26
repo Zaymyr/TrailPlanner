@@ -5,7 +5,7 @@ import {
   defaultOrganizerEventDetails,
   defaultOrganizerRaceDetails,
 } from "../../../lib/organizer-dashboard-details";
-import { buildOrganizerCompletion, isEventReadyToPublish, isPublishableRace, type CompletionEvent } from "./completion";
+import { buildOrganizerCompletion, isEventReadyToPublish, isPublishableRace, type CompletionEvent, getOrganizerChecklist } from "./completion";
 
 const baseEvent: CompletionEvent = {
   id: "event-1",
@@ -389,6 +389,21 @@ describe("organizer completion", () => {
     expect(filtered.eventModules.map((module) => module.id)).toEqual(["event"]);
     expect(filtered.formatModules.map((module) => module.id)).toEqual(["formats"]);
     expect(filtered.score).toBe(full.score);
+  });
+
+  it("asks for the event and one format only, and suggests the rest", () => {
+    const race = { ...baseEvent.races[0]!, organizerDetails: defaultOrganizerRaceDetails };
+    const ready = getOrganizerChecklist(buildOrganizerCompletion({ ...baseEvent, races: [race] }, race, [], []));
+    expect(ready).toMatchObject({ minimumTotal: 2, minimumLeft: [] });
+    const levels = ready.suggestions.map((module) => module.level);
+    expect(levels).toContain("optional");
+    expect(levels.lastIndexOf("recommended")).toBeLessThan(levels.indexOf("optional"));
+
+    // The minimum stays the same on the event tab and with hidden sections.
+    const incompleteEvent = { ...baseEvent, races: [{ ...race, distance_km: 0 }] };
+    const left = getOrganizerChecklist(buildOrganizerCompletion(incompleteEvent, null, [], [], undefined, { event: new Set(["event"]), races: {} }));
+    expect(left.minimumLeft.map((module) => module.id)).toEqual(["formats"]);
+    expect(left.suggestions).toEqual([]);
   });
 
   it("keeps optional equipment out of progress and requires one item for an explicit format override", () => {

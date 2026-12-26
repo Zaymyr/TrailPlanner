@@ -177,3 +177,9 @@ The dashboard and its event-detail read were reorganized (same requests, permiss
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Presentation only (loading and error states, field labels, contrast), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#loading-states-and-field-labels-2026-12-26). No change to this document's subject.
+
+## Organizer checklist and actions menu (2026-12-26)
+
+<!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Presentation only (checklist, grouped Actions menu), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#organizer-checklist-and-actions-menu-2026-12-26). No change to this document's subject.
