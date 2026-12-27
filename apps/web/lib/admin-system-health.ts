@@ -148,6 +148,7 @@ export const CRON_RUN_KEYS = [
   "organizer-import-cleanup-hourly",
   "revenuecat-reconciliation",
   "tracedetrail-catalog-enrichment",
+  "event-geography",
 ] as const;
 export type CronRunKey = (typeof CRON_RUN_KEYS)[number];
 
@@ -183,6 +184,14 @@ export const SCHEDULED_TASKS: Record<string, TaskInfo> = {
     manualRun: "revenuecat-reconciliation",
     docHref: `${DOCS}/03-business-rules/runner-monetization.md`,
     remedy: "Relance-la. Si elle échoue encore, vérifie dans Vercel les clés RevenueCat (REVENUECAT_*_API_KEY) et que le webhook RevenueCat pointe bien vers /api/revenuecat/webhook.",
+  },
+  "event-geography": {
+    label: "Position des événements",
+    description: "Complète la position et les codes INSEE des événements français qui n’en ont pas.",
+    target: "POST /api/cron/event-geography",
+    manualRun: "event-geography",
+    docHref: `${DOCS}/05-integrations/geocoding.md`,
+    remedy: "Relance-la : geo.api.gouv.fr a pu être indisponible. Les événements dont la commune n’est pas reconnue ne sont pas des erreurs, leur liste est dans la réponse et dans les logs Vercel.",
   },
   "tracedetrail-catalog-enrichment": {
     label: "Enrichissement Trace de Trail",
@@ -225,6 +234,7 @@ export const CRON_RUN_PATHS: Record<CronRunKey, string> = {
   "organizer-import-cleanup-hourly": "/api/cron/organizer-import-cleanup",
   "revenuecat-reconciliation": "/api/cron/revenuecat-reconciliation",
   "tracedetrail-catalog-enrichment": "/api/cron/tracedetrail-catalog-enrichment",
+  "event-geography": "/api/cron/event-geography",
 };
 
 /**

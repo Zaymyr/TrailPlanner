@@ -290,3 +290,7 @@ The series gets its switches on `/admin/system/automation`, its Mondays in the R
 ## Follow-up (2026-12-13): product image import
 
 No new screen. `POST /api/admin/products/import-images` (admin-only, `requireAdminAuth`, dry run by default) copies hotlinked live product images into the `product-images` bucket; applied runs are journaled as `product.image-import`, declared in `AUDIT_ACTIONS` (`apps/web/lib/admin-audit.ts`). See [Web App Architecture](../01-architecture/web-app.md) and [products](../02-database/tables/products.md).
+
+## Follow-up (2026-12-27): position of the events
+
+`/admin/system/automation` and `/admin/system/maintenance` list the daily job `event-geography` (« Position des événements », manual run included). No screen or route of the console changes. See [Geocoding](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).

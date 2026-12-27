@@ -6,6 +6,7 @@ import { checkRateLimitAsync } from "../../../../../lib/http";
 import { authorizeVideoAdmin, renderJson, renderJsonError } from "../../../../../lib/video-render-api";
 import { GET as runCarouselAutomation } from "../../../cron/carousel-automation/route";
 import { GET as runDemoRaceRefresh } from "../../../cron/demo-race-refresh/route";
+import { GET as runEventGeography } from "../../../cron/event-geography/route";
 import { GET as runFlyoverOrders } from "../../../cron/flyover-orders/route";
 import { GET as runLundiReelAutomation } from "../../../cron/lundi-reel-automation/route";
 import { GET as runOrganizerImportCleanup } from "../../../cron/organizer-import-cleanup/route";
@@ -28,6 +29,7 @@ const HANDLERS: Record<CronRunKey, (request: Request) => Promise<Response>> = {
   "organizer-import-cleanup-hourly": runOrganizerImportCleanup,
   "revenuecat-reconciliation": runRevenueCatReconciliation,
   "tracedetrail-catalog-enrichment": runTraceDeTrailEnrichment,
+  "event-geography": runEventGeography,
 };
 
 const bodySchema = z.object({ job: z.enum(CRON_RUN_KEYS) });

@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Position des événements : remplie chaque jour, jamais devinée
+
+**Contexte.** Faustin veut trouver les courses près de chez soi et les voir sur une carte. Seuls 122 des 315 événements à venir avaient une position : elle n'était écrite que par des migrations, jamais à la création d'un événement.
+
+**Décision.** Une tâche quotidienne complète les événements français depuis le registre officiel des communes (geo.api.gouv.fr). Elle n'écrit que si le nom correspond exactement à une seule commune du département. Les cas particuliers et les villes étrangères sont relus à la main et passent par une migration.
+
+**Conséquence.** La position est celle du centre de la commune, pas de la ligne de départ : toute distance affichée est à vol d'oiseau et approximative. Les départs sur plusieurs communes, les îles et les parcs restent sans position. Détail : [geocoding.md](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).
+
 ## 2026-12-27 — Plan de course sans GPX : distance, D+ et ravitos, sans profil inventé
 
 **Contexte.** Les GPX sont difficiles à récupérer : 1 138 des 1 213 courses à venir avec une distance et un D+ n'en ont pas. Le site refusait de créer leur plan alors qu'il estimait déjà leur temps. L'appli créait le plan, mais avec une montée régulière inventée et sans compter la descente.

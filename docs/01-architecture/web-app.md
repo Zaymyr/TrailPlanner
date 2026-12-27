@@ -1533,3 +1533,9 @@ New public pages `/outils` and `/calculateur-km-effort`, described above with th
 <!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/calculateur-glucides-trail` and its shared-result page move to the common tool frame, described above with the other tools. `ToolFaqItem` gains an optional `source` link, shown under the answer and left out of the `FAQPage` text. `HandedOverToolCourse` adds an optional `durationHours` to the course passed between tools; the time calculator now offers the carb calculator for a catalogue race too. `/methodologie` gains the `#glucides` anchor. No table, RLS, auth or API route change.
+
+## Event geography job (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`POST /api/cron/event-geography` (`GET` is an alias; `CRON_SECRET`) fills the missing coordinates of French events through `lib/event-geography.ts`. `POST /api/admin/system/cron-run` accepts it as `event-geography`, and `lib/admin-system-health.ts` names it « Position des événements ». The coordinates are not read by a public page yet. See [Geocoding](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).
