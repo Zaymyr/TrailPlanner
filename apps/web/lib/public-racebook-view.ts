@@ -17,6 +17,7 @@ import {
   buildLivretShuttleBlocks,
   type LivretAccessBlock,
 } from "./livret-access-format";
+import { readFinishLimitMinutes } from "./finish-time-limit";
 import type { OrganizerModuleKey } from "./organizer-modules";
 
 /**
@@ -314,6 +315,9 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
       })),
     { id: FINISH_ID, km: Math.max(distanceKm, finishStation?.km ?? 0), cutoff: finishCutoffText },
   ]);
+  // « 16:00 » and « 66 h max »: the maximum time tells which 16:00.
+  const finishLimitMinutes = readFinishLimitMinutes(startTime, finishCutoffText, runner.schedule.cutoffNote);
+  if (finishLimitMinutes !== null) cutoffSchedule[FINISH_ID] = finishLimitMinutes;
   const cutoffDisplay = (id: string, fallback: string | null) => {
     const minute = cutoffSchedule[id];
     return (minute === undefined ? null : formatElapsedClock(startTime, minute)) ?? normalizeSimpleClock(fallback) ?? fallback;

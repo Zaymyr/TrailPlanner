@@ -6,6 +6,7 @@ import {
   toRaceDayClock,
 } from "@trailplanner/shared";
 
+import { readFinishLimitMinutes } from "./finish-time-limit";
 import type { PublicRaceDetail } from "./public-race-detail";
 import type { RaceCutoffs } from "./race-cutoffs-contract";
 
@@ -18,7 +19,7 @@ const toClock = (minuteOfDay: number) =>
 /**
  * Start and cutoffs the course page already publishes. They are free text (« avant 14h00 »,
  * « 2h le dimanche matin »): one without a readable clock is left out, and the day is given only
- * when the organizer wrote a date.
+ * when the organizer wrote a date or, for the finish, a maximum time (« 66 h max »).
  */
 export function readPublishedCutoffs(
   race: Pick<PublicRaceDetail, "date" | "distanceKm" | "aidStationDetails" | "practical">,
@@ -31,9 +32,10 @@ export function readPublishedCutoffs(
   const readCutoff = (name: string | null, km: number, text: string | null) => {
     const parsed = parseOrganizerCutoff(text);
     if (!parsed) return [];
+    const isFinishCutoff = name === null;
     const limitMinutes = parsed.date
       ? resolveOfficialCutoffSchedule(startTime, race.date?.slice(0, 10), [{ id: "cutoff", km, cutoff: text }]).cutoff
-      : undefined;
+      : isFinishCutoff ? readFinishLimitMinutes(startTime, text, schedule.cutoffNote) ?? undefined : undefined;
     return [{
       name,
       distanceKm: km,

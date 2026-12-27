@@ -478,6 +478,7 @@ related_files:
   - apps/web/components/tools/ToolCalculator.tsx
   - apps/web/components/tools/ToolCourseFields.tsx
   - apps/web/components/tools/RacePicker.tsx
+  - apps/web/components/tools/race-picker.test.ts
   - apps/web/components/tools/ToolPresetGrid.tsx
   - apps/web/components/tools/ToolResultWaiting.tsx
   - apps/web/app/calculateur-glucides-trail/carb-calculator-plan.test.ts
@@ -981,7 +982,7 @@ The calculator's bounded duration/tolerance interpolation lives in `apps/web/lib
 
 `/outils` (2026-12-27) is the hub of the public tools, in the order a runner uses them (is it hard, how long, do I make the cutoffs, what to eat), then the planner. `PUBLIC_TOOLS` in `lib/public-tools.ts` is the single list behind the hub, the footer column « Outils », the sitemap and the active state of the « Outils » entry of `header-tabs.tsx` and `header-menu.tsx` (after « Planificateur »): add a tool there, and in `llms-content.ts`. `app/outils/tool-seo.ts` builds the metadata, the breadcrumb (Accueil, Outils trail, tool) and the JSON-LD of the hub and of every tool page.
 
-`components/tools/` holds the frame shared by the public tools: `ToolPage` (header, sections, FAQ, next steps), `ToolCalculator` (form and result cards, « Calculer » delay, link styles), `ToolCourseFields` (presets, race search, distance and D+, with `useToolCourse`), `ToolPaceFields` (flat pace, 10 km time or UTMB Index, with `useToolPace`), `ToolPresetGrid`, `ToolResultWaiting`, `RunnerIcon` (also used by the carb calculator and its widget) and `RacePicker`, a small search on `GET /api/race-estimate/races`. A course goes from one tool to the next through `sessionStorage` (`lib/tool-course.ts`, key `runner.toolCourse`), validated and read once: a reload starts from the default format. `ToolCourseLink` does the same from any other page, such as a course page, and keeps the URL of the tool clean. Tool pages speak to the runner with « tu ».
+`components/tools/` holds the frame shared by the public tools: `ToolPage` (header, sections, FAQ, next steps), `ToolCalculator` (form and result cards, « Calculer » delay, link styles), `ToolCourseFields` (presets, race search, distance and D+, with `useToolCourse`), `ToolPaceFields` (flat pace, 10 km time or UTMB Index, with `useToolPace`), `ToolPresetGrid`, `ToolResultWaiting`, `RunnerIcon` (also used by the carb calculator and its widget) and `RacePicker`, a combobox on `GET /api/race-estimate/races`: the list opens on the field, grouped by event and day, narrows from the first letter and loads its next pages on scroll. It closes on a press outside or Escape, not when the field loses the focus, because hiding a phone keyboard blurs the field. A course goes from one tool to the next through `sessionStorage` (`lib/tool-course.ts`, key `runner.toolCourse`), validated and read once: a reload starts from the default format. `ToolCourseLink` does the same from any other page, such as a course page, and keeps the URL of the tool clean. Tool pages speak to the runner with « tu ».
 
 `/a-propos` and `/methodologie` explain the product mission, editorial safeguards, calculator assumptions, source policy, and correction path. They are linked from the global footer and included in the sitemap to provide public trust and provenance signals.
 

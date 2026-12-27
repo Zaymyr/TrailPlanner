@@ -7,8 +7,8 @@ import type { PublicRace } from "./public-races";
 
 /** Contract of `GET /api/race-estimate/races`: races a public tool can estimate without an account. */
 export const RACE_ESTIMATE_SEARCH_PATH = "/api/race-estimate/races";
-export const RACE_ESTIMATE_SEARCH_MIN_LENGTH = 2;
-export const RACE_ESTIMATE_SEARCH_LIMIT = 20;
+/** Formats per page: the list loads the next ones as the runner scrolls. */
+export const RACE_ESTIMATE_SEARCH_PAGE_SIZE = 40;
 
 export const estimableRaceSchema = z.object({
   id: z.string(),
@@ -22,7 +22,7 @@ export const estimableRaceSchema = z.object({
 
 export const raceEstimateSearchResponseSchema = z.object({
   races: z.array(estimableRaceSchema),
-  /** Every match, so the client can invite the runner to refine a long list. */
+  /** Every match, so the client knows when the list is complete. */
   total: z.number(),
 });
 
@@ -38,22 +38,47 @@ const minusMonths = (isoDate: string, months: number) => {
   return date.toISOString().slice(0, 10);
 };
 
-/**
- * How well the format itself answers the text: 0 for its exact name in its event (« utmb »,
- * « occ »), 1 when its name contains the text, 2 when only the event or the place does.
- * A big event has 20 formats or more: « templiers » must show the Grand Trail des Templiers.
- */
-const getNameRank = (race: PublicRace, normalizedQuery: string) => {
-  if (normalizeCatalogSearch(getFormatLabelWithinEvent(race.name, race.eventName)) === normalizedQuery) return 0;
-  return normalizeCatalogSearch(race.name).includes(normalizedQuery) ? 1 : 2;
-};
+/** « ma » is the start of a word in « Trail des Maures », not in « Romagnatoise ». */
+const startsAWord = (text: string, part: string) => ` ${text}`.includes(` ${part}`);
+
+/** From this length, a text inside a word counts too (« lyon » in « SaintéLyon »). */
+const INSIDE_WORD_MIN_LENGTH = 3;
+
+const TEXT_RANK = { exactFormat: 0, startsName: 1, startsNameWord: 2, startsPlaceWord: 3, insideWord: 4 } as const;
 
 /**
- * Catalogue races matching the text, best name match first, then the upcoming ones, soonest
- * first. The last edition of an event stays available until its next one is published (a runner
- * prepares it a year ahead). Races without a distance or a D+ cannot be estimated: left out.
+ * How well a race that matches the text answers it, best first, or null when the text is too short
+ * to be found inside a word. « utmb » is the exact format of its event; « ma » starts « Marathon
+ * du Mont-Blanc », then a word of « Trail des Maures », then only the city or the department.
  */
-export function searchEstimableRaces(races: PublicRace[], query: string, todayIso: string): RaceEstimateSearchResponse {
+function getTextRank(race: PublicRace, normalizedQuery: string): number | null {
+  if (!normalizedQuery) return TEXT_RANK.exactFormat;
+  const names = [getFormatLabelWithinEvent(race.name, race.eventName), race.name, race.eventName ?? ""].map(normalizeCatalogSearch);
+  if (names[0] === normalizedQuery) return TEXT_RANK.exactFormat;
+  if (names.some((name) => name.startsWith(normalizedQuery))) return TEXT_RANK.startsName;
+
+  const words = normalizedQuery.split(" ");
+  const nameText = names.join(" ");
+  if (words.every((word) => startsAWord(nameText, word))) return TEXT_RANK.startsNameWord;
+  const allText = `${nameText} ${normalizeCatalogSearch([race.location, ...race.searchTerms].filter(Boolean).join(" "))}`;
+  if (words.every((word) => startsAWord(allText, word))) return TEXT_RANK.startsPlaceWord;
+  return words.some((word) => !startsAWord(allText, word) && word.length < INSIDE_WORD_MIN_LENGTH) ? null : TEXT_RANK.insideWord;
+}
+
+/**
+ * One page of the catalogue races matching the text (all of them without a text). The formats of
+ * an event follow each other: events by their best text match, then the upcoming ones, soonest
+ * first; inside an event, the formats named like the text first (« templiers » shows the Grand Trail
+ * des Templiers before the other formats), then the distance. The last edition of an event stays available until
+ * its next one is published (a runner prepares it a year ahead). Races without a distance or a D+
+ * cannot be estimated: left out.
+ */
+export function searchEstimableRaces(
+  races: PublicRace[],
+  query: string,
+  todayIso: string,
+  offset = 0,
+): RaceEstimateSearchResponse {
   const isUpcoming = (race: PublicRace) => race.date === null || race.date.slice(0, 10) >= todayIso;
   const upcomingEventIds = new Set(races.filter((race) => race.eventId && isUpcoming(race)).map((race) => race.eventId));
   const oldestPastDate = minusMonths(todayIso, PAST_EDITION_MONTHS);
@@ -66,20 +91,42 @@ export function searchEstimableRaces(races: PublicRace[], query: string, todayIs
     .flatMap((race) => {
       const { distanceKm, elevationGainM } = race;
       if (distanceKm === null || distanceKm <= 0 || elevationGainM === null || elevationGainM <= 0) return [];
-      return [{ race, distanceKm, elevationGainM, nameRank: getNameRank(race, normalizedQuery) }];
-    })
+      const textRank = getTextRank(race, normalizedQuery);
+      if (textRank === null) return [];
+      const isNamedLikeText = normalizeCatalogSearch(race.name).includes(normalizedQuery);
+      return [{ race, distanceKm, elevationGainM, textRank, isNamedLikeText }];
+    });
+
+  const byEvent = new Map<string, typeof matches>();
+  for (const match of matches) {
+    const key = match.race.eventId ?? match.race.id;
+    byEvent.set(key, [...(byEvent.get(key) ?? []), match]);
+  }
+  const sorted = [...byEvent.values()]
+    .map((formats) => ({
+      formats: formats.sort(
+        (left, right) =>
+          Number(right.textRank === TEXT_RANK.exactFormat) - Number(left.textRank === TEXT_RANK.exactFormat) ||
+          Number(right.isNamedLikeText) - Number(left.isNamedLikeText) ||
+          left.distanceKm - right.distanceKm,
+      ),
+      textRank: Math.min(...formats.map((format) => format.textRank)),
+      isUpcoming: formats.some((format) => isUpcoming(format.race)),
+      date: formats.map((format) => format.race.date ?? "9999").sort()[0],
+      name: formats[0].race.eventName ?? formats[0].race.name,
+    }))
     .sort(
       (left, right) =>
-        left.nameRank - right.nameRank ||
-        Number(isUpcoming(right.race)) - Number(isUpcoming(left.race)) ||
-        (left.race.date ?? "9999").localeCompare(right.race.date ?? "9999") ||
-        (left.race.eventName ?? left.race.name).localeCompare(right.race.eventName ?? right.race.name, "fr") ||
-        left.distanceKm - right.distanceKm,
-    );
+        left.textRank - right.textRank ||
+        Number(right.isUpcoming) - Number(left.isUpcoming) ||
+        left.date.localeCompare(right.date) ||
+        left.name.localeCompare(right.name, "fr"),
+    )
+    .flatMap((event) => event.formats);
 
   return {
-    total: matches.length,
-    races: matches.slice(0, RACE_ESTIMATE_SEARCH_LIMIT).map(({ race, distanceKm, elevationGainM }) => ({
+    total: sorted.length,
+    races: sorted.slice(offset, offset + RACE_ESTIMATE_SEARCH_PAGE_SIZE).map(({ race, distanceKm, elevationGainM }) => ({
       id: race.id,
       slug: race.slug,
       name: race.name,

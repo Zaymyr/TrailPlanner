@@ -121,6 +121,22 @@ describe("buildPublicRacebook", () => {
     expect(bib.rules).toEqual(["Contrôle matériel prévu", "Dossard nominatif."]);
   });
 
+  it("reads the day of the finish in the maximum time of the organizer", () => {
+    const base = source();
+    const racebook = buildPublicRacebook(source({
+      raceRow: {
+        ...base.raceRow,
+        organizer_details: {
+          ...(base.raceRow.organizer_details as Record<string, unknown>),
+          schedule: { startTime: "22:00", finishCutoffTime: "16:00", cutoffNote: "66 h max" },
+        },
+      },
+    }));
+    expect(racebook.maximumDuration).toBe("66 h 00");
+    expect(racebook.finishCutoff).toBe("J+3 · 16:00");
+    expect(racebook.course.aidStations.at(-1)).toEqual(expect.objectContaining({ kind: "finish", clock: "J+3 · 16:00" }));
+  });
+
   it("builds the ravito chronology from start to finish with official cutoffs, legs and products", () => {
     const racebook = buildPublicRacebook(source());
     const [start, first, second, finish] = racebook.course.aidStations;

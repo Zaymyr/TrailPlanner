@@ -7,11 +7,13 @@ const station = (name: string, distanceKm: number, cutoffTime: string | null) =>
 const createRace = ({
   startTime = "05:00",
   finishCutoffTime = null,
+  cutoffNote = null,
   stations = [],
   distanceKm = 80,
 }: {
   startTime?: string | null;
   finishCutoffTime?: string | null;
+  cutoffNote?: string | null;
   stations?: ReturnType<typeof station>[];
   distanceKm?: number | null;
 }) =>
@@ -19,7 +21,7 @@ const createRace = ({
     date: "2027-06-12",
     distanceKm,
     aidStationDetails: stations,
-    practical: { schedule: { startTime, finishCutoffTime } },
+    practical: { schedule: { startTime, finishCutoffTime, cutoffNote } },
   }) as unknown as Race;
 
 describe("published cutoffs", () => {
@@ -51,6 +53,20 @@ describe("published cutoffs", () => {
     ];
     expect(readPublishedCutoffs(createRace({ stations })).cutoffs).toEqual(expected);
     expect(readPublishedCutoffs(createRace({ stations, finishCutoffTime: "23h" })).cutoffs).toEqual(expected);
+  });
+
+  it("reads the day of the finish in the maximum time", () => {
+    const race = createRace({
+      startTime: "22:00",
+      finishCutoffTime: "16:00",
+      cutoffNote: "66 h max",
+      distanceKm: 180,
+      stations: [station("Cilaos", 65, "18:00")],
+    });
+    expect(readPublishedCutoffs(race).cutoffs).toEqual([
+      { name: "Cilaos", distanceKm: 65, time: "18:00", dayOffset: null },
+      { name: null, distanceKm: 180, time: "16:00", dayOffset: 3 },
+    ]);
   });
 
   it("gives the start alone when nothing else is published", () => {

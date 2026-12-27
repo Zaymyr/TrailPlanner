@@ -41,9 +41,19 @@ describe("GET /api/race-estimate/races", () => {
     });
   });
 
-  it("rejects a missing or too short search", async () => {
-    expect((await get("")).status).toBe(400);
-    expect((await get("?q=a")).status).toBe(400);
+  it("lists the races without a text, and filters from the first letter", async () => {
+    expect((await (await get("")).json()).races).toHaveLength(1);
+    expect((await (await get("?q=a")).json()).races).toHaveLength(1);
+    expect((await (await get("?q=z")).json()).races).toHaveLength(0);
+  });
+
+  it("reads the next page from an offset", async () => {
+    expect(await (await get("?offset=1")).json()).toEqual({ total: 1, races: [] });
+  });
+
+  it("rejects a text too long and an invalid offset", async () => {
+    expect((await get(`?q=${"a".repeat(81)}`)).status).toBe(400);
+    expect((await get("?offset=-1")).status).toBe(400);
     expect(getPublicRaces).not.toHaveBeenCalled();
   });
 
