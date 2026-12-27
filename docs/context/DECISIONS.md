@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Calendrier : régions et dates dans les filtres, un week-end va du vendredi au dimanche
+
+**Contexte.** Faustin trouve « Explorer le calendrier » difficile sur mobile : des dizaines de bulles, placées après la carte. Il veut une liste à choix multiple et la recherche d'un week-end précis.
+
+**Décision.** Le formulaire de `/courses` a un champ « Région » (plusieurs choix) et un champ « Dates » (un week-end, plusieurs mois ou une période). Un week-end garde les formats du vendredi au dimanche. Les bulles deviennent deux listes repliées.
+
+**Conséquence.** Les filtres marchent aussi sur la carte et ne sont pas indexés : les pages région et mois restent les seules visées par Google, et leurs liens restent dans le HTML. Un événement français sans code région n'apparaît dans aucune région. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#region-and-date-choices-2026-12-27).
+
 ## 2026-12-27 — Carte des courses : Leaflet et OpenStreetMap, la liste reste la vue par défaut
 
 **Contexte.** Faustin veut voir les courses sur une carte. Le site affiche déjà les tracés GPX avec Leaflet et OpenStreetMap. Mapbox est facturé au chargement.

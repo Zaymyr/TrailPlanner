@@ -4,8 +4,10 @@ import Link from "next/link";
 import type { PublicRaceGroup } from "../../../lib/race-discovery";
 import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
 import { CATALOG_RADII_KM, OWN_POSITION_LABEL } from "../catalog-location";
+import { getMonthSlug } from "../catalog-choices";
 import { getCatalogHref, parseCatalogQuery, type CatalogDisplay, type CatalogView } from "../catalog-query";
 import { getInitialMapView, getMapPlaces } from "./catalog-map";
+import { CatalogDateField, CatalogRegionField } from "./CatalogChoiceFields";
 import { CatalogLocationField } from "./CatalogLocationField";
 import { CatalogMap } from "./CatalogMap";
 import { formatCatalogDate, formatProximity, getEventDateLabel, getEventHref, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
@@ -306,8 +308,9 @@ function EmptyResults({ view }: { view: CatalogView }) {
 
 export function RaceCatalogFilter({ view }: { view: CatalogView }) {
   const { location } = view;
-  const hasFilters = view.search.length > 0 || view.distance !== "all" || view.period !== "upcoming" || location !== null || view.page > 1;
+  // Page 1 without any filter is the reset link itself.
   const resetHref = getCatalogHref({ ...parseCatalogQuery(), display: view.display }, 1) as Route;
+  const currentHref = getCatalogHref(view, view.page);
 
   return (
     <section aria-labelledby="race-catalog-heading" className="space-y-4">
@@ -315,10 +318,11 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
         action="/courses"
         method="get"
         role="search"
-        // Above the results: the town list and the sticky form must cover the cards and the map.
-        className="relative z-10 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur lg:sticky lg:top-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:items-end lg:gap-3 lg:p-4 xl:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_150px_120px_auto_auto]"
+        // Above the results: the lists and the sticky form must cover the cards and the map.
+        // Two rows are only worth keeping on screen when it is tall enough.
+        className="relative z-10 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:items-end lg:gap-3 lg:p-4 lg:[@media(min-height:900px)]:sticky lg:[@media(min-height:900px)]:top-2"
       >
-        <label className="col-span-2 space-y-1 text-xs font-medium text-muted-foreground lg:col-span-1">
+        <label className="col-span-2 space-y-1 text-xs font-medium text-muted-foreground">
           Course ou lieu
           <input name="q" type="search" defaultValue={view.search} maxLength={100} placeholder="Ville, département, région, pays…" className={fieldClassName} />
         </label>
@@ -327,7 +331,16 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
           key={location ? `${location.lat},${location.lng},${location.label}` : "anywhere"}
           location={location}
           fieldClassName={fieldClassName}
-          className="col-span-2 lg:col-span-3 xl:col-span-1"
+          className="col-span-2 lg:col-span-3"
+        />
+        <CatalogRegionField key={`region ${currentHref}`} options={view.options.regions} regions={view.regions} fieldClassName={fieldClassName} />
+        <CatalogDateField
+          key={`dates ${currentHref}`}
+          options={{ months: view.options.months, weekends: view.options.weekends }}
+          weekend={view.weekend ?? ""}
+          months={view.months.map(getMonthSlug)}
+          period={view.period}
+          fieldClassName={fieldClassName}
         />
         <label className="space-y-1 text-xs font-medium text-muted-foreground">
           Distance
@@ -335,15 +348,11 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
             <option value="all">Toutes</option><option value="short">Moins de 30 km</option><option value="trail">30 à 79 km</option><option value="ultra">80 km et plus</option>
           </select>
         </label>
-        <label className="space-y-1 text-xs font-medium text-muted-foreground">
-          Période
-          <select name="period" defaultValue={view.period} className={fieldClassName}>
-            <option value="upcoming">À venir</option><option value="past">Passées</option><option value="all">Toutes</option>
-          </select>
-        </label>
         {view.display === "map" ? <input type="hidden" name="vue" value="carte" /> : null}
-        <button type="submit" className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light">Rechercher</button>
-        <Link href={resetHref} aria-disabled={!hasFilters} className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface ${!hasFilters ? "pointer-events-none opacity-45" : ""}`}>Réinitialiser</Link>
+        <button type="submit" className="min-h-11 self-end rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light">Rechercher</button>
+        {currentHref !== resetHref ? (
+          <Link href={resetHref} className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface lg:col-span-1">Réinitialiser</Link>
+        ) : null}
       </form>
 
       <div className="flex items-center justify-between gap-3">

@@ -21,6 +21,20 @@ export const formatCatalogDate = (date: string | null) => {
   return parsed ? dateFormatter.format(parsed) : "Date à confirmer";
 };
 
+const formatDays = (first: Date, last: Date) => {
+  const lastDay = `${last.getUTCDate()} ${shortMonthFormatter.format(last)}`;
+  return first.getUTCMonth() === last.getUTCMonth()
+    ? `${first.getUTCDate()}–${lastDay}`
+    : `${first.getUTCDate()} ${shortMonthFormatter.format(first)} – ${lastDay}`;
+};
+
+/** « 15–16 mai » or « 31 juil. – 1 août »: a weekend, where the year is already shown next to it. */
+export const formatWeekend = (saturdayIso: string, sundayIso: string) => {
+  const saturday = parseCatalogDate(saturdayIso);
+  const sunday = parseCatalogDate(sundayIso);
+  return saturday && sunday ? formatDays(saturday, sunday) : "Date à confirmer";
+};
+
 const getSharedValue = (races: PublicRace[], select: (race: PublicRace) => string | null) => {
   const selectedValues = races.map(select);
   if (selectedValues.some((value) => !value)) return null;
@@ -37,13 +51,8 @@ export const getEventDateLabel = (races: PublicRace[]) => {
 
   const first = dates[0];
   const last = dates.at(-1) ?? first;
-  const firstMonth = shortMonthFormatter.format(first);
-  const lastMonth = shortMonthFormatter.format(last);
-  const sameYear = first.getUTCFullYear() === last.getUTCFullYear();
-  const sameMonth = sameYear && first.getUTCMonth() === last.getUTCMonth();
-  if (sameMonth) return `${first.getUTCDate()}–${last.getUTCDate()} ${lastMonth} ${last.getUTCFullYear()}`;
-  if (sameYear) return `${first.getUTCDate()} ${firstMonth} – ${last.getUTCDate()} ${lastMonth} ${last.getUTCFullYear()}`;
-  return `${first.getUTCDate()} ${firstMonth} ${first.getUTCFullYear()} – ${last.getUTCDate()} ${lastMonth} ${last.getUTCFullYear()}`;
+  if (first.getUTCFullYear() === last.getUTCFullYear()) return `${formatDays(first, last)} ${last.getUTCFullYear()}`;
+  return `${first.getUTCDate()} ${shortMonthFormatter.format(first)} ${first.getUTCFullYear()} – ${last.getUTCDate()} ${shortMonthFormatter.format(last)} ${last.getUTCFullYear()}`;
 };
 
 export const getEventLocationLabel = (races: PublicRace[]) => {

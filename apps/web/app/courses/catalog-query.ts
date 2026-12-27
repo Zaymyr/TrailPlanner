@@ -8,6 +8,14 @@ import {
   type RacePeriodFilter,
 } from "../../lib/race-discovery";
 import type { PublicRace } from "../../lib/public-races";
+import {
+  getCatalogOptions,
+  getMonthSlug,
+  matchesCatalogChoices,
+  parseCatalogChoices,
+  type CatalogChoices,
+  type CatalogOptions,
+} from "./catalog-choices";
 import { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM, type CatalogLocation } from "./catalog-location";
 
 export const CATALOG_GROUPS_PER_PAGE = 12;
@@ -19,6 +27,9 @@ export type CatalogSearchParams = {
   distance?: SearchParamValue;
   period?: SearchParamValue;
   page?: SearchParamValue;
+  region?: SearchParamValue;
+  mois?: SearchParamValue;
+  weekend?: SearchParamValue;
   lat?: SearchParamValue;
   lng?: SearchParamValue;
   rayon?: SearchParamValue;
@@ -28,7 +39,7 @@ export type CatalogSearchParams = {
 
 export type CatalogDisplay = "list" | "map";
 
-export type CatalogQuery = {
+export type CatalogQuery = CatalogChoices & {
   search: string;
   distance: RaceDistanceFilter;
   period: RacePeriodFilter;
@@ -49,9 +60,12 @@ export type CatalogView = CatalogQuery & {
   eventGroupCount: number;
   totalPages: number;
   firstRacePosition: number;
+  /** What the region and date lists of the form offer. */
+  options: CatalogOptions;
 };
 
 const firstValue = (value: SearchParamValue) => (Array.isArray(value) ? value[0] : value);
+const allValues = (value: SearchParamValue) => (Array.isArray(value) ? value : value ? [value] : []);
 
 const parseCoordinate = (value: SearchParamValue, limit: number) => {
   const text = firstValue(value)?.trim() ?? "";
@@ -78,13 +92,21 @@ export const parseCatalogQuery = (searchParams: CatalogSearchParams = {}): Catal
   const periodValue = firstValue(searchParams.period);
   const parsedPage = Number.parseInt(firstValue(searchParams.page) ?? "1", 10);
   const display: CatalogDisplay = firstValue(searchParams.vue) === "carte" ? "map" : "list";
+  const choices = parseCatalogChoices({
+    regions: allValues(searchParams.region),
+    months: allValues(searchParams.mois),
+    weekend: firstValue(searchParams.weekend) ?? "",
+  });
+  const hasDateChoice = choices.weekend !== null || choices.months.length > 0;
 
   return {
+    ...choices,
     search: (firstValue(searchParams.q) ?? "").trim().slice(0, 100),
     distance: (["short", "trail", "ultra"] as const).includes(distanceValue as "short" | "trail" | "ultra")
       ? (distanceValue as RaceDistanceFilter)
       : "all",
-    period: (["past", "all"] as const).includes(periodValue as "past" | "all")
+    // A weekend or a month is looked up to run it: it replaces the period.
+    period: !hasDateChoice && (["past", "all"] as const).includes(periodValue as "past" | "all")
       ? (periodValue as RacePeriodFilter)
       : "upcoming",
     location: parseCatalogLocation(searchParams),
@@ -135,7 +157,7 @@ const locateGroups = (groups: PublicRaceGroup[], location: CatalogLocation | nul
 };
 
 export const getCatalogView = (races: PublicRace[], query: CatalogQuery, todayIso: string): CatalogView => {
-  const filteredRaces = filterPublicRaces(races, { ...query, todayIso });
+  const filteredRaces = filterPublicRaces(races, { ...query, todayIso }).filter((race) => matchesCatalogChoices(race, query));
   const filteredGroups = orderGroups(groupPublicRacesByEvent(filteredRaces), query.period, todayIso);
   const isMap = query.display === "map";
   const { matches: allMatches, unlocatedCount } = query.location || isMap
@@ -152,6 +174,7 @@ export const getCatalogView = (races: PublicRace[], query: CatalogQuery, todayIs
     eventGroupCount: allMatches.filter(({ group }) => Boolean(group.eventId && group.eventName)).length,
     totalPages: isMap ? 1 : Math.max(1, Math.ceil(allMatches.length / CATALOG_GROUPS_PER_PAGE)),
     firstRacePosition: countRaces(allMatches.slice(0, offset)) + 1,
+    options: getCatalogOptions(races, query, todayIso),
   };
 };
 
@@ -160,6 +183,9 @@ export const getCatalogHref = (query: CatalogQuery, page: number) => {
   if (query.search) params.set("q", query.search);
   if (query.distance !== "all") params.set("distance", query.distance);
   if (query.period !== "upcoming") params.set("period", query.period);
+  for (const region of query.regions) params.append("region", region);
+  for (const month of query.months) params.append("mois", getMonthSlug(month));
+  if (query.weekend) params.set("weekend", query.weekend);
   if (query.location) {
     if (query.location.label) params.set("lieu", query.location.label);
     params.set("lat", String(query.location.lat));

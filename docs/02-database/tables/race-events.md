@@ -5,6 +5,7 @@ title: race_events Table
 scope: database
 
 last_verified: 2026-12-21
+# Catalogue region and date choices (2026-12-27): `/courses` filters by several `location_region_code`, by country code for « Hors de France », and by weekend or months of the format date. Read only: no schema, RLS or visibility change.
 # Catalogue map (2026-12-27): `/courses?vue=carte` places events at `location_latitude` / `location_longitude`; an event without coordinates is left out and counted. Read only: no schema, RLS or visibility change.
 # « Près de moi » catalogue search (2026-12-27): `/courses` filters and sorts events by straight-line distance to `location_latitude` / `location_longitude` (see [Public Race Discovery](../../03-business-rules/public-race-discovery.md)); an event without coordinates is left out of such a search and counted. Read only: no schema, RLS or visibility change.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. The card header (date, title, place) is white on the veiled image or on the brand colour with a relief drawing, links to the event hub as a whole, and carries « S’inscrire »; the bottom « Voir l’événement » row is gone. Display only: no read, schema, RLS or visibility change.
@@ -93,6 +94,7 @@ related_files:
   - apps/web/app/courses/page.tsx
   - apps/web/app/courses/catalog-query.ts
   - apps/web/app/courses/catalog-location.ts
+  - apps/web/app/courses/catalog-choices.ts
   - apps/web/app/courses/catalog-query.test.ts
   - apps/web/app/courses/[slug]/page.tsx
   - apps/web/app/courses/[slug]/race-metadata.ts

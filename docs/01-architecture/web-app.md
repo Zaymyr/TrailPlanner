@@ -6,8 +6,9 @@ title: Web App Architecture
 # GPX D+/D- recompute (2026-12-21): /admin/system/maintenance gains « Recalculer le D+/D- des GPX » (MaintenancePanel `GpxElevationCard`) on `POST /api/admin/race-catalog/gpx-elevation-recompute` (lib/gpx-elevation-recompute.ts): dry run then real run by batches of 20 races ordered by id, re-parses each private `race-gpx` object with `parseGpx` and patches only `elevation_gain_m` / `elevation_loss_m` when they differ by 1 m or more; real runs are audited (`maintenance.gpx-elevation-recompute`) with previous values; frozen Livret versions and saved plans are untouched.
 scope: architecture
 last_verified: 2026-12-21
+# Catalogue region and date choices (2026-12-27): `/courses` replaces the period select by « Région » (several) and « Dates » (one weekend, several months or a period), two client fields of `CatalogChoiceFields` on native `<details>`, URL params `region`, `mois`, `weekend` parsed in `catalog-choices.ts`; `PublicRace` gains `countryCode`; « Explorer le calendrier » becomes two closed lists; `robots.ts` excludes the new params.
 # Catalogue map (2026-12-27): `/courses` gains a « Liste / Carte » switch (`vue=carte`): `CatalogMap` loads `CatalogMapClient` (react-leaflet, existing dependency) with `next/dynamic` only in the map view; `robots.ts` excludes `vue`.
-# « Près de moi » catalogue search (2026-12-27): `/courses` gains a town field and a « Près de moi » button (`CatalogLocationField`, the only client component of the page), URL params `lat`, `lng`, `rayon`, `lieu`, the distance on event cards (after the date) and a summary line; `robots.ts` excludes these URLs and `/legal/privacy` discloses the approximate position.
+# « Près de moi » catalogue search (2026-12-27): `/courses` gains a town field and a « Près de moi » button (`CatalogLocationField`, client component), URL params `lat`, `lng`, `rayon`, `lieu`, the distance on event cards (after the date) and a summary line; `robots.ts` excludes these URLs and `/legal/privacy` discloses the approximate position.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. The card header (date, title, place) is white on the veiled image or on the brand colour with a relief drawing, links to the event hub as a whole, and carries « S’inscrire »; the bottom « Voir l’événement » row is gone. Display only: no read, schema, RLS or visibility change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
 # Consent popup (2026-12-17): the root layout mounts `EmailConsentPrompt` (components/email-consent), a one-time dialog for identified accounts never asked, 4 s after load, hidden on auth/admin/onboarding/embed/render/legal paths; « Plus tard » snoozes it for the browser session.
@@ -399,6 +400,8 @@ related_files:
   - apps/web/app/courses/page.tsx
   - apps/web/app/courses/catalog-query.ts
   - apps/web/app/courses/catalog-location.ts
+  - apps/web/app/courses/catalog-choices.ts
+  - apps/web/app/courses/_components/CatalogChoiceFields.tsx
   - apps/web/app/courses/_components/CatalogLocationField.tsx
   - apps/web/app/courses/_components/CatalogMap.tsx
   - apps/web/app/courses/_components/CatalogMapClient.tsx

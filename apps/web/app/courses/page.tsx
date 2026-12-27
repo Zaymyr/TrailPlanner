@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { getPublicRaces } from "../../lib/public-races";
-import { buildLandingCrossLinks, getTodayInFrance } from "../../lib/race-landing-pages";
+import { buildLandingCrossLinks, getTodayInFrance, type LandingLinkGroup } from "../../lib/race-landing-pages";
 import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../seo";
 import { RaceCatalogFilter } from "./_components/RaceCatalogFilter";
 import {
@@ -50,9 +50,9 @@ export function generateMetadata({ searchParams }: { searchParams?: CatalogSearc
   };
 }
 
-function SelectionPills({ links, wrap = false }: { links: Array<{ href: string; label: string; count: number }>; wrap?: boolean }) {
+function SelectionPills({ links }: { links: LandingLinkGroup["links"] }) {
   return (
-    <ul className={wrap ? "flex flex-wrap gap-2" : "-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"}>
+    <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
       {links.map((link) => (
         <li key={link.href} className="shrink-0">
           <Link
@@ -65,6 +65,30 @@ function SelectionPills({ links, wrap = false }: { links: Array<{ href: string; 
         </li>
       ))}
     </ul>
+  );
+}
+
+/** Closed list of landing pages. Native <details>: the links stay in the server HTML for crawlers. */
+function SelectionList({ group }: { group: LandingLinkGroup }) {
+  return (
+    <details className="group/list rounded-2xl border border-border bg-card">
+      <summary className="flex min-h-[3.25rem] cursor-pointer list-none items-center gap-3 rounded-2xl px-4 text-sm font-semibold text-foreground hover:bg-brand-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <h3 className="flex-1">{group.heading}</h3>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/list:rotate-180">
+          <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <ul className="divide-y divide-border border-t border-border">
+        {group.links.map((link) => (
+          <li key={link.href}>
+            <Link href={link.href as Route} className="flex min-h-11 items-center justify-between gap-3 px-4 text-sm text-foreground hover:bg-brand-surface hover:text-brand">
+              {link.label}
+              <span className="text-xs text-muted-foreground">{link.count} courses</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -120,14 +144,11 @@ export default async function CoursesPage({ searchParams }: { searchParams?: Cat
       <RaceCatalogFilter view={catalogView} />
 
       {selectionGroups.length > 1 ? (
-        <section aria-labelledby="more-selections-heading" className="space-y-4">
+        <section aria-labelledby="more-selections-heading" className="space-y-3">
           <h2 id="more-selections-heading" className="text-xl font-bold text-foreground sm:text-2xl">Explorer le calendrier</h2>
-          {selectionGroups.slice(1).map((group) => (
-            <nav key={group.heading} aria-label={group.heading} className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.heading}</h3>
-              <SelectionPills links={group.links} wrap />
-            </nav>
-          ))}
+          <div className="grid items-start gap-3 md:grid-cols-2">
+            {selectionGroups.slice(1).map((group) => <SelectionList key={group.heading} group={group} />)}
+          </div>
         </section>
       ) : null}
     </div>
