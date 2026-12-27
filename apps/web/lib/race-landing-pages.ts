@@ -212,7 +212,10 @@ export type LandingLinkGroup = {
   links: Array<{ href: string; label: string; count: number; current?: boolean }>;
 };
 
-/** Internal links between every indexable distance, region and month page. */
+/** The only group that grows without limit: compact blocks show its first months only. */
+export const MONTH_GROUP_HEADING = "Par mois";
+
+/** Internal links between every indexable distance, region (by name) and month page. */
 export const buildLandingCrossLinks = (races: PublicRace[], todayIso: string, currentPath: string | null = null): LandingLinkGroup[] => [
   {
     heading: "Par distance",
@@ -230,10 +233,10 @@ export const buildLandingCrossLinks = (races: PublicRace[], todayIso: string, cu
       label: region.label,
       count: matching.length,
       current: currentPath === `/courses/regions/${region.slug}`,
-    })),
+    })).sort((left, right) => left.label.localeCompare(right.label, "fr")),
   },
   {
-    heading: "Par mois",
+    heading: MONTH_GROUP_HEADING,
     links: getIndexableMonthPages(races, todayIso).map(({ month, races: matching }) => ({
       href: `/courses/mois/${month.slug}`,
       label: month.label.charAt(0).toUpperCase() + month.label.slice(1),

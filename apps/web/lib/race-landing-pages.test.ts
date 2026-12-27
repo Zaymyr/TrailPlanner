@@ -136,6 +136,22 @@ describe("race landing pages", () => {
     expect(groups[1].links[0].current).toBe(true);
   });
 
+  it("links every indexable region, by name", () => {
+    const slugs = ["provence-alpes-cote-d-azur", "occitanie", "ile-de-france", "auvergne-rhone-alpes", "corse", "bretagne"];
+    const races = slugs.flatMap((regionSlug) =>
+      Array.from({ length: 5 }, (_, index) => makeRace({ id: `${regionSlug}-${index}`, regionSlug })),
+    );
+    const regions = buildLandingCrossLinks(races, TODAY).find((group) => group.heading === "Par région");
+    expect(regions?.links.map((link) => link.label)).toEqual([
+      "Auvergne-Rhône-Alpes",
+      "Bretagne",
+      "Corse",
+      "Île-de-France",
+      "Occitanie",
+      "Provence-Alpes-Côte d’Azur",
+    ]);
+  });
+
   it("computes today in Europe/Paris", () => {
     expect(getTodayInFrance(new Date("2026-11-22T23:30:00Z"))).toBe("2026-11-23");
   });

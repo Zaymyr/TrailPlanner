@@ -82,7 +82,7 @@ export const getSiblingFormatLabel = (format: Pick<PublicRace, "name" | "eventNa
   const label = getFormatLabelWithinEvent(format.name, format.eventName);
   if (format.distanceKm === null) return label;
   const distance = `${format.distanceKm.toLocaleString("fr-FR")} km`;
-  const compact = (value: string) => normalizeLabel(value).replace(/s+/g, "");
+  const compact = (value: string) => normalizeLabel(value).replace(/\s+/g, "");
   return compact(label).includes(compact(distance)) ? label : `${label} · ${distance}`;
 };
 
