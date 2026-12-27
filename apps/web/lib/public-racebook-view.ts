@@ -17,7 +17,7 @@ import {
   buildLivretShuttleBlocks,
   type LivretAccessBlock,
 } from "./livret-access-format";
-import { readFinishLimitMinutes } from "./finish-time-limit";
+import { readFinishCutoffDay } from "./finish-cutoff-day";
 import type { OrganizerModuleKey } from "./organizer-modules";
 
 /**
@@ -304,6 +304,9 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
   const lastStation = stations.at(-1);
   const finishStation = lastStation && isExplicitFinishName(lastStation.name) ? lastStation : null;
   const finishCutoffText = runner.schedule.finishCutoffTime ?? finishStation?.details.cutoffTime ?? null;
+  const finishCutoffDay = runner.schedule.finishCutoffDayOffset
+    ?? finishStation?.details.cutoffDayOffset
+    ?? readFinishCutoffDay(startTime, finishCutoffText, runner.schedule.cutoffNote);
   const isAtFinish = (km: number) => Math.abs(km - distanceKm) <= 0.2;
   const cutoffSchedule = resolveOfficialCutoffSchedule(startTime, raceDate, [
     ...stations
@@ -312,12 +315,10 @@ export function buildPublicRacebook(source: PublishedRacebookSource): PublicRace
         id: station.id,
         km: station.km,
         cutoff: isAtFinish(station.km) ? finishCutoffText ?? station.details.cutoffTime : station.details.cutoffTime,
+        dayOffset: isAtFinish(station.km) ? finishCutoffDay ?? station.details.cutoffDayOffset : station.details.cutoffDayOffset,
       })),
-    { id: FINISH_ID, km: Math.max(distanceKm, finishStation?.km ?? 0), cutoff: finishCutoffText },
+    { id: FINISH_ID, km: Math.max(distanceKm, finishStation?.km ?? 0), cutoff: finishCutoffText, dayOffset: finishCutoffDay },
   ]);
-  // « 16:00 » and « 66 h max »: the maximum time tells which 16:00.
-  const finishLimitMinutes = readFinishLimitMinutes(startTime, finishCutoffText, runner.schedule.cutoffNote);
-  if (finishLimitMinutes !== null) cutoffSchedule[FINISH_ID] = finishLimitMinutes;
   const cutoffDisplay = (id: string, fallback: string | null) => {
     const minute = cutoffSchedule[id];
     return (minute === undefined ? null : formatElapsedClock(startTime, minute)) ?? normalizeSimpleClock(fallback) ?? fallback;

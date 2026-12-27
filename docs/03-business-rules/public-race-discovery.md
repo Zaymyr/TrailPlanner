@@ -85,8 +85,8 @@ related_files:
   - apps/web/lib/race-cutoffs.ts
   - apps/web/lib/race-cutoffs.test.ts
   - apps/web/lib/race-cutoffs-contract.ts
-  - apps/web/lib/finish-time-limit.ts
-  - apps/web/lib/finish-time-limit.test.ts
+  - apps/web/lib/finish-cutoff-day.ts
+  - apps/web/lib/finish-cutoff-day.test.ts
   - apps/web/lib/race-estimate-course.ts
   - apps/web/lib/race-estimate-search.ts
   - apps/web/lib/race-estimate-search.test.ts
@@ -474,5 +474,5 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 <!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 - `GET /api/race-estimate/cutoffs?raceId=` (60 requests per minute and IP) returns the start time and the cutoffs of one web-public race. `readPublishedCutoffs` reads `PublicRaceDetail` only, so the Livret gate (`racebook_is_live`) applies: a cutoff the course page hides is never returned, and the calculator then asks the runner to copy the rules.
-- Organizer cutoffs are free text. One without a readable clock is left out, and a day is returned only when the organizer wrote a date or, for the finish, a maximum time in `schedule.cutoffNote` (« 66 h max »). `readFinishLimitMinutes` (`lib/finish-time-limit.ts`) keeps that duration only when it ends at the finish clock, within 5 minutes. The published Livret view uses the same rule: a start at 22:00 and a finish at 16:00 with « 66 h max » now read « J+3 · 16:00 » and 66 hours, not « J+1 · 16:00 » and 18 hours. The finish comes from the schedule, otherwise from the last station within 0.2 km of the published distance.
+- Organizer cutoffs are free text. One without a readable clock is left out, and a day is returned only when the organizer chose it (`cutoffDayOffset` of the station, `schedule.finishCutoffDayOffset`), wrote a date or, for the finish, a maximum time in `schedule.cutoffNote` (« 66 h max »). `readFinishCutoffDay` (`lib/finish-cutoff-day.ts`) keeps that duration only when it ends at the finish clock, within 5 minutes. The published Livret view and the Livret supporter use the same order through `resolveOfficialCutoffSchedule`, whose `dayOffset` now matches the runner RaceBook of the app: a start at 22:00 and a finish at 16:00 with « 66 h max » read « J+3 · 16:00 » and 66 hours, not « J+1 · 16:00 » and 18 hours. The app reads the chosen day, not yet the maximum time. The finish comes from the schedule, otherwise from the last station within 0.2 km of the published distance.
 - `POST /api/race-estimate/cutoffs` (20 requests per minute and IP) computes the margins on the real profile. Like `POST /api/race-estimate`, it returns times only: never route points, elevations or the GPX. Both answer 404 for a race that is not web-public and 503 when the catalogue cannot be read.

@@ -3,16 +3,19 @@ import { describe, expect, it } from "vitest";
 import { readPublishedCutoffs } from "./race-cutoffs";
 
 type Race = Parameters<typeof readPublishedCutoffs>[0];
-const station = (name: string, distanceKm: number, cutoffTime: string | null) => ({ name, distanceKm, cutoffTime });
+const station = (name: string, distanceKm: number, cutoffTime: string | null, cutoffDayOffset: number | null = null) =>
+  ({ name, distanceKm, cutoffTime, cutoffDayOffset });
 const createRace = ({
   startTime = "05:00",
   finishCutoffTime = null,
+  finishCutoffDayOffset = null,
   cutoffNote = null,
   stations = [],
   distanceKm = 80,
 }: {
   startTime?: string | null;
   finishCutoffTime?: string | null;
+  finishCutoffDayOffset?: number | null;
   cutoffNote?: string | null;
   stations?: ReturnType<typeof station>[];
   distanceKm?: number | null;
@@ -21,7 +24,7 @@ const createRace = ({
     date: "2027-06-12",
     distanceKm,
     aidStationDetails: stations,
-    practical: { schedule: { startTime, finishCutoffTime, cutoffNote } },
+    practical: { schedule: { startTime, finishCutoffTime, finishCutoffDayOffset, cutoffNote } },
   }) as unknown as Race;
 
 describe("published cutoffs", () => {
@@ -53,6 +56,21 @@ describe("published cutoffs", () => {
     ];
     expect(readPublishedCutoffs(createRace({ stations })).cutoffs).toEqual(expected);
     expect(readPublishedCutoffs(createRace({ stations, finishCutoffTime: "23h" })).cutoffs).toEqual(expected);
+  });
+
+  it("keeps the days chosen by the organizer", () => {
+    const race = createRace({
+      finishCutoffTime: "12:00",
+      finishCutoffDayOffset: 2,
+      cutoffNote: "31 h max",
+      distanceKm: 170,
+      stations: [station("Ristolas", 90, "02:15", 1), station("Arvieux", 25, "11:30", 0)],
+    });
+    expect(readPublishedCutoffs(race).cutoffs.map(({ time, dayOffset }) => [time, dayOffset])).toEqual([
+      ["11:30", 0],
+      ["02:15", 1],
+      ["12:00", 2],
+    ]);
   });
 
   it("reads the day of the finish in the maximum time", () => {

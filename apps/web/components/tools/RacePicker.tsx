@@ -75,6 +75,8 @@ function useRaceList(query: string, isOpen: boolean) {
   }, [isCurrent, isOpen, offset, query, results]);
 
   return {
+    /** Text of the races shown, which may still be the previous one. */
+    shownQuery: results?.query,
     races: results?.races ?? [],
     isCurrent,
     // A next page that fails leaves the list already shown.
@@ -119,7 +121,7 @@ export function RacePicker({
   const [text, setText] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const { races, isCurrent, hasFailed, loadMore } = useRaceList(text.trim(), isOpen);
+  const { shownQuery, races, isCurrent, hasFailed, loadMore } = useRaceList(text.trim(), isOpen);
 
   // A press elsewhere closes the list. Losing the focus does not: hiding the phone keyboard to browse the list would close it.
   useEffect(() => {
@@ -249,6 +251,8 @@ export function RacePicker({
                   : "Aucune course trouvée dans notre calendrier. Tu peux saisir la distance et le dénivelé à la main."}
           </p>
           <div
+            // A new text starts a new list, at its top.
+            key={shownQuery}
             id={`${id}-list`}
             role="listbox"
             aria-label="Courses du calendrier"

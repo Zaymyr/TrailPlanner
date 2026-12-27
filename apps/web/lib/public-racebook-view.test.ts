@@ -121,16 +121,23 @@ describe("buildPublicRacebook", () => {
     expect(bib.rules).toEqual(["Contrôle matériel prévu", "Dossard nominatif."]);
   });
 
-  it("reads the day of the finish in the maximum time of the organizer", () => {
+  const withSchedule = (schedule: Record<string, unknown>) => {
     const base = source();
-    const racebook = buildPublicRacebook(source({
-      raceRow: {
-        ...base.raceRow,
-        organizer_details: {
-          ...(base.raceRow.organizer_details as Record<string, unknown>),
-          schedule: { startTime: "22:00", finishCutoffTime: "16:00", cutoffNote: "66 h max" },
-        },
-      },
+    const organizerDetails = base.raceRow.organizer_details as Record<string, unknown>;
+    return source({ raceRow: { ...base.raceRow, organizer_details: { ...organizerDetails, schedule } } });
+  };
+
+  it("keeps the day of the finish chosen by the organizer", () => {
+    const racebook = buildPublicRacebook(withSchedule({
+      startTime: "05:00", finishCutoffTime: "12:00", finishCutoffDayOffset: 2, cutoffNote: "31 h max",
+    }));
+    expect(racebook.finishCutoff).toBe("J+2 · 12:00");
+    expect(racebook.maximumDuration).toBe("55 h 00");
+  });
+
+  it("reads the day of the finish in the maximum time of the organizer", () => {
+    const racebook = buildPublicRacebook(withSchedule({
+      startTime: "22:00", finishCutoffTime: "16:00", cutoffNote: "66 h max",
     }));
     expect(racebook.maximumDuration).toBe("66 h 00");
     expect(racebook.finishCutoff).toBe("J+3 · 16:00");

@@ -12,12 +12,12 @@ const MAXIMUM_TIME_PATTERNS = [
 ];
 
 /**
- * Minutes after the start of a finish cutoff written without its day, when the organizer's note also
- * gives the maximum time: « 16:00 » after a start at 22:00 with « 66 h max » is three days later, not
- * 18 hours. A duration that does not end at that clock (an intermediate cutoff, a typing error) is
- * ignored: null, like without a note.
+ * Day of a finish cutoff written without it, counted from the race date, when the organizer's note
+ * also gives the maximum time: « 16:00 » after a start at 22:00 with « 66 h max » is on J+3, not on
+ * the next day. A duration that does not end at that clock (an intermediate cutoff, a typing error)
+ * is ignored: null, like without a note.
  */
-export function readFinishLimitMinutes(
+export function readFinishCutoffDay(
   startTime: string | null,
   finishCutoff: string | null | undefined,
   note: string | null | undefined,
@@ -32,7 +32,9 @@ export function readFinishLimitMinutes(
     for (const [, hours, minutes] of text.matchAll(pattern)) {
       const maximumMinutes = Number(hours) * 60 + Number(minutes ?? 0);
       const limit = sameDayMinutes + Math.round((maximumMinutes - sameDayMinutes) / DAY_MINUTES) * DAY_MINUTES;
-      if (limit > 0 && Math.abs(limit - maximumMinutes) <= CLOCK_TOLERANCE_MINUTES) return limit;
+      if (limit > 0 && Math.abs(limit - maximumMinutes) <= CLOCK_TOLERANCE_MINUTES) {
+        return Math.floor((start + limit) / DAY_MINUTES);
+      }
     }
   }
   return null;

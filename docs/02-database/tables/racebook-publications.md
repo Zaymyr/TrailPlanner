@@ -131,3 +131,5 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `lib/racebook-publications.ts` adds the read-only `loadEditionPublicationStates`, see [racebook_publication_states](../../02-database/tables/racebook-publication-states.md). No change to this document's subject.
+
+Day of a cutoff (2026-12-27): the published Livret view and the Livret supporter payload resolve the finish and station cutoffs with the day stored in the published snapshot. Snapshots are unchanged. No schema, RLS or publication change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#published-cutoffs-in-the-cutoff-calculator-2026-12-27).

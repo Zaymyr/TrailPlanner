@@ -98,6 +98,18 @@ describe("RacePicker", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("starts at the top of the list again when the text changes", async () => {
+    render(createElement(TestPicker));
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    await waitFor(() => expect(optionNames()).toHaveLength(2));
+    screen.getByRole("listbox").scrollTop = 500;
+    fireEvent.change(input, { target: { value: "trail" } });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByRole("listbox").scrollTop).toBe(0));
+    expect(optionNames()).toHaveLength(2);
+  });
+
   it("closes on a press outside and on Escape, not when the keyboard of the phone is hidden", async () => {
     render(createElement(TestPicker));
     const input = screen.getByRole("combobox");
