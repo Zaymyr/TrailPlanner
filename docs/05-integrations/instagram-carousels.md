@@ -116,7 +116,7 @@ Drawn as ONE continuous strip of `slideCount × 1080` px, then sliced (`Carousel
 
 Nothing new is modelled (`carousel-nutrition.ts`):
 
-- **Objectives**: the public course page's three reference levels (`REFERENCE_FLAT_PACES`: 5:00, 6:30, 8:00 min/km flat), through `estimateCourseTime` (planner effort model, aid stations as checkpoints, GPX shape scaled to the official totals), rounded like a runner states a goal (whole hours from 5 h, half hours below). Fast / middle / comfortable; two identical rounded objectives skip the race.
+- **Objectives**: the public course page's three reference levels (`REFERENCE_FLAT_PACES`: 5:00, 6:30, 8:00 min/km flat), through `estimateCourseTime` (planner effort model, aid stations as checkpoints, GPX shape scaled to the official totals, descent equal to the D+ when it is unknown), rounded like a runner states a goal (whole hours from 5 h, half hours below). Fast / middle / comfortable; two identical rounded objectives skip the race.
 - **Carbs per hour**: the public carb calculator `estimateCarbs(duration, tolerance)` with digestive tolerance 75 / 50 / 25 for the three levels (a confirmed runner's trained gut), validated by the maintainer on 2026-11-20.
 - **Water and sodium per hour**: the onboarding estimate `calculateNutrition` (500 ml, +150 ml above 800 m D+; 400 mg). They do not depend on the objective in the app, so slide 2 shows them once, in the shared strip.
 - **Totals**: carbs/h × objective hours, rounded to 5 g. **Section grams**: middle objective's carbs/h × each section's estimated duration (rescaled to the rounded objective), allocated in 5 g steps by largest remainder so they add up to the total exactly.

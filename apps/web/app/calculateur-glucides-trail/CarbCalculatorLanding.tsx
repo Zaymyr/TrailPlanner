@@ -36,6 +36,9 @@ export function CarbCalculatorLanding({ eyebrow, title, intro }: CarbCalculatorL
             30 g. Vérifiez l’étiquette de vos propres produits.
           </p>
           <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+            <Link className="text-brand hover:underline" href={"/calculateur-temps-trail" as Route}>
+              Estimer la durée de votre course
+            </Link>
             <Link className="text-brand hover:underline" href="/blog/60g-glucide-par-heure">
               Comprendre l’objectif de 60 g par heure
             </Link>

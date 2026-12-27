@@ -56,7 +56,7 @@ describe("lundi reel chapters from the catalogue", () => {
     expect(elevation).toMatchObject({ gain: `1${NBSP}200`, level: 0, support: "ROULANT · 15 M PAR KM" });
     // 81,8 km + 1 200 m of D+ = 94 km-effort: the third of the four difficulty levels.
     expect(terrain).toMatchObject({ hero: "Chemins et forêts.", details: ["ARRIVÉE : TOUR EIFFEL", "PEU TECHNIQUE"], difficulty: { level: 2, label: "EXIGEANT · 94 KM-EFFORT" } });
-    expect(time).toMatchObject({ hero: `10${NBSP}h`, fast: `8${NBSP}h`, slow: `13${NBSP}h`, support: LUNDI_TIME_INVITE });
+    expect(time).toMatchObject({ hero: `11${NBSP}h`, fast: `8${NBSP}h`, slow: `13${NBSP}h`, support: LUNDI_TIME_INVITE });
     expect(lundiSnapshotSchema.safeParse({ kind: "lundi", version: 1, raceId: ecotrail.raceId, raceLabel: "ECOTRAIL PARIS", chapters, voiceClips: [] }).success).toBe(true);
   });
 

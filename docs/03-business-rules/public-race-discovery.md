@@ -77,6 +77,10 @@ related_files:
   - apps/web/app/courses/_components/PublicHeroShell.tsx
   - apps/web/app/api/race-estimate/route.ts
   - apps/web/app/api/race-estimate/route.test.ts
+  - apps/web/app/api/race-estimate/races/route.ts
+  - apps/web/app/api/race-estimate/races/route.test.ts
+  - apps/web/lib/race-estimate-search.ts
+  - apps/web/lib/race-estimate-search.test.ts
   - apps/web/app/courses/evenements/[slug]/page.tsx
   - apps/web/app/courses/evenements/[slug]/event-structured-data.ts
   - apps/web/app/courses/evenements/[slug]/event-structured-data.test.ts
@@ -237,7 +241,7 @@ Every yearly edition used to be its own indexable URL (`hoka-utmb-mont-blanc-202
 - Structured data: the hub publishes the featured edition's `SportsEvent` under the edition `@id` (the one the format pages' `superEvent` references) with the hub as `url`/`mainEntityOfPage`, plus a `BreadcrumbList`. No `EventSeries`: it is an Event subtype that Google validates for `startDate`/`location` like the partial nested Events removed on 2026-11-16. Past featured editions keep the no-`eventStatus`/no-`Offer` rule.
 - Links: the course page breadcrumb, a « Toutes les éditions et formats de … » link, and the catalog/landing cards « Voir l’événement » point to the hub. Format URLs keep their yearly slugs (follow-up: a year-free format pattern would need a format-series identity and is not attempted).
 - Resilience: event slugs are read by a separate query; if the column is missing (web deployed before the migration) hub links fall back to edition URLs and edition pages stay self-canonical.
-- Besides race pages, the sitemap lists the carb calculator and its embed guide (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
+- Besides race pages, the sitemap lists the trail time calculator (`/calculateur-temps-trail`), the carb calculator and its embed guide (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
 - The Trail TST demo hub is reachable, `noindex,follow`, without `SportsEvent`, and absent from the sitemap.
 
 Each event-edition header exposes one registration action (« S’inscrire sur le site officiel ») sourced from the shared event website, after the primary « Estimer mon temps » jump to the format list. Distance-selection cards use the same target, while standalone cards fall back to the format URL and retain a separate internal course-detail link.
@@ -431,3 +435,11 @@ Event `organizer_details.programme[].type` gains `podium` (animation/concert/kid
 Secondary information and organizer free text open in a bottom sheet instead of an inline collapse: `apps/mobile/components/themed/DetailSheet.tsx` (`DetailSheet`, `DetailSheetRow`, `DetailSheetNote`, `useDetailSheetItem`). Primary information stays visible in the list; a row is pressable (discreet forward chevron) only when it has something more to show. Four lists use it, each with one sheet for the whole list: the Livret supporter Programme (animations with a description or a place; « Y aller » builds a Maps search from the place and the edition town), `RacebookServicesSection` (services with a description; directions / website / call as labelled buttons through the same `onOpenUrl`), `RacebookAidStationsSection` (ravitos with organizer details, replacing the single-open inline expansion) and `RacebookAccessSection` (parking and shuttle rows, replacing the accordions; pasted links stay in the list and in the sheet footer). Both Livrets share the three RaceBook sections. `SupporterGuideTimelineEntry` gains an optional `description` (animation entries only, `schemaVersion` still 1): `parseProgramme()` in `apps/web/lib/supporter-guide.ts` now publishes the organizer's programme description, shown in full on the web Livret supporter and in the mobile sheet. No migration, no organizer editor change, no new analytics event: `racebook aid station opened` and `racebook access detail opened` now fire on each sheet opening. The last ravito viewed remains the target passed to the plan hand-off (`targetAidStationId`), but returning to the Livret no longer reopens it.
 
 GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (default `false`, organizer switch beside the route/profile switches) only adds or removes the public GPX download icon of `/courses/[slug]` and the web Livret (`PublicRaceDetail.gpxDownloadUrl`, `GET /api/race-catalog/[id]/gpx/download`, 404 when not allowed). No schema, RLS, visibility or publication change for this table or flow.
+
+## Race search of the public tools (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `GET /api/race-estimate/races?q=` (2 to 80 characters, 60 requests per minute and IP) searches the cached web-public catalogue with the same text rules as `/courses` (`searchEstimableRaces`). It returns at most 8 upcoming formats, soonest first, plus the total. Formats without a distance or a D+, past formats and the Trail TST demo are left out. Fields: id, slug, name, event name, date, distance, D+ and `hasPlannerGpx`; no organizer data, no storage path.
+- `PublicRace.hasPlannerGpx` is true only for a stored `gpx_storage_path`: it is what `/api/race-catalog/[id]/course` and `/api/plans/from-catalog` need. `hasRoute` also accepts the older `gpx_path`. On 2026-12-27 only 75 of the 1,213 upcoming formats with a distance and a D+ had a stored GPX, so a public tool must not send every race to the planner.
+- Reference times on course pages now count the descent when the stored D− is 0 (see [Pacing Algorithm](pacing-algorithm.md)). The hero still hides that D−: an assumed descent is used for the time, never displayed as a fact.

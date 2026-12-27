@@ -252,6 +252,32 @@ export function trackQuickEstimateCompleted(input: {
   });
 }
 
+type PublicTool = "trail_time";
+
+/** A public calculator showed a result. Only the kind of input is sent, never the values typed. */
+export function trackToolCalculated(input: { tool: PublicTool; input: string; sourceRace?: string | null }) {
+  trackGoogleAnalyticsEvent("tool calculated", {
+    event_category: "tool",
+    tool: input.tool,
+    input: input.input,
+    source_race: input.sourceRace ?? undefined,
+  });
+}
+
+/** The visitor followed one of the next steps offered under the result. */
+export function trackToolCtaClicked(input: {
+  tool: PublicTool;
+  target: "planner" | "race_page" | "carb_calculator";
+  sourceRace?: string | null;
+}) {
+  trackGoogleAnalyticsEvent("tool cta clicked", {
+    event_category: "tool",
+    tool: input.tool,
+    target: input.target,
+    source_race: input.sourceRace ?? undefined,
+  });
+}
+
 export function trackSignUpStarted(input: { method: SignUpMethod; sourceRace?: string | null }) {
   trackGoogleAnalyticsEvent("sign up started", {
     event_category: "acquisition",

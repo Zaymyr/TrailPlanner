@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Outils publics : peu d'outils, reliés au catalogue, sur un seul moteur de temps
+
+**Contexte.** Le site n'apparaît pas sur « calculateur trail », alors que le calcul de temps existe déjà dans le planificateur et sur les fiches course. Faustin a validé un plan en cinq livraisons : temps trail, km-effort et page `/outils`, glucides, fiches course, barrières horaires.
+
+**Décision.** Quatre outils publics au plus, tutoiement partout, aucun résultat avant le clic. Chaque outil utilise le moteur du planificateur et peut partir d'une course du catalogue, même sans GPX. Le moteur est corrigé avant d'être mis en avant : une descente inconnue (0 en base) vaut la montée, sauf montée sèche à partir de 120 m de D+ par km, et la fatigue est calculée par étapes de 5 km au plus.
+
+**Conséquence.** Les temps affichés sur la plupart des fiches course, dans les carrousels et le reel du lundi augmentent d'environ 10 %. Le bouton vers le planificateur n'apparaît que pour les courses avec un GPX enregistré (75 sur 1 213 au 27/12). Détail : [pacing-algorithm.md](../03-business-rules/pacing-algorithm.md) et [web-app.md](../01-architecture/web-app.md).
+
 ## 2026-12-21 — Téléchargement du GPX autorisé par l'organisateur, interdit par défaut
 
 **Contexte.** Faustin veut que l'organisateur choisisse si le fichier GPX d'un format peut être téléchargé depuis la fiche course. Le tracé et le profil restent affichés : seul le téléchargement est contrôlé.

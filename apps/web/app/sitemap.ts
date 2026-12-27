@@ -13,6 +13,7 @@ import {
   latestUpdatedAt,
   paginateLandingRaces,
 } from "../lib/race-landing-pages";
+import { TRAIL_TIME_CALCULATOR_PATH } from "../lib/trail-time-calculator";
 import { HOME_PATH, RACE_PLANNER_PATH, SITE_URL } from "./seo";
 
 const toAbsoluteUrl = (path: string) => new URL(path, SITE_URL).toString();
@@ -43,6 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: toAbsoluteUrl(RACE_PLANNER_PATH) },
     { url: toAbsoluteUrl("/blog") },
     { url: toAbsoluteUrl("/courses") },
+    { url: toAbsoluteUrl(TRAIL_TIME_CALCULATOR_PATH) },
     { url: toAbsoluteUrl("/calculateur-glucides-trail") },
     { url: toAbsoluteUrl("/calculateur-glucides-trail/integrer") },
     { url: toAbsoluteUrl("/a-propos") },

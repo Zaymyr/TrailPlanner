@@ -51,6 +51,34 @@ export function isValidFlatPace(value: number | null | undefined): value is numb
   return typeof value === "number" && Number.isFinite(value) && value >= FLAT_PACE_MIN && value <= FLAT_PACE_MAX;
 }
 
+/**
+ * From this climb rate (m of D+ per km) a course without a known D- is read as
+ * uphill only (vertical kilometer, summit finish) instead of a loop.
+ */
+export const UPHILL_ONLY_GAIN_PER_KM = 120;
+
+/**
+ * D- used by the estimate when no elevation profile is available. A stored D- of
+ * 0 is an import placeholder on most catalogue races, so it is read as unknown:
+ * a trail that climbs also comes back down, except on uphill-only formats.
+ */
+export function resolveElevationLossM(
+  course: Pick<QuickEstimateCourse, "elevationGainM" | "elevationLossM">,
+  distanceKm: number,
+): number {
+  if (course.elevationLossM !== null && course.elevationLossM > 0) return course.elevationLossM;
+  const gain = course.elevationGainM ?? 0;
+  if (gain <= 0 || distanceKm <= 0) return 0;
+  return gain / distanceKm >= UPHILL_ONLY_GAIN_PER_KM ? 0 : gain;
+}
+
+/**
+ * Fatigue grows with the elapsed time, so a leg is computed in steps of this
+ * length at most. Without it a course with no known aid station would be one
+ * single leg, and its time would depend on the number of stations published.
+ */
+const FATIGUE_STEP_KM = 5;
+
 type Profile = { km: number[]; gain: number[]; loss: number[] };
 
 function buildCumulativeProfile(points: QuickEstimatePoint[]): Profile | null {
@@ -103,13 +131,18 @@ export function estimateCourseTime(
   const rawGain = profile ? profile.gain[profile.gain.length - 1] : 0;
   const rawLoss = profile ? profile.loss[profile.loss.length - 1] : 0;
   const gainScale = profile && rawGain > 0 && course.elevationGainM !== null ? course.elevationGainM / rawGain : 1;
-  const lossScale = profile && rawLoss > 0 && course.elevationLossM !== null ? course.elevationLossM / rawLoss : 1;
+  // An unknown D- (null or the 0 placeholder) keeps the descent drawn by the profile, at the D+ scale.
+  const lossScale =
+    profile && rawLoss > 0 && course.elevationLossM !== null && course.elevationLossM > 0
+      ? course.elevationLossM / rawLoss
+      : gainScale;
+  const spreadLossM = resolveElevationLossM(course, totalKm);
   const kmScale = profile && profileDistance && profileDistance > 0 ? profileDistance / totalKm : 1;
 
   const elevationAt = (officialKm: number) => {
     if (!profile) {
       const ratio = officialKm / totalKm;
-      return { gain: (course.elevationGainM ?? 0) * ratio, loss: (course.elevationLossM ?? 0) * ratio };
+      return { gain: (course.elevationGainM ?? 0) * ratio, loss: spreadLossM * ratio };
     }
     const profileKm = officialKm * kmScale;
     return {
@@ -130,17 +163,23 @@ export function estimateCourseTime(
   const checkpoints: QuickEstimateCheckpoint[] = [];
   for (const target of targets) {
     if (target.distanceKm <= previousKm) continue;
-    const elevation = elevationAt(target.distanceKm);
-    elapsedSeconds += estimateEffortDurationSeconds(paceSeconds, {
-      distKm: target.distanceKm - previousKm,
-      dPlus: elevation.gain - previousElevation.gain,
-      dMinus: elevation.loss - previousElevation.loss,
-      elapsedBeforeSeconds: elapsedSeconds,
-      fatigueLevel,
-    });
+    const legStartKm = previousKm;
+    const legKm = target.distanceKm - legStartKm;
+    const stepCount = Math.max(1, Math.ceil(legKm / FATIGUE_STEP_KM));
+    for (let step = 1; step <= stepCount; step += 1) {
+      const stepEndKm = step === stepCount ? target.distanceKm : legStartKm + (legKm * step) / stepCount;
+      const elevation = elevationAt(stepEndKm);
+      elapsedSeconds += estimateEffortDurationSeconds(paceSeconds, {
+        distKm: stepEndKm - previousKm,
+        dPlus: elevation.gain - previousElevation.gain,
+        dMinus: elevation.loss - previousElevation.loss,
+        elapsedBeforeSeconds: elapsedSeconds,
+        fatigueLevel,
+      });
+      previousKm = stepEndKm;
+      previousElevation = elevation;
+    }
     checkpoints.push({ name: target.name, distanceKm: target.distanceKm, elapsedSeconds: Math.round(elapsedSeconds) });
-    previousKm = target.distanceKm;
-    previousElevation = elevation;
   }
 
   const totalSeconds = Math.round(elapsedSeconds);

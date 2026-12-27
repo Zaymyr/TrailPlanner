@@ -38,6 +38,36 @@ export default function MethodologyPage() {
         </p>
       </header>
 
+      <section id="temps-trail" className="scroll-mt-16 space-y-5">
+        <h2 className="text-2xl font-semibold text-foreground">Temps de course en trail</h2>
+        <Card>
+          <CardContent className="space-y-4 py-6 leading-7 text-muted-foreground">
+            <p>
+              Le calculateur de temps, les fiches course et le planificateur utilisent la même règle. On convertit le
+              parcours en kilomètres de plat (distance + D+ ÷ 100 + D− ÷ 300, dénivelés en mètres), puis on multiplie
+              par l’allure confortable du coureur sur le plat.
+            </p>
+            <p>
+              Après 7 heures d’effort, l’allure baisse progressivement, jusqu’à 30 % à partir de 22 heures. Le calcul
+              avance par étapes de 5 km au plus pour appliquer cette fatigue tout au long du parcours. Les temps sont
+              donnés hors arrêts aux ravitos.
+            </p>
+            <p>
+              Quand la descente n’est pas publiée, on la prend égale à la montée. Une course qui dépasse 120 m de D+ par
+              kilomètre est lue comme une montée sèche, type kilomètre vertical, sans descente.
+            </p>
+            <p>
+              L’indice UTMB est converti en allure avec 3,2 × 1000 ÷ indice, en minutes par kilomètre. C’est un réglage
+              Pace Yourself, pas une formule publiée par UTMB.
+            </p>
+            <p>
+              La technicité du terrain, la météo, l’altitude et la nuit ne sont pas prises en compte. La fourchette de
+              10 % affichée autour du résultat est un repère, pas une garantie.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
       <section className="space-y-5">
         <h2 className="text-2xl font-semibold text-foreground">Calculateur de glucides</h2>
         <Card>
@@ -85,10 +115,16 @@ export default function MethodologyPage() {
 
       <div className="flex flex-wrap gap-3">
         <Link
-          href={"/calculateur-glucides-trail" as Route}
+          href={"/calculateur-temps-trail" as Route}
           className="inline-flex h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light"
         >
-          Tester le calculateur
+          Calculer un temps trail
+        </Link>
+        <Link
+          href={"/calculateur-glucides-trail" as Route}
+          className="inline-flex h-11 items-center px-2 text-sm font-semibold text-brand hover:underline"
+        >
+          Calculer ses glucides
         </Link>
         <Link className="inline-flex h-11 items-center px-2 text-sm font-semibold text-brand hover:underline" href="/support">
           Proposer une correction
