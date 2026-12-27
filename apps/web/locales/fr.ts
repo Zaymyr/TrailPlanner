@@ -415,7 +415,7 @@ export const fr = {
         title: "Profil de course",
         description:
           "Élévation par distance avec les ravitos mis en évidence. Importez un fichier GPX pour remplir le profil.",
-        empty: "Importez un fichier GPX pour voir le profil d'élévation.",
+        empty: "Profil inconnu : la montée et la descente sont réparties sur toute la distance. Avec un fichier GPX, chaque section aura son vrai dénivelé.",
         sectionEmpty: "Données insuffisantes pour afficher ce profil de segment.",
         axisLabel: "Distance (km)",
         ariaLabel: "Profil d'élévation de la course",
@@ -705,13 +705,13 @@ export const fr = {
     },
     raceCatalog: {
       title: "Catalogue de courses",
-      description: "Parcourez les courses, ouvrez Trace de Trail ou démarrez depuis un GPX.",
+      description: "Choisir une course du catalogue. Sans GPX, le plan part de la distance, du D+ et des ravitos.",
       close: "Fermer",
       searchPlaceholder: "Rechercher une course ou un lieu",
       loading: "Chargement des courses...",
       loadError: "Impossible de charger le catalogue pour le moment.",
       empty: "Aucune course ne correspond à votre recherche.",
-      useAction: "Utiliser le GPX",
+      useAction: "Choisir cette course",
       using: "Chargement...",
       clearSearch: "Effacer la recherche",
       resultsCount: "{count} événement(s) à venir",
@@ -729,7 +729,8 @@ export const fr = {
         location: "Lieu",
         action: "Action",
         openTrace: "Ouvrir Trace de Trail",
-        noGpx: "Pas de GPX",
+        noGpx: "Sans GPX : profil inconnu",
+        notPlannable: "Distance ou D+ manquant",
         noImage: "Aucune image",
       },
       admin: {
@@ -764,6 +765,7 @@ export const fr = {
       errors: {
         authRequired: "Connectez-vous pour utiliser le catalogue de courses.",
         createFailed: "Impossible de créer un plan à partir de cette course.",
+        missingCourseData: "La distance ou le D+ de cette course n’est pas encore connu : impossible de préparer un plan fiable. Choisis une autre course.",
       },
       messages: {
         created: "Course chargée. Votre plan est prêt à être personnalisé.",

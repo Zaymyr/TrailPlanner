@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getUserEntitlements } from "../../../../lib/entitlements";
 import { getRunnerMonetizationEnabled } from "../../../../lib/runner-access";
 import { parseGpx } from "../../../../lib/gpx/parseGpx";
-import { mapWaypointsToAidStations } from "../../../../lib/race-gpx-course";
+import { buildCatalogCourseWithoutGpx, mapWaypointsToAidStations } from "../../../../lib/race-gpx-course";
 import { checkRateLimitAsync, withSecurityHeaders } from "../../../../lib/http";
 import { loadOrganizerAidStationProductsForStations } from "../../../../lib/organizer-aid-station-products";
 import { parseOrganizerAidStationDetails } from "../../../../lib/organizer-dashboard-details";
@@ -85,6 +85,119 @@ const loadExistingRacePlan = async (
   const rows = (await response.json().catch(() => [])) as Array<Record<string, unknown>>;
   const parsed = planRowSchema.safeParse(rows[0]);
   return parsed.success ? parsed.data : null;
+};
+
+type SupabaseServiceConfig = NonNullable<ReturnType<typeof getSupabaseServiceConfig>>;
+
+/** What a new plan stores of the race course, with or without a GPX. */
+type PlanCourse = {
+  elevationProfile: Array<{ distanceKm: number; elevationM: number }>;
+  waypointAidStations: ReturnType<typeof mapWaypointsToAidStations>;
+  /** Copy of the catalog GPX owned by the plan, `null` for a race without GPX. */
+  planGpxPath: string | null;
+  /** Stored in `race_plans.plan_course_stats`. */
+  stats: { distanceKm: number; elevationGainM: number } & Record<string, unknown>;
+};
+type PlanCourseError = { error: string; status: number };
+
+const buildServiceHeaders = (config: SupabaseServiceConfig) => ({
+  apikey: config.supabaseServiceRoleKey,
+  Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+});
+
+/** Reads the catalog GPX and copies it for the plan. */
+const importCatalogGpx = async (
+  supabaseService: SupabaseServiceConfig,
+  { gpxStoragePath, gpxSha256, planGpxPath }: { gpxStoragePath: string; gpxSha256: string | null; planGpxPath: string }
+): Promise<PlanCourse | PlanCourseError> => {
+  const gpxResponse = await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/race-gpx/${gpxStoragePath}`, {
+    headers: buildServiceHeaders(supabaseService),
+    cache: "no-store",
+  });
+
+  if (!gpxResponse.ok) {
+    console.error("Unable to download catalog GPX", await gpxResponse.text());
+    return { error: "Unable to read race GPX.", status: 502 };
+  }
+
+  const gpxContent = await gpxResponse.text();
+  let parsedGpx;
+
+  try {
+    parsedGpx = parseGpx(gpxContent);
+  } catch (error) {
+    console.error("Unable to parse catalog GPX", error);
+    return { error: "Invalid GPX file.", status: 422 };
+  }
+
+  const copyResponse = await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/copy`, {
+    method: "POST",
+    headers: { ...buildServiceHeaders(supabaseService), "Content-Type": "application/json" },
+    body: JSON.stringify({
+      bucketId: "race-gpx",
+      sourceKey: gpxStoragePath,
+      destinationBucket: "plan-gpx",
+      destinationKey: planGpxPath,
+    }),
+  });
+
+  if (!copyResponse.ok) {
+    console.error("Unable to copy catalog GPX", await copyResponse.text());
+    const uploadResponse = await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/plan-gpx/${planGpxPath}`, {
+      method: "POST",
+      headers: {
+        ...buildServiceHeaders(supabaseService),
+        "Content-Type": "application/gpx+xml",
+        "x-upsert": "true",
+      },
+      body: gpxContent,
+    });
+
+    if (!uploadResponse.ok) {
+      console.error("Unable to upload catalog GPX", await uploadResponse.text());
+      return { error: "Unable to copy race GPX.", status: 502 };
+    }
+  }
+
+  return {
+    elevationProfile: parsedGpx.points.map((point) => ({
+      distanceKm: Number(point.distKmCum.toFixed(2)),
+      elevationM: Number((point.ele ?? 0).toFixed(1)),
+    })),
+    waypointAidStations:
+      parsedGpx.pointSource !== "waypoint" ? mapWaypointsToAidStations(parsedGpx.points, parsedGpx.waypoints) : [],
+    planGpxPath,
+    stats: {
+      distanceKm: parsedGpx.stats.distanceKm,
+      elevationGainM: parsedGpx.stats.gainM,
+      elevationLossM: parsedGpx.stats.lossM,
+      minAltM: parsedGpx.stats.minAltM,
+      maxAltM: parsedGpx.stats.maxAltM,
+      startLat: parsedGpx.stats.startLat,
+      startLng: parsedGpx.stats.startLng,
+      gpxHash: gpxSha256 ?? createHash("sha256").update(gpxContent).digest("hex"),
+    },
+  };
+};
+
+/** Race without GPX: distance and D+ of the catalog, empty profile (the planner spreads the climb evenly). */
+const buildPlanCourseWithoutGpx = (race: z.infer<typeof catalogRaceSchema>): PlanCourse | PlanCourseError => {
+  const course = buildCatalogCourseWithoutGpx(race);
+  if (!course) return { error: "This race has no GPX and no known distance or elevation gain.", status: 409 };
+  return {
+    elevationProfile: [],
+    waypointAidStations: [],
+    planGpxPath: null,
+    stats: { distanceKm: course.distanceKm, elevationGainM: course.elevationGainM },
+  };
+};
+
+const deletePlanGpx = async (supabaseService: SupabaseServiceConfig, planGpxPath: string | null) => {
+  if (!planGpxPath) return;
+  await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/plan-gpx/${planGpxPath}`, {
+    method: "DELETE",
+    headers: buildServiceHeaders(supabaseService),
+  });
 };
 
 export async function POST(request: NextRequest) {
@@ -185,82 +298,18 @@ export async function POST(request: NextRequest) {
     return withSecurityHeaders(NextResponse.json({ message: "Race not found." }, { status: 404 }));
   }
 
-  if (!catalogRace.gpx_storage_path) {
-    return withSecurityHeaders(NextResponse.json({ message: "This race has no GPX available." }, { status: 409 }));
-  }
-
   const planId = randomUUID();
-  const planGpxPath = `${supabaseUser.id}/${planId}.gpx`;
+  const planCourse = catalogRace.gpx_storage_path
+    ? await importCatalogGpx(supabaseService, {
+        gpxStoragePath: catalogRace.gpx_storage_path,
+        gpxSha256: catalogRace.gpx_sha256 ?? null,
+        planGpxPath: `${supabaseUser.id}/${planId}.gpx`,
+      })
+    : buildPlanCourseWithoutGpx(catalogRace);
 
-  const gpxResponse = await fetch(
-    `${supabaseService.supabaseUrl}/storage/v1/object/race-gpx/${catalogRace.gpx_storage_path}`,
-    {
-      headers: {
-        apikey: supabaseService.supabaseServiceRoleKey,
-        Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
-      },
-      cache: "no-store",
-    }
-  );
-
-  if (!gpxResponse.ok) {
-    console.error("Unable to download catalog GPX", await gpxResponse.text());
-    return withSecurityHeaders(NextResponse.json({ message: "Unable to read race GPX." }, { status: 502 }));
+  if ("error" in planCourse) {
+    return withSecurityHeaders(NextResponse.json({ message: planCourse.error }, { status: planCourse.status }));
   }
-
-  const gpxContent = await gpxResponse.text();
-  let parsedGpx;
-
-  try {
-    parsedGpx = parseGpx(gpxContent);
-  } catch (error) {
-    console.error("Unable to parse catalog GPX", error);
-    return withSecurityHeaders(NextResponse.json({ message: "Invalid GPX file." }, { status: 422 }));
-  }
-
-  const copyResponse = await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/copy`, {
-    method: "POST",
-    headers: {
-      apikey: supabaseService.supabaseServiceRoleKey,
-      Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      bucketId: "race-gpx",
-      sourceKey: catalogRace.gpx_storage_path,
-      destinationBucket: "plan-gpx",
-      destinationKey: planGpxPath,
-    }),
-  });
-
-  if (!copyResponse.ok) {
-    console.error("Unable to copy catalog GPX", await copyResponse.text());
-    const uploadResponse = await fetch(
-      `${supabaseService.supabaseUrl}/storage/v1/object/plan-gpx/${planGpxPath}`,
-      {
-        method: "POST",
-        headers: {
-          apikey: supabaseService.supabaseServiceRoleKey,
-          Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
-          "Content-Type": "application/gpx+xml",
-          "x-upsert": "true",
-        },
-        body: gpxContent,
-      }
-    );
-
-    if (!uploadResponse.ok) {
-      console.error("Unable to upload catalog GPX", await uploadResponse.text());
-      return withSecurityHeaders(
-        NextResponse.json({ message: "Unable to copy race GPX." }, { status: 502 })
-      );
-    }
-  }
-
-  const elevationProfile = parsedGpx.points.map((point) => ({
-    distanceKm: Number(point.distKmCum.toFixed(2)),
-    elevationM: Number((point.ele ?? 0).toFixed(1)),
-  }));
 
   const plannerAidStations =
     catalogRace.race_aid_stations.length > 0
@@ -275,9 +324,7 @@ export async function POST(request: NextRequest) {
             assistanceAllowed: station.assistance_allowed !== false,
             ...(parseOrganizerAidStationDetails(station.organizer_details).maxStopMinutes ? { maxStopMinutes: parseOrganizerAidStationDetails(station.organizer_details).maxStopMinutes ?? undefined } : {}),
           }))
-      : parsedGpx.pointSource !== "waypoint"
-        ? mapWaypointsToAidStations(parsedGpx.points, parsedGpx.waypoints)
-        : [];
+      : planCourse.waypointAidStations;
 
   let organizerAidStationProducts: Record<string, unknown[]> = {};
   const catalogStationsWithIds = catalogRace.race_aid_stations
@@ -313,23 +360,10 @@ export async function POST(request: NextRequest) {
     paceType: "pace", paceMinutes: Math.floor(paceSeconds / 60), paceSeconds: paceSeconds % 60, speedKph: 60 / pace,
     waterBagLiters: profile?.water_bag_liters ?? 1.5, targetIntakePerHour: profile?.default_carbs_g_per_hour ?? 60,
     waterIntakePerHour: profile?.default_water_ml_per_hour ?? 500, sodiumIntakePerHour: profile?.default_sodium_mg_per_hour ?? 400,
-    raceDistanceKm: parsedGpx.stats.distanceKm || Number(catalogRace.distance_km),
-    elevationGain: parsedGpx.stats.gainM || Number(catalogRace.elevation_gain_m ?? 0),
+    raceDistanceKm: planCourse.stats.distanceKm || Number(catalogRace.distance_km),
+    elevationGain: planCourse.stats.elevationGainM || Number(catalogRace.elevation_gain_m ?? 0),
     aidStations: plannerAidStations,
     organizerAidStationProducts,
-  };
-
-  const gpxHash = catalogRace.gpx_sha256 ?? createHash("sha256").update(gpxContent).digest("hex");
-
-  const planCourseStats = {
-    distanceKm: parsedGpx.stats.distanceKm,
-    elevationGainM: parsedGpx.stats.gainM,
-    elevationLossM: parsedGpx.stats.lossM,
-    minAltM: parsedGpx.stats.minAltM,
-    maxAltM: parsedGpx.stats.maxAltM,
-    startLat: parsedGpx.stats.startLat,
-    startLng: parsedGpx.stats.startLng,
-    gpxHash,
   };
 
   const planResponse = await fetch(`${supabaseAnon.supabaseUrl}/rest/v1/race_plans`, {
@@ -342,24 +376,18 @@ export async function POST(request: NextRequest) {
       id: planId,
       name: catalogRace.name,
       planner_values: plannerValues,
-      elevation_profile: elevationProfile,
+      elevation_profile: planCourse.elevationProfile,
       race_id: catalogRace.id,
       catalog_race_updated_at_at_import: catalogRace.updated_at,
-      plan_gpx_path: planGpxPath,
-      plan_course_stats: planCourseStats,
+      plan_gpx_path: planCourse.planGpxPath,
+      plan_course_stats: planCourse.stats,
     }),
     cache: "no-store",
   });
 
   if (!planResponse.ok) {
     const errorBody = await planResponse.json().catch(() => null) as { code?: string } | null;
-    await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/plan-gpx/${planGpxPath}`, {
-      method: "DELETE",
-      headers: {
-        apikey: supabaseService.supabaseServiceRoleKey,
-        Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
-      },
-    });
+    await deletePlanGpx(supabaseService, planCourse.planGpxPath);
     if (planResponse.status === 409 || errorBody?.code === "23505") {
       const concurrentPlan = await loadExistingRacePlan(
         supabaseAnon.supabaseUrl,
@@ -404,13 +432,7 @@ export async function POST(request: NextRequest) {
         headers: buildAuthHeaders(supabaseAnon.supabaseAnonKey, token),
         cache: "no-store",
       });
-      await fetch(`${supabaseService.supabaseUrl}/storage/v1/object/plan-gpx/${planGpxPath}`, {
-        method: "DELETE",
-        headers: {
-          apikey: supabaseService.supabaseServiceRoleKey,
-          Authorization: `Bearer ${supabaseService.supabaseServiceRoleKey}`,
-        },
-      });
+      await deletePlanGpx(supabaseService, planCourse.planGpxPath);
 
       return withSecurityHeaders(NextResponse.json({ message: "Unable to create plan." }, { status: 502 }));
     }

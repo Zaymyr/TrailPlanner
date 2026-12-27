@@ -4,6 +4,7 @@
 // Expo app bundles these files directly through relative imports (see docs/01-architecture/packages.md).
 export * from './types';
 export * from './profile-utils';
+export * from './unknown-profile';
 export * from './section-summary';
 export * from './plan-values';
 export * from './continuous-nutrition';

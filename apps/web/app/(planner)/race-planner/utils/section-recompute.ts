@@ -1,3 +1,5 @@
+import type { ElevationSpread } from "@trailplanner/shared";
+
 import type { ElevationPoint, SectionSegment } from "../types";
 import { computeSegmentStats } from "./segmentation";
 
@@ -38,12 +40,15 @@ export function recomputeSectionFromSubSections({
   elevationProfile,
   paceModel,
   startElapsedSeconds = 0,
+  elevationSpread,
 }: {
   segments: SectionSegment[];
   startDistanceKm: number;
   elevationProfile: ElevationPoint[];
   paceModel?: PaceModel;
   startElapsedSeconds?: number;
+  /** Even D+/D- used when `elevationProfile` is empty. */
+  elevationSpread?: ElevationSpread;
 }): { totals: SectionTotals; segmentStats: SectionSubSegmentStats[] } {
   let cursor = Number.isFinite(startDistanceKm) ? startDistanceKm : 0;
   const sortedElevationProfile = [...elevationProfile].sort((a, b) => a.distanceKm - b.distanceKm);
@@ -65,7 +70,8 @@ export function recomputeSectionFromSubSections({
       sortedElevationProfile,
       paceModel,
       sortedElevationProfile,
-      segmentElapsedStartSeconds
+      segmentElapsedStartSeconds,
+      elevationSpread
     );
     elapsedCursorSeconds += clampNumber(stats.etaSeconds);
 

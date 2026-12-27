@@ -118,6 +118,69 @@ describe("/api/plans/from-catalog", () => {
     expect(planInsertBody.planner_values).toMatchObject({ paceMinutes: 6, paceSeconds: 0, waterBagLiters: 2, targetIntakePerHour: 70 });
   });
 
+  const raceWithoutGpx = {
+    id: "11111111-1111-1111-1111-111111111111",
+    name: "Trail sans trace",
+    distance_km: 52.3,
+    elevation_gain_m: 2650,
+    elevation_loss_m: 0,
+    gpx_storage_path: null,
+    gpx_sha256: null,
+    updated_at: "2026-12-20T10:00:00.000Z",
+    race_aid_stations: [{ name: "Refuge", km: 21, water_available: true, solid_available: true, assistance_allowed: true, order_index: 0 }],
+  };
+
+  it("creates the plan of a race without GPX from its distance, D+ and aid stations", async () => {
+    const mockFetch = vi.mocked(fetch);
+    mockFetch
+      .mockResolvedValueOnce(buildJsonResponse([]))
+      .mockResolvedValueOnce(buildJsonResponse([raceWithoutGpx]))
+      .mockResolvedValueOnce(buildJsonResponse([]))
+      .mockResolvedValueOnce(
+        buildJsonResponse(
+          [
+            {
+              id: "44444444-4444-4444-4444-444444444444",
+              name: "Trail sans trace",
+              created_at: "2026-12-27T10:00:00.000Z",
+              updated_at: "2026-12-27T10:00:00.000Z",
+              planner_values: {},
+              elevation_profile: [],
+            },
+          ],
+          { status: 201 }
+        )
+      )
+      .mockResolvedValueOnce(buildJsonResponse([]));
+
+    const response = await POST(request());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ created: true });
+
+    const planInsertCall = mockFetch.mock.calls.find(
+      ([url, init]) => String(url).endsWith("/rest/v1/race_plans") && init?.method === "POST"
+    );
+    const planInsertBody = JSON.parse(planInsertCall?.[1]?.body as string);
+    expect(planInsertBody).toMatchObject({
+      elevation_profile: [],
+      plan_gpx_path: null,
+      plan_course_stats: { distanceKm: 52.3, elevationGainM: 2650 },
+      planner_values: { raceDistanceKm: 52.3, elevationGain: 2650, aidStations: [{ name: "Refuge", distanceKm: 21 }] },
+    });
+    expect(mockFetch.mock.calls.some(([url]) => String(url).includes("/storage/v1/"))).toBe(false);
+  });
+
+  it("refuses a race without GPX whose D+ is unknown", async () => {
+    const mockFetch = vi.mocked(fetch);
+    mockFetch
+      .mockResolvedValueOnce(buildJsonResponse([]))
+      .mockResolvedValueOnce(buildJsonResponse([{ ...raceWithoutGpx, elevation_gain_m: null }]));
+
+    const response = await POST(request());
+    expect(response.status).toBe(409);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
   it("returns the runner's existing plan for the race without the created flag", async () => {
     const mockFetch = vi.mocked(fetch);
     mockFetch.mockResolvedValueOnce(

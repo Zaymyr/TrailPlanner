@@ -2,6 +2,7 @@
 
 import { memo, type ComponentProps, type ReactNode } from "react";
 import type { UseFormRegister, UseFormSetValue } from "react-hook-form";
+import type { ElevationSpread } from "@trailplanner/shared";
 
 import type { RacePlannerTranslations } from "../../../../locales/types";
 import type { FuelProduct } from "../../../../lib/product-types";
@@ -36,6 +37,8 @@ type PlanPrimaryContentProps = {
   segments: Segment[];
   sectionSegments?: Record<string, SectionSegment[]>;
   elevationProfile: ElevationPoint[];
+  /** Set for a course without elevation profile (race without GPX). */
+  elevationSpread?: ElevationSpread;
   baseMinutesPerKm: number | null;
   raceTotals: RaceTotals | null;
   onPrintAssistance: () => void;
@@ -93,6 +96,7 @@ export const PlanPrimaryContent = memo(function PlanPrimaryContent({
   segments,
   sectionSegments,
   elevationProfile,
+  elevationSpread,
   baseMinutesPerKm,
   raceTotals,
   onPrintAssistance,
@@ -138,6 +142,7 @@ export const PlanPrimaryContent = memo(function PlanPrimaryContent({
         segments={segments}
         sectionSegments={sectionSegments}
         elevationProfile={elevationProfile}
+        elevationSpread={elevationSpread}
         baseMinutesPerKm={baseMinutesPerKm}
         fatigueLevel={pacing.fatigueLevel}
         raceTotals={raceTotals}

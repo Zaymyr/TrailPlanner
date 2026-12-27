@@ -1,6 +1,7 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { buildElevationSpread } from "@trailplanner/shared";
 import { z } from "zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -54,7 +55,7 @@ import {
   sanitizeSectionSegments,
   sanitizeSegmentPlan,
 } from "./utils/plan-sanitizers";
-import { resolvePreviewElevationGain } from "./utils/catalog-preview";
+import { keepCatalogAidStationsOnGpxImport, resolvePreviewElevationGain } from "./utils/catalog-preview";
 import { buildSegments } from "./utils/segments";
 import { buildFuelProductEstimates, buildRaceTotals, type FuelProductEstimate } from "./utils/nutrition";
 import { CourseProfileSection } from "./components/CourseProfileSection";
@@ -1129,6 +1130,14 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
         : [],
     [elevationProfile, parsedValues, racePlannerCopy.defaults.finish, racePlannerCopy.defaults.start]
   );
+  // Race without GPX: the same even D+/D- as `buildSegments`, for the split of a section.
+  const elevationSpread = useMemo(
+    () =>
+      parsedValues.success && elevationProfile.length === 0
+        ? buildElevationSpread(parsedValues.data.raceDistanceKm, parsedValues.data.elevationGain)
+        : undefined,
+    [elevationProfile.length, parsedValues]
+  );
   const baseMinutesPerKm = useMemo(
     () => (parsedValues.success ? minutesPerKm(parsedValues.data) : null),
     [parsedValues]
@@ -1269,6 +1278,8 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
           durationMin: segment.segmentMinutes,
           fromName: segment.from,
           toName: segment.checkpoint,
+          dPlus: segment.elevationGainM,
+          dMinus: segment.elevationLossM,
         })),
       );
     } catch (error) {
@@ -1280,11 +1291,12 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
     ({ lockedFromIndex }: { lockedFromIndex?: number }) => (
       <ChronologyView
         sections={chronologySections}
+        isElevationEstimated={elevationProfile.length === 0}
         locale={locale === "fr" ? "fr" : "en"}
         lockedFromIndex={lockedFromIndex}
       />
     ),
-    [chronologySections, locale],
+    [chronologySections, elevationProfile.length, locale],
   );
 
   const fuelProductEstimates = useMemo<FuelProductEstimate[]>(
@@ -1463,9 +1475,11 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
       const parsedGpx = parseGpx(content, racePlannerCopy);
       const fallbackDistance = parsedGpx.distanceKm || defaultValues.raceDistanceKm;
       const fallbackStations =
-        parsedGpx.aidStations.length > 0
+        // A GPX added to a race without profile keeps its catalog aid stations when the file has none.
+        (elevationProfile.length === 0 ? keepCatalogAidStationsOnGpxImport(form.getValues("aidStations"), parsedGpx) : null) ??
+        (parsedGpx.aidStations.length > 0
           ? parsedGpx.aidStations
-          : [{ name: racePlannerCopy.defaults.finish, distanceKm: Number(fallbackDistance.toFixed(1)) }];
+          : [{ name: racePlannerCopy.defaults.finish, distanceKm: Number(fallbackDistance.toFixed(1)) }]);
       // The course D+ comes from the imported profile, never the planner default (2 200 m).
       const profileElevationGain = resolvePreviewElevationGain(null, parsedGpx.elevationProfile, defaultValues.elevationGain);
 
@@ -2077,6 +2091,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
       segments={segments}
       sectionSegments={sanitizedSectionSegments}
       elevationProfile={elevationProfile}
+      elevationSpread={elevationSpread}
       baseMinutesPerKm={baseMinutesPerKm}
       raceTotals={raceTotals}
       onPrintAssistance={handlePrintAssistance}
@@ -2364,6 +2379,7 @@ export function RacePlannerPageContent({ enableMobileNav = true }: { enableMobil
             onChangeRace={() => setIsRaceCatalogOpen(true)}
             onOpenPlan={(flatPaceMinPerKm) => void handleOpenVisitorPlan(flatPaceMinPerKm)}
             isOpeningPlan={isOpeningVisitorPlan}
+            openPlanError={accountError}
           />
         ) : runnerEnabled && (!session || session.isAnonymous) && Boolean(contextualRaceName || pendingCatalogRaceId || hasImportedCourse) ? (
           <section className="space-y-4 rounded-2xl border border-border bg-card p-6">

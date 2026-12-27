@@ -414,3 +414,9 @@ Presentation only (loading and error states, field labels, contrast), see [Organ
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Presentation only (text sizes, touch targets, mobile header), see [Organizer Race Management](organizer-race-management.md#organizer-mobile-header-and-touch-targets-2026-12-26). No change to this document's subject.
+
+## Races without a GPX (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A stored GPX is no longer required to open a catalogue race in the planner. Without one, `POST /api/plans/from-catalog` copies no file and `GET /api/race-catalog/[id]/course` answers an empty profile with the published distance and D+ (409 when one is unknown). No profile is invented and no GPX is generated: the planner hides its GPX export until a file is imported. When a GPX exists, the import rules above are unchanged. See [Plan Storage](plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).

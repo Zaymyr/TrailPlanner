@@ -37,4 +37,20 @@ describe("recomputeSectionFromSubSections", () => {
 
     expect(result.totals.etaSeconds).toBe(1200);
   });
+
+  it("spreads D+ and D- over the sub-sections of a course without profile", () => {
+    const { totals, segmentStats } = recomputeSectionFromSubSections({
+      segments: [{ segmentKm: 4 }, { segmentKm: 6 }],
+      startDistanceKm: 10,
+      elevationProfile: [],
+      elevationSpread: { gainPerKm: 50, lossPerKm: 30 },
+      paceModel: { secondsPerKm: 360, estimateSeconds: ({ distKm, dPlus }) => distKm * 360 + dPlus },
+    });
+
+    expect(segmentStats.map(({ dPlus, dMinus, etaSeconds }) => ({ dPlus, dMinus, etaSeconds }))).toEqual([
+      { dPlus: 200, dMinus: 120, etaSeconds: 1640 },
+      { dPlus: 300, dMinus: 180, etaSeconds: 2460 },
+    ]);
+    expect(totals).toEqual({ distanceKm: 10, dPlus: 500, dMinus: 300, etaSeconds: 4100 });
+  });
 });

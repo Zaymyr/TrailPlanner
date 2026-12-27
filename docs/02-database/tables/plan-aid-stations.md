@@ -113,3 +113,5 @@ where plan_id = '<plan-id>';
 - [Relationships](../relationships.md)
 
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
+
+Plans of races without a GPX (2026-12-27): the stations of `race_aid_stations` are copied the same way when the race has no GPX. No schema or RLS change. See [Plan Storage](../../03-business-rules/plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).

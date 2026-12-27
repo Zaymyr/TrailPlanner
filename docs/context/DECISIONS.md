@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Plan de course sans GPX : distance, D+ et ravitos, sans profil inventé
+
+**Contexte.** Les GPX sont difficiles à récupérer : 1 138 des 1 213 courses à venir avec une distance et un D+ n'en ont pas. Le site refusait de créer leur plan alors qu'il estimait déjà leur temps. L'appli créait le plan, mais avec une montée régulière inventée et sans compter la descente.
+
+**Décision.** Un plan part du GPX s'il existe, sinon de la distance, du D+ et des ravitos publiés. La montée et la descente sont réparties sur toute la distance avec une seule règle partagée (`unknown-profile.ts`), la même que l'estimation publique. Le profil inconnu est annoncé, jamais dessiné. Sans distance ou sans D+, le plan reste refusé avec un message clair.
+
+**Conséquence.** Les plans de l'appli sans profil s'allongent d'environ 10 %, car la descente compte. Un GPX ajouté plus tard à la course ne met pas à jour un plan existant du site : le coureur peut l'importer dans son plan. Remplace la règle « bouton vers le planificateur seulement avec un GPX » de l'entrée suivante. Détail : [pacing-algorithm.md](../03-business-rules/pacing-algorithm.md#plans-of-races-without-a-gpx-2026-12-27).
+
 ## 2026-12-27 — Outils publics : peu d'outils, reliés au catalogue, sur un seul moteur de temps
 
 **Contexte.** Le site n'apparaît pas sur « calculateur trail », alors que le calcul de temps existe déjà dans le planificateur et sur les fiches course. Faustin a validé un plan en cinq livraisons : temps trail, km-effort et page `/outils`, glucides, fiches course, barrières horaires.

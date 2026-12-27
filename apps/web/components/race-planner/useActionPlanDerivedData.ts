@@ -104,6 +104,8 @@ type UseActionPlanDerivedDataParams = {
   sortedElevationProfile: ElevationPoint[];
   normalizeSectionSegments: (sectionSegments: SectionSegment[], totalDistanceKm: number) => SectionSegment[];
   paceModel: Parameters<typeof recomputeSectionFromSubSections>[0]["paceModel"];
+  /** Even D+/D- of a course without elevation profile. */
+  elevationSpread?: Parameters<typeof recomputeSectionFromSubSections>[0]["elevationSpread"];
 };
 
 export function useActionPlanDerivedData({
@@ -115,6 +117,7 @@ export function useActionPlanDerivedData({
   sortedElevationProfile,
   normalizeSectionSegments,
   paceModel,
+  elevationSpread,
 }: UseActionPlanDerivedDataParams) {
   const renderItems = useMemo(() => buildRenderItems(segments), [segments]);
   const collapsibleKeys = useMemo(() => {
@@ -205,6 +208,7 @@ export function useActionPlanDerivedData({
               startDistanceKm: sectionSegment.startDistanceKm,
               elevationProfile: sortedElevationProfile,
               paceModel,
+              elevationSpread,
               startElapsedSeconds: Math.max(
                 0,
                 ((sectionSegment.etaMinutes ?? 0) - (sectionSegment.segmentMinutes ?? 0)) * 60
@@ -225,7 +229,7 @@ export function useActionPlanDerivedData({
     });
 
     return map;
-  }, [normalizeSectionSegments, paceModel, renderItems, sectionSegmentsMap, sortedElevationProfile]);
+  }, [elevationSpread, normalizeSectionSegments, paceModel, renderItems, sectionSegmentsMap, sortedElevationProfile]);
 
   const summarizedSuppliesByItemId = useMemo(() => {
     const map = new Map<string, ReturnType<typeof summarizeSuppliesForProducts>>();

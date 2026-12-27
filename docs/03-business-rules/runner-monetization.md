@@ -213,3 +213,5 @@ Guest Premium wall (2026-11-29): `usePremiumAccountPrompt` now shows the same br
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `QuickRaceEstimate` and `RunnerProfileStep` now read and write the last estimate inputs through `utils/quick-estimate-storage.ts` (same `runner.quickEstimate` session key and content). `/calculateur-temps-trail` writes the same key, so a visitor who continues to the planner finds the pace already filled. Offers, prices and lock rules are unchanged.
+
+Plans of races without a GPX (2026-12-27): the free preview now opens for these races too, with the same sample (departure and first aid station) and the same unlock. When the distance or the D+ is unknown, `QuickRaceEstimate` shows the reason under its button (`openPlanError`) instead of staying silent. Access, prices and unlock rules are unchanged. See [Plan Storage](plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).

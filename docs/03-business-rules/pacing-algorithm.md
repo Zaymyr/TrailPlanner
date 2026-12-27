@@ -22,6 +22,9 @@ related_files:
   - packages/shared/src/index.ts
   - packages/shared/src/plan-timeline/profile-utils.ts
   - packages/shared/src/plan-timeline/section-summary.ts
+  - packages/shared/src/plan-timeline/unknown-profile.ts
+  - apps/web/app/(planner)/race-planner/utils/segments.test.ts
+  - apps/mobile/lib/planSectionWithoutProfile.test.ts
   - apps/mobile/components/plan-form/profile-utils.ts
   - apps/mobile/components/plan-form/section-summary.ts
   - apps/web/lib/nutrition.ts
@@ -53,7 +56,7 @@ The new `@trailplanner/shared` export does not change pace calculation. It only 
 
 Two rules keep the figure independent of what the catalogue happens to know (2026-12-27):
 
-- **Unknown D−.** Most catalogue races store `elevation_loss_m = 0`, an import placeholder. `resolveElevationLossM` reads null or 0 as unknown: the descent equals the D+, except from 120 m of D+ per km (`UPHILL_ONLY_GAIN_PER_KM`: vertical kilometers, summit finishes), where it stays 0. With a profile, the descent drawn by the GPX is used at the D+ scale. Before, those races ignored the descent and their times were about 10 % too short.
+- **Unknown D−.** Most catalogue races store `elevation_loss_m = 0`, an import placeholder. `resolveElevationLossM` reads null or 0 as unknown: the descent equals the D+, except from 120 m of D+ per km (`UPHILL_ONLY_GAIN_PER_KM`: vertical kilometers, summit finishes), where it stays 0. The loop rule itself is `resolveUnknownElevationLossM`, shared with the plans (see below). With a profile, the descent drawn by the GPX is used at the D+ scale. Before, those races ignored the descent and their times were about 10 % too short.
 - **Fatigue in steps.** Each leg is computed in steps of 5 km at most (`FATIGUE_STEP_KM`). Before, a course without published aid stations was one single leg, judged at its mid-time, so an ultra changed time with the number of stations known.
 
 Calibration check (2026-12-27): with one constant flat pace of 6:21 /km, the model lands between −1 % and +9 % of the median finishing time of five 2026 ultras from 42 to 174 km (third-party aggregates, not checked against primary results: do not publish race-by-race claims from them). This supports the « Régulier » level (6:30 /km) as a median finisher and the ±10 % range of the public calculator.
@@ -61,6 +64,18 @@ Calibration check (2026-12-27): with one constant flat pace of 6:21 /km, the mod
 The UTMB Index is converted to a comfortable flat pace as `3.2 × 1000 / index` min/km (index clamped to 150–1000, pace to 3–15 min/km): 800 → 4:00, 520 → 6:09, 400 → 8:00. The 3.2 reference is a calibration assumption (an index around 950 lands near elite times on long mountain ultras with this model), not a published UTMB formula. <!-- TODO: verify with maintainer — UTMB Index → flat pace calibration --> When both inputs are given, the flat pace drives the main estimate and the UTMB figure is shown as a comparison. Public course pages reuse the module for three reference levels (5:00, 6:30, 8:00 /km).
 
 The public trail time calculator (`/calculateur-temps-trail`, `lib/trail-time-calculator.ts`) runs the same `estimateCourseTime` in the browser from a typed distance and D+, with a flat pace, a 10 km time or a UTMB Index, and shows a ±10 % range rounded outwards to 5 minutes (to the minute under two hours). `getKmEffort` (`lib/km-effort.ts`, also behind `/calculateur-km-effort`) is the common km-effort (distance + D+ / 100), display only: the engine also counts the descent. Its explanations are mirrored on `/methodologie#temps-trail`: change both with the formula. The inputs of the last estimate stay in `sessionStorage` (`quick-estimate-storage.ts`, `runner.quickEstimate`) so that the planner prefills them.
+
+## Plans of races without a GPX (2026-12-27)
+
+Most catalogue races have no GPX (1,138 of the 1,213 upcoming formats with a distance and a D+). Their plan starts from the distance, the D+ and the published aid stations, with an empty elevation profile. The rule lives in `packages/shared/src/plan-timeline/unknown-profile.ts` and serves the web planner, the mobile plan and the public quick estimate, so the same race gives the same time everywhere:
+
+- `buildElevationSpread(raceDistanceKm, elevationGainM)` gives one D+ and one D− per kilometre. D− is never the catalogue value: it equals the D+, or 0 from 120 m of D+ per km. When the catalogue knows a different D−, the plan can differ from the quick estimate (more than 5 % on 19 of the 1,138 formats, 16 % at most).
+- `estimateEvenLegSeconds` computes each leg in steps of 5 km at most (`FATIGUE_STEP_KM`), like the quick estimate: the total does not depend on the number of aid stations known.
+- On the web, `buildSegments` rounds D+ and D− on the cumulated value, so the sections add up to the race D+ exactly.
+- **No profile is ever invented.** The profile stays empty, charts and the GPX export are hidden, estimated figures carry « ≈ » and the plan says « Profil inconnu ». The former mobile fallback, which drew a steady climb through each section and ignored the descent, is removed: mobile plans without a profile are about 10 % longer than before.
+- As soon as a profile is present, nothing above applies: D+ and D− of each section come from the profile.
+
+`segments.test.ts` checks that the web plan, the mobile engine and `estimateCourseTime` agree, with and without aid stations.
 
 ## Purpose
 

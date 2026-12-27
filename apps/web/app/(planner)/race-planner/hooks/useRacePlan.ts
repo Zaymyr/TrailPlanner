@@ -734,7 +734,9 @@ export const useRacePlan = ({
         ? ((await courseResponse.json().catch(() => null)) as { course?: CatalogCourse } | null)?.course ?? null
         : null;
       if (!course) {
-        setAccountError(racePlannerCopy.raceCatalog.errors.createFailed);
+        // 409: neither a GPX nor a distance and a D+ to start from.
+        const { missingCourseData, createFailed } = racePlannerCopy.raceCatalog.errors;
+        setAccountError(courseResponse.status === 409 ? missingCourseData : createFailed);
         return false;
       }
       const parsedGpx = catalogCourseToParsedGpx(course, racePlannerCopy.defaults.finish);
@@ -751,7 +753,8 @@ export const useRacePlan = ({
             ? parsedGpx.aidStations
             : [{ name: racePlannerCopy.defaults.finish, distanceKm: Number(fallbackDistance.toFixed(1)) }];
       const elevationGain = resolvePreviewElevationGain(
-        options?.elevationGainM,
+        // Without a profile the published D+ comes with the course itself.
+        options?.elevationGainM ?? (parsedGpx.elevationProfile.length > 1 ? null : course.elevationGainM),
         parsedGpx.elevationProfile,
         defaultValues.elevationGain,
       );
@@ -830,7 +833,11 @@ export const useRacePlan = ({
       }
 
       if (!response.ok || !data?.plan) {
-        setAccountError(data?.message ?? racePlannerCopy.raceCatalog.errors.createFailed);
+        setAccountError(
+          response.status === 409
+            ? racePlannerCopy.raceCatalog.errors.missingCourseData
+            : data?.message ?? racePlannerCopy.raceCatalog.errors.createFailed
+        );
         return null;
       }
 

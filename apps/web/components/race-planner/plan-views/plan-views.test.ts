@@ -56,6 +56,13 @@ describe("PlanHeroStats", () => {
     sectionsTotal: 4,
   };
 
+  it("says that the profile is unknown instead of drawing one", () => {
+    const html = renderToStaticMarkup(createElement(PlanHeroStats, { ...base, profile: [] }));
+    expect(html).toContain("Profil inconnu");
+    expect(html).toContain("D− ≈ 1");
+    expect(html).not.toContain("Profil altimétrique de la course");
+  });
+
   it("formats values for the French locale", () => {
     const html = renderToStaticMarkup(createElement(PlanHeroStats, base));
     expect(html).toContain("24,8 km");
@@ -116,6 +123,13 @@ describe("ChronologyView", () => {
     expect(html).toContain("Départ → Chaponost");
     expect(html).toContain("Aucune prise prévue sur ce tronçon");
     expect(html).not.toContain("blur-");
+    expect(html).not.toContain("≈");
+  });
+
+  it("marks the D+ and D- of a race without GPX as approximate", () => {
+    const html = renderToStaticMarkup(createElement(ChronologyView, { sections: sections.slice(0, 1), locale: "fr", isElevationEstimated: true }));
+    expect(html).toContain("≈ 184 m");
+    expect(html).toContain("≈ 215 m");
   });
 
   it("blurs sections from lockedFromIndex and renders the CTA", () => {

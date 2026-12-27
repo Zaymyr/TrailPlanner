@@ -678,3 +678,9 @@ Compact `FileField` actions wrap beneath metadata so the control remains contain
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 On touch devices, organizer controls are at least 44 px high (`globals.css`). A control that must stay visually small (« ? » help, switches) takes the `organizer-hit-area` class with `relative`: only the area that reacts grows.
+
+## Plan of a race without a GPX (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+An unknown profile is said, never drawn. In `PlanHeroStats` the sparkline is replaced by « Profil inconnu : la montée et la descente sont réparties sur toute la distance. », section charts of `ActionPlan` are not rendered, and every estimated D+ or D− (section lines, sub-sections, `ChronologyView` with `isElevationEstimated`) is preceded by « ≈ ». The race D+ is published, so it carries no sign; the D− is estimated, so it does.

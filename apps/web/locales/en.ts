@@ -401,7 +401,7 @@ export const en: Translations = {
       courseProfile: {
         title: "Course profile",
         description: "Elevation by distance with aid stations highlighted. Import a GPX file to populate the profile.",
-        empty: "Import a GPX file to see the elevation profile.",
+        empty: "Unknown profile: climb and descent are spread over the whole distance. With a GPX file, each section gets its real elevation.",
         sectionEmpty: "Not enough data to render this section profile.",
         axisLabel: "Distance (km)",
         ariaLabel: "Course elevation profile",
@@ -690,13 +690,13 @@ export const en: Translations = {
     },
     raceCatalog: {
       title: "Race catalog",
-      description: "Browse curated races, open Trace de Trail, or start from a stored GPX file.",
+      description: "Choose a race from the catalog. Without a GPX, the plan starts from the distance, the climb and the aid stations.",
       close: "Close",
       searchPlaceholder: "Search races or locations",
       loading: "Loading races...",
       loadError: "Unable to load the race catalog right now.",
       empty: "No races match your search yet.",
-      useAction: "Use GPX",
+      useAction: "Choose this race",
       using: "Using...",
       clearSearch: "Clear search",
       resultsCount: "{count} upcoming event(s)",
@@ -714,7 +714,8 @@ export const en: Translations = {
         location: "Location",
         action: "Action",
         openTrace: "Open Trace de Trail",
-        noGpx: "No GPX",
+        noGpx: "No GPX: unknown profile",
+        notPlannable: "Distance or climb missing",
         noImage: "No image",
       },
       admin: {
@@ -749,6 +750,7 @@ export const en: Translations = {
       errors: {
         authRequired: "Please sign in to use the race catalog.",
         createFailed: "Unable to create a plan from this race.",
+        missingCourseData: "The distance or the climb of this race is not known yet, so we cannot build a reliable plan. Choose another race.",
       },
       messages: {
         created: "Catalog race loaded. Your plan is ready to customize.",

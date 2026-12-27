@@ -10,6 +10,8 @@ export type ChronologyViewProps = {
   locale: PlanLocale;
   /** Free preview: sections at/after this index are blurred and inert behind a lock line. */
   lockedFromIndex?: number;
+  /** Race without GPX: D+ and D- are spread evenly, so they carry an « ≈ » like in the other views. */
+  isElevationEstimated?: boolean;
   renderLockedCta?: () => ReactNode;
 };
 
@@ -50,13 +52,16 @@ function SectionBlock({
   locale,
   isFirst,
   stationKm,
+  isElevationEstimated,
 }: {
   section: ChronologySection;
   locale: PlanLocale;
   isFirst: boolean;
   stationKm: number;
+  isElevationEstimated: boolean;
 }) {
   const t = copy[locale];
+  const approx = isElevationEstimated ? "≈ " : "";
   const fromName = isFirst && !section.fromName ? t.start : section.fromName;
   return (
     <li>
@@ -79,10 +84,12 @@ function SectionBlock({
           </span>
           <span className={`${mono} tabular-nums`}>· {formatDecimal(section.distanceKm, locale, 1)} km</span>
           <span className={`${mono} inline-flex items-center gap-1 tabular-nums`}>
-            <SummitIcon size={13} strokeWidth={2} /> {formatInteger(section.dPlus, locale)} m
+            <SummitIcon size={13} strokeWidth={2} /> {approx}
+            {formatInteger(section.dPlus, locale)} m
           </span>
           <span className={`${mono} inline-flex items-center gap-1 tabular-nums`}>
-            <DescentIcon size={13} strokeWidth={2} color="#3F6F8F" /> {formatInteger(section.dMinus, locale)} m
+            <DescentIcon size={13} strokeWidth={2} color="#3F6F8F" /> {approx}
+            {formatInteger(section.dMinus, locale)} m
           </span>
           <span className={`${mono} tabular-nums`}>· {formatDurationMinutes(section.durationMin, locale)}</span>
         </p>
@@ -125,7 +132,13 @@ function startKms(sections: ChronologySection[]): number[] {
   return out;
 }
 
-export function ChronologyView({ sections, locale, lockedFromIndex, renderLockedCta }: ChronologyViewProps) {
+export function ChronologyView({
+  sections,
+  locale,
+  lockedFromIndex,
+  isElevationEstimated = false,
+  renderLockedCta,
+}: ChronologyViewProps) {
   const t = copy[locale];
   if (sections.length === 0) {
     return <p className="rounded-xl bg-[#F4F2EC] px-4 py-6 text-center text-[13.5px] text-[#5C6450]">{t.noSections}</p>;
@@ -140,7 +153,14 @@ export function ChronologyView({ sections, locale, lockedFromIndex, renderLocked
     <div className="space-y-4">
       <ol className="space-y-1">
         {visible.map((section, index) => (
-          <SectionBlock key={section.key} section={section} locale={locale} isFirst={index === 0} stationKm={kms[index]} />
+          <SectionBlock
+            key={section.key}
+            section={section}
+            locale={locale}
+            isFirst={index === 0}
+            stationKm={kms[index]}
+            isElevationEstimated={isElevationEstimated}
+          />
         ))}
       </ol>
 
@@ -158,6 +178,7 @@ export function ChronologyView({ sections, locale, lockedFromIndex, renderLocked
                 locale={locale}
                 isFirst={false}
                 stationKm={kms[(lockIndex ?? 0) + index]}
+                isElevationEstimated={isElevationEstimated}
               />
             ))}
           </ol>

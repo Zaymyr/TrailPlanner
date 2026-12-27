@@ -1,3 +1,5 @@
+import { FATIGUE_STEP_KM, resolveUnknownElevationLossM } from "@trailplanner/shared";
+
 import { DEFAULT_FATIGUE_LEVEL, estimateEffortDurationSeconds } from "./pacing";
 
 /**
@@ -52,12 +54,6 @@ export function isValidFlatPace(value: number | null | undefined): value is numb
 }
 
 /**
- * From this climb rate (m of D+ per km) a course without a known D- is read as
- * uphill only (vertical kilometer, summit finish) instead of a loop.
- */
-export const UPHILL_ONLY_GAIN_PER_KM = 120;
-
-/**
  * D- used by the estimate when no elevation profile is available. A stored D- of
  * 0 is an import placeholder on most catalogue races, so it is read as unknown:
  * a trail that climbs also comes back down, except on uphill-only formats.
@@ -67,17 +63,8 @@ export function resolveElevationLossM(
   distanceKm: number,
 ): number {
   if (course.elevationLossM !== null && course.elevationLossM > 0) return course.elevationLossM;
-  const gain = course.elevationGainM ?? 0;
-  if (gain <= 0 || distanceKm <= 0) return 0;
-  return gain / distanceKm >= UPHILL_ONLY_GAIN_PER_KM ? 0 : gain;
+  return resolveUnknownElevationLossM(course.elevationGainM ?? 0, distanceKm);
 }
-
-/**
- * Fatigue grows with the elapsed time, so a leg is computed in steps of this
- * length at most. Without it a course with no known aid station would be one
- * single leg, and its time would depend on the number of stations published.
- */
-const FATIGUE_STEP_KM = 5;
 
 type Profile = { km: number[]; gain: number[]; loss: number[] };
 
