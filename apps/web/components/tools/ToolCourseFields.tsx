@@ -11,6 +11,7 @@ import {
   parseToolDistanceKm,
   parseToolGainM,
   takeHandedOverToolCourse,
+  type HandedOverToolCourse,
   type ToolCourse,
   type ToolCoursePresetId,
 } from "../../lib/tool-course";
@@ -24,9 +25,10 @@ type CourseErrors = { distance?: string; gain?: string };
 
 /**
  * Course of a public tool: a typical format, a catalogue race or typed figures. `onChange`
- * runs on every edit, so the tool can hide a result that no longer matches the form. It must be stable (`useCallback`).
+ * runs on every edit, so the tool can hide a result that no longer matches the form. `onHandOver`
+ * receives what the previous tool left. Both must be stable (`useCallback`).
  */
-export function useToolCourse(onChange: () => void) {
+export function useToolCourse(onChange: () => void, onHandOver?: (course: HandedOverToolCourse) => void) {
   const [presetId, setPresetId] = useState<ToolCoursePresetId | null>(DEFAULT_PRESET.id);
   const [distance, setDistance] = useState(String(DEFAULT_PRESET.distanceKm));
   const [gain, setGain] = useState(String(DEFAULT_PRESET.elevationGainM));
@@ -47,7 +49,8 @@ export function useToolCourse(onChange: () => void) {
     setPresetId(null);
     setRace(course.race);
     fill(course);
-  }, [fill]);
+    onHandOver?.(course);
+  }, [fill, onHandOver]);
 
   const release = () => {
     setPresetId(null);

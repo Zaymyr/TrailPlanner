@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { estimableRaceSchema, type EstimableRace } from "./race-estimate-search";
+import type { FlatPaceMode } from "./trail-time-calculator";
 
 /** Course input shared by the public tools: starting formats, parsing and the hand-over from one tool to the next. */
 export const TOOL_DISTANCE_MIN_KM = 1;
@@ -36,8 +37,11 @@ export function parseToolGainM(value: string): number | null {
   return meters !== null && meters <= TOOL_GAIN_MAX_M ? Math.round(meters) : null;
 }
 
-/** What one tool passes to the next: the course and, after the time calculator, its duration without the pauses. */
-export type HandedOverToolCourse = ToolCourse & { durationHours?: number };
+/** Level typed in a tool: a pace, a 10 km time (minutes and seconds) or a UTMB Index (`first` alone). */
+export type ToolPaceInput = { mode: FlatPaceMode; first: string; second: string };
+
+/** What one tool passes to the next: the course, its duration without the pauses and the level, when it knows them. */
+export type HandedOverToolCourse = ToolCourse & { durationHours?: number; pace?: ToolPaceInput };
 
 const HANDOVER_STORAGE_KEY = "runner.toolCourse";
 
@@ -46,6 +50,13 @@ const handoverSchema = z.object({
   elevationGainM: z.number().min(0).max(TOOL_GAIN_MAX_M),
   race: estimableRaceSchema.nullable(),
   durationHours: z.number().positive().optional(),
+  pace: z
+    .object({
+      mode: z.enum(["pace", "flat10k", "utmb"]),
+      first: z.string().regex(/^\d{1,4}$/),
+      second: z.string().regex(/^\d{0,2}$/),
+    })
+    .optional(),
 });
 
 /** Called on the link to another tool, so the runner does not type the same course twice. */

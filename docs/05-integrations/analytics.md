@@ -689,11 +689,11 @@ Presentation only (text sizes, touch targets, mobile header), see [Organizer Rac
 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-Helpers in `apps/web/lib/product-analytics.ts`, consent-gated like the other web events. The values typed by the runner (distance, D+, pace, index) are never sent.
+Helpers in `apps/web/lib/product-analytics.ts`, consent-gated like the other web events. The values typed by the runner (distance, D+, pace, index, start time, cutoffs) are never sent.
 
 | Event | Where | Properties |
 |---|---|---|
-| `tool calculated` | `/calculateur-temps-trail`, `/calculateur-km-effort` and `/calculateur-glucides-trail`, each displayed result (not the embedded widget, nor a shared result that opens already calculated) | `tool` (trail_time, km_effort, carbs), `input` (trail_time: pace, flat10k, utmb; km_effort: race, figures; carbs: preset, figures), `source_race` when a catalogue race was chosen |
-| `tool cta clicked` | the links under the result, and « Tu ne connais pas ton temps ? » in the carb form | `tool`, `target` (planner, race_page, carb_calculator, trail_time_calculator), `source_race` |
+| `tool calculated` | `/calculateur-temps-trail`, `/calculateur-km-effort`, `/calculateur-barrieres-horaires` and `/calculateur-glucides-trail`, each displayed result (not the embedded widget, nor a shared result that opens already calculated) | `tool` (trail_time, km_effort, cutoffs, carbs), `input` (trail_time and cutoffs: pace, flat10k, utmb; km_effort: race, figures; carbs: preset, figures), `source_race` when a catalogue race was chosen |
+| `tool cta clicked` | the links under the result, and « Tu ne connais pas ton temps ? » in the carb form | `tool`, `target` (planner, race_page, carb_calculator, trail_time_calculator, cutoff_calculator), `source_race` |
 
 Reading: `tool calculated` (km_effort) -> `tool cta clicked` (trail_time_calculator) -> `tool calculated` (trail_time) -> `tool cta clicked` (planner) -> `quick estimate completed` -> `sign up completed`.

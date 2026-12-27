@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ToolFaq, ToolNextSteps, ToolPage, ToolSection } from "../../components/tools/ToolPage";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { CARB_CALCULATOR_PATH } from "../../lib/carb-calculator-embed";
-import { KM_EFFORT_CALCULATOR_PATH, TRAIL_TIME_CALCULATOR_PATH } from "../../lib/public-tools";
+import { CUTOFF_CALCULATOR_PATH, KM_EFFORT_CALCULATOR_PATH, TRAIL_TIME_CALCULATOR_PATH } from "../../lib/public-tools";
 import { buildTrailTimeTable } from "../../lib/trail-time-calculator";
 import {
   REFERENCE_FLAT_PACES,
@@ -129,6 +129,11 @@ export default function TrailTimeCalculatorPage() {
         title="Et maintenant ?"
         links={[
           {
+            href: CUTOFF_CALCULATOR_PATH,
+            label: "Calculateur de barrières horaires",
+            description: "Compare tes passages aux heures limites de ta course et vois ta marge.",
+          },
+          {
             href: CARB_CALCULATOR_PATH,
             label: "Calculateur de glucides",
             description: "Avec ta durée de course, trouve combien de glucides viser par heure.",
@@ -142,11 +147,6 @@ export default function TrailTimeCalculatorPage() {
             href: "/courses",
             label: "Calendrier des trails",
             description: "Choisis ta prochaine course et vois son temps estimé pour trois niveaux.",
-          },
-          {
-            href: KM_EFFORT_CALCULATOR_PATH,
-            label: "Calculateur de km-effort",
-            description: "Compare la difficulté de deux courses en un seul chiffre.",
           },
         ]}
       />

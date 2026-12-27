@@ -1,12 +1,13 @@
 import { CARB_CALCULATOR_PATH } from "./carb-calculator-embed";
 
 /**
- * The public, account-free tools. One list feeds the `/outils` page, the footer,
- * the sitemap, `/llms.txt` and the active state of the « Outils » menu entry.
+ * The public, account-free tools. One list feeds the `/outils` page, the footer, the
+ * sitemap and the active state of the « Outils » menu entry; `/llms.txt` has its own lines.
  */
 export const TOOLS_HUB_PATH = "/outils";
 export const TRAIL_TIME_CALCULATOR_PATH = "/calculateur-temps-trail";
 export const KM_EFFORT_CALCULATOR_PATH = "/calculateur-km-effort";
+export const CUTOFF_CALCULATOR_PATH = "/calculateur-barrieres-horaires";
 
 export type PublicTool = {
   path: string;
@@ -18,7 +19,7 @@ export type PublicTool = {
   description: string;
 };
 
-/** In the order a runner uses them: the course, the time, then the fuel. */
+/** In the order a runner uses them: the course, the time, the cutoffs, then the fuel. */
 export const PUBLIC_TOOLS: readonly PublicTool[] = [
   {
     path: KM_EFFORT_CALCULATOR_PATH,
@@ -33,6 +34,13 @@ export const PUBLIC_TOOLS: readonly PublicTool[] = [
     footerLabel: { fr: "Temps trail", en: "Trail time" },
     question: "En combien de temps je la termine ?",
     description: "Avec ton allure sur le plat ou ton indice UTMB, estime ton temps et tes passages aux ravitos.",
+  },
+  {
+    path: CUTOFF_CALCULATOR_PATH,
+    name: "Calculateur de barrières horaires",
+    footerLabel: { fr: "Barrières horaires", en: "Cutoff times" },
+    question: "Est-ce que je passe les barrières ?",
+    description: "Saisis les heures limites de ta course et vois ta marge à chacune, avec la plus juste.",
   },
   {
     path: CARB_CALCULATOR_PATH,

@@ -45,6 +45,7 @@ export function buildLlmsTxt({
     link(siteUrl, "/outils", "Outils trail", "les calculateurs gratuits, dans l’ordre où un coureur les utilise"),
     link(siteUrl, "/calculateur-km-effort", "Calculateur de km-effort", "distance et D+ réunis en un seul chiffre (distance + D+ ÷ 100), avec les km-effort de courses connues et le barème en points ITRA"),
     link(siteUrl, "/calculateur-temps-trail", "Calculateur de temps trail", "temps de course estimé à partir de la distance, du D+ et de l’allure sur le plat ou de l’indice UTMB, avec un tableau du 10 au 170 km"),
+    link(siteUrl, "/calculateur-barrieres-horaires", "Calculateur de barrières horaires", "marge du coureur à chaque barrière horaire d’un trail, à partir de l’heure de départ, des heures limites et de l’allure, avec les barrières habituelles du 20 au 170 km"),
     link(siteUrl, "/calculateur-glucides-trail", "Calculateur de glucides trail", "combien de grammes de glucides par heure viser en trail selon la durée et la tolérance digestive, avec un tableau de 30 min à 24 h et les études citées"),
     link(siteUrl, "/methodologie", "Méthodologie", "comment sont construits les calculateurs, les fiches course et les contenus nutrition"),
     "",

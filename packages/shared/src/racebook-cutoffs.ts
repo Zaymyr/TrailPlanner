@@ -21,6 +21,8 @@ export type OfficialCutoffInput = {
   id: string;
   km: number;
   cutoff: string | null | undefined;
+  /** Day entered by the organizer, counted from the race date: it wins over the course order. */
+  dayOffset?: number | null;
 };
 
 /** A resolved race-day clock: calendar date (when known), HH:mm and day offset from the race date. */
@@ -104,6 +106,14 @@ export function resolveOfficialCutoffSchedule(
     .forEach((entry) => {
       const parsed = parseOrganizerCutoff(entry.cutoff);
       if (!parsed) return;
+      if (typeof entry.dayOffset === "number" && Number.isInteger(entry.dayOffset) && entry.dayOffset >= 0) {
+        const elapsed = entry.dayOffset * DAY_MINUTES + parsed.minuteOfDay - departureMinute;
+        if (elapsed >= 0) {
+          schedule[entry.id] = elapsed;
+          previous = elapsed;
+          return;
+        }
+      }
       const dayOffset = parsed.date ? daysBetweenRaceDateAnd(raceDate, parsed.date) : null;
       let elapsed: number | null = dayOffset === null
         ? null

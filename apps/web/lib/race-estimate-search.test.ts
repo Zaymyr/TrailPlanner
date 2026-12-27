@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEMO_EVENT_ID } from "./demo-race";
 import type { PublicRace } from "./public-races";
-import { RACE_ESTIMATE_SEARCH_LIMIT, raceEstimateSearchResponseSchema, searchEstimableRaces } from "./race-estimate-search";
+import { RACE_ESTIMATE_SEARCH_PAGE_SIZE, raceEstimateSearchResponseSchema, searchEstimableRaces } from "./race-estimate-search";
 
 const TODAY = "2026-12-27";
 
@@ -74,17 +74,46 @@ describe("searchEstimableRaces", () => {
     ];
     const idsFor = (query: string) => searchEstimableRaces(races, query, TODAY).races.map((item) => item.id);
     expect(idsFor("templiers")).toEqual(["grand-trail", "kd-trail"]);
-    expect(idsFor("UTMB")).toEqual(["utmb", "vietnam", "occ"]);
+    // The formats of an event stay together: UTMB and OCC, then the other event.
+    expect(idsFor("UTMB")).toEqual(["utmb", "occ", "vietnam"]);
     expect(idsFor("occ")).toEqual(["occ", "occitanie"]);
   });
 
-  it("lists the soonest races first and reports how many were found", () => {
-    const races = Array.from({ length: RACE_ESTIMATE_SEARCH_LIMIT + 3 }, (_, index) =>
-      race({ id: `race-${index}`, date: `2027-06-${String(30 - index).padStart(2, "0")}` }),
+  it("filters from the first letter: names first, then places, and inside a word from three letters", () => {
+    const races = [
+      race({ id: "romagnatoise", eventId: "romagnatoise", eventName: "La Romagnatoise", location: "Romagnat", date: "2027-01-30" }),
+      race({ id: "place", eventId: "place", eventName: "Trail du Lac", location: "Mareuil", date: "2027-02-01" }),
+      race({ id: "maures", eventId: "maures", date: "2027-05-01" }),
+      race({ id: "marathon", eventId: "marathon", eventName: "Marathon du Mont-Blanc", location: "Chamonix", date: "2027-06-27" }),
+      race({ id: "saintelyon", eventId: "saintelyon", eventName: "SaintéLyon", location: "Saint-Étienne", date: "2027-11-28" }),
+    ];
+    const idsFor = (query: string) => searchEstimableRaces(races, query, TODAY).races.map((item) => item.id);
+    expect(idsFor("ma")).toEqual(["marathon", "maures", "place"]);
+    expect(idsFor("m")).toEqual(["marathon", "maures", "place"]);
+    expect(idsFor("magna")).toEqual(["romagnatoise"]);
+    expect(idsFor("lyon")).toEqual(["saintelyon"]);
+  });
+
+  it("lists every race without a text, the formats of an event by distance", () => {
+    const races = [
+      race({ id: "later", eventId: "later", date: "2027-08-01" }),
+      race({ id: "long", distanceKm: 50, date: "2027-05-01" }),
+      race({ id: "short", distanceKm: 12, name: "12 km", date: "2027-05-02" }),
+    ];
+    expect(searchEstimableRaces(races, "", TODAY).races.map((item) => item.id)).toEqual(["short", "long", "later"]);
+  });
+
+  it("reads the soonest races first, page by page", () => {
+    const count = RACE_ESTIMATE_SEARCH_PAGE_SIZE + 3;
+    const races = Array.from({ length: count }, (_, index) =>
+      race({ id: `race-${index}`, eventId: `event-${index}`, date: new Date(Date.UTC(2027, 5, count - index)).toISOString() }),
     );
-    const response = searchEstimableRaces(races, "maures", TODAY);
-    expect(response.total).toBe(RACE_ESTIMATE_SEARCH_LIMIT + 3);
-    expect(response.races).toHaveLength(RACE_ESTIMATE_SEARCH_LIMIT);
-    expect(response.races[0].id).toBe(`race-${RACE_ESTIMATE_SEARCH_LIMIT + 2}`);
+    const first = searchEstimableRaces(races, "maures", TODAY);
+    expect(first.total).toBe(count);
+    expect(first.races).toHaveLength(RACE_ESTIMATE_SEARCH_PAGE_SIZE);
+    expect(first.races[0].id).toBe(`race-${count - 1}`);
+
+    const second = searchEstimableRaces(races, "maures", TODAY, RACE_ESTIMATE_SEARCH_PAGE_SIZE);
+    expect(second.races.map((item) => item.id)).toEqual(["race-2", "race-1", "race-0"]);
   });
 });

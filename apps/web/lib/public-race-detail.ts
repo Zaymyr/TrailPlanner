@@ -30,6 +30,7 @@ import {
 } from "./public-races";
 import { getSupabaseServiceConfig, type SupabaseServiceConfig } from "./supabase";
 import { PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
+import { readCatalogueSchedule, readCatalogueStationCutoff } from "./public-catalogue-schedule";
 import { publicRaceGpxDownloadPath } from "./race-gpx-download";
 
 const PUBLIC_RACE_GPX_FETCH_TIMEOUT_MS = 15_000;
@@ -93,6 +94,8 @@ const publicModuleSettingSchema = z.object({
   is_enabled: z.boolean(),
 });
 
+const eventOrganizerSchema = z.object({ id: z.string() });
+
 const publicCapabilityGrantSchema = z.object({
   capability_key: organizerFeatureKeySchema,
   status: z.enum(["active", "revoked"]),
@@ -124,6 +127,8 @@ export type PublicRaceAidStation = {
   cumulativeElevationGainM: number | null;
   cumulativeElevationLossM: number | null;
   cutoffTime: string | null;
+  /** Day of the cutoff chosen by the organizer, counted from the race date. */
+  cutoffDayOffset: number | null;
   waterAvailable: boolean;
   solidAvailable: boolean;
   assistanceAllowed: boolean;
@@ -164,6 +169,7 @@ export type PublicRacePractical = {
     schedule: {
       startTime: string | null;
       finishCutoffTime: string | null;
+      finishCutoffDayOffset: number | null;
       cutoffNote: string | null;
       note: string | null;
     };
@@ -282,6 +288,27 @@ async function loadPublicOrganizerModules(
   return { modules, aidStationsExplicitlyDisabled };
 }
 
+/**
+ * True when nobody ever managed the event in the organizer dashboard, so its stored schedule can only
+ * be catalogue data. A revoked organizer counts: their unpublished draft may still be stored.
+ */
+async function hasNeverHadOrganizer(config: SupabaseServiceConfig, eventId: string | null): Promise<boolean> {
+  if (!eventId) return true;
+  try {
+    const rows = await fetchServiceRows(
+      config,
+      `race_event_organizers?event_id=eq.${encodeURIComponent(eventId)}&select=id&limit=1`,
+      eventOrganizerSchema,
+    );
+    return rows.length === 0;
+  } catch (error) {
+    // Supabase unreachable: let ISR keep the last good page. Any other failure hides the schedule.
+    if (isPublicRacesUpstreamFailure(error)) throw error;
+    console.error("Unable to check public race organizers", error);
+    return false;
+  }
+}
+
 export function buildPublicRaceRoutePreview(gpxContent: string, maxPoints = 600): PublicRaceRoutePreview {
   const parsed = parseGpx(gpxContent);
   const step = Math.max(1, Math.ceil(parsed.points.length / maxPoints));
@@ -325,7 +352,7 @@ const emptyDetail = (race: PublicRace): PublicRaceDetail => ({
   aidStations: [],
   aidStationDetails: null,
   commonPractical: {
-    schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
+    schedule: { startTime: null, finishCutoffTime: null, finishCutoffDayOffset: null, cutoffNote: null, note: null },
     equipment: { items: [], note: null },
     bibPickup: { locations: [], schedule: null, requiredDocuments: null, thirdPartyPickupAllowed: null, thirdPartyPickupConditions: null, equipmentCheck: null, note: null },
     access: { startAddress: null, startLocation: { label: null, googleMapsUrl: null }, finishAddress: null, finishLocation: { label: null, googleMapsUrl: null }, officialParkings: null, shuttles: null, shuttleSchedule: null, roadRestrictions: null, mapUrl: null, note: null },
@@ -333,7 +360,7 @@ const emptyDetail = (race: PublicRace): PublicRaceDetail => ({
     services: { supporters: null, accommodations: null, restaurants: null, recovery: null, partners: null, note: null },
   },
   practical: {
-    schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
+    schedule: { startTime: null, finishCutoffTime: null, finishCutoffDayOffset: null, cutoffNote: null, note: null },
     equipment: { items: [], note: null },
     bibPickup: {
       locations: [],
@@ -377,6 +404,7 @@ const buildPublicPractical = (
     schedule: {
       startTime: publicModules.aid_stations ? runner.schedule.startTime : null,
       finishCutoffTime: publicModules.aid_stations ? runner.schedule.finishCutoffTime : null,
+      finishCutoffDayOffset: publicModules.aid_stations ? runner.schedule.finishCutoffDayOffset : null,
       cutoffNote: publicModules.aid_stations ? runner.schedule.cutoffNote : null,
       note: publicModules.aid_stations ? runner.schedule.note : null,
     },
@@ -491,13 +519,15 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
     ) as Record<OrganizerModuleKey, boolean>;
     const aidStationSummaryIsPublic = !moduleState.aidStationsExplicitlyDisabled;
     const aidStationDetailIsPublic = publicModules.aid_stations;
+    const catalogueScheduleIsPublic =
+      !racebookIsLive && aidStationSummaryIsPublic && (await hasNeverHadOrganizer(config, sourceRace.event_id));
 
     const eventDetails = parseOrganizerEventDetails(events[0]?.organizer_details);
     const raceDetails = parseOrganizerRaceDetails(sourceRace.organizer_details);
     const runner = buildRunnerOrganizerDetails(eventDetails, raceDetails);
     const eventRunner = buildRunnerOrganizerDetails(eventDetails, parseOrganizerRaceDetails(null));
     const [stationResult, routePreview] = await Promise.all([
-      aidStationSummaryIsPublic ? (aidStationDetailIsPublic
+      aidStationSummaryIsPublic ? (aidStationDetailIsPublic || catalogueScheduleIsPublic
         ? fetchServiceRows(
             config,
             `race_aid_stations?race_id=eq.${encodeURIComponent(race.id)}&select=id,name,km,water_available,solid_available,assistance_allowed,notes,order_index,organizer_details&order=order_index.asc,km.asc`,
@@ -522,7 +552,27 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
       waterAvailable: station.water_available ?? true,
       solidAvailable: station.solid_available ?? true,
     }));
-    const aidStationDetails = stationResult.detailed
+    const catalogueStations = stationResult.detailed && catalogueScheduleIsPublic
+      ? stationResult.rows.flatMap((station) => {
+          const cutoff = readCatalogueStationCutoff(station.organizer_details, race.date);
+          // Everything but the cutoff stays behind the Livret.
+          return cutoff ? [{
+            id: station.id,
+            name: station.name,
+            distanceKm: station.km,
+            altitudeM: null,
+            cumulativeElevationGainM: null,
+            cumulativeElevationLossM: null,
+            ...cutoff,
+            waterAvailable: station.water_available ?? true,
+            solidAvailable: station.solid_available ?? true,
+            assistanceAllowed: false,
+            dropBagAvailable: false,
+            note: null,
+          }] : [];
+        })
+      : [];
+    const aidStationDetails = stationResult.detailed && aidStationDetailIsPublic
       ? stationResult.rows.map((station) => {
           const details = parseOrganizerAidStationDetails(station.organizer_details);
           return {
@@ -533,6 +583,7 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
             cumulativeElevationGainM: details.cumulativeElevationGainM,
             cumulativeElevationLossM: details.cumulativeElevationLossM,
             cutoffTime: details.cutoffTime,
+            cutoffDayOffset: details.cutoffDayOffset,
             waterAvailable: station.water_available ?? true,
             solidAvailable: station.solid_available ?? true,
             assistanceAllowed: station.assistance_allowed ?? true,
@@ -540,6 +591,11 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
             note: details.organizerNote ?? station.notes ?? null,
           };
         })
+      : catalogueStations.length ? catalogueStations : null;
+
+    const practical = buildPublicPractical(runner, publicModules);
+    const catalogueSchedule = catalogueScheduleIsPublic
+      ? readCatalogueSchedule(sourceRace.organizer_details, raceDetails.schedule, race)
       : null;
 
     return {
@@ -562,7 +618,9 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
       aidStations,
       aidStationDetails,
       commonPractical: buildPublicPractical(eventRunner, publicModules),
-      practical: buildPublicPractical(runner, publicModules),
+      practical: catalogueSchedule
+        ? { ...practical, schedule: { ...practical.schedule, ...catalogueSchedule } }
+        : practical,
     };
   } catch (error) {
     console.error("Unable to load public race detail", error);
