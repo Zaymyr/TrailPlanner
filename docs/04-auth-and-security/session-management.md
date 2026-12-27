@@ -6,6 +6,7 @@ last_verified: 2026-12-17
 ai_priority: high
 related_files:
   - apps/web/app/hooks/useVerifiedSession.tsx
+  - apps/web/lib/access-token-expiry.ts
   - apps/web/lib/entitlements-client.ts
   - apps/web/lib/auth-storage.ts
   - apps/web/app/api/auth/session/route.ts
@@ -55,7 +56,8 @@ Persisting a session dispatches:
 - page visibility/focus, only when the last successful verification of the current stored token is older than five minutes (each verification costs two serverless calls: `/api/auth/session` and `/api/entitlements`);
 - browser storage changes;
 - `trailplanner:session-updated`;
-- periodic interval around 30 minutes.
+- periodic interval around 30 minutes;
+- one second after the `exp` of the current access token (`lib/access-token-expiry.ts`, read without verification, never used as an access decision): `/api/auth/session` renews a token only once it is rejected, so an open page would otherwise keep sending an expired token until the next focus or interval.
 
 When `trailplanner:session-updated` arrives during an older verification request, the provider waits for that request and starts a fresh verification from the newly stored tokens. An older 401 or successful response is not allowed to clear or replace a newer stored access token. This prevents a successful sign-in from leaving the next organizer page in its signed-out state until a manual reload.
 
@@ -97,6 +99,7 @@ The route also sets HTTP-only cookies for web requests.
 - Keep access-token and refresh-token handling synchronized with mobile/web session expectations.
 - Do not use the verified-session `isLoading` flag as an entitlement-readiness signal; premium-gated consumers must observe `isEntitlementsLoading` as well.
 - Resend contact sync is best-effort and must not block session verification, entitlements refresh, or sign-out cleanup.
+- The organizer dashboard also replays a request once after a 401: it awaits `refresh({ afterCurrent: true })`, reads the renewed token from storage and sends the same request again (`useOrganizerSession`). No other page does.
 
 ## Related Docs
 

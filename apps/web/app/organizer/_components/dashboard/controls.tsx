@@ -20,7 +20,7 @@ export function ContextualHelp({ text, label = "Plus d’informations" }: { text
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
         onBlur={() => setOpen(false)}
-        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-xs font-bold text-muted-foreground transition hover:border-brand-border hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="organizer-hit-area relative inline-flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-xs font-bold text-muted-foreground transition hover:border-brand-border hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         ?
       </button>
@@ -95,6 +95,7 @@ export function SegmentedChoice<T extends string>({
   onChange,
   disabled,
   className,
+  showLabel = false,
 }: {
   label: string;
   value: T;
@@ -102,20 +103,25 @@ export function SegmentedChoice<T extends string>({
   onChange: (value: T) => void;
   disabled?: boolean;
   className?: string;
+  /** Shows the field name above the choices, when nothing else on screen names them. */
+  showLabel?: boolean;
 }) {
   const groupName = useId();
+  // Four choices do not fit on one line in a half-width column: they wrap two by two.
+  const isWrapped = options.length > 3;
 
   return (
     <fieldset className={cn("min-w-0", className)} disabled={disabled} data-organizer-field={organizerFieldAnchor(label)}>
-      <legend className="sr-only">{label}</legend>
-      <div className="inline-grid auto-cols-fr grid-flow-col rounded-md border border-border bg-surface-muted p-0.5" role="radiogroup" aria-label={label}>
+      <legend className={showLabel ? "mb-1.5 text-sm font-medium" : "sr-only"}>{label}</legend>
+      <div className={cn("rounded-md border border-border bg-surface-muted p-0.5", isWrapped ? "grid grid-cols-2" : "inline-grid auto-cols-fr grid-flow-col")} role="radiogroup" aria-label={label}>
         {options.map((option) => {
           const checked = option.value === value;
           return (
             <label
               key={option.value}
               className={cn(
-                "cursor-pointer whitespace-nowrap rounded px-2.5 py-1.5 text-xs font-semibold transition focus-within:outline focus-within:outline-2 focus-within:outline-ring",
+                "flex cursor-pointer items-center justify-center rounded px-2.5 py-1.5 text-xs font-semibold transition focus-within:outline focus-within:outline-2 focus-within:outline-ring",
+                isWrapped ? "min-h-10 text-center" : "whitespace-nowrap",
                 checked ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
                 disabled && "cursor-not-allowed opacity-60"
               )}
@@ -180,7 +186,7 @@ export function LiveToggle({
       className="inline-flex h-9 items-center gap-2 rounded-full border border-border bg-background px-3 text-sm font-semibold text-foreground transition hover:border-brand-border disabled:cursor-not-allowed disabled:opacity-60"
       aria-pressed={checked}
     >
-      <span className={cn("relative h-5 w-9 rounded-full transition", checked ? "bg-brand" : "bg-muted")}>
+      <span className={cn("relative h-5 w-9 rounded-full transition", checked ? "bg-brand" : "bg-muted-foreground/85")}>
         <span
           className={cn(
             "absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition",
@@ -232,7 +238,7 @@ export function RacebookVisibilityControl({
             <label
               key={option.value}
               className={cn(
-                "group/visibility relative cursor-pointer rounded-md px-2.5 py-1.5 text-center text-xs font-semibold transition sm:px-3",
+                "group/visibility relative flex cursor-pointer items-center justify-center rounded-md px-2.5 py-1.5 text-center text-xs font-semibold transition sm:px-3",
                 checked
                   ? option.value === "public"
                     ? "bg-brand text-white shadow-sm"
@@ -276,7 +282,7 @@ export function StatusBadge({ status }: { status: OrganizerModuleStatus }) {
   return (
     <span
       className={cn(
-        "rounded-full border px-2 py-1 text-[11px] font-semibold",
+        "rounded-full border px-2 py-1 text-xs font-semibold",
         status === "complete" && "border-emerald-300 bg-emerald-50 text-emerald-700",
         status === "incomplete" && "border-amber-300 bg-amber-50 text-amber-700",
         status === "empty" && "border-border bg-muted text-muted-foreground"
@@ -293,7 +299,7 @@ export function LevelBadge({ level }: { level: OrganizerModuleLevel }) {
     recommended: "Recommandé",
     optional: "Optionnel",
   };
-  return <span className="rounded-full border border-border bg-background px-2 py-1 text-[11px] font-semibold text-muted-foreground">{labels[level]}</span>;
+  return <span className="rounded-full border border-border bg-background px-2 py-1 text-xs font-semibold text-muted-foreground">{labels[level]}</span>;
 }
 
 export function TextField({
@@ -339,7 +345,7 @@ export function TextField({
     <div className="space-y-1" data-organizer-field={organizerFieldAnchor(label)}>
       <div className="flex items-center gap-1.5">
         <Label htmlFor={inputId}>{label}</Label>
-        {required ? <span className="rounded-full bg-brand-surface px-2 py-0.5 text-[11px] font-semibold text-brand">Requis</span> : null}
+        {required ? <span className="rounded-full bg-brand-surface px-2 py-0.5 text-xs font-semibold text-brand">Requis</span> : null}
         {hint ? <ContextualHelp text={hint} /> : null}
       </div>
       <Input
@@ -360,7 +366,7 @@ export function TextField({
         aria-describedby={showError ? errorId : undefined}
         className={showError ? "border-red-500 bg-red-50/50 focus-visible:outline-red-500" : undefined}
       />
-      {showError ? <p id={errorId} className="text-xs font-medium text-red-700">{errorMessage ?? "Ce champ est requis."}</p> : null}
+      {showError ? <p id={errorId} className="text-sm font-medium text-red-700">{errorMessage ?? "Ce champ est requis."}</p> : null}
     </div>
   );
 }
@@ -420,7 +426,7 @@ export function NumberField({
           readOnly && "bg-muted/40 text-muted-foreground"
         )}
       />
-      {showError ? <p id={errorId} className="text-xs font-medium text-red-700">{errorMessage ?? "Saisis une valeur valide."}</p> : null}
+      {showError ? <p id={errorId} className="text-sm font-medium text-red-700">{errorMessage ?? "Saisis une valeur valide."}</p> : null}
     </div>
   );
 }
@@ -469,7 +475,7 @@ export function TextAreaField({
         aria-invalid={showError || undefined}
         aria-describedby={showError ? errorId : undefined}
       />
-      {showError ? <p id={errorId} className="text-xs font-medium text-red-700">{errorMessage ?? "Ce champ est requis."}</p> : null}
+      {showError ? <p id={errorId} className="text-sm font-medium text-red-700">{errorMessage ?? "Ce champ est requis."}</p> : null}
     </div>
   );
 }

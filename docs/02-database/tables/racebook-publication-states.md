@@ -80,3 +80,9 @@ where race_id = :race_id;
 - [RLS Policies](../rls-policies.md)
 
 Publication checks and partner slots (2026-11-09): pre-publication checks and the Matériel/hébergement partner slots read the built snapshot and their own table only. They do not read, write or change this domain's rows or contracts.
+
+## Edition read (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`loadEditionPublicationStates` reads the states of an edition and the version, date and hash of their current publications in two requests. A draft snapshot is built only for published formats whose `draft_revision` differs from `published_source_revision`; if that build fails, the revisions alone decide and the format is reported as having unpublished changes. It is served by `GET /api/organizer/editions/[id]/publications` after the event membership check and writes nothing.

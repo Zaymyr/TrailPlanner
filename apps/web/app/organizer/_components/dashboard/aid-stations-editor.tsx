@@ -12,6 +12,7 @@ import { formatKm, getGpxCoordinateAtDistance, normalizeClockInputValue } from "
 import { StationProductsBlock } from "./products-editor";
 import { AddressAutocompleteField } from "./address-autocomplete-field";
 import { LegacyConversionPanel } from "./legacy-conversion-panel";
+import { getCoursePointKey } from "./course-collections";
 import type {
   AidStationDraft,
   ProductFormValues,
@@ -130,8 +131,8 @@ export function AidStationsEditor({
     const index = aidStations.findIndex((station) => station.name === pendingSelection.name && station.distanceKm === pendingSelection.distanceKm);
     if (index < 0) return;
     const station = aidStations[index];
-    onExpandedStationKeyChange(station.id ?? `new-${index}`);
-    if (station.id) setPendingSelection(null);
+    onExpandedStationKeyChange(getCoursePointKey(station, `new-${index}`));
+    setPendingSelection(null);
   }, [aidStations, onExpandedStationKeyChange, pendingSelection]);
   const [isCompactViewport, setIsCompactViewport] = useState(false);
   useEffect(() => {
@@ -163,9 +164,9 @@ export function AidStationsEditor({
   const courseTimelinePoints: Array<{ key: string; kind: TimelineKind; name: string; distanceKm: number; time: string; dayOffset: number | null; index: number }> = [
     { key: "start", kind: "start" as const, name: "Départ", distanceKm: 0, time: startTime, dayOffset: 0, index: -1 },
     { key: "sas", kind: "sas" as const, name: startWaveCount > 0 ? `${startWaveCount} SAS de départ` : "Aucun SAS", distanceKm: 0, time: "", dayOffset: null, index: -1 },
-    ...aidStations.map((station, index) => ({ key: station.id ?? `new-${index}`, kind: "aid" as const, name: station.name || `Ravito ${index + 1}`, distanceKm: station.distanceKm, time: station.organizerDetails.cutoffTime ?? "", dayOffset: station.organizerDetails.cutoffDayOffset, index })),
-    ...supporterPoints.map((point, index) => ({ key: point.id ?? `supporter-${index}`, kind: "supporter" as const, name: point.name || `Suivi ${index + 1}`, distanceKm: point.distanceKm ?? 0, time: "", dayOffset: null, index })),
-    ...relayPoints.filter((point) => !point.raceAidStationId).map((point, index) => ({ key: point.id ?? `relay-${index}`, kind: "relay" as const, name: point.name || `Relais ${index + 1}`, distanceKm: point.distanceKm, time: point.cutoffTime, dayOffset: null, index })),
+    ...aidStations.map((station, index) => ({ key: getCoursePointKey(station, `new-${index}`), kind: "aid" as const, name: station.name || `Ravito ${index + 1}`, distanceKm: station.distanceKm, time: station.organizerDetails.cutoffTime ?? "", dayOffset: station.organizerDetails.cutoffDayOffset, index })),
+    ...supporterPoints.map((point, index) => ({ key: getCoursePointKey(point, `supporter-${index}`), kind: "supporter" as const, name: point.name || `Suivi ${index + 1}`, distanceKm: point.distanceKm ?? 0, time: "", dayOffset: null, index })),
+    ...relayPoints.filter((point) => !point.raceAidStationId).map((point, index) => ({ key: getCoursePointKey(point, `relay-${index}`), kind: "relay" as const, name: point.name || `Relais ${index + 1}`, distanceKm: point.distanceKm, time: point.cutoffTime, dayOffset: null, index })),
     { key: "finish", kind: "finish" as const, name: "Arrivée", distanceKm: activeRace.distance_km, time: finishCutoffTime, dayOffset: finishCutoffDayOffset, index: -1 },
   ].sort((left, right) => left.distanceKm - right.distanceKm || TIMELINE_KIND_ORDER[left.kind] - TIMELINE_KIND_ORDER[right.kind]);
   const linkedRelayStationIds = new Set(relayPoints.map((point) => point.raceAidStationId).filter(Boolean));
@@ -198,9 +199,9 @@ export function AidStationsEditor({
       document.getElementById("course-finish-cutoff")?.focus();
     }
   };
-  const selectedAidStationIndex = Math.max(0, aidStations.findIndex((station, index) => (station.id ?? `new-${index}`) === expandedStationKey));
+  const selectedAidStationIndex = Math.max(0, aidStations.findIndex((station, index) => getCoursePointKey(station, `new-${index}`) === expandedStationKey));
   const selectedAidStation = aidStations[selectedAidStationIndex] ?? null;
-  const selectedAidStationKey = selectedAidStation ? selectedAidStation.id ?? `new-${selectedAidStationIndex}` : null;
+  const selectedAidStationKey = selectedAidStation ? getCoursePointKey(selectedAidStation, `new-${selectedAidStationIndex}`) : null;
   const selectedProductsSlot = selectedAidStation?.id ? (
     <StationProductsBlock
       station={selectedAidStation}
@@ -281,17 +282,17 @@ export function AidStationsEditor({
                 <span className="min-w-0 flex-1">
                   <span className="flex min-w-0 items-center gap-1.5">
                     <span className={cn("truncate text-sm text-foreground", point.kind === "sas" ? "font-medium" : "font-semibold")} title={point.name}>{point.name}</span>
-                    {point.kind === "supporter" ? <span className="shrink-0 rounded bg-sky-100 px-1.5 text-[11px] font-semibold leading-5 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">Suivi</span> : null}
-                    {point.kind === "relay" ? <span className="shrink-0 rounded bg-violet-100 px-1.5 text-[11px] font-semibold leading-5 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200">Relais</span> : null}
+                    {point.kind === "supporter" ? <span className="shrink-0 rounded bg-sky-100 px-1.5 text-xs font-semibold leading-5 text-sky-800 dark:bg-sky-900/50 dark:text-sky-200">Suivi</span> : null}
+                    {point.kind === "relay" ? <span className="shrink-0 rounded bg-violet-100 px-1.5 text-xs font-semibold leading-5 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200">Relais</span> : null}
                   </span>
                   {point.kind !== "sas" ? (
                     <span className="mt-0.5 flex flex-wrap items-center gap-1">
-                      {isLifeBase ? <span className="rounded bg-brand px-1.5 text-[11px] font-semibold leading-5 text-brand-foreground">Base de vie</span> : null}
+                      {isLifeBase ? <span className="rounded bg-brand px-1.5 text-xs font-semibold leading-5 text-brand-foreground">Base de vie</span> : null}
                       {point.kind === "start" && point.time ? <span className="font-mono text-xs tabular-nums text-muted-foreground">{normalizeClockInputValue(point.time)}</span> : null}
                       {showsCutoff ? <CutoffChip time={normalizeClockInputValue(point.time) ?? ""} dayOffset={point.dayOffset} /> : null}
                       {station ? <ServiceLetters station={station} /> : null}
                       {supporter ? (
-                        <span className="text-[11px] text-sky-800 dark:text-sky-200">{[supporter.encouragementAllowed && "Encouragements", supporter.assistanceAllowed && "Assistance"].filter(Boolean).join(" · ") || "À configurer"}</span>
+                        <span className="text-xs text-sky-800 dark:text-sky-200">{[supporter.encouragementAllowed && "Encouragements", supporter.assistanceAllowed && "Assistance"].filter(Boolean).join(" · ") || "À configurer"}</span>
                       ) : null}
                     </span>
                   ) : null}
@@ -300,7 +301,7 @@ export function AidStationsEditor({
             );
           })}
         </div>
-        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-2 text-[11px] text-muted-foreground">
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 px-2 text-xs text-muted-foreground">
           <span>E eau · S solide · A assistance</span>
           <span className="inline-flex items-center gap-1"><ClockGlyph /> barrière horaire</span>
         </p>
@@ -387,7 +388,7 @@ export function AidStationsEditor({
                   key={`${boundary.name}-${nextBoundary.name}-${index}`}
                   className="flex min-w-fit shrink-0 items-center gap-2 rounded-lg border border-border bg-background px-3 py-2"
                 >
-                  <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">T{index + 1}</span>
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">T{index + 1}</span>
                   <span className="whitespace-nowrap text-xs font-semibold text-foreground">{boundary.name} → {nextBoundary.name}</span>
                   <span className="whitespace-nowrap text-xs text-muted-foreground">{formatKm(Math.max(0, nextBoundary.distanceKm - boundary.distanceKm))}</span>
                 </div>
@@ -408,7 +409,7 @@ export function AidStationsEditor({
                 {relayPoints.map((point, index) => {
                   const linkedStation = point.raceAidStationId ? aidStations.find((station) => station.id === point.raceAidStationId) : null;
                   return (
-                    <article key={point.id ?? `relay-${index}`} className="rounded-xl border border-border bg-background p-4">
+                    <article key={getCoursePointKey(point, `relay-${index}`)} className="rounded-xl border border-border bg-background p-4">
                       <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(8rem,1fr)_minmax(10rem,1fr)_minmax(10rem,1fr)_2.5rem]">
                         <TextField label="Nom du point" value={point.name} onChange={(value) => onUpdateRelayPoint(index, { ...point, name: value })} disabled={Boolean(linkedStation)} />
                         <NumberField label="Distance km" value={point.distanceKm} onChange={(value) => onUpdateRelayPoint(index, { ...point, distanceKm: value })} disabled={Boolean(linkedStation)} />
@@ -528,7 +529,7 @@ function SupporterPointsEditor({
           && (point.encouragementAllowed || point.assistanceAllowed)
         );
         return (
-          <article key={point.id ?? `supporter-${index}`} className="space-y-4 rounded-[1.5rem] border border-border bg-card p-4 shadow-sm">
+          <article key={getCoursePointKey(point, `supporter-${index}`)} className="space-y-4 rounded-[1.5rem] border border-border bg-card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <AidStationBadge step={index + 1} variant="ravito" />
@@ -728,7 +729,7 @@ function StationDetailsPanel({ station, startTime, onChange, onRemove, productsS
 
       <div className="grid gap-4 sm:grid-cols-2">
         <NumberField label="Temps d’arrêt max (min)" value={details.maxStopMinutes ?? 0} emptyWhenZero step="1" onChange={(value) => onChange({ ...station, organizerDetails: { ...details, maxStopMinutes: value > 0 ? Math.round(value) : null } })} />
-        <SegmentedChoice label="Accès des accompagnants" value={details.supportersAccess ?? "none"} options={[{ value: "none", label: "Non précisé" }, { value: "allowed", label: "Autorisés" }, { value: "restricted", label: "Zone dédiée" }, { value: "forbidden", label: "Interdits" }] as const} onChange={(supportersAccess) => onChange({ ...station, organizerDetails: { ...details, supportersAccess: supportersAccess === "none" ? null : supportersAccess } })} />
+        <SegmentedChoice showLabel label="Accès des accompagnants" value={details.supportersAccess ?? "none"} options={[{ value: "none", label: "Non précisé" }, { value: "allowed", label: "Autorisés" }, { value: "restricted", label: "Zone dédiée" }, { value: "forbidden", label: "Interdits" }] as const} onChange={(supportersAccess) => onChange({ ...station, organizerDetails: { ...details, supportersAccess: supportersAccess === "none" ? null : supportersAccess } })} />
         <p className="text-xs text-muted-foreground sm:col-span-2">L’assistance désigne l’aide matérielle apportée au coureur. L’accès des accompagnants indique si le public peut être présent sur place.</p>
         <div className="sm:col-span-2">
           <TextAreaField label="Note courte" hint={`${(details.note ?? "").length}/200 caractères`} value={details.note ?? ""} onChange={(value) => onChange({ ...station, organizerDetails: { ...details, note: value.slice(0, 200) || null } })} />
@@ -770,7 +771,7 @@ function StationServiceChip({
       onClick={() => onChange(!checked)}
       disabled={disabled}
       className={cn(
-        "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
+        "organizer-hit-area relative inline-flex min-h-9 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
         checked ? "border-brand-border bg-background text-foreground" : "border-border bg-background text-muted-foreground",
         disabled && "cursor-not-allowed opacity-60"
       )}
@@ -806,9 +807,9 @@ function ClockGlyph() {
 }
 
 function CutoffChip({ time, dayOffset }: { time: string; dayOffset?: number | null }) {
-  if (!time) return <span className="rounded border border-dashed border-border px-1.5 text-[11px] leading-5 text-muted-foreground" title="Aucune barrière horaire">Sans barrière</span>;
+  if (!time) return <span className="rounded border border-dashed border-border px-1.5 text-xs leading-5 text-muted-foreground" title="Aucune barrière horaire">Sans barrière</span>;
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-[11px] leading-5 tabular-nums text-foreground" title="Barrière horaire">
+    <span className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 font-mono text-xs leading-5 tabular-nums text-foreground" title="Barrière horaire">
       <ClockGlyph />
       {dayOffset && dayOffset > 0 ? `J+${dayOffset} · ${time}` : time}
     </span>
@@ -827,7 +828,7 @@ function CutoffDayChoice({ value, onChange }: { value: number; onChange: (value:
 
 function ServiceLetters({ station }: { station: AidStationDraft }) {
   return (
-    <span className="flex gap-1 text-[11px] font-semibold leading-5" aria-label={`Services : ${[station.waterRefill && "eau", station.solidRefill && "solide", station.assistanceAllowed && "assistance"].filter(Boolean).join(", ") || "aucun"}`}>
+    <span className="flex gap-1 text-xs font-semibold leading-5" aria-label={`Services : ${[station.waterRefill && "eau", station.solidRefill && "solide", station.assistanceAllowed && "assistance"].filter(Boolean).join(", ") || "aucun"}`}>
       {station.waterRefill ? <span className="rounded bg-brand-surface px-1.5 text-brand" title="Eau">E</span> : null}
       {station.solidRefill ? <span className="rounded bg-brand-surface px-1.5 text-brand" title="Solide">S</span> : null}
       {station.assistanceAllowed ? <span className="rounded bg-brand-surface px-1.5 text-brand" title="Assistance">A</span> : null}

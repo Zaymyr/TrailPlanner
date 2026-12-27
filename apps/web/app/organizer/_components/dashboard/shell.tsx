@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../../../components/ui/dialog";
 import { cn } from "../../../../components/utils";
 import { ORGANIZER_TIER_LABEL, ORGANIZER_TIER_PRICE_EUR, ORGANIZER_TIER_RANK } from "../../../../lib/organizer-modules";
-import type { OrganizerCompletionSummary, OrganizerModuleId } from "../completion";
+import { getOrganizerChecklist, type OrganizerCompletionSummary, type OrganizerModuleId } from "../completion";
 import { ADD_FORMAT_TAB_ID, EVENT_TAB_ID } from "./constants";
 import { buildEditionYearOptions, formatEventDateRange, getEventEdition, getRaceEditionYear, getRaceEditionYearLabel, groupRacesBySeries } from "./helpers";
 import type { ClaimRow, EditionRequestRow, MembershipRow, OrganizerEventDetail, PublicationRequestRow, RacebookPublicationState, RaceFormat } from "./types";
@@ -41,6 +41,36 @@ const getProgressTone = (score: number) => {
     text: "text-white",
   };
 };
+
+/** Same outline and at least a full screen tall: the footer does not jump when the dashboard arrives. */
+export function OrganizerLoadingScreen({ label }: { label: string }) {
+  return (
+    <div role="status" className="mx-auto flex min-h-screen max-w-[1440px] flex-col gap-5 px-4 py-8 sm:px-6">
+      <span className="sr-only">{label}</span>
+      <div aria-hidden="true" className="h-80 animate-pulse rounded-2xl bg-card/70 motion-reduce:animate-none lg:h-[135px]" />
+      <div aria-hidden="true" className="grid flex-1 gap-4 min-[1320px]:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="h-52 animate-pulse rounded-2xl bg-card/70 motion-reduce:animate-none min-[1320px]:h-[700px]" />
+        <div className="h-[515px] animate-pulse rounded-2xl bg-card/70 motion-reduce:animate-none" />
+      </div>
+    </div>
+  );
+}
+
+export function OrganizerLoadErrorCard({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="mx-auto max-w-3xl px-4 py-8">
+      <Card className="rounded-lg">
+        <CardHeader>
+          <CardTitle>Dashboard organisateur</CardTitle>
+          <CardDescription role="alert">{message}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button type="button" onClick={onRetry}>Réessayer</Button>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export function OrganizerSignedOutCard() {
   return (
@@ -101,6 +131,15 @@ export function OrganizerNoMembershipCard({ pendingClaims, rejectedClaims }: { p
           </Link>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function ActionsGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="grid gap-1 border-t border-border pt-2 first:border-t-0 first:pt-0">
+      <p aria-hidden="true" className="px-3 text-xs font-medium text-muted-foreground">{label}</p>
+      {children}
     </div>
   );
 }
@@ -191,10 +230,14 @@ export function OrganizerSummaryHeader({
   const [deleteEditionConfirmation, setDeleteEditionConfirmation] = React.useState("");
   const [isSummaryExpanded, setIsSummaryExpanded] = React.useState(false);
   const [actionsMenuOpen, setActionsMenuOpen] = React.useState(false);
+  const [deleteActionsOpen, setDeleteActionsOpen] = React.useState(false);
   const actionsMenuRef = React.useRef<HTMLDetailsElement>(null);
   const actionsSummaryRef = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
-    if (!actionsMenuOpen) return;
+    if (!actionsMenuOpen) {
+      setDeleteActionsOpen(false);
+      return;
+    }
     const handlePointerDown = (event: PointerEvent) => {
       if (!actionsMenuRef.current?.contains(event.target as Node)) setActionsMenuOpen(false);
     };
@@ -262,18 +305,20 @@ export function OrganizerSummaryHeader({
       <div id="organizer-onboarding-overview" className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between lg:gap-x-4 lg:gap-y-3">
         <div className="min-w-0">
           <p className="sr-only">Espace organisateur</p>
+          <div className="flex min-w-0 items-center gap-2 sm:block">
           <h1 className="truncate text-base font-semibold text-foreground sm:text-lg">
             {selectedMembership?.race_events?.name ?? event?.name ?? "Événement"}
           </h1>
-          <span className={cn("ml-2 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", publicFormatCount > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
+          <span className={cn("inline-flex shrink-0 rounded-full sm:ml-2 px-2 py-0.5 text-xs font-semibold", publicFormatCount > 0 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800")}>
             {publicFormatCount > 0 ? `En ligne · ${publicFormatCount} format${publicFormatCount > 1 ? "s" : ""} public${publicFormatCount > 1 ? "s" : ""}` : "Brouillon"}
           </span>
+          </div>
           <p className="text-xs text-muted-foreground sm:text-sm">
             {[event?.location, dateLabel].filter(Boolean).join(" · ") || "Lieu et dates à compléter"}
           </p>
         </div>
 
-        <div id="organizer-onboarding-selectors" className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(12rem,1fr)_8rem] lg:min-w-[22rem] lg:max-w-md">
+        <div id="organizer-onboarding-selectors" className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_6rem] gap-2 sm:grid-cols-[minmax(12rem,1fr)_8rem] lg:min-w-[22rem] lg:max-w-md">
           <OrganizerEventCombobox memberships={memberships} selectedEventId={selectedEventId} onSelectedEventChange={onSelectedEventChange} />
           <div>
             <label htmlFor="organizer-event-edition-select" className="mb-1 block text-xs font-medium text-muted-foreground">Édition</label>
@@ -281,11 +326,12 @@ export function OrganizerSummaryHeader({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">
+        {/* Below lg the menu is placed from this row, so it never leaves a narrow screen. */}
+        <div className="relative flex shrink-0 flex-wrap items-center gap-2 lg:ml-auto">
           {raceRows.length > 0 && (!canPublishRacebook || modifiedFormatCount > 0) ? (
             <Button type="button" onClick={onRequestPublication} disabled={!editionIsVisible || status !== "idle"} className="!h-11" title="Publier atomiquement tous les formats modifiés de cette édition.">
               {canPublishRacebook
-                ? `Publier tous les formats modifiés (${modifiedFormatCount})`
+                ? <><span className="sm:hidden">Publier ({modifiedFormatCount})</span><span className="hidden sm:inline">Publier tous les formats modifiés ({modifiedFormatCount})</span></>
                 : "Choisir une offre"}
             </Button>
           ) : allFormatsPublic && previewSlug ? (
@@ -293,100 +339,129 @@ export function OrganizerSummaryHeader({
               <Button type="button" className="!h-11">Voir le Livret coureur</Button>
             </Link>
           ) : null}
-          {supporterGuideRaceId ? <a href={`/api/supporter-guide/qr?raceId=${supporterGuideRaceId}`} download className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-brand underline-offset-4 hover:underline">Télécharger le QR</a> : null}
-          <details ref={actionsMenuRef} open={actionsMenuOpen} onToggle={(event) => setActionsMenuOpen(event.currentTarget.open)} className="group relative">
+          {supporterGuideRaceId ? <a href={`/api/supporter-guide/qr?raceId=${supporterGuideRaceId}`} download className="hidden min-h-11 items-center px-2 text-sm font-semibold text-brand underline-offset-4 hover:underline sm:inline-flex">Télécharger le QR</a> : null}
+          <details ref={actionsMenuRef} open={actionsMenuOpen} onToggle={(event) => setActionsMenuOpen(event.currentTarget.open)} className="group lg:relative">
             <summary ref={actionsSummaryRef} aria-haspopup="menu" aria-expanded={actionsMenuOpen} title="Ouvrir les actions utilisées moins souvent." className="inline-flex h-11 cursor-pointer list-none items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold text-foreground transition hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring marker:content-none">
               Actions
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" className="h-4 w-4 transition group-open:rotate-180">
                 <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </summary>
-            <div role="menu" onClickCapture={() => setActionsMenuOpen(false)} className="absolute left-0 z-30 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-1 rounded-lg border border-border bg-card p-2 shadow-xl lg:left-auto lg:right-0">
-              <Button role="menuitem" type="button" variant="ghost" onClick={onOpenAnalytics} disabled={!event} className="!justify-start" title="Consulter la performance du Livret coureur de cette édition.">
-                Statistiques
-              </Button>
-              <Button role="menuitem" type="button" variant="ghost" onClick={onManageSections} disabled={manageSectionsDisabled} className="!justify-start" title="Choisir les sections affichées dans le Livret coureur sans supprimer leur contenu.">
-                Gérer les sections
-              </Button>
-              <div className="my-1 border-t border-border" />
-              <Button role="menuitem" type="button" variant="ghost" onClick={() => onNotifyFollowers(activeRaceId ?? undefined)} disabled={!event} className="!justify-start" title="Envoyer une actualité aux coureurs qui suivent l’événement.">
-                Notifier les coureurs
-              </Button>
-              {onImportWebsite ? (
-                <Button role="menuitem" type="button" variant="ghost" onClick={onImportWebsite} className="!justify-start" title="Préremplir le Livret coureur depuis ton site et tes documents officiels.">Importer les informations</Button>
-              ) : null}
-              <Button
-                role="menuitem"
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDuplicatePreviousEdition(ORGANIZER_TIER_RANK[editionTier] >= ORGANIZER_TIER_RANK.complete);
-                  setNewEditionDialogOpen(true);
-                }}
-                disabled={status !== "idle"}
-                className="!justify-start"
-                title="Créer une nouvelle année, vide ou dupliquée depuis l’édition actuelle."
-              >
-                Créer une nouvelle édition
-              </Button>
-              <Link role="menuitem" href="/organizers" title="Créer un événement distinct de celui actuellement sélectionné." className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                <span className="flex h-10 items-center px-4 text-sm font-semibold text-foreground hover:bg-muted/40">Créer un autre événement</span>
-              </Link>
-              <Button
-                role="menuitem"
-                type="button"
-                variant="ghost"
-                onClick={(event) => {
-                  event.currentTarget.closest("details")?.removeAttribute("open");
-                  onReplayOnboarding();
-                }}
-                className="!justify-start"
-                title="Afficher à nouveau la visite guidée de cet espace."
-              >
-                Revoir le guide
-              </Button>
-              <Button
-                role="menuitem"
-                type="button"
-                variant="ghost"
-                onClick={(event) => {
-                  event.currentTarget.closest("details")?.removeAttribute("open");
-                  onOpenInvoices();
-                }}
-                className="!justify-start"
-                title="Consulter et télécharger les factures Stripe et virement."
-              >
-                Factures
-              </Button>
-              <div className="my-1 border-t border-border" />
-              <Button
-                role="menuitem"
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDeleteEditionConfirmation("");
-                  setDeleteEditionDialogOpen(true);
-                }}
-                disabled={!selectedEdition || status !== "idle"}
-                className="!justify-start !text-red-700"
-                title="Supprimer définitivement l’édition sélectionnée et ses formats."
-              >
-                Supprimer l’édition
-              </Button>
-              <Button
-                role="menuitem"
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  setDeleteEventConfirmation("");
-                  setDeleteEventDialogOpen(true);
-                }}
-                disabled={!selectedEventId || status !== "idle"}
-                className="!justify-start !text-red-700"
-                title="Supprimer définitivement l’événement et toutes ses éditions."
-              >
-                Supprimer l’événement
-              </Button>
+            <div
+              role="menu"
+              onClickCapture={(event) => {
+                if (!(event.target as Element).closest("[data-keep-menu-open]")) setActionsMenuOpen(false);
+              }}
+              className="absolute left-0 top-full z-30 mt-2 grid w-64 max-w-[calc(100vw-2rem)] gap-1 rounded-lg border border-border bg-card p-2 shadow-xl lg:left-auto lg:right-0"
+            >
+              <ActionsGroup label="Livret coureur">
+                <Button role="menuitem" type="button" variant="ghost" onClick={() => onNotifyFollowers(activeRaceId ?? undefined)} disabled={!event} className="!justify-start" title="Envoyer une actualité aux coureurs qui suivent l’événement.">
+                  Notifier les coureurs
+                </Button>
+                <Button role="menuitem" type="button" variant="ghost" onClick={onOpenAnalytics} disabled={!event} className="!justify-start" title="Consulter la performance du Livret coureur de cette édition.">
+                  Statistiques
+                </Button>
+                <Button role="menuitem" type="button" variant="ghost" onClick={onManageSections} disabled={manageSectionsDisabled} className="!justify-start" title="Choisir les sections affichées dans le Livret coureur sans supprimer leur contenu.">
+                  Gérer les sections
+                </Button>
+                {supporterGuideRaceId ? <a role="menuitem" href={`/api/supporter-guide/qr?raceId=${supporterGuideRaceId}`} download className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-brand hover:bg-muted/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:hidden">Télécharger le QR</a> : null}
+                {onImportWebsite ? (
+                  <Button role="menuitem" type="button" variant="ghost" onClick={onImportWebsite} className="!justify-start" title="Préremplir le Livret coureur depuis ton site et tes documents officiels.">Importer les informations</Button>
+                ) : null}
+              </ActionsGroup>
+              <ActionsGroup label="Événement">
+                <Button
+                  role="menuitem"
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    setDuplicatePreviousEdition(ORGANIZER_TIER_RANK[editionTier] >= ORGANIZER_TIER_RANK.complete);
+                    setNewEditionDialogOpen(true);
+                  }}
+                  disabled={status !== "idle"}
+                  className="!justify-start"
+                  title="Créer une nouvelle année, vide ou dupliquée depuis l’édition actuelle."
+                >
+                  Créer une nouvelle édition
+                </Button>
+                <Link role="menuitem" href="/organizers" title="Créer un événement distinct de celui actuellement sélectionné." className="rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+                  <span className="flex min-h-11 items-center rounded-md px-3 text-sm font-medium text-brand hover:bg-muted/40">Créer un autre événement</span>
+                </Link>
+              </ActionsGroup>
+              <ActionsGroup label="Aide et compte">
+                <Button
+                  role="menuitem"
+                  type="button"
+                  variant="ghost"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    onReplayOnboarding();
+                  }}
+                  className="!justify-start"
+                  title="Afficher à nouveau la visite guidée de cet espace."
+                >
+                  Revoir le guide
+                </Button>
+                <Button
+                  role="menuitem"
+                  type="button"
+                  variant="ghost"
+                  onClick={(event) => {
+                    event.currentTarget.closest("details")?.removeAttribute("open");
+                    onOpenInvoices();
+                  }}
+                  className="!justify-start"
+                  title="Consulter et télécharger les factures Stripe et virement."
+                >
+                  Factures
+                </Button>
+              </ActionsGroup>
+              {/* Deletions take one more click, so they are never next to an everyday action. */}
+              <div role="group" aria-label="Suppression" className="mt-1 grid gap-1 border-t border-border pt-2">
+                <Button
+                  role="menuitem"
+                  type="button"
+                  variant="ghost"
+                  data-keep-menu-open
+                  aria-expanded={deleteActionsOpen}
+                  onClick={() => setDeleteActionsOpen((open) => !open)}
+                  className="!justify-start !text-muted-foreground"
+                >
+                  Supprimer…
+                </Button>
+                {deleteActionsOpen ? (
+                  <>
+                    <Button
+                      role="menuitem"
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setDeleteEditionConfirmation("");
+                        setDeleteEditionDialogOpen(true);
+                      }}
+                      disabled={!selectedEdition || status !== "idle"}
+                      className="!justify-start !text-red-700"
+                      title="Supprimer définitivement l’édition sélectionnée et ses formats."
+                    >
+                      Supprimer l’édition
+                    </Button>
+                    <Button
+                      role="menuitem"
+                      type="button"
+                      variant="ghost"
+                      onClick={() => {
+                        setDeleteEventConfirmation("");
+                        setDeleteEventDialogOpen(true);
+                      }}
+                      disabled={!selectedEventId || status !== "idle"}
+                      className="!justify-start !text-red-700"
+                      title="Supprimer définitivement l’événement et toutes ses éditions."
+                    >
+                      Supprimer l’événement
+                    </Button>
+                  </>
+                ) : null}
+              </div>
             </div>
           </details>
         </div>
@@ -915,7 +990,7 @@ export function CompletionTabsPanel({
       <span className={cn("h-2 w-2 shrink-0 rounded-full", statusTone(module.status))} aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block leading-snug">{module.title}</span>
-        {activeModule === module.id ? <span className="mt-0.5 block text-[11px] font-medium text-muted-foreground">{module.countLabel}</span> : null}
+        {activeModule === module.id ? <span className="mt-0.5 block text-xs font-medium text-muted-foreground">{module.countLabel}</span> : null}
       </span>
       {dirtyModules.has(module.id) ? <span className="sr-only">Modifications à sauvegarder</span> : null}
     </button>
@@ -935,7 +1010,7 @@ export function CompletionTabsPanel({
             <path d="m21 21-4.3-4.3" />
           </svg>
           <span className="min-w-0 flex-1 truncate">Rechercher un paramètre…</span>
-          <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-[11px] sm:inline">Ctrl K</kbd>
+          <kbd className="hidden rounded border border-border px-1.5 py-0.5 font-mono text-xs sm:inline">Ctrl K</kbd>
         </button>
       ) : null}
       <div id="organizer-onboarding-scope-navigation" className="min-[1320px]:hidden">
@@ -980,7 +1055,7 @@ export function CompletionTabsPanel({
         {isEventTab ? <div className="border-t border-border py-2">{renderModules(completion.eventModules)}</div> : null}
 
         <div className="min-w-0 border-t border-border pt-2">
-          <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Formats de course</p>
+          <p className="px-2 pb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Formats de course</p>
           <div className="space-y-1">
             {formatTabs.map((tab) => (
               <div key={tab.id}>
@@ -1004,7 +1079,7 @@ export function CompletionTabsPanel({
                   <span className="line-clamp-2 block leading-snug">{tab.label}</span>
                   {tab.visibility ? (
                     <span className={cn(
-                      "mt-0.5 block text-[11px] font-medium",
+                      "mt-0.5 block text-xs font-medium",
                       tab.visibility === "hidden" ? "text-slate-500" : "text-muted-foreground"
                     )}>
                       {FORMAT_VISIBILITY_LABEL[tab.visibility]}
@@ -1039,26 +1114,43 @@ export function CompletionTabsPanel({
   );
 }
 
+const MAX_SUGGESTIONS = 5;
+
+function ChecklistItems({ modules, required = false }: { modules: OrganizerCompletionSummary["modules"]; required?: boolean }) {
+  return (
+    <ul className="mt-2 space-y-2">
+      {modules.map((module) => (
+        <li key={module.id} className="flex items-start gap-2 text-sm text-foreground">
+          <span className={cn("mt-1 h-3.5 w-3.5 shrink-0 rounded border", required ? "border-amber-500 bg-amber-50" : "border-border-strong bg-card")} aria-hidden="true" />
+          <span>{module.title}<span className="ml-1 text-xs text-muted-foreground">{(required && module.missingHint) || module.countLabel}</span></span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function OrganizerProgressRail({ completion }: { completion: OrganizerCompletionSummary }) {
-  const completed = completion.modules.filter((module) => module.status === "complete").length;
-  const total = completion.modules.length;
-  const score = total > 0 ? Math.round((completed / total) * 100) : 0;
-  const remaining = completion.modules.filter((module) => module.status !== "complete").slice(0, 5);
+  const { minimumTotal, minimumLeft, suggestions } = getOrganizerChecklist(completion);
+  const completed = minimumTotal - minimumLeft.length;
+  const score = Math.round((completed / minimumTotal) * 100);
 
   return (
     <aside className="space-y-3 min-[1320px]:sticky min-[1320px]:top-3 min-[1320px]:self-start" aria-label="État du Livret coureur">
       <section className="rounded-xl border border-border bg-card p-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(hsl(var(--brand)) ${score}%, hsl(var(--muted)) ${score}% 100%)` }} aria-label={`${completed} sections complètes sur ${total}`}>
-            <span className="grid h-12 w-12 place-items-center rounded-full bg-card text-sm font-bold text-foreground">{completed}/{total}</span>
+          <div className="grid h-16 w-16 shrink-0 place-items-center rounded-full" style={{ background: `conic-gradient(hsl(var(--brand)) ${score}%, hsl(var(--muted)) ${score}% 100%)` }} role="img" aria-label={`${completed} sections requises complètes sur ${minimumTotal}`}>
+            <span className="grid h-12 w-12 place-items-center rounded-full bg-card text-sm font-bold text-foreground">{completed}/{minimumTotal}</span>
           </div>
-          <div><h2 className="font-semibold text-foreground">À faire</h2><p className="text-xs text-muted-foreground">{completion.informationComplete ? "Minimum requis atteint" : "Minimum requis à compléter"}</p></div>
+          <div><h2 className="font-semibold text-foreground">À faire</h2><p className="text-xs text-muted-foreground">{minimumLeft.length === 0 ? "Minimum requis atteint" : "Minimum requis à compléter"}</p></div>
         </div>
-        <ul className="mt-4 space-y-2">
-          {remaining.length > 0 ? remaining.map((module) => (
-            <li key={module.id} className="flex items-start gap-2 text-sm text-foreground"><span className="mt-1 h-3.5 w-3.5 shrink-0 rounded border border-amber-500 bg-amber-50" aria-hidden="true" /><span>{module.title}<span className="ml-1 text-xs text-muted-foreground">{module.countLabel}</span></span></li>
-          )) : <li className="text-sm text-emerald-700">Toutes les sections sont renseignées.</li>}
-        </ul>
+        {minimumLeft.length > 0 ? <ChecklistItems modules={minimumLeft} required /> : null}
+        {suggestions.length > 0 ? (
+          <div className="mt-4 border-t border-border pt-3">
+            <h3 className="text-xs font-semibold text-foreground">Pour enrichir ton Livret</h3>
+            <ChecklistItems modules={suggestions.slice(0, MAX_SUGGESTIONS)} />
+          </div>
+        ) : null}
+        {minimumLeft.length === 0 && suggestions.length === 0 ? <p className="mt-4 text-sm text-emerald-700">Toutes les sections sont renseignées.</p> : null}
       </section>
     </aside>
   );
@@ -1098,7 +1190,7 @@ export function OrganizerModuleGrid({
           onClick={() => onSelectModule(module.id)}
         >
           <h2 className="pr-5 text-sm font-bold leading-snug text-foreground">{module.title}</h2>
-          <p className="mt-1 text-[11px] font-semibold leading-snug text-foreground/80">{getStatusLabel(module)}</p>
+          <p className="mt-1 text-xs font-semibold leading-snug text-foreground/80">{getStatusLabel(module)}</p>
           <p className="mt-0.5 text-xs font-medium leading-snug text-muted-foreground">{module.countLabel}</p>
           {isDirty(module.id) ? <span className="sr-only">Modifications à sauvegarder</span> : null}
         </button>
@@ -1114,7 +1206,7 @@ function InlineProgressBar({ score, className }: { score: number; className?: st
     <div className={cn("h-5 overflow-hidden rounded-full", progressTone.track, className)}>
       <div
         className={cn(
-          "flex h-full min-w-10 items-center justify-end rounded-full px-2 text-[11px] font-semibold leading-none transition-all",
+          "flex h-full min-w-10 items-center justify-end rounded-full px-2 text-xs font-semibold leading-none transition-all",
           progressTone.fill,
           progressTone.text
         )}

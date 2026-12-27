@@ -433,7 +433,7 @@ export async function buildRacebookPublishedSnapshot(
 
 export const serializePublicationState = (
   state: RacebookPublicationStateRow,
-  currentPublication: RacebookPublicationRow | null,
+  currentPublication: Pick<RacebookPublicationRow, "version" | "published_at" | "content_hash"> | null,
   draftContentHash?: string,
 ) => ({
   draftRevision: state.draft_revision,
@@ -451,6 +451,53 @@ export const serializePublicationState = (
       ? state.published_source_revision === null || state.draft_revision !== state.published_source_revision
       : draftContentHash !== currentPublication.content_hash,
 });
+
+const publicationSummaryRowSchema = racebookPublicationRowSchema.pick({
+  id: true,
+  version: true,
+  published_at: true,
+  content_hash: true,
+});
+
+/**
+ * Publication state of every format of an edition. Two reads cover the edition; a draft snapshot is
+ * built only for the published formats whose revision moved, the one case where hashes must decide.
+ */
+export async function loadEditionPublicationStates(config: SupabaseServiceConfig, editionId: string) {
+  const headers = serviceHeaders(config, "");
+  const statesResponse = await fetch(
+    `${config.supabaseUrl}/rest/v1/racebook_publication_states?edition_id=eq.${encodeURIComponent(editionId)}&select=*`,
+    { headers, cache: "no-store" },
+  );
+  if (!statesResponse.ok) throw new Error(`Unable to load edition publication states: ${await statesResponse.text()}`);
+  const states = z.array(racebookPublicationStateRowSchema).parse(await statesResponse.json());
+  const publicationIds = states.flatMap((state) => state.current_publication_id ? [state.current_publication_id] : []);
+  const publicationsResponse = publicationIds.length > 0
+    ? await fetch(
+        `${config.supabaseUrl}/rest/v1/racebook_publications?id=in.(${publicationIds.join(",")})&select=id,version,published_at,content_hash`,
+        { headers, cache: "no-store" },
+      )
+    : null;
+  if (publicationsResponse && !publicationsResponse.ok) {
+    throw new Error(`Unable to load edition publications: ${await publicationsResponse.text()}`);
+  }
+  const publications = new Map(
+    (publicationsResponse ? z.array(publicationSummaryRowSchema).parse(await publicationsResponse.json()) : [])
+      .map((publication) => [publication.id, publication] as const),
+  );
+  return Promise.all(states.map(async (state) => {
+    const publication = state.current_publication_id ? publications.get(state.current_publication_id) ?? null : null;
+    const needsHash = publication !== null && state.draft_revision !== state.published_source_revision;
+    // One format that cannot be built must not hide the state of the others: its revision then decides.
+    const draftHash = needsHash
+      ? await buildRacebookPublishedSnapshot(config, state.race_id).then((draft) => draft.hash).catch((error: unknown) => {
+          console.error("Unable to compare a RaceBook draft with its publication", error);
+          return undefined;
+        })
+      : undefined;
+    return { raceId: state.race_id, ...serializePublicationState(state, publication, draftHash) };
+  }));
+}
 
 export const publicSnapshot = (publication: RacebookPublicationRow) => {
   const { assets: _assets, sponsors, partnerSlots, ...content } = publication.content;

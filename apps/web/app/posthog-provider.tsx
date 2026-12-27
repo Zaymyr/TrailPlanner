@@ -1,6 +1,5 @@
 "use client";
 
-import { PostHogProvider as PHProvider, usePostHog } from "posthog-js/react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 
@@ -19,15 +18,15 @@ import {
   isInternalAnalyticsUser,
 } from "../lib/posthog-config";
 
+const ph = getPostHogBrowserClient();
 const POSTHOG_SESSION_STARTED_KEY = "pace-yourself.posthog-session-started";
 
 function PostHogPageView({ isAnalyticsEnabled }: { isAnalyticsEnabled: boolean }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const ph = usePostHog();
 
   useEffect(() => {
-    if (!pathname || !ph || !isAnalyticsEnabled) return;
+    if (!pathname || !isAnalyticsEnabled) return;
 
     const sanitizedPath = buildSanitizedAnalyticsPath(pathname, searchParams);
     const currentUrl =
@@ -57,7 +56,7 @@ function PostHogPageView({ isAnalyticsEnabled }: { isAnalyticsEnabled: boolean }
       page_group: pageGroup,
       ...acquisition,
     });
-  }, [isAnalyticsEnabled, pathname, searchParams, ph]);
+  }, [isAnalyticsEnabled, pathname, searchParams]);
 
   return null;
 }
@@ -67,14 +66,13 @@ function PostHogConsentManager({
 }: {
   onConsentChange: (isEnabled: boolean) => void;
 }) {
-  const ph = usePostHog();
 
   useEffect(() => {
     const handleConsentChange = () => {
       const isEnabled = canLoadAnalytics();
       onConsentChange(isEnabled);
 
-      if (!ph || !isPostHogBrowserReady()) {
+      if (!isPostHogBrowserReady()) {
         return;
       }
 
@@ -88,18 +86,17 @@ function PostHogConsentManager({
     handleConsentChange();
     window.addEventListener(COOKIE_CONSENT_EVENT, handleConsentChange);
     return () => window.removeEventListener(COOKIE_CONSENT_EVENT, handleConsentChange);
-  }, [onConsentChange, ph]);
+  }, [onConsentChange]);
 
   return null;
 }
 
-function PostHogSessionSync() {
-  const ph = usePostHog();
+function PostHogSessionSync({ isClientReady }: { isClientReady: boolean }) {
   const { session, isLoading } = useVerifiedSession();
   const identifiedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!ph || isLoading) {
+    if (!isClientReady || isLoading) {
       return;
     }
 
@@ -120,7 +117,7 @@ function PostHogSessionSync() {
       ph.reset();
       identifiedUserIdRef.current = null;
     }
-  }, [isLoading, ph, session?.email, session?.id, session?.isAnonymous, session?.role, session?.roles]);
+  }, [isClientReady, isLoading, session?.email, session?.id, session?.isAnonymous, session?.role, session?.roles]);
 
   return null;
 }
@@ -144,13 +141,13 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <PHProvider client={getPostHogBrowserClient()}>
+    <>
       <PostHogConsentManager onConsentChange={setIsAnalyticsEnabled} />
-      <PostHogSessionSync />
+      <PostHogSessionSync isClientReady={isClientReady} />
       <Suspense fallback={null}>
         <PostHogPageView isAnalyticsEnabled={isAnalyticsEnabled && isClientReady} />
       </Suspense>
       {children}
-    </PHProvider>
+    </>
   );
 }

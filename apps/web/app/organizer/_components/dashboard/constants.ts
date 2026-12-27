@@ -57,3 +57,10 @@ export const ADD_FORMAT_TAB_ID = "__add";
 export const MAX_EVENT_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 export const EVENT_MODULE_IDS: OrganizerModuleId[] = ["event", "equipment", "bibPickup", "access", "services", "branding", "sponsors"];
 export const FORMAT_MODULE_IDS: OrganizerModuleId[] = ["formats", "equipment", "bibPickup", "access", "aidStations", "awards"];
+
+/** Labels of the fields a draft format still misses. */
+export const WEBSITE_IMPORT_REQUIRED_FIELD_LABELS: Record<string, string> = {
+  race_date: "date",
+  distance_km: "distance",
+  elevation_gain_m: "D+",
+};

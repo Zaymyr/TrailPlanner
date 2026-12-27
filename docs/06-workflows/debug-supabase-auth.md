@@ -96,3 +96,9 @@ rg -n "resend/contact|syncResendContact|resendContactSynced" apps
 - [Trial Lifecycle](../03-business-rules/trial-lifecycle.md)
 
 An Expo development client may intentionally skip OTA update checks based on its development package identifier. Do not diagnose that expected absence as a Supabase session failure; production builds retain the normal update path and auth must still be verified independently.
+
+## Session renewal at token expiry (2026-12-24)
+
+<!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`useVerifiedSession` also checks the session one second after the access token expires, see [Session Management](../04-auth-and-security/session-management.md). No change to this document's subject.

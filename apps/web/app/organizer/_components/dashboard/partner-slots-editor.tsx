@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from "react";
 
+import { Button } from "../../../../components/ui/button";
 import { Input } from "../../../../components/ui/input";
 import { Label } from "../../../../components/ui/label";
 import type { OrganizerSponsor } from "./types";
@@ -44,24 +45,28 @@ export function PartnerSlotsEditor({
 }) {
   const formId = useId();
   const [state, setState] = useState<SlotsResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [headlines, setHeadlines] = useState<Partial<Record<SlotKey, string>>>({});
   const [busySlot, setBusySlot] = useState<SlotKey | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setState(null);
+    setLoadError(null);
     fetch(`/api/organizer/editions/${editionId}/partner-slots`, { headers: authHeaders, cache: "no-store" })
       .then(async (response) => {
         const data = (await response.json().catch(() => null)) as (SlotsResponse & { message?: string }) | null;
         if (cancelled) return;
         if (!response.ok || !data?.slots) {
-          onToast("error", data?.message ?? "Impossible de charger les emplacements partenaires.");
+          setLoadError(data?.message ?? "Impossible de charger les emplacements partenaires.");
           return;
         }
         setState(data);
       })
-      .catch(() => !cancelled && onToast("error", "Impossible de charger les emplacements partenaires."));
+      .catch(() => !cancelled && setLoadError("Impossible de charger les emplacements partenaires."));
     return () => { cancelled = true; };
-  }, [authHeaders, editionId, onToast]);
+  }, [authHeaders, editionId, loadAttempt]);
 
   const save = async (slot: SlotKey, body: Record<string, unknown>) => {
     setBusySlot(slot);
@@ -78,11 +83,21 @@ export function PartnerSlotsEditor({
       }
       setState(data);
       setHeadlines((current) => ({ ...current, [slot]: undefined }));
+    } catch {
+      onToast("error", "Impossible d’enregistrer cet emplacement.");
     } finally {
       setBusySlot(null);
     }
   };
 
+  if (loadError) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert">{loadError}</p>
+        <Button type="button" variant="outline" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Réessayer</Button>
+      </div>
+    );
+  }
   if (!state) return <p className="text-sm text-muted-foreground">Chargement des emplacements partenaires…</p>;
 
   return (

@@ -89,6 +89,8 @@ export type OrganizerModuleSummary = {
   status: OrganizerModuleStatus;
   countLabel: string;
   missingLabels?: string[];
+  /** What still blocks this minimum section, in words. */
+  missingHint?: string;
 };
 
 export type OrganizerRaceProgress = {
@@ -106,6 +108,8 @@ export type OrganizerCompletionSummary = {
   raceProgress: OrganizerRaceProgress[];
   raceProgressScore: number;
   informationComplete: boolean;
+  /** The sections behind `informationComplete`, whatever the open tab or the hidden sections. */
+  minimumModules: OrganizerModuleSummary[];
   requiredComplete: boolean;
   modules: OrganizerModuleSummary[];
   eventModules: OrganizerModuleSummary[];
@@ -142,6 +146,25 @@ const isRaceIdentityComplete = (race: CompletionRace) =>
   Number.isFinite(race.distance_km) &&
   race.distance_km > 0;
 
+const getRaceMissingLabels = (race: CompletionRace) => compactMissingLabels([
+  ["Nom", hasText(race.name)],
+  ["Date", hasText(race.race_date)],
+  ["Lieu", hasText(race.location_text)],
+  ["Distance", Number.isFinite(race.distance_km) && race.distance_km > 0],
+]);
+
+const missingText = (labels: string[]) => `à compléter : ${labels.map((label) => label.toLowerCase()).join(", ")}`;
+
+/** One complete format is enough, so only the closest one is described. */
+const getFormatsMissingHint = (races: CompletionRace[]) => {
+  if (races.length === 0) return "ajoute un premier format";
+  const [closest] = races
+    .map((race) => ({ race, labels: getRaceMissingLabels(race) }))
+    .sort((a, b) => a.labels.length - b.labels.length);
+  if (!closest || closest.labels.length === 0) return undefined;
+  return `${hasText(closest.race.name) && races.length > 1 ? `${closest.race.name}, ` : ""}${missingText(closest.labels)}`;
+};
+
 const getCompletionEdition = (event: CompletionEvent, race?: CompletionRace | null) =>
   event.editions?.find((edition) => edition.id === race?.edition_id)
   ?? event.editions?.find((edition) => edition.is_current)
@@ -162,6 +185,22 @@ const isEventCompleteForProgress = (event: CompletionEvent) => {
     hasText(edition?.start_date ?? event.race_date) &&
     hasText(edition?.end_date ?? (event.organizerDetails ?? defaultOrganizerEventDetails).dateRange.endDate) &&
     event.races.some(isRaceIdentityComplete);
+};
+
+const isMinimumModule = (id: OrganizerModuleId) => id === "event" || id === "formats";
+
+const MODULE_LEVEL_ORDER: Record<OrganizerModuleLevel, number> = { required: 0, recommended: 1, optional: 2 };
+
+/** What is left to fill in: the minimum first, the rest as suggestions (never counted as required). */
+export const getOrganizerChecklist = (completion: OrganizerCompletionSummary) => {
+  const isLeft = (module: OrganizerModuleSummary) => module.status !== "complete";
+  return {
+    minimumTotal: completion.minimumModules.length,
+    minimumLeft: completion.minimumModules.filter(isLeft),
+    suggestions: completion.modules
+      .filter((module) => !isMinimumModule(module.id) && isLeft(module))
+      .sort((a, b) => MODULE_LEVEL_ORDER[a.level] - MODULE_LEVEL_ORDER[b.level]),
+  };
 };
 
 const statusFrom = (filled: number, total: number, requiredFilled = total): OrganizerModuleStatus => {
@@ -374,14 +413,7 @@ export function buildOrganizerCompletion(
     ["Début édition", hasText(editionStartDate)],
     ["Fin édition", hasText(editionEndDate)],
   ]);
-  const formatMissingLabels = activeRace
-    ? compactMissingLabels([
-        ["Nom", hasText(activeRace.name)],
-        ["Date", hasText(activeRace.race_date)],
-        ["Lieu", hasText(activeRace.location_text)],
-        ["Distance", Number.isFinite(activeRace.distance_km) && activeRace.distance_km > 0],
-      ])
-    : [];
+  const formatMissingLabels = activeRace ? getRaceMissingLabels(activeRace) : [];
   const aidStationMissingLabels = activeRace
     ? compactMissingLabels([
         ["Heure départ", hasText(activeRace.organizerDetails?.schedule.startTime) || startWaveCount > 0],
@@ -478,6 +510,7 @@ export function buildOrganizerCompletion(
       status: statusFrom(eventFilled, 4),
       countLabel: `${eventFilled}/4 champs`,
       missingLabels: eventMissingLabels,
+      missingHint: eventMissingLabels.length > 0 ? missingText(eventMissingLabels) : undefined,
     },
     {
       id: "formats",
@@ -486,6 +519,7 @@ export function buildOrganizerCompletion(
       level: "required",
       status: event.races.some(isRaceIdentityComplete) ? "complete" : formatCount > 0 ? "incomplete" : "empty",
       countLabel: `${formatCount} format${formatCount > 1 ? "s" : ""}, ${gpxCount} GPX`,
+      missingHint: getFormatsMissingHint(event.races),
     },
     {
       id: "aidStations",
@@ -659,6 +693,7 @@ export function buildOrganizerCompletion(
     raceProgress,
     raceProgressScore,
     informationComplete: isEventCompleteForProgress(event),
+    minimumModules: modules.filter((module) => isMinimumModule(module.id)),
     requiredComplete: isEventReadyToPublish(event),
     modules: visibleModules,
     eventModules: visibleEventModules,

@@ -9,7 +9,7 @@
   --card: 0 0% 100%;
   --card-foreground: 0 0% 10%;
   --muted: 43 26% 95%;
-  --muted-foreground: 0 0% 42%;
+  --muted-foreground: 0 0% 40%;
   --surface-muted: 47 18% 90%;
   --border: 44 13% 83%;
   --border-strong: 44 7% 67%;
@@ -18,7 +18,7 @@
   --primary: 96 57% 20%;
   --primary-foreground: 0 0% 100%;
   --icon: 0 0% 10%;
-  --icon-muted: 0 0% 42%;
+  --icon-muted: 0 0% 40%;
   --brand: 96 57% 20%;
   --brand-light: 96 51% 32%;
   --brand-surface: 90 35% 91%;
@@ -43,6 +43,43 @@ input,
 select,
 button {
   font: inherit;
+}
+
+/* iOS zooms the page on any field under 16px. The organizer dialogs are portaled into <body>, hence :has(). */
+@media (pointer: coarse) {
+  body:has([data-organizer-dashboard]) :is(input, select, textarea) {
+    font-size: 1rem;
+  }
+
+  /* Comfortable targets for fingers, in the organizer space and its dialogs. */
+  body:has([data-organizer-dashboard])
+    :is([data-organizer-dashboard], [role="dialog"])
+    :is(
+      button:not([role="switch"], .organizer-hit-area),
+      summary,
+      select,
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], .sr-only),
+      label:has(> input:is([type="checkbox"], [type="radio"]))
+    ) {
+    min-height: 2.75rem !important; /* also over the compact !min-h-* variants */
+  }
+
+  body:has([data-organizer-dashboard])
+    :is([data-organizer-dashboard], [role="dialog"])
+    :is(button:not([role="switch"], .organizer-hit-area), summary, label:has(> input[type="radio"])) {
+    min-width: 2.75rem;
+  }
+
+  /* Small round controls keep their size: only the area that reacts grows. */
+  .organizer-hit-area::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 2.75rem);
+    height: max(100%, 2.75rem);
+    transform: translate(-50%, -50%);
+  }
 }
 
 .tutorial-highlight {

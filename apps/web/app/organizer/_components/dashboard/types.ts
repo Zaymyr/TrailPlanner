@@ -174,6 +174,8 @@ export type OrganizerEventDetail = {
 
 export type AidStationDraft = {
   id?: string;
+  /** Local key of a point not saved yet: links it to the id the server returns. Never persisted. */
+  draftKey?: string;
   name: string;
   distanceKm: number;
   waterRefill: boolean;
@@ -185,6 +187,8 @@ export type AidStationDraft = {
 
 export type RelayPointDraft = {
   id?: string;
+  /** Local key of a point not saved yet: links it to the id the server returns. Never persisted. */
+  draftKey?: string;
   raceAidStationId?: string | null;
   name: string;
   distanceKm: number;
@@ -195,6 +199,8 @@ export type RelayPointDraft = {
 
 export type SupporterPointDraft = {
   id?: string;
+  /** Local key of a point not saved yet: links it to the id the server returns. Never persisted. */
+  draftKey?: string;
   name: string;
   distanceKm: number | null;
   encouragementAllowed: boolean;

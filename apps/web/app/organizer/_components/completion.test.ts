@@ -5,7 +5,7 @@ import {
   defaultOrganizerEventDetails,
   defaultOrganizerRaceDetails,
 } from "../../../lib/organizer-dashboard-details";
-import { buildOrganizerCompletion, isEventReadyToPublish, isPublishableRace, type CompletionEvent } from "./completion";
+import { buildOrganizerCompletion, isEventReadyToPublish, isPublishableRace, type CompletionEvent, getOrganizerChecklist } from "./completion";
 
 const baseEvent: CompletionEvent = {
   id: "event-1",
@@ -389,6 +389,27 @@ describe("organizer completion", () => {
     expect(filtered.eventModules.map((module) => module.id)).toEqual(["event"]);
     expect(filtered.formatModules.map((module) => module.id)).toEqual(["formats"]);
     expect(filtered.score).toBe(full.score);
+  });
+
+  it("asks for the event and one format only, and suggests the rest", () => {
+    const race = { ...baseEvent.races[0]!, organizerDetails: defaultOrganizerRaceDetails };
+    const ready = getOrganizerChecklist(buildOrganizerCompletion({ ...baseEvent, races: [race] }, race, [], []));
+    expect(ready).toMatchObject({ minimumTotal: 2, minimumLeft: [] });
+    const levels = ready.suggestions.map((module) => module.level);
+    expect(levels).toContain("optional");
+    expect(levels.lastIndexOf("recommended")).toBeLessThan(levels.indexOf("optional"));
+
+    // The minimum stays the same on the event tab and with hidden sections.
+    const incompleteEvent = { ...baseEvent, races: [{ ...race, distance_km: 0 }] };
+    const left = getOrganizerChecklist(buildOrganizerCompletion(incompleteEvent, null, [], [], undefined, { event: new Set(["event"]), races: {} }));
+    expect(left.minimumLeft.map((module) => module.id)).toEqual(["formats"]);
+    expect(left.minimumLeft[0]?.missingHint).toBe("à compléter : distance");
+    const hintFor = (overrides: Partial<typeof baseEvent>) =>
+      getOrganizerChecklist(buildOrganizerCompletion({ ...baseEvent, ...overrides }, null, [], [])).minimumLeft.map((module) => module.missingHint);
+    expect(hintFor({ location: "", races: [] })).toEqual(["à compléter : lieu", "ajoute un premier format"]);
+    // Only the format closest to complete is described: one is enough.
+    expect(hintFor({ races: [{ ...race, name: "80K", race_date: null, distance_km: 0 }, { ...race, location_text: "" }] })).toEqual(["42K, à compléter : lieu"]);
+    expect(left.suggestions).toEqual([]);
   });
 
   it("keeps optional equipment out of progress and requires one item for an explicit format override", () => {

@@ -208,12 +208,13 @@
 }
 
 @media (min-width: 1024px) {
-  .pm-story[data-live="true"] .pm-story-step {
-    transition: opacity 0.45s ease;
+  .pm-story[data-live="true"] .pm-story-step :is(h3, p) {
+    transition: color 0.45s ease;
   }
 
-  .pm-story[data-live="true"] .pm-story-step[data-active="false"] {
-    opacity: 0.32;
+  /* Quieter, never faded: every step stays readable (4.5:1). */
+  .pm-story[data-live="true"] .pm-story-step[data-active="false"] :is(h3, p) {
+    color: hsl(var(--muted-foreground));
   }
 
   .pm-story[data-live="true"] .pm-story-marker {
@@ -336,7 +337,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pm-story-shot,
-  .pm-story-step,
+  .pm-story-step :is(h3, p),
   .pm-story-marker {
     transition: none !important;
   }
