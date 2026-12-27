@@ -13,6 +13,8 @@ related_files:
   - apps/web/app/(planner)/race-planner/utils/quick-estimate-storage.ts
   - apps/web/lib/trail-time-calculator.ts
   - apps/web/lib/trail-time-calculator.test.ts
+  - apps/web/lib/km-effort.ts
+  - apps/web/lib/km-effort.test.ts
   - apps/web/app/(planner)/race-planner/utils/__tests__/quick-estimate.test.ts
   - apps/web/app/(planner)/race-planner/utils/__tests__/planner-utils.test.ts
   - apps/web/app/(planner)/race-planner/utils/__tests__/section-recompute.test.ts
@@ -58,7 +60,7 @@ Calibration check (2026-12-27): with one constant flat pace of 6:21 /km, the mod
 
 The UTMB Index is converted to a comfortable flat pace as `3.2 × 1000 / index` min/km (index clamped to 150–1000, pace to 3–15 min/km): 800 → 4:00, 520 → 6:09, 400 → 8:00. The 3.2 reference is a calibration assumption (an index around 950 lands near elite times on long mountain ultras with this model), not a published UTMB formula. <!-- TODO: verify with maintainer — UTMB Index → flat pace calibration --> When both inputs are given, the flat pace drives the main estimate and the UTMB figure is shown as a comparison. Public course pages reuse the module for three reference levels (5:00, 6:30, 8:00 /km).
 
-The public trail time calculator (`/calculateur-temps-trail`, `lib/trail-time-calculator.ts`) runs the same `estimateCourseTime` in the browser from a typed distance and D+, with a flat pace, a 10 km time or a UTMB Index, and shows a ±10 % range rounded outwards to 5 minutes (to the minute under two hours). `getKmEffort` is the common km-effort (distance + D+ / 100), display only: the engine also counts the descent. Its explanations are mirrored on `/methodologie#temps-trail`: change both with the formula. The inputs of the last estimate stay in `sessionStorage` (`quick-estimate-storage.ts`, `runner.quickEstimate`) so that the planner prefills them.
+The public trail time calculator (`/calculateur-temps-trail`, `lib/trail-time-calculator.ts`) runs the same `estimateCourseTime` in the browser from a typed distance and D+, with a flat pace, a 10 km time or a UTMB Index, and shows a ±10 % range rounded outwards to 5 minutes (to the minute under two hours). `getKmEffort` (`lib/km-effort.ts`, also behind `/calculateur-km-effort`) is the common km-effort (distance + D+ / 100), display only: the engine also counts the descent. Its explanations are mirrored on `/methodologie#temps-trail`: change both with the formula. The inputs of the last estimate stay in `sessionStorage` (`quick-estimate-storage.ts`, `runner.quickEstimate`) so that the planner prefills them.
 
 ## Purpose
 

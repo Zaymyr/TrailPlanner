@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Route } from "next";
 import { supportEmail } from "../app/support/copy";
+import { PUBLIC_TOOLS, TOOLS_HUB_PATH } from "../lib/public-tools";
 
 const linkClass = "flex min-h-11 items-center text-sm transition hover:text-[hsl(var(--success))] dark:hover:text-emerald-200";
 
@@ -13,7 +14,8 @@ export function SiteFooter() {
   const partnersHref = (isEnglishPath ? "/en/partners" : "/partenaires") as Route;
   const partnersLabel = isEnglishPath ? "For brands" : "Espace marques";
   const groups = [
-    { title: isEnglishPath ? "Product" : "Produit", links: [[isEnglishPath ? "Races" : "Courses", "/courses"], [isEnglishPath ? "Race Book" : "Livret coureur", "/livret-coureur"], [isEnglishPath ? "Supporter Guide" : "Livret supporter", "/livret-supporter"], [isEnglishPath ? "Race planner" : "Planificateur", "/race-planner"], [isEnglishPath ? "Trail time calculator" : "Calculateur temps trail", "/calculateur-temps-trail"], [isEnglishPath ? "Carb calculator" : "Calculateur glucides", "/calculateur-glucides-trail"]] },
+    { title: isEnglishPath ? "Product" : "Produit", links: [[isEnglishPath ? "Races" : "Courses", "/courses"], [isEnglishPath ? "Race Book" : "Livret coureur", "/livret-coureur"], [isEnglishPath ? "Supporter Guide" : "Livret supporter", "/livret-supporter"], [isEnglishPath ? "Race planner" : "Planificateur", "/race-planner"]] },
+    { title: isEnglishPath ? "Tools" : "Outils", links: [...PUBLIC_TOOLS.map((tool) => [isEnglishPath ? tool.footerLabel.en : tool.footerLabel.fr, tool.path] as const), [isEnglishPath ? "All tools" : "Tous les outils", TOOLS_HUB_PATH]] },
     { title: isEnglishPath ? "Resources" : "Ressources", links: [["Blog", "/blog"], [isEnglishPath ? "Methodology" : "Méthodologie", "/methodologie"], [isEnglishPath ? "Organizers" : "Organisateurs", "/organisateurs"]] },
     { title: isEnglishPath ? "Company" : "Entreprise", links: [[isEnglishPath ? "About" : "À propos", "/a-propos"], [partnersLabel, partnersHref], ["Contact", `mailto:${supportEmail}`]] },
     { title: isEnglishPath ? "Legal" : "Légal", links: [[isEnglishPath ? "Legal notice" : "Mentions légales", "/legal/mentions-legales"], ["CGU", "/legal/cgu"], ["CGV", "/legal/cgv"], [isEnglishPath ? "Privacy" : "Confidentialité", "/legal/privacy"]] },
@@ -21,8 +23,8 @@ export function SiteFooter() {
 
   return (
     <footer className="border-t border-border pt-6 text-muted-foreground">
-      <div className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-5">
-        <div className="col-span-2 lg:col-span-1">
+      <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-[1.4fr_repeat(5,1fr)]">
+        <div className="col-span-2 sm:col-span-1">
           <p className="text-sm font-semibold uppercase tracking-[0.18em] text-foreground">Pace Yourself</p>
           <a className={linkClass} href={`mailto:${supportEmail}`}>{supportEmail}</a>
         </div>

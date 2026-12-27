@@ -2,29 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildTrailTimeTable,
-  getKmEffort,
   getTrailTimeRange,
-  parseTrailDistanceKm,
-  parseTrailGainM,
   readFlatPace,
 } from "./trail-time-calculator";
 
 describe("trail time inputs", () => {
-  it("reads French and English decimals and rejects impossible distances", () => {
-    expect(parseTrailDistanceKm("42,2")).toBe(42.2);
-    expect(parseTrailDistanceKm("42.2")).toBe(42.2);
-    expect(parseTrailDistanceKm(" 100 ")).toBe(100);
-    for (const value of ["", "0", "abc", "1,2,3", "500"]) expect(parseTrailDistanceKm(value)).toBeNull();
-  });
-
-  it("reads a D+ with thousands separators and never turns an empty field into 0", () => {
-    expect(parseTrailGainM("2 500")).toBe(2500);
-    expect(parseTrailGainM("2\u202f500")).toBe(2500);
-    expect(parseTrailGainM("0")).toBe(0);
-    expect(parseTrailGainM("")).toBeNull();
-    expect(parseTrailGainM("40000")).toBeNull();
-  });
-
   it("converts each input mode to a flat pace", () => {
     expect(readFlatPace("pace", "6", "30")).toBe(6.5);
     expect(readFlatPace("pace", "6", "")).toBe(6);
@@ -43,10 +25,6 @@ describe("trail time inputs", () => {
 });
 
 describe("trail time figures", () => {
-  it("computes the common km-effort", () => {
-    expect(getKmEffort(30, 1500)).toBe(45);
-  });
-
   it("rounds the range outwards to 5 minutes, or to the minute under two hours", () => {
     expect(getTrailTimeRange(5 * 3600 + 25 * 60)).toEqual({ lowSeconds: 4 * 3600 + 50 * 60, highSeconds: 6 * 3600 });
     expect(getTrailTimeRange(3600)).toEqual({ lowSeconds: 54 * 60, highSeconds: 66 * 60 });

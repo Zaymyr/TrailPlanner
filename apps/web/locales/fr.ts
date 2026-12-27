@@ -262,6 +262,7 @@ export const fr = {
     skipToContent: "Aller au contenu principal",
     account: "Compte",
     racePlanner: "Planificateur de course",
+    tools: "Outils",
     blog: "Blog",
     settings: "Liste nutrition",
     profile: "Profil",

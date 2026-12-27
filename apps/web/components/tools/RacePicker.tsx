@@ -139,7 +139,7 @@ export function RacePicker({
         ) : null}
         {search.status === "ready" && !search.response.races.length ? (
           <p className="text-sm text-muted-foreground">
-            Aucune course à venir avec ce nom. Saisis la distance et le dénivelé ci-dessous.
+            Aucune course avec ce nom dans notre calendrier. Saisis la distance et le dénivelé ci-dessous.
           </p>
         ) : null}
         {search.status === "ready" && search.response.races.length ? (

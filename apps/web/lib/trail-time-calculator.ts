@@ -3,6 +3,7 @@
  * figures shown around the estimate. The estimate itself always comes from
  * `estimateCourseTime`, the engine of the course pages and the planner.
  */
+import { getKmEffort } from "./km-effort";
 import {
   FLAT_PACE_MAX,
   FLAT_PACE_MIN,
@@ -13,39 +14,6 @@ import {
   flatPaceFromUtmbIndex,
   isValidFlatPace,
 } from "../app/(planner)/race-planner/utils/quick-estimate";
-
-export const TRAIL_TIME_CALCULATOR_PATH = "/calculateur-temps-trail";
-
-export const TRAIL_DISTANCE_MIN_KM = 1;
-export const TRAIL_DISTANCE_MAX_KM = 400;
-export const TRAIL_GAIN_MAX_M = 30_000;
-
-export const TRAIL_TIME_PRESETS = [
-  { id: "short", label: "20 km", detail: "1 000 m D+", distanceKm: 20, elevationGainM: 1000 },
-  { id: "medium", label: "30 km", detail: "1 500 m D+", distanceKm: 30, elevationGainM: 1500 },
-  { id: "long", label: "50 km", detail: "2 500 m D+", distanceKm: 50, elevationGainM: 2500 },
-  { id: "ultra", label: "80 km", detail: "4 500 m D+", distanceKm: 80, elevationGainM: 4500 },
-] as const;
-
-export type TrailTimePresetId = (typeof TRAIL_TIME_PRESETS)[number]["id"];
-
-const parseDecimal = (value: string) => {
-  const normalized = value.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
-  if (!/^\d+(\.\d*)?$/.test(normalized)) return null;
-  return Number(normalized);
-};
-
-/** Distance typed by the runner (« 42,2 » or « 42.2 »), or null outside 1–400 km. */
-export function parseTrailDistanceKm(value: string): number | null {
-  const km = parseDecimal(value);
-  return km !== null && km >= TRAIL_DISTANCE_MIN_KM && km <= TRAIL_DISTANCE_MAX_KM ? km : null;
-}
-
-/** D+ typed by the runner (« 2 500 »), or null above 30 000 m. An empty field is not read as 0. */
-export function parseTrailGainM(value: string): number | null {
-  const meters = parseDecimal(value);
-  return meters !== null && meters <= TRAIL_GAIN_MAX_M ? Math.round(meters) : null;
-}
 
 export type FlatPaceMode = "pace" | "flat10k" | "utmb";
 
@@ -73,11 +41,6 @@ export const FLAT_PACE_ERRORS: Record<FlatPaceMode, string> = {
   flat10k: "Indique ton temps sur 10 km plat, entre 30 min et 2 h 30.",
   utmb: `Indique ton indice UTMB, entre ${UTMB_INDEX_MIN} et ${UTMB_INDEX_MAX}.`,
 };
-
-/** Common km-effort: 100 m of D+ count as 1 km. The engine also counts the descent (300 m of D- = 1 km). */
-export function getKmEffort(distanceKm: number, elevationGainM: number): number {
-  return distanceKm + elevationGainM / 100;
-}
 
 /** Spread shown around an estimate: two runners with the same flat pace do not climb alike. */
 export const TRAIL_TIME_RANGE_RATIO = 0.1;

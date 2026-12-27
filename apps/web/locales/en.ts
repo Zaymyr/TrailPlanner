@@ -248,6 +248,7 @@ export const en: Translations = {
     skipToContent: "Skip to main content",
     account: "Account",
     racePlanner: "Race planner",
+    tools: "Tools",
     blog: "Blog",
     settings: "Nutrition list",
     profile: "Profile",

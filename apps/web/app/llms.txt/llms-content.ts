@@ -42,6 +42,8 @@ export function buildLlmsTxt({
     "## Outils",
     "",
     link(siteUrl, "/race-planner", "Planificateur de course", "plan section par section (allure, temps de passage aux ravitos, glucides, eau, sodium) à partir d’un GPX ou d’une course du catalogue"),
+    link(siteUrl, "/outils", "Outils trail", "les calculateurs gratuits, dans l’ordre où un coureur les utilise"),
+    link(siteUrl, "/calculateur-km-effort", "Calculateur de km-effort", "distance et D+ réunis en un seul chiffre (distance + D+ ÷ 100), avec les km-effort de courses connues et le barème en points ITRA"),
     link(siteUrl, "/calculateur-temps-trail", "Calculateur de temps trail", "temps de course estimé à partir de la distance, du D+ et de l’allure sur le plat ou de l’indice UTMB, avec un tableau du 10 au 170 km"),
     link(siteUrl, "/calculateur-glucides-trail", "Calculateur de glucides trail", "combien de grammes de glucides par heure viser en trail selon la durée et l’intensité"),
     link(siteUrl, "/methodologie", "Méthodologie", "comment sont construits les calculateurs, les fiches course et les contenus nutrition"),

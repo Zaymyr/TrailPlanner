@@ -43,15 +43,24 @@ describe("searchEstimableRaces", () => {
     }
   });
 
-  it("leaves out races that cannot be estimated, past races and the demo", () => {
+  it("leaves out races that cannot be estimated, old editions and the demo", () => {
     const races = [
       race({ id: "no-gain", elevationGainM: null }),
       race({ id: "zero-gain", elevationGainM: 0 }),
       race({ id: "no-distance", distanceKm: null }),
-      race({ id: "past", date: "2026-05-01" }),
+      race({ id: "old", date: "2025-11-30" }),
       race({ id: "demo", eventId: DEMO_EVENT_ID }),
     ];
     expect(searchEstimableRaces(races, "maures", TODAY)).toEqual({ races: [], total: 0 });
+  });
+
+  it("offers the last edition only while the event has no upcoming one", () => {
+    const last = race({ id: "last", date: "2026-10-18" });
+    const other = race({ id: "other-event", eventId: "other", date: "2027-06-01" });
+    expect(searchEstimableRaces([last, other], "maures", TODAY).races.map((item) => item.id)).toEqual(["other-event", "last"]);
+
+    const next = race({ id: "next", date: "2027-10-17" });
+    expect(searchEstimableRaces([last, next], "maures", TODAY).races.map((item) => item.id)).toEqual(["next"]);
   });
 
   it("lists the soonest races first and reports how many were found", () => {

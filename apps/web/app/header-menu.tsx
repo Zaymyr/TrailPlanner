@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Route } from "next";
 
+import { isPublicToolPath, TOOLS_HUB_PATH } from "../lib/public-tools";
 import { useOrganizerMembershipStatus } from "./hooks/useOrganizerMembershipStatus";
 import { useVerifiedSession } from "./hooks/useVerifiedSession";
 import { useI18n } from "./i18n-provider";
@@ -52,6 +53,11 @@ export function HeaderMenu() {
         active: isActivePath(pathname, "/race-planner"),
       },
       {
+        label: t.navigation.tools,
+        href: TOOLS_HUB_PATH as Route,
+        active: isPublicToolPath(pathname),
+      },
+      {
         label: organizerLabel,
         href: organizerHref,
         active: isActivePath(pathname, "/organizer") || isActivePath(pathname, "/organizers") || isActivePath(pathname, "/organisateurs"),
@@ -87,6 +93,7 @@ export function HeaderMenu() {
       t.navigation.profile,
       t.navigation.racePlanner,
       t.navigation.settings,
+      t.navigation.tools,
     ]
   );
 

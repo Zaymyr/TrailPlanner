@@ -81,6 +81,9 @@ related_files:
   - apps/web/app/api/race-estimate/races/route.test.ts
   - apps/web/lib/race-estimate-search.ts
   - apps/web/lib/race-estimate-search.test.ts
+  - apps/web/lib/km-effort.ts
+  - apps/web/lib/km-effort.test.ts
+  - apps/web/app/calculateur-km-effort/page.tsx
   - apps/web/app/courses/evenements/[slug]/page.tsx
   - apps/web/app/courses/evenements/[slug]/event-structured-data.ts
   - apps/web/app/courses/evenements/[slug]/event-structured-data.test.ts
@@ -221,7 +224,7 @@ Runners ask search engines and AI assistants « barrière horaire de X », « te
 
 A published Livret's start, finish cutoff and maximum duration win over the live-table schedule, as in the hero. A question whose facts are missing is omitted, never answered vaguely; intermediate cutoffs only appear when the detailed aid-station contract is public (published Livret with the `aid_stations` module).
 
-`/llms.txt` (`app/llms.txt/route.ts`, same 15-minute revalidation as the sitemap) is a Markdown map of the site following llmstxt.org: product summary, how a course page answers, tools (planner, carbohydrate calculator, methodology), the catalogue with the indexable distance, region and month landing pages (same five-format threshold, demo excluded), Livret and organizer pages, French blog guides, then an Optional section with the sitemap.
+`/llms.txt` (`app/llms.txt/route.ts`, same 15-minute revalidation as the sitemap) is a Markdown map of the site following llmstxt.org: product summary, how a course page answers, tools (planner, `/outils` hub, km-effort, trail time and carbohydrate calculators, methodology), the catalogue with the indexable distance, region and month landing pages (same five-format threshold, demo excluded), Livret and organizer pages, French blog guides, then an Optional section with the sitemap.
 
 ## Catalog Event Grouping
 
@@ -241,7 +244,7 @@ Every yearly edition used to be its own indexable URL (`hoka-utmb-mont-blanc-202
 - Structured data: the hub publishes the featured edition's `SportsEvent` under the edition `@id` (the one the format pages' `superEvent` references) with the hub as `url`/`mainEntityOfPage`, plus a `BreadcrumbList`. No `EventSeries`: it is an Event subtype that Google validates for `startDate`/`location` like the partial nested Events removed on 2026-11-16. Past featured editions keep the no-`eventStatus`/no-`Offer` rule.
 - Links: the course page breadcrumb, a « Toutes les éditions et formats de … » link, and the catalog/landing cards « Voir l’événement » point to the hub. Format URLs keep their yearly slugs (follow-up: a year-free format pattern would need a format-series identity and is not attempted).
 - Resilience: event slugs are read by a separate query; if the column is missing (web deployed before the migration) hub links fall back to edition URLs and edition pages stay self-canonical.
-- Besides race pages, the sitemap lists the trail time calculator (`/calculateur-temps-trail`), the carb calculator and its embed guide (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
+- Besides race pages, the sitemap lists the tools hub (`/outils`), the public tools of `PUBLIC_TOOLS` (km-effort, trail time, carbs) and the embed guide of the carb calculator (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
 - The Trail TST demo hub is reachable, `noindex,follow`, without `SportsEvent`, and absent from the sitemap.
 
 Each event-edition header exposes one registration action (« S’inscrire sur le site officiel ») sourced from the shared event website, after the primary « Estimer mon temps » jump to the format list. Distance-selection cards use the same target, while standalone cards fall back to the format URL and retain a separate internal course-detail link.
@@ -440,6 +443,7 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-- `GET /api/race-estimate/races?q=` (2 to 80 characters, 60 requests per minute and IP) searches the cached web-public catalogue with the same text rules as `/courses` (`searchEstimableRaces`). It returns at most 8 upcoming formats, soonest first, plus the total. Formats without a distance or a D+, past formats and the Trail TST demo are left out. Fields: id, slug, name, event name, date, distance, D+ and `hasPlannerGpx`; no organizer data, no storage path.
+- `GET /api/race-estimate/races?q=` (2 to 80 characters, 60 requests per minute and IP) searches the cached web-public catalogue with the same text rules as `/courses` (`searchEstimableRaces`). It returns at most 8 formats, plus the total: the upcoming ones first, soonest first, then the last edition (12 months at most) of the events that have no upcoming format in the catalogue, because a runner prepares a race before its next date is published. Formats without a distance or a D+, other past formats and the Trail TST demo are left out. Fields: id, slug, name, event name, date, distance, D+ and `hasPlannerGpx`; no organizer data, no storage path.
 - `PublicRace.hasPlannerGpx` is true only for a stored `gpx_storage_path`: it is what `/api/race-catalog/[id]/course` and `/api/plans/from-catalog` need. `hasRoute` also accepts the older `gpx_path`. On 2026-12-27 only 75 of the 1,213 upcoming formats with a distance and a D+ had a stored GPX, so a public tool must not send every race to the planner.
 - Reference times on course pages now count the descent when the stored D− is 0 (see [Pacing Algorithm](pacing-algorithm.md)). The hero still hides that D−: an assumed descent is used for the time, never displayed as a fact.
+- `/calculateur-km-effort` reads the same cached catalogue on the server (`getPublicRaces`) for two aggregates: the D+ per kilometre percentiles of the formats with a distance and a D+ (needs 100 of them), and 11 well-known courses found by event slug and distance. Relays, duos and multi-day versions are skipped because they share the distance of the solo race, not its effort. Renaming one of these event slugs removes the course from the table without an error.

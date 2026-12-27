@@ -1,74 +1,42 @@
-import type { Metadata, Route } from "next";
+import type { Route } from "next";
 import Link from "next/link";
 
 import { ToolFaq, ToolNextSteps, ToolPage, ToolSection } from "../../components/tools/ToolPage";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../components/ui/table";
 import { CARB_CALCULATOR_PATH } from "../../lib/carb-calculator-embed";
-import { TRAIL_TIME_CALCULATOR_PATH, buildTrailTimeTable } from "../../lib/trail-time-calculator";
+import { KM_EFFORT_CALCULATOR_PATH, TRAIL_TIME_CALCULATOR_PATH } from "../../lib/public-tools";
+import { buildTrailTimeTable } from "../../lib/trail-time-calculator";
 import {
   REFERENCE_FLAT_PACES,
   formatDurationHm,
   formatPaceMinPerKm,
 } from "../(planner)/race-planner/utils/quick-estimate";
 import { buildRaceFaqStructuredData } from "../courses/[slug]/race-faq";
-import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../seo";
+import { buildToolMetadata, buildToolStructuredData } from "../outils/tool-seo";
+import { SITE_URL } from "../seo";
 import { TRAIL_TIME_FAQ } from "./content";
 import { TrailTimeCalculator } from "./TrailTimeCalculator";
 
-const PAGE_URL = new URL(TRAIL_TIME_CALCULATOR_PATH, SITE_URL).toString();
-const TITLE = "Calculateur trail : ton temps de course avec le D+";
+const NAME = "Calculateur de temps trail";
 const DESCRIPTION =
   "Calcule ton temps de trail avec la distance, le D+ et ton allure sur le plat ou ton indice UTMB. Gratuit et sans compte, avec un tableau du 10 au 170 km.";
 
-export const metadata: Metadata = {
-  title: TITLE,
+export const metadata = buildToolMetadata({
+  title: "Calculateur trail : ton temps de course avec le D+",
   description: DESCRIPTION,
-  alternates: { canonical: TRAIL_TIME_CALCULATOR_PATH },
-  openGraph: {
-    title: TITLE,
-    description: DESCRIPTION,
-    url: PAGE_URL,
-    type: "website",
-    images: [DEFAULT_SOCIAL_IMAGE],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: TITLE,
-    description: DESCRIPTION,
-    images: [DEFAULT_SOCIAL_IMAGE_PATH],
-  },
-};
+  path: TRAIL_TIME_CALCULATOR_PATH,
+});
 
-const STRUCTURED_DATA = [
-  {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: "Calculateur de temps trail",
-    description: DESCRIPTION,
-    url: PAGE_URL,
-    applicationCategory: "SportsApplication",
-    operatingSystem: "Web",
-    inLanguage: "fr",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-  },
-  {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Accueil", item: SITE_URL },
-      { "@type": "ListItem", position: 2, name: "Calculateur de temps trail", item: PAGE_URL },
-    ],
-  },
-];
+const STRUCTURED_DATA = buildToolStructuredData({ name: NAME, description: DESCRIPTION, path: TRAIL_TIME_CALCULATOR_PATH });
 
 const inlineLinkClassName = "font-semibold text-brand hover:underline";
 
 export default function TrailTimeCalculatorPage() {
-  const faqStructuredData = buildRaceFaqStructuredData(TRAIL_TIME_FAQ, PAGE_URL);
+  const faqStructuredData = buildRaceFaqStructuredData(TRAIL_TIME_FAQ, new URL(TRAIL_TIME_CALCULATOR_PATH, SITE_URL).toString());
 
   return (
     <ToolPage
-      title="Calculateur de temps trail"
+      title={NAME}
       intro="Donne la distance, le dénivelé et ton allure sur le plat : tu obtiens ton temps de course estimé, sans créer de compte."
       calculator={<TrailTimeCalculator />}
       structuredData={faqStructuredData ? [...STRUCTURED_DATA, faqStructuredData] : STRUCTURED_DATA}
@@ -96,7 +64,9 @@ export default function TrailTimeCalculatorPage() {
           ))}
         </ol>
         <p className="max-w-3xl leading-7 text-muted-foreground">
-          C’est le même calcul que sur nos fiches course et dans le planificateur. Les règles complètes sont dans la{" "}
+          C’est le même calcul que sur nos fiches course et dans le planificateur. Il va plus loin que les{" "}
+          <Link href={KM_EFFORT_CALCULATOR_PATH as Route} className={inlineLinkClassName}>km-effort</Link>, qui ne
+          comptent ni la descente ni la fatigue. Les règles complètes sont dans la{" "}
           <Link href={"/methodologie#temps-trail" as Route} className={inlineLinkClassName}>méthodologie</Link>.
         </p>
       </ToolSection>
@@ -145,7 +115,11 @@ export default function TrailTimeCalculatorPage() {
           Deux courses avec les mêmes chiffres peuvent se courir très différemment. Un sentier de rochers, la boue, la
           chaleur, l’altitude ou la nuit ajoutent du temps. Une piste roulante en enlève. Deux coureurs qui ont la même
           allure sur le plat ne montent pas non plus à la même vitesse. C’est pourquoi le résultat donne une fourchette
-          de 10 % autour du temps estimé.
+          de 10 % autour du temps estimé. Notre guide{" "}
+          <Link href="/blog/estimer-temps-trail-dplus" className={inlineLinkClassName}>
+            Estimer son temps en trail avec le D+
+          </Link>{" "}
+          t’aide à l’ajuster à ton profil.
         </p>
       </ToolSection>
 
@@ -170,9 +144,9 @@ export default function TrailTimeCalculatorPage() {
             description: "Choisis ta prochaine course et vois son temps estimé pour trois niveaux.",
           },
           {
-            href: "/blog/estimer-temps-trail-dplus",
-            label: "Estimer son temps en trail avec le D+",
-            description: "Le guide pour ajuster ton estimation à ton profil et au terrain.",
+            href: KM_EFFORT_CALCULATOR_PATH,
+            label: "Calculateur de km-effort",
+            description: "Compare la difficulté de deux courses en un seul chiffre.",
           },
         ]}
       />

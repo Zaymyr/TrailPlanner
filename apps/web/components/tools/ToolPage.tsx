@@ -2,14 +2,19 @@ import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { TOOLS_HUB_PATH } from "../../lib/public-tools";
+
 /** Frame shared by the public tools: header, calculator, then the explanations and links that surround it. */
 export function ToolPage({
+  isHub = false,
   title,
   intro,
   calculator,
   structuredData = [],
   children,
 }: {
+  /** The `/outils` page itself, which has no link back to the list. */
+  isHub?: boolean;
   title: string;
   intro: string;
   calculator: ReactNode;
@@ -27,7 +32,9 @@ export function ToolPage({
       ))}
       <div className="mx-auto w-full max-w-5xl space-y-10 px-0 py-4 sm:px-6 sm:py-10 lg:px-8">
         <header className="max-w-3xl space-y-4">
-          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">Outil gratuit</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-brand">
+            {isHub ? "Gratuits, sans compte" : <Link href={TOOLS_HUB_PATH as Route} className="hover:underline">Outils trail</Link>}
+          </p>
           <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-5xl">{title}</h1>
           <p className="text-lg leading-8 text-muted-foreground">{intro}</p>
         </header>
