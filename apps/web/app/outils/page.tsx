@@ -9,7 +9,7 @@ import { buildToolBreadcrumb, buildToolMetadata } from "./tool-seo";
 export const metadata = buildToolMetadata({
   title: "Outils trail gratuits : temps, km-effort, glucides",
   description:
-    "Trois calculateurs gratuits pour préparer ton trail : km-effort, temps de course avec le D+ et glucides par heure. Sans compte, reliés à notre calendrier de courses.",
+    "Calculateurs gratuits pour préparer ton trail : km-effort, temps de course avec le D+, barrières horaires et glucides par heure. Sans compte.",
   path: TOOLS_HUB_PATH,
 });
 
