@@ -2,6 +2,8 @@ import type { Metadata, Route } from "next";
 import Link from "next/link";
 
 import { Card, CardContent } from "../../components/ui/card";
+import { USUAL_FINISH_CUTOFF } from "../../lib/cutoff-calculator";
+import { CUTOFF_CALCULATOR_PATH } from "../../lib/public-tools";
 import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../seo";
 
 export const metadata: Metadata = {
@@ -23,6 +25,8 @@ export const metadata: Metadata = {
     images: [DEFAULT_SOCIAL_IMAGE_PATH],
   },
 };
+
+const formatNumber = (value: number) => value.toLocaleString("fr-FR");
 
 export default function MethodologyPage() {
   return (
@@ -67,6 +71,29 @@ export default function MethodologyPage() {
             <p>
               La technicité du terrain, la météo, l’altitude et la nuit ne sont pas prises en compte. La fourchette de
               10 % affichée autour du résultat est un repère, pas une garantie.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
+      <section id="barrieres-horaires" className="scroll-mt-16 space-y-5">
+        <h2 className="text-2xl font-semibold text-foreground">Barrières horaires</h2>
+        <Card>
+          <CardContent className="space-y-4 py-6 leading-7 text-muted-foreground">
+            <p>
+              Le calculateur de barrières horaires reprend le temps de course ci-dessus et le compare aux heures limites
+              saisies ou publiées par l’organisateur. La marge est l’écart entre les deux, avant tout arrêt. Elle est
+              dite serrée quand elle est plus petite que 10 % du temps déjà couru, notre marge d’erreur.
+            </p>
+            <p>
+              Avec le profil de la course, la montée est placée au bon endroit. Sans lui, elle est répartie également sur
+              le parcours, ce qui fausse les premiers passages quand la course monte surtout au début.
+            </p>
+            <p>
+              Les barrières habituelles viennent de {USUAL_FINISH_CUTOFF.raceCount} formats de notre calendrier, relevés
+              le 27 décembre 2026 : la moitié laisse entre {formatNumber(USUAL_FINISH_CUTOFF.low)} et{" "}
+              {formatNumber(USUAL_FINISH_CUTOFF.high)} minutes par km-effort jusqu’à l’arrivée, avec une médiane de{" "}
+              {formatNumber(USUAL_FINISH_CUTOFF.median)}. Le règlement de la course reste la seule référence.
             </p>
           </CardContent>
         </Card>
@@ -123,6 +150,12 @@ export default function MethodologyPage() {
           className="inline-flex h-11 items-center justify-center rounded-md bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light"
         >
           Calculer un temps trail
+        </Link>
+        <Link
+          href={CUTOFF_CALCULATOR_PATH as Route}
+          className="inline-flex h-11 items-center px-2 text-sm font-semibold text-brand hover:underline"
+        >
+          Calculer ses marges aux barrières
         </Link>
         <Link
           href={"/calculateur-glucides-trail" as Route}

@@ -4,7 +4,6 @@ import type { Route } from "next";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Input } from "../../components/ui/input";
 import {
   TOOL_CALCULATION_DELAY_MS,
   ToolCalculator,
@@ -12,12 +11,14 @@ import {
   toolSecondaryLinkClassName,
 } from "../../components/tools/ToolCalculator";
 import { ToolCourseFields, useToolCourse } from "../../components/tools/ToolCourseFields";
+import { ToolPaceFields, useToolPace } from "../../components/tools/ToolPaceFields";
 import { CARB_CALCULATOR_PATH } from "../../lib/carb-calculator-embed";
 import { getKmEffort } from "../../lib/km-effort";
 import { trackToolCalculated, trackToolCtaClicked } from "../../lib/product-analytics";
 import { rememberFunnelSourceRace } from "../../lib/race-funnel-source";
-import { handOverToolCourse, type ToolCourse } from "../../lib/tool-course";
-import { FLAT_PACE_ERRORS, getTrailTimeRange, readFlatPace, type FlatPaceMode } from "../../lib/trail-time-calculator";
+import { CUTOFF_CALCULATOR_PATH } from "../../lib/public-tools";
+import { handOverToolCourse, type ToolCourse, type ToolPaceInput } from "../../lib/tool-course";
+import { getTrailTimeRange } from "../../lib/trail-time-calculator";
 import {
   estimateCourseTime,
   formatDurationHm,
@@ -26,43 +27,8 @@ import {
 } from "../(planner)/race-planner/utils/quick-estimate";
 import { storeQuickEstimateInputs } from "../(planner)/race-planner/utils/quick-estimate-storage";
 
-const PACE_MODES: { id: FlatPaceMode; label: string }[] = [
-  { id: "pace", label: "Allure /km" },
-  { id: "flat10k", label: "Temps 10 km" },
-  { id: "utmb", label: "Indice UTMB" },
-];
+type Result = { course: ToolCourse; estimate: QuickEstimateResult; pace: ToolPaceInput };
 
-/** Real starting values, so the first « Calculer » click works without typing. The index has none: it is personal. */
-const PACE_DEFAULTS: Record<FlatPaceMode, { first: string; second: string }> = {
-  pace: { first: "6", second: "30" },
-  flat10k: { first: "65", second: "00" },
-  utmb: { first: "", second: "" },
-};
-
-const PACE_FIELDS: Record<FlatPaceMode, { legend: string; hint: string; firstLabel: string; firstDigits: number }> = {
-  pace: {
-    legend: "Ton allure confortable sur le plat",
-    hint: "L’allure d’un footing où tu peux encore parler.",
-    firstLabel: "Minutes par kilomètre",
-    firstDigits: 2,
-  },
-  flat10k: {
-    legend: "Ton temps sur 10 km plat, sans forcer",
-    hint: "Un 10 km tranquille, pas ton record.",
-    firstLabel: "Minutes",
-    firstDigits: 3,
-  },
-  utmb: {
-    legend: "Ton indice UTMB",
-    hint: "On le convertit en allure sur le plat. C’est une approximation, l’allure reste plus précise.",
-    firstLabel: "Indice UTMB",
-    firstDigits: 4,
-  },
-};
-
-type Result = { course: ToolCourse; estimate: QuickEstimateResult };
-
-const keepDigits = (value: string, max: number) => value.replace(/\D/g, "").slice(0, max);
 const formatKm = (km: number) => km.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
 
 /**
@@ -92,9 +58,6 @@ async function estimateCourse(course: ToolCourse, flatPaceMinPerKm: number): Pro
 }
 
 export function TrailTimeCalculator() {
-  const [paceMode, setPaceMode] = useState<FlatPaceMode>("pace");
-  const [paceFirst, setPaceFirst] = useState(PACE_DEFAULTS.pace.first);
-  const [paceSecond, setPaceSecond] = useState(PACE_DEFAULTS.pace.second);
   const [error, setError] = useState<string | null>(null);
   const [isCalculating, setIsCalculating] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
@@ -108,21 +71,13 @@ export function TrailTimeCalculator() {
     setResult(null);
     setError(null);
   }, []);
+  const paceInput = useToolPace(resetResult);
   const courseInput = useToolCourse(resetResult);
-
-  const switchPaceMode = (next: FlatPaceMode) => {
-    if (next === paceMode) return;
-    setPaceMode(next);
-    setPaceFirst(PACE_DEFAULTS[next].first);
-    setPaceSecond(PACE_DEFAULTS[next].second);
-    resetResult();
-  };
 
   const calculate = async () => {
     const course = courseInput.read();
-    const flatPace = readFlatPace(paceMode, paceFirst, paceSecond);
-    setResult(null);
-    setError(flatPace === null ? FLAT_PACE_ERRORS[paceMode] : null);
+    const flatPace = paceInput.read();
+    resetResult();
     if (!course || flatPace === null) return;
 
     const { race } = course;
@@ -138,13 +93,12 @@ export function TrailTimeCalculator() {
       setError("Impossible de calculer ce temps. Vérifie la distance et le dénivelé.");
       return;
     }
-    setResult({ course, estimate });
-    storeQuickEstimateInputs({ flatPaceMinPerKm: flatPace, utmbIndex: paceMode === "utmb" ? Number(paceFirst) : null });
+    const pace = paceInput.input;
+    setResult({ course, estimate, pace });
+    storeQuickEstimateInputs({ flatPaceMinPerKm: flatPace, utmbIndex: pace.mode === "utmb" ? Number(pace.first) : null });
     rememberFunnelSourceRace(race?.id);
-    trackToolCalculated({ tool: "trail_time", input: paceMode, sourceRace: race?.id });
+    trackToolCalculated({ tool: "trail_time", input: pace.mode, sourceRace: race?.id });
   };
-
-  const paceField = PACE_FIELDS[paceMode];
 
   return (
     <ToolCalculator
@@ -157,98 +111,18 @@ export function TrailTimeCalculator() {
     >
       <ToolCourseFields course={courseInput} disabled={isCalculating} />
 
-      <fieldset className="space-y-3" disabled={isCalculating}>
-        <legend className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Ton niveau</legend>
-        <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Ce que tu connais">
-          {PACE_MODES.map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              aria-pressed={paceMode === mode.id}
-              onClick={() => switchPaceMode(mode.id)}
-              className={`min-h-11 rounded-lg px-1 text-[13px] font-semibold leading-tight sm:text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:px-3 ${
-                paceMode === mode.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {mode.label}
-            </button>
-          ))}
-        </div>
-        <div className="space-y-2">
-          <p id="trail-time-pace-legend" className="text-sm font-semibold text-foreground">{paceField.legend}</p>
-          <div className="flex items-center gap-2" role="group" aria-labelledby="trail-time-pace-legend">
-            <PaceInput
-              label={paceField.firstLabel}
-              value={paceFirst}
-              placeholder={paceMode === "utmb" ? "Ex. 520" : undefined}
-              invalid={Boolean(error)}
-              onChange={(value) => {
-                setPaceFirst(keepDigits(value, paceField.firstDigits));
-                resetResult();
-              }}
-            />
-            {paceMode === "utmb" ? null : (
-              <>
-                <span className="font-bold text-muted-foreground">{paceMode === "pace" ? ":" : "min"}</span>
-                <PaceInput
-                  label="Secondes"
-                  value={paceSecond}
-                  invalid={Boolean(error)}
-                  onChange={(value) => {
-                    setPaceSecond(keepDigits(value, 2));
-                    resetResult();
-                  }}
-                />
-                <span className="text-sm text-muted-foreground">{paceMode === "pace" ? "min/km" : "s"}</span>
-              </>
-            )}
-          </div>
-          <p id="trail-time-pace-hint" className="text-sm text-muted-foreground">{paceField.hint}</p>
-          {error ? (
-            <p id="trail-time-pace-error" role="alert" className="text-sm font-medium text-pace-semantic-danger">
-              {error}
-            </p>
-          ) : null}
-        </div>
-      </fieldset>
+      <ToolPaceFields pace={paceInput} disabled={isCalculating} />
+      {error ? <p role="alert" className="text-sm font-medium text-pace-semantic-danger">{error}</p> : null}
     </ToolCalculator>
   );
 }
 
-function PaceInput({
-  label,
-  value,
-  placeholder,
-  invalid,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  placeholder?: string;
-  invalid: boolean;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Input
-      aria-label={label}
-      inputMode="numeric"
-      autoComplete="off"
-      value={value}
-      placeholder={placeholder}
-      aria-invalid={invalid}
-      aria-describedby={invalid ? "trail-time-pace-error" : "trail-time-pace-hint"}
-      onChange={(event) => onChange(event.target.value)}
-      className="h-12 max-w-[6rem] text-center text-lg font-bold tabular-nums placeholder:text-base placeholder:font-normal"
-    />
-  );
-}
-
-function TrailTimeResult({ result: { course, estimate } }: { result: Result }) {
+function TrailTimeResult({ result: { course, estimate, pace } }: { result: Result }) {
   const { race } = course;
   const range = getTrailTimeRange(estimate.totalSeconds);
   // `checkpoints` lists the aid stations, then « Arrivée ».
   const passages = estimate.checkpoints.length > 1 ? estimate.checkpoints : [];
-  const track = (target: "planner" | "race_page" | "carb_calculator") => () =>
+  const track = (target: "planner" | "race_page" | "carb_calculator" | "cutoff_calculator") => () =>
     trackToolCtaClicked({ tool: "trail_time", target, sourceRace: race?.id });
 
   return (
@@ -301,6 +175,16 @@ function TrailTimeResult({ result: { course, estimate } }: { result: Result }) {
           className={toolPrimaryLinkClassName}
         >
           Construire mon plan de course
+        </Link>
+        <Link
+          href={CUTOFF_CALCULATOR_PATH as Route}
+          onClick={() => {
+            handOverToolCourse({ ...course, pace });
+            track("cutoff_calculator")();
+          }}
+          className={toolSecondaryLinkClassName}
+        >
+          Est-ce que je passe les barrières horaires ?
         </Link>
         <Link
           href={CARB_CALCULATOR_PATH as Route}

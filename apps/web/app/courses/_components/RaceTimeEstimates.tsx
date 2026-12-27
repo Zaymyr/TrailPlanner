@@ -3,7 +3,8 @@ import Link from "next/link";
 
 import { getKmEffort } from "../../../lib/km-effort";
 import type { PublicRaceDetail } from "../../../lib/public-race-detail";
-import { KM_EFFORT_CALCULATOR_PATH } from "../../../lib/public-tools";
+import { CUTOFF_CALCULATOR_PATH, KM_EFFORT_CALCULATOR_PATH } from "../../../lib/public-tools";
+import { ToolCourseLink } from "../../../components/tools/ToolCourseLink";
 import { formatDurationHm, formatPaceMinPerKm } from "../../(planner)/race-planner/utils/quick-estimate";
 import type { ReferenceEstimate, UtmbIndexEstimate } from "../[slug]/race-time-estimates";
 
@@ -20,14 +21,14 @@ export function RaceTimeEstimates({
   estimates,
   indexEstimates,
   estimateHref,
-  cutoffHref = null,
+  hasPublishedCutoffs = false,
 }: {
-  race: Pick<PublicRaceDetail, "name" | "distanceKm" | "elevationGainM">;
+  race: Pick<PublicRaceDetail, "id" | "slug" | "name" | "eventName" | "date" | "distanceKm" | "elevationGainM">;
   estimates: ReferenceEstimate[];
   indexEstimates: UtmbIndexEstimate[];
   estimateHref: string;
-  /** Anchor of the published cutoffs on the same page, when the course has some. */
-  cutoffHref?: string | null;
+  /** The cutoff calculator then opens with the cutoffs of this course. */
+  hasPublishedCutoffs?: boolean;
 }) {
   if (!estimates.length) {
     // Without D+ there are no reference times; a known distance still gets a short notice.
@@ -95,14 +96,33 @@ export function RaceTimeEstimates({
       <p className="text-xs leading-5 text-muted-foreground">
         Estimations Pace Yourself à partir de la distance, du dénivelé et de la fatigue, hors pauses. L’indice UTMB est
         converti en allure, c’est une approximation.{" "}
-        {cutoffHref ? (
+        {race.distanceKm && race.elevationGainM !== null ? (
           <>
-            Vérifie que ton temps passe les{" "}
-            <a href={cutoffHref} className={inlineLinkClassName}>barrières horaires de la course</a>.
+            {hasPublishedCutoffs
+              ? "Compare tes passages aux heures limites de cette course avec notre "
+              : "Pour comparer tes passages aux heures limites du règlement, utilise notre "}
+            <ToolCourseLink
+              href={CUTOFF_CALCULATOR_PATH}
+              className={inlineLinkClassName}
+              course={{
+                distanceKm: race.distanceKm,
+                elevationGainM: race.elevationGainM,
+                race: {
+                  id: race.id,
+                  slug: race.slug,
+                  name: race.name,
+                  eventName: race.eventName,
+                  date: race.date,
+                  distanceKm: race.distanceKm,
+                  elevationGainM: race.elevationGainM,
+                },
+              }}
+            >
+              calculateur de barrières horaires
+            </ToolCourseLink>
+            .
           </>
-        ) : (
-          "Ces temps ne remplacent pas les barrières horaires officielles."
-        )}
+        ) : null}
       </p>
     </section>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CUTOFF_ANSWER_ID, buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
+import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
 
 const emptyPractical = {
   schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
@@ -87,13 +87,6 @@ describe("race FAQ", () => {
       "Avec un indice UTMB de 500, compte environ 11 h 00. Ce sont des repères",
     );
     expect(answerFor([])).not.toContain("indice UTMB");
-  });
-
-  it("gives the cutoff answer, and only this one, an anchor", () => {
-    const anchors = buildRaceFaq(race, { formattedDate: "13 juin 2027", estimates }).filter((item) => item.id);
-    expect(anchors.map((item) => [item.id, item.question])).toEqual([
-      [CUTOFF_ANSWER_ID, "Ultra des Crêtes : quelle est la barrière horaire ?"],
-    ]);
   });
 
   it("leaves the km-effort out of a race without D+", () => {

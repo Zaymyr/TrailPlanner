@@ -86,6 +86,14 @@ related_files:
   - apps/web/app/api/race-estimate/route.test.ts
   - apps/web/app/api/race-estimate/races/route.ts
   - apps/web/app/api/race-estimate/races/route.test.ts
+  - apps/web/app/api/race-estimate/cutoffs/route.ts
+  - apps/web/app/api/race-estimate/cutoffs/route.test.ts
+  - apps/web/lib/race-cutoffs.ts
+  - apps/web/lib/race-cutoffs.test.ts
+  - apps/web/lib/race-cutoffs-contract.ts
+  - apps/web/lib/finish-cutoff-day.ts
+  - apps/web/lib/finish-cutoff-day.test.ts
+  - apps/web/lib/race-estimate-course.ts
   - apps/web/lib/race-estimate-search.ts
   - apps/web/lib/race-estimate-search.test.ts
   - apps/web/lib/km-effort.ts
@@ -231,7 +239,7 @@ Runners ask search engines and AI assistants « barrière horaire de X », « te
 
 A published Livret's start, finish cutoff and maximum duration win over the live-table schedule, as in the hero. A question whose facts are missing is omitted, never answered vaguely; intermediate cutoffs only appear when the detailed aid-station contract is public (published Livret with the `aid_stations` module).
 
-`/llms.txt` (`app/llms.txt/route.ts`, same 15-minute revalidation as the sitemap) is a Markdown map of the site following llmstxt.org: product summary, how a course page answers, tools (planner, `/outils` hub, km-effort, trail time and carbohydrate calculators, methodology), the catalogue with the indexable distance, region and month landing pages (same five-format threshold, demo excluded), Livret and organizer pages, French blog guides, then an Optional section with the sitemap.
+`/llms.txt` (`app/llms.txt/route.ts`, same 15-minute revalidation as the sitemap) is a Markdown map of the site following llmstxt.org: product summary, how a course page answers, tools (planner, `/outils` hub, km-effort, trail time, cutoff and carbohydrate calculators, methodology), the catalogue with the indexable distance, region and month landing pages (same five-format threshold, demo excluded), Livret and organizer pages, French blog guides, then an Optional section with the sitemap.
 
 ## Catalog Event Grouping
 
@@ -251,7 +259,7 @@ Every yearly edition used to be its own indexable URL (`hoka-utmb-mont-blanc-202
 - Structured data: the hub publishes the featured edition's `SportsEvent` under the edition `@id` (the one the format pages' `superEvent` references) with the hub as `url`/`mainEntityOfPage`, plus a `BreadcrumbList`. No `EventSeries`: it is an Event subtype that Google validates for `startDate`/`location` like the partial nested Events removed on 2026-11-16. Past featured editions keep the no-`eventStatus`/no-`Offer` rule.
 - Links: the course page breadcrumb, a « Toutes les éditions et formats de … » link, and the catalog/landing cards « Voir l’événement » point to the hub. Format URLs keep their yearly slugs (follow-up: a year-free format pattern would need a format-series identity and is not attempted).
 - Resilience: event slugs are read by a separate query; if the column is missing (web deployed before the migration) hub links fall back to edition URLs and edition pages stay self-canonical.
-- Besides race pages, the sitemap lists the tools hub (`/outils`), the public tools of `PUBLIC_TOOLS` (km-effort, trail time, carbs) and the embed guide of the carb calculator (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
+- Besides race pages, the sitemap lists the tools hub (`/outils`), the public tools of `PUBLIC_TOOLS` (km-effort, trail time, cutoffs, carbs) and the embed guide of the carb calculator (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
 - The Trail TST demo hub is reachable, `noindex,follow`, without `SportsEvent`, and absent from the sitemap.
 
 Each event-edition header exposes one registration action (« S’inscrire sur le site officiel ») sourced from the shared event website, after the primary « Estimer mon temps » jump to the format list. Distance-selection cards use the same target, while standalone cards fall back to the format URL and retain a separate internal course-detail link.
@@ -299,7 +307,7 @@ Meta description: with reference times it keeps « Temps estimé de … », foll
 
 Time estimates: the three reference times need distance and D+, not a GPX. When D+ is missing and the distance is known, `RaceTimeEstimates` shows « Estimation disponible dès que le dénivelé est publié par l’organisateur. » instead of nothing. The « Estimer mon temps » CTA stays: the planner opens with D+ shown as « — ».
 
-Under the same condition the block also states the km-effort of the course (distance + D+ ÷ 100, linked to `/calculateur-km-effort`, left out when D+ is 0) and the times for the UTMB Indexes 300, 350, 400, 450, 500, 600, 700 and 800 (`buildUtmbIndexEstimates`). They use the flat pace the trail time calculator derives from an index, so the course page and the calculator give the same time; the note says it is an approximation. No ITRA points are shown on a race: only the organizer's certification gives them. When the FAQ publishes a cutoff, the note links to that answer (`#barriere-horaire`, `CUTOFF_ANSWER_ID`).
+Under the same condition the block also states the km-effort of the course (distance + D+ ÷ 100, linked to `/calculateur-km-effort`, left out when D+ is 0) and the times for the UTMB Indexes 300, 350, 400, 450, 500, 600, 700 and 800 (`buildUtmbIndexEstimates`). They use the flat pace the trail time calculator derives from an index, so the course page and the calculator give the same time; the note says it is an approximation. No ITRA points are shown on a race: only the organizer's certification gives them. The note under the block opens the cutoff calculator on this course (`ToolCourseLink`), and says so differently when the course publishes a cutoff the calculator can read.
 
 ## Prefiltered Landing Pages
 
@@ -468,7 +476,7 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-- `GET /api/race-estimate/races?q=` (2 to 80 characters, 60 requests per minute and IP) searches the cached web-public catalogue with the same text rules as `/courses` (`searchEstimableRaces`). It returns at most 20 formats, plus the total, ranked by name first: the exact format name in its event (« utmb », « occ »), then the names that contain the text (« templiers » gives the Grand Trail des Templiers before the other formats of the event), then matches on the event or the place only. Inside a rank come the upcoming formats, soonest first, then the last edition (12 months at most) of the events that have no upcoming format in the catalogue, because a runner prepares a race before its next date is published. Formats without a distance or a D+, other past formats and the Trail TST demo are left out. Fields: id, slug, name, event name, date, distance and D+; no organizer data, no storage path.
+- `GET /api/race-estimate/races?q=&offset=` (up to 80 characters, 120 requests per minute and IP) lists the cached web-public catalogue, filtered with the same text rules as `/courses` (`searchEstimableRaces`), 40 formats per page plus the total. Without a text it lists every race, soonest first. The filter works from the first letter: events are ranked by their best match, the exact format name (« utmb », « occ »), then a name that starts with the text, then a word of a name (« ma » in « Trail des Maures »), then a word of the place, then, from 3 letters, a text inside a word (« lyon » in « SaintéLyon »). A shorter text inside a word is not a match: « ma » does not give « Romagnatoise ». The formats of an event stay together, those named like the text first (« templiers » gives the Grand Trail des Templiers before the others), then by distance. Inside a rank come the upcoming events, soonest first, then the last edition (12 months at most) of the events that have no upcoming format in the catalogue, because a runner prepares a race before its next date is published. Formats without a distance or a D+, other past formats and the Trail TST demo are left out. Fields: id, slug, name, event name, date, distance and D+; no organizer data, no storage path.
 - Every format of this search can open the planner: it has a distance and a D+, which is enough for a plan without a GPX (see [Pacing Algorithm](pacing-algorithm.md#plans-of-races-without-a-gpx-2026-12-27)). On 2026-12-27 only 75 of the 1,213 upcoming formats with a distance and a D+ had a stored GPX.
 - Reference times on course pages now count the descent when the stored D− is 0 (see [Pacing Algorithm](pacing-algorithm.md)). The hero still hides that D−: an assumed descent is used for the time, never displayed as a fact.
 - `/calculateur-km-effort` reads the same cached catalogue on the server (`getPublicRaces`) for two aggregates: the D+ per kilometre percentiles of the formats with a distance and a D+ (needs 100 of them), and 11 well-known courses found by event slug and distance. Relays, duos and multi-day versions are skipped because they share the distance of the solo race, not its effort. Renaming one of these event slugs removes the course from the table without an error.
@@ -480,3 +488,11 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 
 - The FAQ adds the km-effort to the distance answer and the time for an index of 500 to the finishing-time answer, both also in the `FAQPage` JSON-LD. Neither appears without its facts (no D+, no estimate).
 - `getSiblingFormatLabel` compares labels with their spaces removed. A faulty pattern removed the letter « s » instead, so a label written without a space, such as « Trail 25km », showed its distance twice (« Trail 25km · 25 km »).
+
+## Published cutoffs in the cutoff calculator (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `GET /api/race-estimate/cutoffs?raceId=` (60 requests per minute and IP) returns the start time and the cutoffs of one web-public race. `readPublishedCutoffs` reads `PublicRaceDetail` only, so the Livret gate (`racebook_is_live`) applies: a cutoff the course page hides is never returned, and the calculator then asks the runner to copy the rules.
+- Organizer cutoffs are free text. One without a readable clock is left out, and a day is returned only when the organizer chose it (`cutoffDayOffset` of the station, `schedule.finishCutoffDayOffset`), wrote a date or, for the finish, a maximum time in `schedule.cutoffNote` (« 66 h max »). `readFinishCutoffDay` (`lib/finish-cutoff-day.ts`) keeps that duration only when it ends at the finish clock, within 5 minutes. The published Livret view and the Livret supporter use the same order through `resolveOfficialCutoffSchedule`, whose `dayOffset` now matches the runner RaceBook of the app: a start at 22:00 and a finish at 16:00 with « 66 h max » read « J+3 · 16:00 » and 66 hours, not « J+1 · 16:00 » and 18 hours. The app reads the chosen day, not yet the maximum time. The finish comes from the schedule, otherwise from the last station within 0.2 km of the published distance.
+- `POST /api/race-estimate/cutoffs` (20 requests per minute and IP) computes the margins on the real profile. Like `POST /api/race-estimate`, it returns times only: never route points, elevations or the GPX. Both answer 404 for a race that is not web-public and 503 when the catalogue cannot be read.

@@ -39,7 +39,7 @@ Supporter Guide course line endpoints (2026-11-15): `addCourseEndpoints` opens e
 
 `@trailplanner/shared` `SupporterGuideStop` types the server-grouped Supporter Guide places; timeline entries gain an optional `mapsUrl`.
 
-`@trailplanner/shared` exports `racebook-cutoffs`: organizer cutoff parsing, the official in-order multi-day resolution and race-day clock conversion. It mirrors `apps/mobile/lib/racebookPlanReflection.ts`; mobile keeps its local copy and receives already-resolved cutoffs in the Supporter Guide payload.
+`@trailplanner/shared` exports `racebook-cutoffs`: organizer cutoff parsing, the official in-order multi-day resolution and race-day clock conversion. An optional `dayOffset`, the day chosen by the organizer, wins over the written date and the course order. It mirrors `apps/mobile/lib/racebookPlanReflection.ts`; mobile keeps its local copy and receives already-resolved cutoffs in the Supporter Guide payload.
 
 `@trailplanner/shared` exports the transport-only `SupporterGuidePayload` contract consumed by web and mobile. Practical access entries may carry structured `parkings` and `shuttleLines` (optional, additive). The web-only `qrcode` dependency renders organizer download SVGs and is not shipped to the mobile bundle.
 

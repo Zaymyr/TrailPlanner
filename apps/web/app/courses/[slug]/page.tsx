@@ -30,8 +30,9 @@ import { StickyEstimateBar } from "../_components/StickyEstimateBar";
 import { buildRaceMetadataDescription, buildRaceMetadataTitle, formatPublicRaceDate } from "./race-metadata";
 import { buildRaceOverview, buildRaceStructuredData } from "./race-structured-data";
 import { buildReferenceEstimates, buildUtmbIndexEstimates, formatReferenceRange } from "./race-time-estimates";
-import { CUTOFF_ANSWER_ID, buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
+import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
 import { getDisplayedElevationLossM } from "../_components/catalog-display";
+import { readPublishedCutoffs } from "../../../lib/race-cutoffs";
 import { isThinRace } from "../../../lib/race-seo-quality";
 
 export const revalidate = 900;
@@ -356,7 +357,7 @@ export default async function RacePage({ params }: PageProps) {
         estimates={referenceEstimates}
         indexEstimates={indexEstimates}
         estimateHref={estimateHref}
-        cutoffHref={faqItems.some((item) => item.id === CUTOFF_ANSWER_ID) ? `#${CUTOFF_ANSWER_ID}` : null}
+        hasPublishedCutoffs={readPublishedCutoffs(race).cutoffs.length > 0}
       />
 
       <div className="grid gap-5 sm:gap-8 lg:grid-cols-3">
@@ -564,7 +565,7 @@ export default async function RacePage({ params }: PageProps) {
           <h2 id="race-faq-heading" className="text-xl font-bold text-foreground sm:text-2xl">Questions fréquentes sur {race.name}</h2>
           <div className="divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
             {faqItems.map((item) => (
-              <div key={item.question} id={item.id} className="scroll-mt-16 space-y-1 py-4">
+              <div key={item.question} className="space-y-1 py-4">
                 <h3 className="font-semibold text-foreground">{item.question}</h3>
                 <p className="text-sm leading-6 text-muted-foreground sm:text-base">{item.answer}</p>
               </div>

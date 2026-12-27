@@ -124,6 +124,8 @@ export type PublicRaceAidStation = {
   cumulativeElevationGainM: number | null;
   cumulativeElevationLossM: number | null;
   cutoffTime: string | null;
+  /** Day of the cutoff chosen by the organizer, counted from the race date. */
+  cutoffDayOffset: number | null;
   waterAvailable: boolean;
   solidAvailable: boolean;
   assistanceAllowed: boolean;
@@ -164,6 +166,7 @@ export type PublicRacePractical = {
     schedule: {
       startTime: string | null;
       finishCutoffTime: string | null;
+      finishCutoffDayOffset: number | null;
       cutoffNote: string | null;
       note: string | null;
     };
@@ -325,7 +328,7 @@ const emptyDetail = (race: PublicRace): PublicRaceDetail => ({
   aidStations: [],
   aidStationDetails: null,
   commonPractical: {
-    schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
+    schedule: { startTime: null, finishCutoffTime: null, finishCutoffDayOffset: null, cutoffNote: null, note: null },
     equipment: { items: [], note: null },
     bibPickup: { locations: [], schedule: null, requiredDocuments: null, thirdPartyPickupAllowed: null, thirdPartyPickupConditions: null, equipmentCheck: null, note: null },
     access: { startAddress: null, startLocation: { label: null, googleMapsUrl: null }, finishAddress: null, finishLocation: { label: null, googleMapsUrl: null }, officialParkings: null, shuttles: null, shuttleSchedule: null, roadRestrictions: null, mapUrl: null, note: null },
@@ -333,7 +336,7 @@ const emptyDetail = (race: PublicRace): PublicRaceDetail => ({
     services: { supporters: null, accommodations: null, restaurants: null, recovery: null, partners: null, note: null },
   },
   practical: {
-    schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
+    schedule: { startTime: null, finishCutoffTime: null, finishCutoffDayOffset: null, cutoffNote: null, note: null },
     equipment: { items: [], note: null },
     bibPickup: {
       locations: [],
@@ -377,6 +380,7 @@ const buildPublicPractical = (
     schedule: {
       startTime: publicModules.aid_stations ? runner.schedule.startTime : null,
       finishCutoffTime: publicModules.aid_stations ? runner.schedule.finishCutoffTime : null,
+      finishCutoffDayOffset: publicModules.aid_stations ? runner.schedule.finishCutoffDayOffset : null,
       cutoffNote: publicModules.aid_stations ? runner.schedule.cutoffNote : null,
       note: publicModules.aid_stations ? runner.schedule.note : null,
     },
@@ -533,6 +537,7 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
             cumulativeElevationGainM: details.cumulativeElevationGainM,
             cumulativeElevationLossM: details.cumulativeElevationLossM,
             cutoffTime: details.cutoffTime,
+            cutoffDayOffset: details.cutoffDayOffset,
             waterAvailable: station.water_available ?? true,
             solidAvailable: station.solid_available ?? true,
             assistanceAllowed: station.assistance_allowed ?? true,

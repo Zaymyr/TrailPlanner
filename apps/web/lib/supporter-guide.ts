@@ -14,6 +14,7 @@ import {
 } from "@trailplanner/shared";
 import { z } from "zod";
 
+import { readFinishCutoffDay } from "./finish-cutoff-day";
 import { serviceHeaders } from "./organizer";
 import { partnerLinkSettingSchema, resolvePublicPartnerLink } from "./partner-links";
 import { loadPublishedRacebookData } from "./racebook-public-data";
@@ -61,19 +62,24 @@ function resolveFormatCutoffs(input: {
   raceDate: string | null;
   distanceKm: number;
   finishCutoffText: string | null;
-  stations: Array<{ id: string; name: string; km: number; cutoffText: string | null }>;
+  finishCutoffDay: number | null;
+  cutoffNote: string | null;
+  stations: Array<{ id: string; name: string; km: number; cutoffText: string | null; cutoffDay: number | null }>;
 }) {
   const finishStation = input.stations.at(-1) && isExplicitFinishName(input.stations.at(-1)!.name) ? input.stations.at(-1)! : null;
   const finishText = input.finishCutoffText ?? finishStation?.cutoffText ?? null;
+  const finishDay = input.finishCutoffDay ?? finishStation?.cutoffDay ?? readFinishCutoffDay(input.startTime, finishText, input.cutoffNote);
+  const isAtFinish = (km: number) => Math.abs(km - input.distanceKm) <= 0.2;
   const schedule = resolveOfficialCutoffSchedule(input.startTime, input.raceDate, [
     ...input.stations
       .filter((station) => station.id !== finishStation?.id)
       .map((station) => ({
         id: station.id,
         km: station.km,
-        cutoff: Math.abs(station.km - input.distanceKm) <= 0.2 ? finishText ?? station.cutoffText : station.cutoffText,
+        cutoff: isAtFinish(station.km) ? finishText ?? station.cutoffText : station.cutoffText,
+        dayOffset: isAtFinish(station.km) ? finishDay ?? station.cutoffDay : station.cutoffDay,
       })),
-    { id: FINISH_CUTOFF_ID, km: Math.max(input.distanceKm, finishStation?.km ?? 0), cutoff: finishText },
+    { id: FINISH_CUTOFF_ID, km: Math.max(input.distanceKm, finishStation?.km ?? 0), cutoff: finishText, dayOffset: finishDay },
   ]);
   const toClock = (minute: number | undefined) => minute === undefined ? null : toRaceDayClock(input.startTime, input.raceDate, minute);
   const finish = toClock(schedule[FINISH_CUTOFF_ID]);
@@ -430,7 +436,12 @@ export async function loadSupporterGuide(
       raceDate,
       distanceKm,
       finishCutoffText: text(schedule.finishCutoffTime),
-      stations: stationRows.map(({ row, name, km }) => ({ id: String(row.id), name, km, cutoffText: text(record(row.organizer_details).cutoffTime) })),
+      finishCutoffDay: number(schedule.finishCutoffDayOffset),
+      cutoffNote: text(schedule.cutoffNote),
+      stations: stationRows.map(({ row, name, km }) => {
+        const details = record(row.organizer_details);
+        return { id: String(row.id), name, km, cutoffText: text(details.cutoffTime), cutoffDay: number(details.cutoffDayOffset) };
+      }),
     });
     return {
       raceId: race.id,
