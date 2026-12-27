@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import React from "react";
 
 import { Card, CardContent } from "../../../components/ui/card";
-import { AccordionItem } from "../../../components/ui/accordion";
+import { AccordionItem, DisclosureChevron } from "../../../components/ui/accordion";
 import { getPublicRaceDetail } from "../../../lib/public-race-detail";
 import { getPublicRacebook } from "../../../lib/public-racebook";
 import type { PublicRace } from "../../../lib/public-races";
@@ -30,8 +30,8 @@ import { StickyEstimateBar } from "../_components/StickyEstimateBar";
 import { buildRaceMetadataDescription, buildRaceMetadataTitle, formatPublicRaceDate } from "./race-metadata";
 import { buildRaceOverview, buildRaceStructuredData } from "./race-structured-data";
 import { buildReferenceEstimates, buildUtmbIndexEstimates, formatReferenceRange } from "./race-time-estimates";
-import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
-import { getDisplayedElevationLossM } from "../_components/catalog-display";
+import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData, getShortFaqQuestion } from "./race-faq";
+import { formatCutoffClock, getDisplayedElevationLossM } from "../_components/catalog-display";
 import { readPublishedCutoffs } from "../../../lib/race-cutoffs";
 import { isThinRace } from "../../../lib/race-seo-quality";
 
@@ -266,14 +266,19 @@ export default async function RacePage({ params }: PageProps) {
   const hasRunnerInfo = hasText(runnerInfo.startArea, runnerInfo.briefing, runnerInfo.rules, runnerInfo.note);
   const hasServices = hasText(services.supporters, services.accommodations, services.restaurants, services.recovery, services.partners, services.note);
   const hasEquipment = race.practical.equipment.items.length > 0 || Boolean(race.practical.equipment.note);
-  const hasPractical = hasSchedule || hasBib || hasEquipment || hasAccess || hasRunnerInfo || hasServices;
-  const hasEssentialPractical = hasSchedule || hasAccess || hasBib;
+  // With aid stations, the timeline carries the start, every cutoff and their notes: no second block.
+  const scheduleInTimeline = race.aidStations.length > 0
+    && (hasSchedule || Boolean(race.aidStationDetails?.some((station) => station.cutoffTime)));
+  const showSchedule = hasSchedule && !scheduleInTimeline;
+  const hasPractical = showSchedule || hasBib || hasEquipment || hasAccess || hasRunnerInfo || hasServices;
+  const hasEssentialPractical = showSchedule || hasAccess || hasBib;
   const hasComplementaryPractical = hasEquipment || hasServices || hasRunnerInfo;
   const daysUntilRace = race.date ? Math.ceil((new Date(`${race.date.slice(0, 10)}T00:00:00Z`).getTime() - Date.now()) / 86_400_000) : null;
   const bibPickupOpenByDefault = daysUntilRace !== null && daysUntilRace >= 0 && daysUntilRace <= 14;
+  const scheduleFinishCutoff = formatCutoffClock(schedule.finishCutoffTime, schedule.finishCutoffDayOffset);
   const scheduleSummary = [
     schedule.startTime ? `Départ ${schedule.startTime}` : null,
-    schedule.finishCutoffTime ? `Barrière ${schedule.finishCutoffTime}` : null,
+    scheduleFinishCutoff ? `Barrière ${scheduleFinishCutoff}` : null,
   ].filter(Boolean).join(" · ") || null;
   const accessSummary = access.startAddress ?? access.startLocation.label ?? null;
   const bibSummary = bib.locations.length ? `${bib.locations.length} point${bib.locations.length > 1 ? "s" : ""} de retrait` : null;
@@ -284,7 +289,7 @@ export default async function RacePage({ params }: PageProps) {
     race.facebookUrl ? { kind: "facebook" as const, url: race.facebookUrl } : null,
   ].filter((link): link is { kind: "website" | "instagram" | "facebook"; url: string } => Boolean(link));
   const keyStartTime = racebook?.startTime ?? schedule.startTime;
-  const keyFinishCutoff = racebook?.finishCutoff ?? schedule.finishCutoffTime;
+  const keyFinishCutoff = racebook?.finishCutoff ?? scheduleFinishCutoff;
   // Server-rendered answers to the questions asked about a course (cutoffs, time,
   // route, ravitos): a short summary under the hero and a visible FAQ mirrored in JSON-LD.
   const faqOptions = {
@@ -302,10 +307,10 @@ export default async function RacePage({ params }: PageProps) {
   // With a Livret, its own tab bar (the app's five tabs) is the page navigation.
   const sectionTabs = racebook ? [] : [
     referenceEstimates.length ? { id: "temps", label: "Mon temps" } : null,
-    { id: "route", label: "Parcours" },
-    race.aidStations.length ? { id: "ravitos", label: "Ravitos" } : null,
+    race.routePreview?.points.length ? { id: "route", label: "Parcours" } : null,
+    race.aidStations.length ? { id: "ravitos", label: scheduleInTimeline ? "Ravitos et barrières" : "Ravitos" } : null,
     hasPractical ? { id: "infos-pratiques", label: "Infos pratiques" } : null,
-    otherFormats.length || similarRaces.length ? { id: "a-decouvrir", label: "Autres courses" } : null,
+    similarRaces.length ? { id: "a-decouvrir", label: "Autres courses" } : null,
   ].filter((tab): tab is { id: string; label: string } => Boolean(tab));
 
   return (
@@ -344,12 +349,6 @@ export default async function RacePage({ params }: PageProps) {
         organizerLinks={organizerLinks}
       />
 
-      {answerSummary ? (
-        <p data-testid="race-answer-summary" className="max-w-4xl text-sm leading-6 text-foreground sm:text-base">
-          {answerSummary}
-        </p>
-      ) : null}
-
       <RaceSectionTabs tabs={sectionTabs} />
 
       <RaceTimeEstimates
@@ -371,47 +370,53 @@ export default async function RacePage({ params }: PageProps) {
             />
           ) : (
           <>
-          <section id="route" className="scroll-mt-16 space-y-3" aria-labelledby="course-route-heading">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="course-route-heading" className="text-xl font-bold text-foreground sm:text-2xl">Parcours et profil</h2>
-              {race.gpxDownloadUrl ? <GpxDownloadLink href={race.gpxDownloadUrl} /> : null}
-            </div>
-            {race.routePreview?.points.length ? (
-              <div className="space-y-3">
-                <RaceRouteExplorer
-                  points={race.routePreview.points.map((point) => ({ ...point, elevationM: point.elevationM ?? 0 }))}
-                  aidStations={race.aidStations.map((station) => ({ name: station.name, distanceKm: station.distanceKm }))}
-                  heightClassName="h-56 sm:h-96"
-                />
-                <PublicElevationProfile
-                  points={race.routePreview.points}
-                  aidStations={race.aidStations}
-                  footer={
-                    // Client-fetched terrain band inside the profile card, aligned with the plot area
-                    // (50/720 and 20/720 of the chart width); renders nothing until terrain is ready.
-                    <CourseTerrainBlock
-                      raceId={race.id}
-                      axisKm={Math.max(...race.routePreview.points.filter((point) => point.elevationM !== null).map((point) => point.distanceKm), 0.1)}
-                      insetLeft="6.944%"
-                      insetRight="2.778%"
-                      locale="fr"
-                      className="mt-1"
-                    />
-                  }
-                />
+          {race.routePreview?.points.length ? (
+            <section id="route" className="scroll-mt-16 space-y-3" aria-labelledby="course-route-heading">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="course-route-heading" className="text-xl font-bold text-foreground sm:text-2xl">Parcours et profil</h2>
+                {race.gpxDownloadUrl ? <GpxDownloadLink href={race.gpxDownloadUrl} /> : null}
               </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Le tracé GPX de cette course n’est pas encore disponible.</p>
-            )}
-          </section>
+                <div className="space-y-3">
+                  <RaceRouteExplorer
+                    points={race.routePreview.points.map((point) => ({ ...point, elevationM: point.elevationM ?? 0 }))}
+                    aidStations={race.aidStations.map((station) => ({ name: station.name, distanceKm: station.distanceKm }))}
+                    heightClassName="h-56 sm:h-96"
+                  />
+                  <PublicElevationProfile
+                    points={race.routePreview.points}
+                    aidStations={race.aidStations}
+                    footer={
+                      // Client-fetched terrain band inside the profile card, aligned with the plot area
+                      // (50/720 and 20/720 of the chart width); renders nothing until terrain is ready.
+                      <CourseTerrainBlock
+                        raceId={race.id}
+                        axisKm={Math.max(...race.routePreview.points.filter((point) => point.elevationM !== null).map((point) => point.distanceKm), 0.1)}
+                        insetLeft="6.944%"
+                        insetRight="2.778%"
+                        locale="fr"
+                        className="mt-1"
+                      />
+                    }
+                  />
+                </div>
+            </section>
+          ) : null}
 
           {race.aidStations.length ? (
             <section id="ravitos" className="scroll-mt-16 space-y-3" aria-labelledby="aid-stations-heading">
               <h2 id="aid-stations-heading" className="flex items-baseline gap-2 text-xl font-bold text-foreground sm:text-2xl">
-                Ravitaillements
+                {scheduleInTimeline ? "Ravitos et barrières horaires" : "Ravitaillements"}
                 <span className="text-sm font-medium text-muted-foreground">{race.aidStations.length} point{race.aidStations.length > 1 ? "s" : ""}</span>
               </h2>
-              <RaceAidStationsTimeline aidStations={race.aidStations} aidStationDetails={race.aidStationDetails} totalDistanceKm={race.distanceKm} />
+              <RaceAidStationsTimeline
+                aidStations={race.aidStations}
+                aidStationDetails={race.aidStationDetails}
+                totalDistanceKm={race.distanceKm}
+                startTime={schedule.startTime}
+                finishCutoff={scheduleFinishCutoff}
+              />
+              {schedule.cutoffNote ? <p className="text-sm leading-6 text-muted-foreground">{schedule.cutoffNote}</p> : null}
+              {schedule.note ? <p className="text-sm leading-6 text-muted-foreground">{schedule.note}</p> : null}
             </section>
           ) : null}
           </>
@@ -451,10 +456,10 @@ export default async function RacePage({ params }: PageProps) {
             {hasEssentialPractical ? (
               <p className="pt-4 text-xs font-semibold uppercase tracking-wide text-brand">Essentiel pour courir</p>
             ) : null}
-            {hasSchedule ? (
+            {showSchedule ? (
               <AccordionItem title="Horaires et barrières" icon={<ClockIcon />} summary={scheduleSummary} defaultOpen>
                 {schedule.startTime ? <DetailLine label="Départ" value={schedule.startTime} /> : null}
-                {schedule.finishCutoffTime ? <DetailLine label="Heure limite d’arrivée" value={schedule.finishCutoffTime} /> : null}
+                {scheduleFinishCutoff ? <DetailLine label="Heure limite d’arrivée" value={scheduleFinishCutoff} /> : null}
                 {schedule.cutoffNote ? <p>{schedule.cutoffNote}</p> : null}
                 {schedule.note ? <p>{schedule.note}</p> : null}
               </AccordionItem>
@@ -543,72 +548,52 @@ export default async function RacePage({ params }: PageProps) {
         </section>
       ) : null}
 
+      {faqItems.length ? (
+        <section id="questions" className="scroll-mt-16 space-y-3" aria-labelledby="race-faq-heading">
+          <h2 id="race-faq-heading" className="text-xl font-bold text-foreground sm:text-2xl">Questions fréquentes sur {race.name}</h2>
+          <div className="divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+            {faqItems.map((item) => (
+              <details key={item.question} className="group">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 py-2 marker:content-none">
+                  <h3 className="font-semibold text-foreground">{getShortFaqQuestion(item.question, race.name)}</h3>
+                  <DisclosureChevron />
+                </summary>
+                <p className="pb-4 text-sm leading-6 text-muted-foreground sm:text-base">{item.answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       <RunnerAppBridge
         courseName={race.name}
         universalUrl={canonicalUrl}
         racebookAvailable={race.racebookAvailableInApp}
       />
 
-      <Link
-        href={"/calculateur-glucides-trail" as Route}
-        className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition hover:border-brand-border hover:bg-brand-surface"
-      >
-        <span>
-          <span className="block font-semibold text-foreground">Combien de glucides par heure ?</span>
-          <span className="block text-sm text-muted-foreground">Obtiens un premier objectif à tester à l’entraînement.</span>
-        </span>
-        <span aria-hidden="true" className="text-xl text-brand">›</span>
-      </Link>
-
-      {faqItems.length ? (
-        <section id="questions" className="scroll-mt-16 space-y-3" aria-labelledby="race-faq-heading">
-          <h2 id="race-faq-heading" className="text-xl font-bold text-foreground sm:text-2xl">Questions fréquentes sur {race.name}</h2>
-          <div className="divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
-            {faqItems.map((item) => (
-              <div key={item.question} className="space-y-1 py-4">
-                <h3 className="font-semibold text-foreground">{item.question}</h3>
-                <p className="text-sm leading-6 text-muted-foreground sm:text-base">{item.answer}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
       <section className="space-y-2" aria-labelledby="race-overview-heading">
         <h2 id="race-overview-heading" className="text-xl font-bold text-foreground sm:text-2xl">À propos de {race.name}</h2>
-        <p className="max-w-4xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">{buildRaceOverview(race, formattedDate)}</p>
-        {race.eventSlug && race.eventName ? (
-          <Link href={`/courses/evenements/${race.eventSlug}` as Route} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
-            Toutes les éditions et formats de {race.eventName}
-          </Link>
-        ) : null}
-        {regionPage ? (
-          <Link href={`/courses/regions/${regionPage.region.slug}` as Route} className="ml-4 inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
-            Trails à venir {regionPage.region.inLabel}
-          </Link>
-        ) : null}
+        <p className="max-w-4xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7" data-testid="race-answer-summary">{answerSummary ?? buildRaceOverview(race, formattedDate)}</p>
+        <div className="flex flex-wrap gap-x-4">
+          {race.eventSlug && race.eventName ? (
+            <Link href={`/courses/evenements/${race.eventSlug}` as Route} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
+              Toutes les éditions et formats de {race.eventName}
+            </Link>
+          ) : null}
+          {regionPage ? (
+            <Link href={`/courses/regions/${regionPage.region.slug}` as Route} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
+              Trails à venir {regionPage.region.inLabel}
+            </Link>
+          ) : null}
+        </div>
       </section>
 
       <RaceRelatedArticles distanceKm={race.distanceKm} />
 
-      {otherFormats.length || similarRaces.length ? (
+      {similarRaces.length ? (
         <section id="a-decouvrir" className="-mx-4 scroll-mt-16 space-y-5 bg-muted/60 px-4 py-5 sm:mx-0 sm:rounded-2xl sm:p-8" aria-labelledby="discover-more-heading">
-          <div className="space-y-1">
-            <h2 id="discover-more-heading" className="text-xl font-bold text-foreground sm:text-2xl">Autres courses à découvrir</h2>
-            <p className="text-sm text-muted-foreground">Suggestions pour comparer : elles ne font pas partie des informations de cette course.</p>
-          </div>
-          {otherFormats.length ? (
-            <div className="space-y-3" aria-labelledby="other-formats-heading">
-              <h3 id="other-formats-heading" className="text-base font-semibold text-foreground">Autres formats de cette édition</h3>
-              <RaceLinksCarousel races={otherFormats} />
-            </div>
-          ) : null}
-          {similarRaces.length ? (
-            <div className="space-y-3" aria-labelledby="similar-races-heading">
-              <h3 id="similar-races-heading" className="text-base font-semibold text-foreground">Courses de distance similaire</h3>
-              <RaceLinksCarousel races={similarRaces} />
-            </div>
-          ) : null}
+          <h2 id="discover-more-heading" className="text-xl font-bold text-foreground sm:text-2xl">Courses de distance similaire</h2>
+          <RaceLinksCarousel races={similarRaces} />
         </section>
       ) : null}
 

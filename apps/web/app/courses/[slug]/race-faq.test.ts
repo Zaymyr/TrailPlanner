@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
+import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData, getShortFaqQuestion } from "./race-faq";
 
 const emptyPractical = {
   schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
@@ -125,6 +125,20 @@ describe("race FAQ", () => {
     expect(plain(buildRaceAnswerSummary(race, { formattedDate: "13 juin 2027", estimates }))).toBe(
       "Ultra des Crêtes : 62,5 km et 3 200 m D+, le 13 juin 2027 à Gérardmer, Vosges, départ à 06:00. Temps estimé : 8 h 20 à 14 h 05 selon le niveau, heure limite d’arrivée 22:00, 2 ravitaillements.",
     );
+  });
+
+  it("says when the finish cutoff is on the next day", () => {
+    const schedule = { ...race.practical.schedule, startTime: "01:25", finishCutoffTime: "03:30", finishCutoffDayOffset: 1 };
+    const night = { ...race, practical: { ...race.practical, schedule } };
+    const items = buildRaceFaq(night, { formattedDate: null, estimates: [] });
+    const cutoff = items.find((item) => item.question.endsWith("quelle est la barrière horaire ?"));
+    expect(cutoff?.answer).toMatch(/^L’heure limite d’arrivée est 03:30 le lendemain pour un départ à 01:25\./);
+    expect(buildRaceAnswerSummary(night, { formattedDate: null, estimates: [] })).toContain("Heure limite d’arrivée 03:30 le lendemain");
+  });
+
+  it("drops the course name from the visible question only", () => {
+    expect(getShortFaqQuestion("Ultra des Crêtes : quand et où ?", "Ultra des Crêtes")).toBe("Quand et où ?");
+    expect(getShortFaqQuestion("Autre question ?", "Ultra des Crêtes")).toBe("Autre question ?");
   });
 
   it("mirrors the visible questions in FAQPage JSON-LD", () => {

@@ -173,7 +173,7 @@ Event JSON-LD references (2026-11-16): Search Console reported nested Events mis
 
 Catalog and event page layout (2026-11-16): `/courses` uses a compact header, horizontally scrolling distance-selection pills, a compact GET form (sticky only from `lg`) and a 1/2/3-column grid of event cards. Each card shows a header, then the formats. Since 2026-12-27 the header (`CardHeader`, shared with standalone races) is about 110 px high and always white on dark: on the event image under a veil dark enough for a white poster, or on the brand colour with a decorative relief when there is no image (most events). It carries the date and « S’inscrire » (official site, new tab) on the first line, then the event name and the place; the name is the only link to the event hub and its hit area covers the whole header, under the registration button. There is no bottom action row any more. Since 2026-12-27 an event with several formats shows one closed native `<details>` line (« Voir les N formats », distance range and highest D+ from `getFormatsRangeLabel`) that opens onto every format row (distance badge, label, D+, date when formats differ); an event with one format shows its row directly. The collapsed rows must stay in the server HTML (no client-side conditional render) so every format link remains crawlable. The same card is used by the distance, region and month landing pages. Inside an event context the row label drops a leading copy of the event name (`getFormatLabelWithinEvent`, display only; the link `title` keeps the full name). `/courses/evenements/[slug]` reuses `PublicHeroShell` (formats, distance range, max D+, day count), lists formats sorted by distance with a stopwatch link to the account-free estimate for each, then common information, app bridge and the factual overview.
 
-Course page layout (2026-11-16, metric strip and sticky bar updated 2026-11-22): (Layout of a format without a published Livret coureur since 2026-12-02; with one, see « Web Livret coureur and Livret supporter aligned on the app ».) app-style hero (the event image as a blurred, veiled backdrop carrying event/name/date/location, with the whole image shown contained on a light plate (organizer logos are often dark artwork on a transparent background) below the title on phones and beside it from `sm`, under a forest-dark veil, so posters with text never sit under the title, metric strip — distance, D+, D−, departure, cutoff, ravitos, max altitude — then the estimate CTA and the registration link), a sticky section tab bar (`RaceSectionTabs`), the reference times, route/profile, ravitos, practical information, app bridge, a compact carbohydrate-calculator link, « À propos » overview, discovery and official links. A fixed bottom estimate CTA (`StickyEstimateBar`) is used below `lg`; it stays hidden while the hero estimate button is on screen (IntersectionObserver on `HERO_ESTIMATE_CTA_ID`) and slides in once it has scrolled away. On phones the `PublicHeroShell` metric strip wraps into rows (3 + 2 for five metrics, 2 + 2 for four) instead of scrolling, so no label is cut at the screen edge; from `sm` it is a single scrollable row. `RaceMetricsDetails` is removed: its D−/altitude values live in the hero strip. On mobile the page relies on the RootChrome horizontal padding only.
+Course page layout (2026-11-16, metric strip and sticky bar updated 2026-11-22, section order and folded blocks superseded by [Shorter course page](#shorter-course-page-2026-12-27)): (Layout of a format without a published Livret coureur since 2026-12-02; with one, see « Web Livret coureur and Livret supporter aligned on the app ».) app-style hero (the event image as a blurred, veiled backdrop carrying event/name/date/location, with the whole image shown contained on a light plate (organizer logos are often dark artwork on a transparent background) below the title on phones and beside it from `sm`, under a forest-dark veil, so posters with text never sit under the title, metric strip — distance, D+, D−, departure, cutoff, ravitos, max altitude — then the estimate CTA and the registration link), a sticky section tab bar (`RaceSectionTabs`), the reference times, route/profile, ravitos, practical information, app bridge, a compact carbohydrate-calculator link, « À propos » overview, discovery and official links. A fixed bottom estimate CTA (`StickyEstimateBar`) is used below `lg`; it stays hidden while the hero estimate button is on screen (IntersectionObserver on `HERO_ESTIMATE_CTA_ID`) and slides in once it has scrolled away. On phones the `PublicHeroShell` metric strip wraps into rows (3 + 2 for five metrics, 2 + 2 for four) instead of scrolling, so no label is cut at the screen edge; from `sm` it is a single scrollable row. `RaceMetricsDetails` is removed: its D−/altitude values live in the hero strip. On mobile the page relies on the RootChrome horizontal padding only.
 
 The web Supporter Guide programme is grouped by calendar day from the server `timeline`, with localized dates/distances and cutoffs labelled with their weekday when they fall after the race day.
 
@@ -234,9 +234,10 @@ Sharing uses the native Web Share sheet when available, which lets installed mob
 
 Runners ask search engines and AI assistants « barrière horaire de X », « temps pour finir X », « parcours X ». The course page answers in server-rendered text, not only in metric tiles and accordions:
 
-- right under the hero, `buildRaceAnswerSummary` prints one or two sentences: name, distance and D+, date, place, start time, then the reference time range, the finish cutoff (or the Livret maximum time) and the aid-station count;
+- in « À propos » (right under the hero until 2026-12-27), `buildRaceAnswerSummary` prints one or two sentences: name, distance and D+, date, place, start time, then the reference time range, the finish cutoff (or the Livret maximum time) and the aid-station count;
 - before « À propos », a visible « Questions fréquentes sur X » block built by `buildRaceFaq` (questions phrased « X : quelle est la barrière horaire ? », so no French elision issue with the course name): distance and D+/D−/max altitude, cutoff (finish clock with start clock, Livret maximum time, intermediate aid-station cutoffs sorted by km, cutoff note), finishing time per reference level with its flat pace, aid stations (first 12 listed by km), date, place and start;
-- the same questions are emitted as `FAQPage` JSON-LD (`@id` `<canonical>#faq`), except on the Trail TST demo.
+- each question is a native `<details>`, folded, whose visible title drops the course name (`getShortFaqQuestion`, the block title carries it); the answer stays in the server HTML;
+- the same questions, with the course name, are emitted as `FAQPage` JSON-LD (`@id` `<canonical>#faq`), except on the Trail TST demo.
 
 A published Livret's start, finish cutoff and maximum duration win over the live-table schedule, as in the hero. A question whose facts are missing is omitted, never answered vaguely; intermediate cutoffs only appear when the detailed aid-station contract is public (published Livret with the `aid_stations` module) or when they belong to the catalogue schedule below.
 
@@ -253,6 +254,21 @@ A web-public format without a published Livret exposes `schedule.startTime`, `fi
 - the schedule, or the station for its own cutoff, is not `provisional`, and its edition key (`sourceEdition`, `source_edition`, `edition`, `edition_year`), when present, contains the race year.
 
 Doubtful values are left out: a finish clock and note when the note names another year (the start stays), a note that only says the cutoffs are unknown or unconfirmed, and a finish clock without a day that would require more than 12 km/h on the race day (it belongs to a later day; the note stays). Altitude, assistance, drop bags, notes, products and every other practical module stay behind the Livret. A published Livret is unchanged.
+
+### Shorter course page (2026-12-27)
+
+On a phone the page of a format with cutoffs was about 6,000 px long and gave the start time six times. Each fact now has one place, and secondary content is folded, never removed from the server HTML:
+
+- order: hero, tabs, reference times, route, « Ravitos et barrières horaires », weather, practical information, FAQ, app bridge, « À propos », related guides, similar races, official links;
+- `RaceAidStationsTimeline` carries the start time, each station cutoff and the finish cutoff on the right of its row, with the cutoff note below. « Horaires et barrières » in the practical block only remains for a format without aid stations;
+- the route section and its tab exist only with a trace. The « Parcours » tab never opens an empty section;
+- the UTMB Index times are folded; on phones the « Et toi ? » estimate block is hidden, since the hero button then the fixed bar carry the same action (the `estimates_section` placement therefore only counts from `sm`);
+- sibling formats are linked once, by the hero chips. The carousel only shows similar races from other events;
+- the carbohydrate calculator link is the first line of « Pour préparer cette course »;
+- `CourseRaceDayWeather` renders nothing, and calls nothing, more than 14 days before the race (the forecast opens 9 days before);
+- a cutoff on a later day shows it: « J+1 · 03:30 » in the hero and timeline (`formatCutoffClock`), « 03:30 le lendemain » in sentences.
+
+The Livret tabs are unchanged; a page with a Livret gets the shared changes (folded index times and FAQ, « À propos », guides, no sibling carousel).
 
 ## Catalog Event Grouping
 
@@ -467,7 +483,7 @@ Since 2026-12-27 these blocks always show every indexable region, sorted by name
 
 ## Course weather touch (2026-11-23)
 
-The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../07-design-system/components.md) "Course weather".
+The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races, more than 14 days before the race (since 2026-12-27), or when the forecast is unavailable. No data model change. See [Design Components](../07-design-system/components.md) "Course weather".
 
 ## Course terrain on the race page (2026-11-26)
 

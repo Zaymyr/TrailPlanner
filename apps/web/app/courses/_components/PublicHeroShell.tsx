@@ -77,7 +77,7 @@ export function PublicHeroShell({
                 src={imageUrl as string}
                 alt=""
                 loading="eager"
-                className="h-40 w-full object-contain sm:h-56"
+                className="h-28 w-full object-contain sm:h-56"
               />
             </div>
           ) : null}

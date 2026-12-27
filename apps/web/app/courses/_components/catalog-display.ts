@@ -160,3 +160,7 @@ export const buildAidStationTimelineEntries = (
     { kind: "finish", distanceKm: totalDistanceKm ?? finishStation?.distanceKm ?? null, station: finishStation },
   ];
 };
+
+/** « J+1 · 03:30 », as in the Livret: a clock past midnight never reads as the race morning. */
+export const formatCutoffClock = (time: string | null | undefined, dayOffset: number | null | undefined) =>
+  time && dayOffset ? `J+${dayOffset} · ${time}` : time || null;
