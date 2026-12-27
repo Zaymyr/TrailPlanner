@@ -12,6 +12,15 @@ tags:
           clearState: true
           permissions:
             notifications: deny
+      # First launch: the language question comes before everything else.
+      - extendedWaitUntil:
+          visible:
+            id: language-choice-fr
+          timeout: 60000
+          optional: true
+      - tapOn:
+          id: language-choice-fr
+          optional: true
 - runFlow:
     when:
       true: ${CLEAR_STATE === "false"}

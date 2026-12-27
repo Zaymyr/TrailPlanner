@@ -2,6 +2,7 @@
 title: Auth Flows
 scope: auth
 last_verified: 2026-12-17
+# First-launch language (2026-12-27): on a first launch the root route guard waits for the language choice before creating the guest session; sign-in, conversion and callback logic are unchanged.
 # Account deletion (2026-12-24): `DELETE /api/account/delete` keeps shared catalog rows without their creator and can be retried.
 # Consent popup (2026-12-17): e-mail sign-ups always send `marketing_email_consent_shown: "true"` so no consent popup follows them; OAuth sign-ups see the popup once.
 # Marketing e-mail consent (2026-12-17): web and mobile e-mail sign-up show an optional, unchecked consent checkbox sent as auth metadata; the per-user Resend contact route now mirrors the stored consent instead of subscribing every identified user.

@@ -747,6 +747,8 @@ export const fr: MobileTranslations = {
     hidePassword: 'Masquer',
   },
   onboarding: {
+    languageTitle: 'Choisis ta langue',
+    languageHint: 'Tu pourras la changer dans ton profil.',
     stepLabel: 'Étape {step} sur {total}',
     welcomeKicker: 'Rapide',
     welcomeTitle: 'On te prépare un premier plan',
