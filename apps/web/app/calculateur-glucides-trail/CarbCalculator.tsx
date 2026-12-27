@@ -621,8 +621,8 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
                   <span className="font-semibold text-foreground">Ce que ça représente :</span>{" "}
                   {equivalents
                     .map((equivalent) => `${formatCount(equivalent.count)} ${equivalent.label} de ${equivalent.carbsGrams} g`)
-                    .join(", ou ")}
-                  .
+                    .join(", ou ")}{" "}
+                  de glucides.
                 </p>
               ) : null}
 
