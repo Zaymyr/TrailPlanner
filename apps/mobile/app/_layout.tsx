@@ -36,6 +36,7 @@ import { EmailConsentPromptSheet } from '../components/account/EmailConsentPromp
 import { GuestAccountSheetHost } from '../components/account/GuestAccountSheet';
 import { RunnerLaunchAnnouncement } from '../components/announcements/RunnerLaunchAnnouncement';
 import { useRunnerLaunchAnnouncement } from '../hooks/useRunnerLaunchAnnouncement';
+import { LanguageChoiceScreen } from '../components/onboarding/LanguageChoiceScreen';
 import { PlanLoadingScreen } from '../components/PlanLoadingScreen';
 import { usePremium } from '../hooks/usePremium';
 import { ensureAppSession, isAnonymousSession } from '../lib/appSession';
@@ -55,6 +56,7 @@ import { clearOfflineCache, readStoredAuthSession } from '../lib/offlineCache';
 import { isNetworkFailure } from '../lib/offlineCacheFormat';
 import { respondToAlert } from '../lib/raceLiveSession';
 import { I18nProvider, useI18n } from '../lib/i18n';
+import { shouldAskLanguage } from '../lib/languageChoice';
 import { getNotificationsModule } from '../lib/notifications';
 import { getPostAuthRoute, shouldOpenOnboarding } from '../lib/onboardingGate';
 import {
@@ -157,7 +159,7 @@ function isInvalidRefreshTokenError(error: unknown) {
 }
 
 function RootLayoutContent() {
-  const { locale, t } = useI18n();
+  const { hasChosenLocale, locale, setLocale, t } = useI18n();
   const [fontsLoaded, fontLoadError] = useFonts({
     'Bricolage Grotesque': BricolageGrotesque_400Regular,
     BricolageGrotesque_300Light,
@@ -173,6 +175,8 @@ function RootLayoutContent() {
   });
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  // Read once at startup: a later sign-out must not bring the language question back.
+  const [launchedWithoutSession, setLaunchedWithoutSession] = useState(false);
   const [pendingDeepLinkRoute, setPendingDeepLinkRoute] = useState<RunnerDeepLinkRoute | null>(null);
   const [bootstrappingSession, setBootstrappingSession] = useState(false);
   const [mergingGuestData, setMergingGuestData] = useState(false);
@@ -207,6 +211,11 @@ function RootLayoutContent() {
   useSessionSideEffects(session, setMergingGuestData);
   const [launchOverlayPhase, setLaunchOverlayPhase] = useState<LaunchOverlayPhase>('active');
   const shouldHoldForInitialRoute = !segments[0];
+  const askingLanguage = shouldAskLanguage({
+    hasChosenLocale,
+    launchedWithoutSession,
+    startupFinished: ready && updateState.status === 'done',
+  });
   const analyticsScreenName = useMemo(
     () => buildAnalyticsScreenName(segments.map((segment) => String(segment))),
     [segments],
@@ -638,7 +647,10 @@ function RootLayoutContent() {
           // network and supabase-js reports no session, although the account is
           // still signed in on this device. Keep it so the runner is not sent to
           // login and can open the device copies of RaceBooks and plans.
-          setSession(s ?? (isNetworkFailure(error) ? readStoredAuthSession() : null));
+          const launchSession = s ?? (isNetworkFailure(error) ? readStoredAuthSession() : null);
+          setSession(launchSession);
+          // An error means an account was there (e.g. expired sign-in): not a first launch.
+          setLaunchedWithoutSession(!launchSession && !error);
           setReady(true);
         })
         .catch(async (err: Error) => {
@@ -693,6 +705,8 @@ function RootLayoutContent() {
   // Route guard
   useEffect(() => {
     if (!ready || updateState.status !== 'done' || shouldHoldForPremium || mergingGuestData) return;
+    // The guest session, then the onboarding, start once the language is chosen.
+    if (askingLanguage) return;
 
     const currentPath = segments.join('/');
     const atRootIndex = !segments[0];
@@ -753,7 +767,7 @@ function RootLayoutContent() {
         router.replace(nextRoute);
       })();
     }
-  }, [bootstrappingSession, mergingGuestData, session, ready, segments, shouldHoldForPremium, updateState.status, router]);
+  }, [askingLanguage, bootstrappingSession, mergingGuestData, session, ready, segments, shouldHoldForPremium, updateState.status, router]);
 
   // Notification response listener
   useEffect(() => {
@@ -1086,7 +1100,11 @@ function RootLayoutContent() {
             />
           </View>
         ) : null}
-        {showLaunchOverlay ? (
+        {askingLanguage ? (
+          <View accessibilityViewIsModal style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}>
+            <LanguageChoiceScreen onSelect={setLocale} suggestedLocale={locale} />
+          </View>
+        ) : showLaunchOverlay ? (
           <View
             pointerEvents={isLaunchBlocking ? 'auto' : 'none'}
             style={{
