@@ -1,3 +1,5 @@
+import { CARB_CALCULATOR_LIMITS } from "./carb-calculator-plan";
+
 export const CARB_COMPARISONS = [
   {
     id: "kilian-utmb-2022",
@@ -113,25 +115,12 @@ export type SharedCarbCalculatorState = {
   jokeId: CarbJokeId;
 };
 
-const DURATION_MIN = 0.5;
-const DURATION_MAX = 30;
-const DURATION_STEP = 0.5;
-const TOLERANCE_MIN = 0;
-const TOLERANCE_MAX = 100;
-const TOLERANCE_STEP = 5;
-const DISTANCE_MIN = 5;
-const DISTANCE_MAX = 200;
-const DISTANCE_STEP = 5;
-const ELEVATION_MIN = 0;
-const ELEVATION_MAX = 15000;
-const ELEVATION_STEP = 100;
-
 const isStepAligned = (value: number, min: number, step: number) => {
   const stepCount = (value - min) / step;
   return Math.abs(stepCount - Math.round(stepCount)) < 1e-9;
 };
 
-const isValidSteppedValue = (value: number, min: number, max: number, step: number) =>
+const isValidSteppedValue = (value: number, { min, max, step }: { min: number; max: number; step: number }) =>
   Number.isFinite(value) && value >= min && value <= max && isStepAligned(value, min, step);
 
 export function getCarbComparison(id: string | null | undefined): CarbComparison | null {
@@ -225,10 +214,10 @@ export function parseSharedCarbCalculatorState(
   const tolerance = Number(toleranceRaw);
   const distance = Number(distanceRaw);
   const elevation = Number(elevationRaw);
-  if (!isValidSteppedValue(duration, DURATION_MIN, DURATION_MAX, DURATION_STEP)) return null;
-  if (!isValidSteppedValue(tolerance, TOLERANCE_MIN, TOLERANCE_MAX, TOLERANCE_STEP)) return null;
-  if (!isValidSteppedValue(distance, DISTANCE_MIN, DISTANCE_MAX, DISTANCE_STEP)) return null;
-  if (!isValidSteppedValue(elevation, ELEVATION_MIN, ELEVATION_MAX, ELEVATION_STEP)) return null;
+  if (!isValidSteppedValue(duration, CARB_CALCULATOR_LIMITS.duration)) return null;
+  if (!isValidSteppedValue(tolerance, CARB_CALCULATOR_LIMITS.tolerance)) return null;
+  if (!isValidSteppedValue(distance, CARB_CALCULATOR_LIMITS.distance)) return null;
+  if (!isValidSteppedValue(elevation, CARB_CALCULATOR_LIMITS.elevation)) return null;
 
   return {
     duration,

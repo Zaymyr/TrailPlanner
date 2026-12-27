@@ -29,6 +29,26 @@ export const CARB_CALCULATOR_PRESETS = [
   { id: "hundred", label: "100 miles", detail: "170 km · 30 h", duration: 30, distance: 170, elevation: 10000 },
 ] as const;
 
+/** Bounds and steps of the sliders, also required from shared links. */
+export const CARB_CALCULATOR_LIMITS = {
+  duration: { min: 0.5, max: 30, step: 0.5 },
+  distance: { min: 5, max: 200, step: 5 },
+  elevation: { min: 0, max: 15000, step: 100 },
+  tolerance: { min: 0, max: 100, step: 5 },
+} as const;
+
+const toSliderValue = (value: number, { min, max, step }: { min: number; max: number; step: number }) =>
+  Math.min(max, Math.max(min, Math.round(value / step) * step));
+
+/** Nearest slider positions for a course that comes from another tool. */
+export function toCarbCalculatorSliders(course: { durationHours: number; distanceKm: number; elevationGainM: number }) {
+  return {
+    duration: toSliderValue(course.durationHours, CARB_CALCULATOR_LIMITS.duration),
+    distance: toSliderValue(course.distanceKm, CARB_CALCULATOR_LIMITS.distance),
+    elevation: toSliderValue(course.elevationGainM, CARB_CALCULATOR_LIMITS.elevation),
+  };
+}
+
 export type CarbCalculatorPreset = (typeof CARB_CALCULATOR_PRESETS)[number];
 
 export const CARB_GAUGE_MAX = 120;

@@ -15,6 +15,7 @@ import {
   getCarbEquivalents,
   getGaugeRatio,
   getGelsPerHour,
+  toCarbCalculatorSliders,
 } from "../../lib/carb-calculator-plan";
 
 describe("carb calculator plan helpers", () => {
@@ -40,6 +41,24 @@ describe("carb calculator plan helpers", () => {
     expect(formatDurationHours(12.5)).toBe("12 h 30");
     expect(getGaugeRatio(60)).toBe(0.5);
     expect(getGaugeRatio(500)).toBe(1);
+  });
+
+  it("puts a course from another tool on the slider steps", () => {
+    expect(toCarbCalculatorSliders({ durationHours: 9.04, distanceKm: 50.4, elevationGainM: 2540 })).toEqual({
+      duration: 9,
+      distance: 50,
+      elevation: 2500,
+    });
+    expect(toCarbCalculatorSliders({ durationHours: 46, distanceKm: 330, elevationGainM: 24000 })).toEqual({
+      duration: 30,
+      distance: 200,
+      elevation: 15000,
+    });
+    expect(toCarbCalculatorSliders({ durationHours: 0.1, distanceKm: 1, elevationGainM: 0 })).toEqual({
+      duration: 0.5,
+      distance: 5,
+      elevation: 0,
+    });
   });
 });
 

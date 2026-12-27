@@ -16,7 +16,7 @@ import { CARB_CALCULATOR_PATH } from "../../lib/carb-calculator-embed";
 import { getKmEffort } from "../../lib/km-effort";
 import { trackToolCalculated, trackToolCtaClicked } from "../../lib/product-analytics";
 import { rememberFunnelSourceRace } from "../../lib/race-funnel-source";
-import type { ToolCourse } from "../../lib/tool-course";
+import { handOverToolCourse, type ToolCourse } from "../../lib/tool-course";
 import { FLAT_PACE_ERRORS, getTrailTimeRange, readFlatPace, type FlatPaceMode } from "../../lib/trail-time-calculator";
 import {
   estimateCourseTime,
@@ -303,12 +303,20 @@ function TrailTimeResult({ result: { course, estimate } }: { result: Result }) {
           Construire mon plan de course
         </Link>
         <Link
-          href={(race ? `/courses/${race.slug}` : CARB_CALCULATOR_PATH) as Route}
-          onClick={track(race ? "race_page" : "carb_calculator")}
+          href={CARB_CALCULATOR_PATH as Route}
+          onClick={() => {
+            handOverToolCourse({ ...course, durationHours: estimate.totalSeconds / 3600 });
+            track("carb_calculator")();
+          }}
           className={toolSecondaryLinkClassName}
         >
-          {race ? "Voir la fiche de la course" : "Combien de glucides par heure pour cette durée ?"}
+          Combien de glucides par heure pour cette durée ?
         </Link>
+        {race ? (
+          <Link href={`/courses/${race.slug}` as Route} onClick={track("race_page")} className={toolSecondaryLinkClassName}>
+            Voir la fiche de la course
+          </Link>
+        ) : null}
       </div>
     </>
   );

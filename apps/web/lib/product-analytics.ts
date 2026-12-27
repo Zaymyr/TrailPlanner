@@ -252,7 +252,7 @@ export function trackQuickEstimateCompleted(input: {
   });
 }
 
-type PublicTool = "trail_time" | "km_effort";
+type PublicTool = "trail_time" | "km_effort" | "carbs";
 
 /** A public calculator showed a result. Only the kind of input is sent, never the values typed. */
 export function trackToolCalculated(input: { tool: PublicTool; input: string; sourceRace?: string | null }) {

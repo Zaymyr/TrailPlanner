@@ -54,7 +54,12 @@ export function ToolSection({ id, title, children }: { id: string; title: string
   );
 }
 
-export type ToolFaqItem = { question: string; answer: string };
+export type ToolFaqItem = {
+  question: string;
+  answer: string;
+  /** Study or page behind the answer. It stays out of the JSON-LD text. */
+  source?: { label: string; href: string };
+};
 
 /** Visible questions; the page mirrors the same items in its `FAQPage` JSON-LD. */
 export function ToolFaq({ items }: { items: ToolFaqItem[] }) {
@@ -65,6 +70,14 @@ export function ToolFaq({ items }: { items: ToolFaqItem[] }) {
           <div key={item.question} className="space-y-1 py-4">
             <h3 className="font-semibold text-foreground">{item.question}</h3>
             <p className="text-sm leading-6 text-muted-foreground sm:text-base">{item.answer}</p>
+            {item.source ? (
+              <p className="text-sm leading-6 text-muted-foreground">
+                Source :{" "}
+                <a href={item.source.href} className="font-semibold text-brand hover:underline" rel="noopener" target="_blank">
+                  {item.source.label}
+                </a>
+              </p>
+            ) : null}
           </div>
         ))}
       </div>

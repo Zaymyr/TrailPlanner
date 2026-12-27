@@ -1,50 +1,30 @@
-import type { Metadata } from "next";
-
-import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../seo";
+import { CARB_CALCULATOR_PATH } from "../../lib/carb-calculator-embed";
+import { buildRaceFaqStructuredData } from "../courses/[slug]/race-faq";
+import { buildToolMetadata, buildToolStructuredData } from "../outils/tool-seo";
+import { SITE_URL } from "../seo";
 import { CarbCalculatorLanding } from "./CarbCalculatorLanding";
+import { CARB_FAQ } from "./content";
 
-export const metadata: Metadata = {
-  title: "Calculateur de glucides par heure pour le trail",
-  description:
-    "Estimez vos glucides par heure en trail selon la durée et votre tolérance digestive, avec les équivalents en gels et barres et un résultat à partager.",
-  alternates: { canonical: "/calculateur-glucides-trail" },
-  openGraph: {
-    title: "Calculateur glucides trail : combien de grammes par heure ?",
-    description: "Un calcul simple pour définir un premier objectif nutritionnel à tester à l’entraînement.",
-    url: new URL("/calculateur-glucides-trail", SITE_URL),
-    type: "website",
-    images: [DEFAULT_SOCIAL_IMAGE],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Calculateur glucides trail : combien de grammes par heure ?",
-    description: "Un calcul simple pour définir un premier objectif nutritionnel à tester à l’entraînement.",
-    images: [DEFAULT_SOCIAL_IMAGE_PATH],
-  },
-};
+const NAME = "Calculateur de glucides trail";
+const DESCRIPTION =
+  "Calcule tes glucides par heure en trail selon ta durée et ta digestion, avec un tableau de 1 à 24 h et un exemple en gels et boissons. Gratuit et sans compte.";
+
+export const metadata = buildToolMetadata({
+  title: "Glucides par heure en trail : calculateur et tableau",
+  description: DESCRIPTION,
+  path: CARB_CALCULATOR_PATH,
+});
+
+const STRUCTURED_DATA = buildToolStructuredData({ name: NAME, description: DESCRIPTION, path: CARB_CALCULATOR_PATH });
 
 export default function CarbCalculatorPage() {
-  const structuredData = {
-    "@context": "https://schema.org",
-    "@type": "WebApplication",
-    name: "Calculateur de glucides par heure pour le trail",
-    url: new URL("/calculateur-glucides-trail", SITE_URL).toString(),
-    applicationCategory: "HealthApplication",
-    operatingSystem: "Web",
-    offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
-  };
+  const faqStructuredData = buildRaceFaqStructuredData(CARB_FAQ, new URL(CARB_CALCULATOR_PATH, SITE_URL).toString());
 
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
-      />
-      <CarbCalculatorLanding
-        eyebrow="Outil gratuit"
-        title="Combien de glucides par heure en trail ?"
-        intro="Choisissez votre course, ajustez la durée et votre facilité à manger pendant l’effort, puis découvrez votre apport à tester."
-      />
-    </>
+    <CarbCalculatorLanding
+      title="Combien de glucides par heure en trail ?"
+      intro="Choisis ta course, ajuste la durée et ta facilité à manger en courant : tu obtiens ton apport par heure, à tester à l’entraînement."
+      structuredData={faqStructuredData ? [...STRUCTURED_DATA, faqStructuredData] : STRUCTURED_DATA}
+    />
   );
 }

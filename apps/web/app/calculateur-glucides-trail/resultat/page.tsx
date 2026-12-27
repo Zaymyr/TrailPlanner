@@ -25,7 +25,7 @@ export function generateMetadata({ searchParams }: { searchParams: SearchParams 
   const title = state && estimate
     ? `${estimate.carbsPerHour} g de glucides par heure sur ${state.distance} km : et toi ?`
     : "Calculateur de glucides par heure pour le trail";
-  const description = "Calcule ton objectif de glucides par heure en trail et ton plan heure par heure, gratuitement.";
+  const description = "Calcule ton objectif de glucides par heure en trail selon ta durée et ta digestion, gratuitement.";
   const imageUrl = new URL(`${CARB_CALCULATOR_RESULT_PATH}/image`, SITE_URL);
   if (state) imageUrl.search = params.toString();
 
@@ -48,9 +48,8 @@ export function generateMetadata({ searchParams }: { searchParams: SearchParams 
 export default function SharedCarbResultPage() {
   return (
     <CarbCalculatorLanding
-      eyebrow="Résultat partagé"
       title="Et toi, combien de glucides par heure ?"
-      intro="Voici le résultat qu’on vous a partagé. Choisissez votre propre course et vos réglages pour obtenir le vôtre."
+      intro="Voici le résultat qu’on t’a partagé. Choisis ta course et tes réglages pour obtenir le tien."
     />
   );
 }

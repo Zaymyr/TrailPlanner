@@ -72,7 +72,7 @@ export default function MethodologyPage() {
         </Card>
       </section>
 
-      <section className="space-y-5">
+      <section id="glucides" className="scroll-mt-16 space-y-5">
         <h2 className="text-2xl font-semibold text-foreground">Calculateur de glucides</h2>
         <Card>
           <CardContent className="space-y-4 py-6 leading-7 text-muted-foreground">
