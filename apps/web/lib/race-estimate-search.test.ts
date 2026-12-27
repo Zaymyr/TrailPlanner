@@ -23,7 +23,6 @@ const race = (overrides: Partial<PublicRace>): PublicRace => ({
   searchTerms: [],
   distanceKm: 50,
   elevationGainM: 2500,
-  hasPlannerGpx: false,
   raceThumbnailUrl: null,
   eventThumbnailUrl: null,
   thumbnailUrl: null,
@@ -38,7 +37,6 @@ describe("searchEstimableRaces", () => {
     for (const query of ["maures", "collobrieres", "Trail des Maures 50"]) {
       const response = searchEstimableRaces([race({})], query, TODAY);
       expect(response.races.map((item) => item.id)).toEqual(["race"]);
-      expect(response.races[0].hasPlannerGpx).toBe(false);
       expect(raceEstimateSearchResponseSchema.safeParse(response).success).toBe(true);
     }
   });

@@ -18,8 +18,6 @@ export const estimableRaceSchema = z.object({
   date: z.string().nullable(),
   distanceKm: z.number(),
   elevationGainM: z.number(),
-  /** False for most races: without a stored GPX the planner cannot open the course. */
-  hasPlannerGpx: z.boolean(),
 });
 
 export const raceEstimateSearchResponseSchema = z.object({
@@ -89,7 +87,6 @@ export function searchEstimableRaces(races: PublicRace[], query: string, todayIs
       date: race.date,
       distanceKm,
       elevationGainM,
-      hasPlannerGpx: race.hasPlannerGpx === true,
     })),
   };
 }

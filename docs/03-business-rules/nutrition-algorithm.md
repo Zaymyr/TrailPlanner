@@ -541,3 +541,9 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 Shared tool components (2026-12-27): the presets, the waiting card and the runner icon of `CarbCalculator.tsx` moved to `apps/web/components/tools/`, shared with the trail time calculator. Same markup and texts, on the page and in the widget; the estimate is unchanged.
 
 Public tools navigation (2026-12-27): `locales/fr.ts` and `locales/en.ts` gain only `navigation.tools` (« Outils » / « Tools »). No change to this document's subject.
+
+## Plans of races without a GPX (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Section durations, hence carbs, water and sodium targets, now count the climb and the descent when a plan has no elevation profile (see [Pacing Algorithm](pacing-algorithm.md#plans-of-races-without-a-gpx-2026-12-27)). Targets per hour, tolerance bands, products and intake spacing are unchanged. On mobile, existing plans without a profile become about 10 % longer, so their totals grow in the same proportion; the golden snapshots of `continuousNutrition.test.ts` were updated for the two cases without a profile only. `alignChronologyToSections` also takes the D+ and D− of the web sections, so « Chronologie » shows the same figures as the two other views, with « ≈ » when they are estimated (`isElevationEstimated`).

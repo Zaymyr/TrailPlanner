@@ -161,6 +161,7 @@ export function QuickRaceEstimate({
   onOpenPlan,
   onChangeRace,
   isOpeningPlan = false,
+  openPlanError = null,
 }: {
   race: RaceSummary | null;
   /** Opens the free plan preview with the flat pace the estimate used (min/km). */
@@ -168,6 +169,8 @@ export function QuickRaceEstimate({
   /** Step 1 of the thread: choose another race. */
   onChangeRace?: () => void;
   isOpeningPlan?: boolean;
+  /** Why the plan preview could not open, shown under its button. */
+  openPlanError?: string | null;
 }) {
   const [phase, setPhase] = useState<Phase>("pace");
   const [mode, setMode] = useState<InputMode>("pace");
@@ -392,6 +395,7 @@ export function QuickRaceEstimate({
             primary={primary}
             secondary={secondary}
             isOpeningPlan={isOpeningPlan}
+            openPlanError={openPlanError}
             onOpenPlan={openPlan}
             onEditPace={() => goToPhase("pace")}
           />
@@ -428,6 +432,7 @@ function EstimateResult({
   primary,
   secondary,
   isOpeningPlan,
+  openPlanError,
   onOpenPlan,
   onEditPace,
 }: {
@@ -435,6 +440,7 @@ function EstimateResult({
   primary: QuickEstimateResult;
   secondary: (QuickEstimateResult & { utmbIndex: number }) | null;
   isOpeningPlan: boolean;
+  openPlanError: string | null;
   onOpenPlan: () => void;
   onEditPace: () => void;
 }) {
@@ -513,6 +519,7 @@ function EstimateResult({
           {isOpeningPlan ? "Ouverture du plan…" : "Voir mon plan de course"}
           {isOpeningPlan ? null : <span aria-hidden="true" className="transition-transform group-hover:translate-x-1">→</span>}
         </button>
+        {openPlanError ? <p role="alert" className="text-sm font-medium text-pace-semantic-danger">{openPlanError}</p> : null}
         <p className="text-center text-xs text-muted-foreground">
           Gratuit et sans compte : ton départ et ton premier ravito. Le plan complet (tous les ravitos, fiche à imprimer, assistance) se débloque ensuite.
         </p>

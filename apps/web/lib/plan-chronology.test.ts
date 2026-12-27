@@ -181,10 +181,11 @@ describe("alignChronologyToSections", () => {
           ],
         },
       ],
-      [{ startMinute: 20, durationMin: 120, fromName: "Départ", toName: "Chaponost" }],
+      [{ startMinute: 20, durationMin: 120, fromName: "Départ", toName: "Chaponost", dPlus: 266, dMinus: 210 }],
     );
     expect(aligned.fromName).toBe("Départ");
     expect(aligned.toName).toBe("Chaponost");
+    expect(aligned).toMatchObject({ dPlus: 266, dMinus: 210 });
     expect(aligned.events.map((event) => event.minute)).toEqual([20, 80]);
   });
 

@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { catalogCourseToParsedGpx, elevationGainFromProfile, mapCatalogAidStations, resolvePreviewElevationGain } from "../catalog-preview";
+import {
+  catalogCourseToParsedGpx,
+  elevationGainFromProfile,
+  keepCatalogAidStationsOnGpxImport,
+  mapCatalogAidStations,
+  resolvePreviewElevationGain,
+} from "../catalog-preview";
 
 const profile = [
   { distanceKm: 0, elevationM: 300 },
@@ -51,5 +57,25 @@ describe("catalogCourseToParsedGpx", () => {
     ]);
     expect(parsed.elevationProfile.length).toBeGreaterThanOrEqual(2);
     expect(parsed.elevationProfile.every((point) => !("lat" in point))).toBe(true);
+  });
+});
+
+describe("keepCatalogAidStationsOnGpxImport", () => {
+  const catalogStations = [
+    { name: "Plateau", distanceKm: 9.5, sourceAidStationId: "a" },
+    { name: "Col", distanceKm: 18.6, sourceAidStationId: "b" },
+    { name: "Hors tracé", distanceKm: 40, sourceAidStationId: "c" },
+  ];
+  const finishOnly = { distanceKm: 25, aidStations: [{ name: "Arrivée", distanceKm: 25 }], elevationProfile: profile };
+
+  it("keeps the catalog aid stations inside the course when the file has none", () => {
+    expect(keepCatalogAidStationsOnGpxImport(catalogStations, finishOnly)?.map((station) => station.name)).toEqual(["Plateau", "Col"]);
+  });
+
+  it("lets the file or the default win otherwise", () => {
+    const withStation = { ...finishOnly, aidStations: [{ name: "Ravito", distanceKm: 12 }, ...finishOnly.aidStations] };
+    expect(keepCatalogAidStationsOnGpxImport(catalogStations, withStation)).toBeNull();
+    expect(keepCatalogAidStationsOnGpxImport([{ name: "Exemple", distanceKm: 9 }], finishOnly)).toBeNull();
+    expect(keepCatalogAidStationsOnGpxImport(undefined, finishOnly)).toBeNull();
   });
 });

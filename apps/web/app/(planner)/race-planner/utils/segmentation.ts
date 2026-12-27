@@ -1,3 +1,5 @@
+import { estimateEvenLegSeconds, type ElevationSpread } from "@trailplanner/shared";
+
 import type { SectionSegment } from "../types";
 
 type ElevationSample = {
@@ -297,9 +299,12 @@ export function computeSegmentStats(
   samples: ElevationSample[],
   paceModel?: PaceModel,
   sortedSamples?: ElevationSample[],
-  elapsedBeforeSeconds = 0
+  elapsedBeforeSeconds = 0,
+  /** Even D+/D- used when the course has no elevation profile (`samples` empty). */
+  elevationSpread?: ElevationSpread
 ): { distKm: number; dPlus: number; dMinus: number; etaSeconds: number } {
-  if (samples.length === 0) {
+  const spread = samples.length === 0 ? elevationSpread : undefined;
+  if (samples.length === 0 && !spread) {
     return { distKm: segment.segmentKm, dPlus: 0, dMinus: 0, etaSeconds: 0 };
   }
 
@@ -307,21 +312,26 @@ export function computeSegmentStats(
   const startDistance =
     typeof segment.startDistanceKm === "number" && Number.isFinite(segment.startDistanceKm)
       ? segment.startDistanceKm
-      : sorted[0].distanceKm;
+      : (sorted[0]?.distanceKm ?? 0);
   const endDistance =
     typeof segment.endDistanceKm === "number" && Number.isFinite(segment.endDistanceKm)
       ? segment.endDistanceKm
       : startDistance + segment.segmentKm;
   const distKm = Math.max(0, endDistance - startDistance);
-  const sectionSamples = sliceSamples(sorted, startDistance, endDistance);
-  const { dPlus, dMinus } = computeElevationDelta(sectionSamples);
+  const { dPlus, dMinus } = spread
+    ? { dPlus: distKm * spread.gainPerKm, dMinus: distKm * spread.lossPerKm }
+    : computeElevationDelta(sliceSamples(sorted, startDistance, endDistance));
 
   const paceAdjustmentMinutesPerKm =
     typeof segment.paceAdjustmentMinutesPerKm === "number" && Number.isFinite(segment.paceAdjustmentMinutesPerKm)
       ? segment.paceAdjustmentMinutesPerKm
       : 0;
   const paceAdjustmentSecondsPerKm = paceAdjustmentMinutesPerKm * 60;
-  const estimatedSeconds = paceModel?.estimateSeconds?.({ distKm, dPlus, dMinus, elapsedBeforeSeconds });
+  const estimateSeconds = paceModel?.estimateSeconds;
+  const estimatedSeconds =
+    spread && estimateSeconds
+      ? estimateEvenLegSeconds({ distKm, dPlus, dMinus, elapsedBeforeSeconds }, estimateSeconds)
+      : estimateSeconds?.({ distKm, dPlus, dMinus, elapsedBeforeSeconds });
   const baseSecondsPerKm =
     typeof paceModel?.secondsPerKm === "number" && Number.isFinite(paceModel.secondsPerKm)
       ? paceModel.secondsPerKm

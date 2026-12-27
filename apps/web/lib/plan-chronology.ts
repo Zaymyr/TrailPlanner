@@ -157,7 +157,15 @@ export function buildPlanChronology(input: PlanChronologyInput): ChronologySecti
 }
 
 /** Time window of one web planner section (from the timeline segments, pauses and pace overrides included). */
-export type ChronologySectionWindow = { startMinute: number; durationMin: number; fromName: string; toName: string };
+export type ChronologySectionWindow = {
+  startMinute: number;
+  durationMin: number;
+  fromName: string;
+  toName: string;
+  /** D+ and D- shown by the other views: the rounding of a section must not change from one view to the next. */
+  dPlus?: number;
+  dMinus?: number;
+};
 
 /**
  * Re-times the shared engine's sections onto the web timeline: the engine does not know the web per-section
@@ -178,6 +186,8 @@ export function alignChronologyToSections(
       toName: window.toName,
       startMinute: window.startMinute,
       durationMin: window.durationMin,
+      dPlus: window.dPlus ?? section.dPlus,
+      dMinus: window.dMinus ?? section.dMinus,
       events: section.events.map((event) => ({
         ...event,
         minute: Math.round(window.startMinute + Math.max(0, event.minute - section.startMinute) * ratio),

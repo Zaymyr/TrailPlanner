@@ -1,5 +1,7 @@
+import { buildElevationSpread, estimateEvenLegSeconds } from "@trailplanner/shared";
+
 import { defaultFuelProducts } from "../../../../lib/default-products";
-import { estimateEffortDurationMinutes, minutesPerKm } from "./pacing";
+import { estimateEffortDurationMinutes, estimateEffortDurationSeconds, minutesPerKm } from "./pacing";
 import type { AidStation, ElevationPoint, FormValues, Segment } from "../types";
 
 export function adjustedSegmentMinutes(baseMinutesPerKm: number, segmentKm: number) {
@@ -37,8 +39,14 @@ export function buildSegments(
         : (clamped - prevPoint.distanceKm) / (nextPoint.distanceKm - prevPoint.distanceKm);
     return prevPoint.elevationM + (nextPoint.elevationM - prevPoint.elevationM) * ratio;
   };
+  // Race without GPX: D+ and D- are spread over the distance, like the public quick estimate and the mobile plan.
+  const elevationSpread =
+    sortedElevationProfile.length === 0 ? buildElevationSpread(values.raceDistanceKm, values.elevationGain) : null;
   const getElevationDelta = (startKm: number, endKm: number) => {
-    if (sortedElevationProfile.length === 0) return { gain: 0, loss: 0 };
+    if (elevationSpread) {
+      const distanceKm = Math.abs(endKm - startKm);
+      return { gain: distanceKm * elevationSpread.gainPerKm, loss: distanceKm * elevationSpread.lossPerKm };
+    }
     const start = Math.min(startKm, endKm);
     const end = Math.max(startKm, endKm);
     const points = [
@@ -58,6 +66,15 @@ export function buildSegments(
       },
       { gain: 0, loss: 0 }
     );
+  };
+  const roundElevationDelta = (startKm: number, endKm: number, delta: { gain: number; loss: number }) => {
+    if (!elevationSpread) return { elevationGainM: Math.round(delta.gain), elevationLossM: Math.round(delta.loss) };
+    // Rounded on the cumulated value, so the sections add up to the race D+ exactly.
+    const roundBetween = (perKm: number) => Math.round(perKm * endKm) - Math.round(perKm * startKm);
+    return {
+      elevationGainM: roundBetween(elevationSpread.gainPerKm),
+      elevationLossM: roundBetween(elevationSpread.lossPerKm),
+    };
   };
   const stationsWithIndex: (AidStation & { originalIndex?: number; kind: "aid" | "finish" })[] = values.aidStations
     .map((station, index) => ({
@@ -113,13 +130,17 @@ export function buildSegments(
     const previous = checkpoints[index];
     const elevationDelta = getElevationDelta(previous.distanceKm, station.distanceKm);
     const segmentKm = Math.max(0, station.distanceKm - previous.distanceKm);
-    const estimatedSegmentMinutes = estimateEffortDurationMinutes(minPerKm, {
+    const effort = {
       distKm: segmentKm,
       dPlus: elevationDelta.gain,
       dMinus: elevationDelta.loss,
       elapsedBeforeSeconds: elapsedMinutes * 60,
-      fatigueLevel: values.fatigueLevel,
-    });
+    };
+    const estimatedSegmentMinutes = elevationSpread
+      ? estimateEvenLegSeconds(effort, (step) =>
+          estimateEffortDurationSeconds(minPerKm * 60, { ...step, fatigueLevel: values.fatigueLevel })
+        ) / 60
+      : estimateEffortDurationMinutes(minPerKm, { ...effort, fatigueLevel: values.fatigueLevel });
     const paceAdjustmentMinutesPerKm =
       typeof station.paceAdjustmentMinutesPerKm === "number" && Number.isFinite(station.paceAdjustmentMinutesPerKm)
         ? station.paceAdjustmentMinutesPerKm
@@ -174,8 +195,7 @@ export function buildSegments(
       recommendedGels,
       plannedMinutesOverride: overrideMinutes,
       pauseMinutes,
-      elevationGainM: Math.round(elevationDelta.gain),
-      elevationLossM: Math.round(elevationDelta.loss),
+      ...roundElevationDelta(previous.distanceKm, station.distanceKm, elevationDelta),
       pickupGels: station.pickupGels,
       supplies:
         station.assistanceAllowed === false

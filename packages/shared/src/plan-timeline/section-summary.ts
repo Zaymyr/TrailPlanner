@@ -4,6 +4,7 @@ import {
   getSectionSegments,
   recomputeSectionFromSubSections,
 } from './profile-utils';
+import { buildElevationSpread } from './unknown-profile';
 import type { ElevationPoint } from './profile-utils';
 import type { PlanFormValues, PlanTarget, SectionSummary } from './types';
 
@@ -20,37 +21,10 @@ type BuildArgs = {
   target: PlanTarget;
 };
 
-function buildFallbackSectionProfile(
-  startKm: number,
-  endKm: number,
-  raceDistanceKm: number,
-  raceElevationGainM: number,
-): ElevationPoint[] {
-  const safeStartKm = Number.isFinite(startKm) ? startKm : 0;
-  const safeEndKm = Number.isFinite(endKm) ? endKm : safeStartKm;
-  const sectionDistanceKm = Math.max(0, safeEndKm - safeStartKm);
-  const safeRaceDistanceKm = Math.max(raceDistanceKm, safeEndKm, 0.01);
-  const safeRaceElevationGainM = Number.isFinite(raceElevationGainM) ? Math.max(0, raceElevationGainM) : 0;
-  const sectionElevationGainM =
-    safeRaceDistanceKm > 0 ? (safeRaceElevationGainM * sectionDistanceKm) / safeRaceDistanceKm : 0;
-
-  if (sectionDistanceKm <= 0 || sectionElevationGainM <= 0) {
-    return [
-      { distanceKm: safeStartKm, elevationM: 0 },
-      { distanceKm: safeEndKm, elevationM: 0 },
-    ];
-  }
-
-  const midKm = Number((safeStartKm + sectionDistanceKm / 2).toFixed(3));
-  const endElevationM = Number(sectionElevationGainM.toFixed(1));
-
-  return [
-    { distanceKm: safeStartKm, elevationM: 0 },
-    { distanceKm: midKm, elevationM: Number((sectionElevationGainM * 0.45).toFixed(1)) },
-    { distanceKm: safeEndKm, elevationM: endElevationM },
-  ];
-}
-
+/**
+ * Without an elevation profile (race without GPX) the summary keeps `profilePoints` empty and spreads the race
+ * D+ and D- evenly: the durations stay realistic and no climb is drawn that nobody measured.
+ */
 export function buildPlanSectionSummary({
   values,
   elevationProfile,
@@ -60,6 +34,8 @@ export function buildPlanSectionSummary({
   const sectionIndex = target === 'start' ? 0 : target;
   if (sectionIndex < 0 || sectionIndex >= values.aidStations.length - 1) return null;
 
+  const hasProfile = elevationProfile.length > 1;
+  const elevationSpread = hasProfile ? undefined : buildElevationSpread(values.raceDistanceKm, values.elevationGain);
   let elapsedCursorSeconds = 0;
 
   for (let currentSectionIndex = 0; currentSectionIndex < values.aidStations.length - 1; currentSectionIndex += 1) {
@@ -73,16 +49,14 @@ export function buildPlanSectionSummary({
     const pauseMinutes = Math.max(0, fromStation.pauseMinutes ?? 0);
     const storedSegments = values.sectionSegments?.[`section-${currentSectionIndex}`];
     const hasStoredSegments = Boolean(storedSegments?.length);
-    const profilePoints =
-      elevationProfile.length > 1
-        ? getElevationSlice(elevationProfile, startKm, endKm)
-        : buildFallbackSectionProfile(startKm, endKm, values.raceDistanceKm, values.elevationGain);
+    const profilePoints = hasProfile ? getElevationSlice(elevationProfile, startKm, endKm) : [];
     const segments = getSectionSegments(values.sectionSegments, currentSectionIndex, distanceKm);
     const recomputed = recomputeSectionFromSubSections({
       segments,
       startDistanceKm: startKm,
       startElapsedSeconds: elapsedCursorSeconds,
       elevationProfile: profilePoints,
+      elevationSpread,
       paceModel: {
         secondsPerKm: 3600 / baseSpeedKph,
         estimateSeconds: ({ distKm, dPlus, dMinus, elapsedBeforeSeconds }) =>

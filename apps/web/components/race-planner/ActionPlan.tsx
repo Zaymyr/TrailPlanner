@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode, SVGProps } from "react";
 import type { Path, UseFormRegister, UseFormSetValue } from "react-hook-form";
+import type { ElevationSpread } from "@trailplanner/shared";
 
 import type { RacePlannerTranslations } from "../../locales/types";
 import type {
@@ -155,6 +156,8 @@ type ActionPlanProps = {
   segments: Segment[];
   sectionSegments?: Record<string, SectionSegment[]>;
   elevationProfile: ElevationPoint[];
+  /** Set for a course without elevation profile: D+ and D- are then even, shown as approximate, without a chart. */
+  elevationSpread?: ElevationSpread;
   baseMinutesPerKm: number | null;
   fatigueLevel: number;
   raceTotals: RaceTotals | null;
@@ -335,6 +338,7 @@ function SectionHeaderLine({
   distanceText,
   gainM,
   lossM,
+  isElevationEstimated = false,
   timeText,
   paceText,
   action,
@@ -344,6 +348,7 @@ function SectionHeaderLine({
   distanceText: string;
   gainM: number;
   lossM: number;
+  isElevationEstimated?: boolean;
   timeText: string;
   paceText?: ReactNode;
   action?: ReactNode;
@@ -358,10 +363,12 @@ function SectionHeaderLine({
           <span className="text-[#1F2410]">{distanceText}</span>
           <span className="inline-flex items-center gap-1 text-[#2D5016]">
             <SummitIcon size={14} strokeWidth={2} />
+            {isElevationEstimated ? "≈ " : ""}
             {Math.round(gainM)} m
           </span>
           <span className="inline-flex items-center gap-1 text-[#3F6F8F]">
             <DescentIcon size={14} strokeWidth={2} />
+            {isElevationEstimated ? "≈ " : ""}
             {Math.round(lossM)} m
           </span>
           <span>{timeText}</span>
@@ -600,6 +607,8 @@ type SubSectionRowProps = {
   distanceKm: number;
   elevationGainM?: number | null;
   elevationLossM?: number | null;
+  /** The course has no elevation profile: approximate D+/D-, no chart. */
+  isElevationEstimated: boolean;
   etaMinutes: number;
   etaLabel: string;
   formatDistance: (value: number) => string;
@@ -622,6 +631,7 @@ function SubSectionRow({
   distanceKm,
   elevationGainM,
   elevationLossM,
+  isElevationEstimated,
   etaMinutes,
   etaLabel,
   formatDistance,
@@ -655,7 +665,7 @@ function SubSectionRow({
 
   return (
     <Card className="border-border/40 bg-muted/40 shadow-sm dark:bg-slate-900/40">
-      <CardContent className="grid gap-4 p-3 text-sm text-foreground md:grid-cols-[260px_1fr]">
+      <CardContent className={`grid gap-4 p-3 text-sm text-foreground ${isElevationEstimated ? "" : "md:grid-cols-[260px_1fr]"}`}>
         <div className="space-y-2">
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm font-semibold text-foreground dark:text-slate-50">{label}</p>
@@ -690,22 +700,24 @@ function SubSectionRow({
             variant="compact"
             distanceText={formatDistance(distanceKm)}
             timeText={`${etaLabel}: ${formatMinutes(etaMinutes)}`}
-            elevationGainText={`D+ ${Math.round(elevationGainM ?? 0)}`}
-            elevationLossText={`D- ${Math.round(elevationLossM ?? 0)}`}
+            elevationGainText={`D+ ${isElevationEstimated ? "≈ " : ""}${Math.round(elevationGainM ?? 0)}`}
+            elevationLossText={`D- ${isElevationEstimated ? "≈ " : ""}${Math.round(elevationLossM ?? 0)}`}
             paceControl={paceControl}
           />
         </div>
-        <div className="rounded-lg border border-border bg-background p-2 shadow-sm dark:bg-slate-950/70">
-          <SubSectionElevationChart
-            elevationProfile={elevationProfile}
-            startDistanceKm={startDistanceKm}
-            endDistanceKm={endDistanceKm}
-            copy={copy}
-            baseMinutesPerKm={baseMinutesPerKm}
-            startLabel={formatDistance(startDistanceKm)}
-            finishLabel={formatDistance(endDistanceKm)}
-          />
-        </div>
+        {isElevationEstimated ? null : (
+          <div className="rounded-lg border border-border bg-background p-2 shadow-sm dark:bg-slate-950/70">
+            <SubSectionElevationChart
+              elevationProfile={elevationProfile}
+              startDistanceKm={startDistanceKm}
+              endDistanceKm={endDistanceKm}
+              copy={copy}
+              baseMinutesPerKm={baseMinutesPerKm}
+              startLabel={formatDistance(startDistanceKm)}
+              finishLabel={formatDistance(endDistanceKm)}
+            />
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -1011,6 +1023,7 @@ export function ActionPlan({
   segments,
   sectionSegments,
   elevationProfile,
+  elevationSpread,
   baseMinutesPerKm,
   fatigueLevel,
   raceTotals,
@@ -1139,6 +1152,7 @@ export function ActionPlan({
     () => [...elevationProfile].sort((a, b) => a.distanceKm - b.distanceKm),
     [elevationProfile]
   );
+  const isElevationEstimated = Boolean(elevationSpread);
   const paceModel = useMemo(
     () =>
       typeof baseMinutesPerKm === "number" && Number.isFinite(baseMinutesPerKm) && baseMinutesPerKm > 0
@@ -1577,6 +1591,7 @@ export function ActionPlan({
     sortedElevationProfile,
     normalizeSectionSegments,
     paceModel,
+    elevationSpread,
   });
   const metricIcons = {
     carbs: <NutritionIcon size={17} strokeWidth={1.9} />,
@@ -2442,8 +2457,8 @@ export function ActionPlan({
                       variant={isCollapsed ? "compact" : "section"}
                       distanceText={`${formatKmPost(sectionSummaryDistanceKm, locale)} km`}
                       timeText={formatMinutes(sectionSummaryMinutes)}
-                      elevationGainText={`${Math.round(sectionSummaryGain)} D+`}
-                      elevationLossText={`${Math.round(sectionSummaryLoss)} D-`}
+                      elevationGainText={`${isElevationEstimated ? "≈ " : ""}${Math.round(sectionSummaryGain)} D+`}
+                      elevationLossText={`${isElevationEstimated ? "≈ " : ""}${Math.round(sectionSummaryLoss)} D-`}
                       paceControl={
                         <span className="font-[family-name:var(--font-plan-mono)] text-[13px] font-bold tabular-nums text-[#1F2410]">
                           {formatPaceValue(sectionAvgPace)}/km
@@ -2600,6 +2615,7 @@ export function ActionPlan({
                         distanceText={sectionDistanceText}
                         gainM={sectionSummaryGain}
                         lossM={sectionSummaryLoss}
+                        isElevationEstimated={isElevationEstimated}
                         timeText={formatMinutes(sectionSummaryMinutes)}
                         paceText={sectionPaceText}
                         action={splitAction}
@@ -2622,6 +2638,7 @@ export function ActionPlan({
                         distanceText={sectionDistanceText}
                         gainM={sectionSummaryGain}
                         lossM={sectionSummaryLoss}
+                        isElevationEstimated={isElevationEstimated}
                         timeText={formatMinutes(sectionSummaryMinutes)}
                         action={
                           paceAdjustmentControl ?? (
@@ -2631,17 +2648,19 @@ export function ActionPlan({
                           )
                         }
                       />
-                      <div className="mt-3 rounded-[10px] bg-[#FAF8F2] p-2 ring-1 ring-[#E5E2D8]">
-                        <SubSectionElevationChart
-                          elevationProfile={sortedElevationProfile}
-                          startDistanceKm={sectionSegment.startDistanceKm}
-                          endDistanceKm={sectionSegment.distanceKm}
-                          copy={copy}
-                          baseMinutesPerKm={baseMinutesPerKm}
-                          startLabel={item.title}
-                          finishLabel={nextTitle}
-                        />
-                      </div>
+                      {isElevationEstimated ? null : (
+                        <div className="mt-3 rounded-[10px] bg-[#FAF8F2] p-2 ring-1 ring-[#E5E2D8]">
+                          <SubSectionElevationChart
+                            elevationProfile={sortedElevationProfile}
+                            startDistanceKm={sectionSegment.startDistanceKm}
+                            endDistanceKm={sectionSegment.distanceKm}
+                            copy={copy}
+                            baseMinutesPerKm={baseMinutesPerKm}
+                            startLabel={item.title}
+                            finishLabel={nextTitle}
+                          />
+                        </div>
+                      )}
                       {segmentListItems.length > 0 ? (
                         <div className="mt-3 space-y-2">
                           <p className="text-[12px] font-medium text-[#5C6450]">
@@ -2663,6 +2682,7 @@ export function ActionPlan({
                                 key={segment.id}
                                 label={segment.label}
                                 distanceKm={segment.distanceKm}
+                                isElevationEstimated={isElevationEstimated}
                                 elevationGainM={segment.elevationGainM}
                                 elevationLossM={segment.elevationLossM}
                                 etaMinutes={segment.etaMinutes}

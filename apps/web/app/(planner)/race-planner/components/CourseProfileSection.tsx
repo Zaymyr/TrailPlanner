@@ -117,7 +117,8 @@ export const CourseProfileSection = ({
     </div>
   );
 
-  const exportButton = (
+  // Without a profile there is no course to export: the file would hold an invented track.
+  const exportButton = elevationProfile.length === 0 ? null : (
     <Button
       type="button"
       className={!allowExport ? `relative ${actionButtonClass} premium-glow` : `relative ${actionButtonClass}`}
@@ -193,7 +194,11 @@ export const CourseProfileSection = ({
       {isCollapsed ? null : (
         <div className={isEmbedded ? "space-y-5" : `space-y-5 px-4 sm:px-6 ${showCollapseToggle ? "pb-14" : "pb-5"}`}>
           {/* The profile is the strong surface of this step: a clean topo strip. */}
-          <div className="min-h-[200px] w-full rounded-[10px] border border-[#E5E2D8] bg-white px-2 pb-2 pt-3 sm:px-4 sm:pt-4">
+          <div
+            className={`w-full rounded-[10px] border border-[#E5E2D8] bg-white ${
+              elevationProfile.length === 0 ? "p-3 sm:p-4" : "min-h-[200px] px-2 pb-2 pt-3 sm:px-4 sm:pt-4"
+            }`}
+          >
             <ElevationProfileChart
               profile={elevationProfile}
               aidStations={aidStations}

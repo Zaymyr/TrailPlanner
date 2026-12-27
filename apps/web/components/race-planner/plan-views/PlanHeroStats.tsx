@@ -48,6 +48,7 @@ const copy = {
     none: "Ajoute des ravitos pour évaluer le plan",
     lock: "Débloque le plan complet pour régler chaque tronçon",
     profile: "Profil altimétrique de la course",
+    profileUnknown: "Profil inconnu : la montée et la descente sont réparties sur toute la distance.",
   },
   en: {
     time: "Estimated time",
@@ -61,6 +62,7 @@ const copy = {
     none: "Add aid stations to assess the plan",
     lock: "Unlock the full plan to see every section",
     profile: "Course elevation profile",
+    profileUnknown: "Unknown profile: climb and descent are spread over the whole distance.",
   },
 } as const;
 
@@ -136,6 +138,7 @@ export function PlanHeroStats({
   locked = false,
 }: PlanHeroStatsProps) {
   const t = copy[locale];
+  const hasProfile = profile.length >= 2;
   const waterText = waterMl >= 1000 ? `${formatDecimal(waterMl / 1000, locale, 1)} L` : `${formatInteger(waterMl, locale)} ml`;
   const barCount = Math.min(sectionsTotal, 24);
   const filled = sectionsTotal > 24 ? Math.round((sectionsOnTarget / sectionsTotal) * 24) : sectionsOnTarget;
@@ -188,11 +191,13 @@ export function PlanHeroStats({
             </p>
           ) : null}
         </div>
-        {profile.length >= 2 ? (
+        {hasProfile ? (
           <div className="min-w-0 rounded-xl bg-[#FAF8F2]/5 px-2 py-2 print:hidden">
             <Sparkline profile={profile} aidStationKms={aidStationKms} label={t.profile} />
           </div>
-        ) : null}
+        ) : (
+          <p className="min-w-0 rounded-xl bg-[#FAF8F2]/5 px-3 py-2.5 text-[12.5px] leading-snug text-[#FAF8F2]/80">{t.profileUnknown}</p>
+        )}
       </div>
       <div className="mt-5 grid grid-cols-2 gap-x-5 gap-y-5 border-t border-dashed border-[#FAF8F2]/15 pt-4 sm:grid-cols-3 lg:grid-cols-5">
         <Stat
@@ -204,7 +209,7 @@ export function PlanHeroStats({
           icon={<TrailIcon size={15} strokeWidth={2} />}
           label={t.distance}
           value={`${formatDecimal(distanceKm, locale, 1)} km`}
-          helper={`D+ ${formatInteger(elevationGainM, locale)} m · D− ${formatInteger(elevationLossM, locale)} m`}
+          helper={`D+ ${formatInteger(elevationGainM, locale)} m · D− ${hasProfile ? "" : "≈ "}${formatInteger(elevationLossM, locale)} m`}
         />
         <Stat icon={<NutritionIcon size={15} strokeWidth={2} />} label={t.carbs} value={`${formatInteger(carbsG, locale)} g`} helper={carbsHelper} />
         <Stat icon={<HydrationIcon size={15} strokeWidth={2} />} label={t.water} value={waterText} />

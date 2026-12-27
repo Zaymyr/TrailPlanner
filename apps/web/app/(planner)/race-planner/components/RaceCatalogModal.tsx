@@ -52,7 +52,8 @@ type CatalogEventGroup = {
   date: string | null;
   thumbnailUrl: string | null;
   races: CatalogRace[];
-  hasGpx: boolean;
+  /** At least one format can become a plan. */
+  isPlannable: boolean;
 };
 
 type RaceCatalogModalProps = {
@@ -91,13 +92,16 @@ const formatEventDate = (value: string | null) => {
 
 const hasGpx = (race: CatalogRace) => Boolean(race.gpx_storage_path);
 
+/** A plan starts from the GPX or, without one, from the distance and the D+ (same rule as `buildCatalogCourseWithoutGpx`). */
+const isPlannable = (race: CatalogRace) => hasGpx(race) || (race.distance_km > 0 && (race.elevation_gain_m ?? 0) > 0);
+
 /** Today's calendar day (YYYY-MM-DD) in Europe/Paris, the timezone of the races, so "today" is the same for every visitor. */
 export const getCatalogToday = (now = new Date()) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 
 /**
- * Groups formats under their event and orders the cards: events with at least one usable GPX first, then events
- * without a trace, each block by next date ascending (a race dated today is still upcoming), undated events last.
+ * Groups formats under their event and orders the cards: events with at least one plannable format first, then the
+ * others, each block by next date ascending (a race dated today is still upcoming), undated events last.
  * Events dated before `today` are hidden: a picker of finished races is a dead end.
  */
 export function groupCatalogRaces(races: CatalogRace[], today = getCatalogToday()): CatalogEventGroup[] {
@@ -114,7 +118,7 @@ export function groupCatalogRaces(races: CatalogRace[], today = getCatalogToday(
         date: event?.race_date ?? race.race_date ?? null,
         thumbnailUrl: event?.thumbnail_url ?? race.thumbnail_url ?? null,
         races: [],
-        hasGpx: false,
+        isPlannable: false,
       };
       groups.set(key, group);
     }
@@ -139,12 +143,12 @@ export function groupCatalogRaces(races: CatalogRace[], today = getCatalogToday(
     .filter((group) => !group.date || group.date.slice(0, 10) >= today)
     .map((group) => {
       const races = latestEditionOnly(group.races).sort(
-        (a, b) => Number(hasGpx(b)) - Number(hasGpx(a)) || a.distance_km - b.distance_km
+        (a, b) => Number(isPlannable(b)) - Number(isPlannable(a)) || a.distance_km - b.distance_km
       );
-      return { ...group, races, hasGpx: races.some(hasGpx) };
+      return { ...group, races, isPlannable: races.some(isPlannable) };
     })
     .sort((a, b) => {
-      if (a.hasGpx !== b.hasGpx) return a.hasGpx ? -1 : 1;
+      if (a.isPlannable !== b.isPlannable) return a.isPlannable ? -1 : 1;
       if (a.date && b.date) {
         const dateDiff = a.date.slice(0, 10).localeCompare(b.date.slice(0, 10));
         if (dateDiff !== 0) return dateDiff;
@@ -504,7 +508,7 @@ function EventCard({
   return (
     <article
       aria-labelledby={headingId}
-      className={`overflow-hidden rounded-2xl border border-border bg-card shadow-sm ${group.hasGpx ? "" : "opacity-80"}`}
+      className={`overflow-hidden rounded-2xl border border-border bg-card shadow-sm ${group.isPlannable ? "" : "opacity-80"}`}
     >
       <div className="flex items-center gap-3 border-b border-border bg-brand-surface/60 p-3 sm:px-4">
         {group.thumbnailUrl ? (
@@ -565,7 +569,7 @@ function FormatRow({
   onUpdateGpx: (file: File) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const usable = hasGpx(race);
+  const usable = isPlannable(race);
   const isSubmitting = isSubmittingId === race.id;
 
   const stats = (
@@ -635,7 +639,12 @@ function FormatRow({
           aria-label={`${copy.useAction} : ${eventName ? `${eventName} ` : ""}${label}`}
           className="flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-brand-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 sm:px-4"
         >
-          <span className="min-w-0 flex-1 break-words text-[15px] font-bold leading-snug text-foreground">{label}</span>
+          <span className="min-w-0 flex-1 break-words text-[15px] font-bold leading-snug text-foreground">
+            {label}
+            {hasGpx(race) ? null : (
+              <span className="block text-xs font-medium text-muted-foreground">{copy.table.noGpx}</span>
+            )}
+          </span>
           {stats}
           <span className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand">
             {isSubmitting ? copy.using : null}
@@ -646,7 +655,7 @@ function FormatRow({
         <div className="flex min-h-10 items-center gap-3 px-3 py-2 opacity-70 sm:px-4">
           <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-muted-foreground">{label}</span>
           {stats}
-          <span className="shrink-0 text-xs text-muted-foreground">{copy.table.noGpx}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{copy.table.notPlannable}</span>
         </div>
       )}
       {extras}

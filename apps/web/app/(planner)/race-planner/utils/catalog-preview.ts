@@ -73,3 +73,15 @@ export const catalogCourseToParsedGpx = (course: CatalogCourse, defaultFinishNam
     elevationProfile: sanitizeElevationProfile(course.elevationProfile),
   };
 };
+
+/**
+ * Aid stations to keep when the runner imports their own GPX over a catalog race that had no profile: the catalog
+ * stations, inside the imported distance. `null` when the file brings its own stations or none came from the catalog.
+ */
+export function keepCatalogAidStationsOnGpxImport(current: AidStation[] | undefined, imported: ParsedGpx): AidStation[] | null {
+  const finishKm = imported.distanceKm;
+  const hasImportedStations = imported.aidStations.some((station) => station.distanceKm < finishKm);
+  if (hasImportedStations || !current?.some((station) => station.sourceAidStationId)) return null;
+  const kept = current.filter((station) => station.distanceKm < finishKm);
+  return kept.length > 0 ? kept : null;
+}

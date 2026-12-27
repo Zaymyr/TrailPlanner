@@ -295,33 +295,20 @@ function TrailTimeResult({ result: { course, estimate } }: { result: Result }) {
       ) : null}
 
       <div className="space-y-1">
-        {race && !race.hasPlannerGpx ? (
-          <>
-            <Link href={`/courses/${race.slug}` as Route} onClick={track("race_page")} className={toolPrimaryLinkClassName}>
-              Voir la fiche de la course
-            </Link>
-            <Link href={CARB_CALCULATOR_PATH as Route} onClick={track("carb_calculator")} className={toolSecondaryLinkClassName}>
-              Combien de glucides par heure pour cette durée ?
-            </Link>
-          </>
-        ) : (
-          <>
-            <Link
-              href={(race ? `/race-planner?catalogRaceId=${encodeURIComponent(race.id)}` : "/race-planner") as Route}
-              onClick={track("planner")}
-              className={toolPrimaryLinkClassName}
-            >
-              Construire mon plan de course
-            </Link>
-            <Link
-              href={(race ? `/courses/${race.slug}` : CARB_CALCULATOR_PATH) as Route}
-              onClick={track(race ? "race_page" : "carb_calculator")}
-              className={toolSecondaryLinkClassName}
-            >
-              {race ? "Voir la fiche de la course" : "Combien de glucides par heure pour cette durée ?"}
-            </Link>
-          </>
-        )}
+        <Link
+          href={(race ? `/race-planner?catalogRaceId=${encodeURIComponent(race.id)}` : "/race-planner") as Route}
+          onClick={track("planner")}
+          className={toolPrimaryLinkClassName}
+        >
+          Construire mon plan de course
+        </Link>
+        <Link
+          href={(race ? `/courses/${race.slug}` : CARB_CALCULATOR_PATH) as Route}
+          onClick={track(race ? "race_page" : "carb_calculator")}
+          className={toolSecondaryLinkClassName}
+        >
+          {race ? "Voir la fiche de la course" : "Combien de glucides par heure pour cette durée ?"}
+        </Link>
       </div>
     </>
   );

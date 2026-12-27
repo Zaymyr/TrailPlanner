@@ -50,6 +50,30 @@ describe("visitor planner course without the raw GPX", () => {
     expect(body).not.toMatch(/"lat"|"lng"|"lon"|45\.01/);
   });
 
+  it("answers the published distance and D+ with an empty profile for a race without GPX", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([{ id: raceId, gpx_storage_path: null, distance_km: 52.3, elevation_gain_m: 2650 }]),
+    );
+
+    const response = (await getCourse(request("course", "10.1.0.4"), { params: { id: raceId } })) as Response;
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      course: { distanceKm: 52.3, elevationGainM: 2650, elevationProfile: [], waypointAidStations: [], finishName: null },
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([null, 0])("refuses a race without GPX whose D+ is unknown (%s)", async (elevationGainM) => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      jsonResponse([{ id: raceId, gpx_storage_path: null, distance_km: 52.3, elevation_gain_m: elevationGainM }]),
+    );
+
+    const response = (await getCourse(request("course", "10.1.0.5"), { params: { id: raceId } })) as Response;
+
+    expect(response.status).toBe(409);
+  });
+
   it("refuses the raw GPX when the organizer did not allow the download", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       jsonResponse([{ id: raceId, gpx_storage_path: "race.gpx", organizer_details: { gpxDisplay: { showRoute: true } } }]),

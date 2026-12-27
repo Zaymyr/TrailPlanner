@@ -18,7 +18,6 @@ const race = {
   searchTerms: [],
   distanceKm: 20,
   elevationGainM: 1000,
-  hasPlannerGpx: true,
   externalSiteUrl: "https://example.com",
 };
 
@@ -37,7 +36,7 @@ describe("GET /api/race-estimate/races", () => {
     expect(await response.json()).toEqual({
       total: 1,
       races: [
-        { id: race.id, slug: "trail-test", name: "Trail test", eventName: null, date: null, distanceKm: 20, elevationGainM: 1000, hasPlannerGpx: true },
+        { id: race.id, slug: "trail-test", name: "Trail test", eventName: null, date: null, distanceKm: 20, elevationGainM: 1000 },
       ],
     });
   });

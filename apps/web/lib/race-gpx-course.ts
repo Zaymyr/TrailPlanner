@@ -6,6 +6,9 @@ import { parseGpx } from "./gpx/parseGpx";
  * (distance, elevation profile, waypoint aid stations) without handing out the source file. Used by
  * `GET /api/race-catalog/[id]/course` (visitor planner) so the raw GPX stays private unless the organizer
  * allowed its download (`organizer_details.gpxDisplay.allowDownload`).
+ *
+ * `elevationProfile` is empty for a race without GPX (`buildCatalogCourseWithoutGpx`): the planner then spreads
+ * the D+ over the distance and says that the profile is unknown.
  */
 export type CatalogCourse = {
   distanceKm: number;
@@ -47,4 +50,18 @@ export function buildCatalogCourseFromGpx(gpxContent: string): CatalogCourse {
     })),
     finishName: normalized?.finishName || null,
   };
+}
+
+/**
+ * Course of a race without GPX: its published distance and D+, no profile. `null` when one of them is unknown
+ * (0 is an import placeholder), the same rule as the public tools race search (`lib/race-estimate-search.ts`).
+ */
+export function buildCatalogCourseWithoutGpx(race: {
+  distance_km: number | null;
+  elevation_gain_m: number | null;
+}): CatalogCourse | null {
+  const distanceKm = race.distance_km ?? 0;
+  const elevationGainM = race.elevation_gain_m ?? 0;
+  if (!(distanceKm > 0) || !(elevationGainM > 0)) return null;
+  return { distanceKm, elevationGainM, elevationProfile: [], waypointAidStations: [], finishName: null };
 }

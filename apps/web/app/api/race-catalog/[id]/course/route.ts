@@ -2,19 +2,22 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { checkRateLimit, withSecurityHeaders } from "../../../../../lib/http";
-import { buildCatalogCourseFromGpx } from "../../../../../lib/race-gpx-course";
+import { buildCatalogCourseFromGpx, buildCatalogCourseWithoutGpx } from "../../../../../lib/race-gpx-course";
 import { getSupabaseServiceConfig } from "../../../../../lib/supabase";
 
 /**
  * Course of a live catalog race for the visitor planner: distance, D+, elevation profile and waypoint aid
  * stations, computed server-side from the private GPX. No coordinates are returned, so the source file is
- * not exposed when the organizer did not allow its download.
+ * not exposed when the organizer did not allow its download. A race without GPX answers its published distance and
+ * D+ with an empty profile.
  */
 const paramsSchema = z.object({ id: z.string().uuid() });
 
 const raceSchema = z.object({
   id: z.string().uuid(),
   gpx_storage_path: z.string().nullable().optional(),
+  distance_km: z.number().nullable().optional().default(null),
+  elevation_gain_m: z.number().nullable().optional().default(null),
 });
 
 const jsonError = (message: string, status: number) =>
@@ -40,14 +43,19 @@ export async function GET(request: NextRequest, context: { params: { id?: string
 
   const headers = { apikey: config.supabaseServiceRoleKey, Authorization: `Bearer ${config.supabaseServiceRoleKey}` };
   const raceResponse = await fetch(
-    `${config.supabaseUrl}/rest/v1/races?id=eq.${parsedParams.data.id}&is_live=eq.true&select=id,gpx_storage_path&limit=1`,
+    `${config.supabaseUrl}/rest/v1/races?id=eq.${parsedParams.data.id}&is_live=eq.true&select=id,gpx_storage_path,distance_km,elevation_gain_m&limit=1`,
     { headers, cache: "no-store" },
   );
   if (!raceResponse.ok) return jsonError("Unable to load race.", 502);
 
   const race = z.array(raceSchema).parse(await raceResponse.json())[0];
   if (!race) return jsonError("Race not found.", 404);
-  if (!race.gpx_storage_path) return jsonError("This race has no GPX available.", 409);
+  if (!race.gpx_storage_path) {
+    const course = buildCatalogCourseWithoutGpx(race);
+    return course
+      ? withSecurityHeaders(NextResponse.json({ course }))
+      : jsonError("This race has no GPX and no known distance or elevation gain.", 409);
+  }
 
   const gpxResponse = await fetch(`${config.supabaseUrl}/storage/v1/object/race-gpx/${race.gpx_storage_path}`, {
     headers,
