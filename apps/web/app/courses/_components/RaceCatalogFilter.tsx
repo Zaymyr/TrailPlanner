@@ -3,10 +3,12 @@ import Link from "next/link";
 
 import type { PublicRaceGroup } from "../../../lib/race-discovery";
 import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
-import { CATALOG_RADII_KM, OWN_POSITION_LABEL, type CatalogLocation } from "../catalog-location";
-import { getCatalogHref, type CatalogView } from "../catalog-query";
+import { CATALOG_RADII_KM, OWN_POSITION_LABEL } from "../catalog-location";
+import { getCatalogHref, parseCatalogQuery, type CatalogDisplay, type CatalogView } from "../catalog-query";
+import { getInitialMapView, getMapPlaces } from "./catalog-map";
 import { CatalogLocationField } from "./CatalogLocationField";
-import { formatCatalogDate, formatProximity, getEventDateLabel, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
+import { CatalogMap } from "./CatalogMap";
+import { formatCatalogDate, formatProximity, getEventDateLabel, getEventHref, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
 
 const isHttpUrl = (value: string | null) => Boolean(value && /^https?:\/\//i.test(value));
 
@@ -54,9 +56,7 @@ export function EventRaceGroup({ group, distanceKm = null }: { group: PublicRace
   const headingId = `event-${group.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   const imageUrl = races.find((race) => isHttpUrl(race.eventThumbnailUrl))?.eventThumbnailUrl ?? null;
   const registrationUrl = races.map(getPublicRaceRegistrationUrl).find(Boolean) ?? null;
-  // Link the permanent event hub when it exists; edition pages canonicalize to it.
-  const eventSlug = races.find((race) => race.eventSlug)?.eventSlug ?? races[0]?.eventEditionSlug ?? null;
-  const eventHref = eventSlug ? (`/courses/evenements/${eventSlug}` as Route) : null;
+  const eventHref = getEventHref(races) as Route | null;
   const showFormatDates = new Set(races.map((race) => race.date)).size > 1;
   const formatRows = races.map((race) => <FormatRow key={race.id} race={race} showDate={showFormatDates} eventName={eventName} />);
   const formatsRange = getFormatsRangeLabel(races);
@@ -164,19 +164,103 @@ const fieldClassName =
 
 const pluralize = (count: number, singular: string, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`;
 
-/** What a « near me » search shows, what its distances mean, and what it leaves out. */
-function LocationSummary({ view, location }: { view: CatalogView; location: CatalogLocation }) {
-  const isOwnPosition = !location.label || location.label === OWN_POSITION_LABEL;
+/** What a « near me » search shows, what its distances mean, and which events it (or the map) leaves out. */
+function LocationSummary({ view }: { view: CatalogView }) {
+  const { location, unlocatedCount } = view;
+  const isOwnPosition = !location?.label || location.label === OWN_POSITION_LABEL;
+  const notes = [
+    location ? "Distances à vol d’oiseau, jusqu’à la commune de l’événement (positions : geo.api.gouv.fr, GeoNames)." : null,
+    !location && view.display === "map" ? "Chaque point est placé au centre de la commune, pas sur la ligne de départ." : null,
+    unlocatedCount
+      ? `${pluralize(unlocatedCount, "événement sans position n’est pas affiché", "événements sans position ne sont pas affichés")}.`
+      : null,
+  ].filter(Boolean);
+  if (!notes.length) return null;
+
   return (
     <div className="space-y-1 text-sm text-muted-foreground">
-      <p>
-        <span className="font-semibold text-foreground">{isOwnPosition ? "Ta position" : location.label}</span> et {location.radiusKm} km à la ronde, du plus proche au plus loin.{" "}
-        <Link href={getCatalogHref({ ...view, location: null }, 1) as Route} className="font-semibold text-brand hover:underline">Voir partout</Link>
-      </p>
-      <p className="text-xs">
-        Distances à vol d’oiseau, jusqu’à la commune de l’événement (positions : geo.api.gouv.fr, GeoNames).
-        {view.unlocatedCount ? ` ${pluralize(view.unlocatedCount, "événement sans position n’est pas affiché", "événements sans position ne sont pas affichés")}.` : null}
-      </p>
+      {location ? (
+        <p>
+          <span className="font-semibold text-foreground">{isOwnPosition ? "Ta position" : location.label}</span> et {location.radiusKm} km à la ronde
+          {view.display === "list" ? ", du plus proche au plus loin" : null}.{" "}
+          <Link href={getCatalogHref({ ...view, location: null }, 1) as Route} className="font-semibold text-brand hover:underline">Voir partout</Link>
+        </p>
+      ) : null}
+      <p className="text-xs">{notes.join(" ")}</p>
+    </div>
+  );
+}
+
+const DISPLAYS: Array<{ value: CatalogDisplay; label: string; icon: string }> = [
+  { value: "list", label: "Liste", icon: "M3 5h14M3 10h14M3 15h14" },
+  { value: "map", label: "Carte", icon: "m2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12" },
+];
+
+function DisplaySwitch({ view }: { view: CatalogView }) {
+  return (
+    <nav aria-label="Affichage des courses" className="flex shrink-0 rounded-xl border border-border bg-card p-0.5">
+      {DISPLAYS.map(({ value, label, icon }) => {
+        const isCurrent = view.display === value;
+        return (
+          <Link
+            key={value}
+            href={getCatalogHref({ ...view, display: value }, 1) as Route}
+            aria-current={isCurrent ? "true" : undefined}
+            // The map is a view of the same results: not a page to crawl, nor to load before it is asked for.
+            rel={value === "map" ? "nofollow" : undefined}
+            prefetch={false}
+            scroll={false}
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-[0.6rem] px-3 text-sm font-semibold transition ${isCurrent ? "bg-brand text-brand-foreground" : "text-muted-foreground hover:text-brand"}`}
+          >
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0"><path d={icon} /></svg>
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function MapResults({ view }: { view: CatalogView }) {
+  const places = getMapPlaces(view.matches);
+  const { bounds, outsideCount } = getInitialMapView(places);
+  return (
+    <div className="space-y-2">
+      {/* A new search opens a new map: Leaflet only frames its results once. */}
+      <CatalogMap key={getCatalogHref(view, 1)} places={places} bounds={bounds} location={view.location} />
+      {outsideCount && !view.location ? (
+        <p className="text-xs text-muted-foreground">
+          {pluralize(outsideCount, "événement est", "événements sont")} plus loin, hors de France métropolitaine : dézoome la carte pour {outsideCount === 1 ? "le" : "les"} voir.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function ListResults({ view }: { view: CatalogView }) {
+  const eventMatches = view.matches.filter(({ group }) => Boolean(group.eventId && group.eventName));
+  const standaloneRaces = view.matches.filter(({ group }) => !group.eventId || !group.eventName).flatMap(({ group }) => group.races);
+
+  return (
+    <div className="space-y-5">
+      {eventMatches.length ? (
+        <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {eventMatches.map(({ group, distanceKm }) => <EventRaceGroup key={group.key} group={group} distanceKm={distanceKm} />)}
+        </div>
+      ) : null}
+      {standaloneRaces.length ? (
+        <section aria-labelledby="standalone-races-heading" className="space-y-3">
+          <h3 id="standalone-races-heading" className="text-lg font-bold text-foreground">Autres courses</h3>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{standaloneRaces.map((race) => <StandaloneRaceCard key={race.id} race={race} />)}</div>
+        </section>
+      ) : null}
+      {view.totalPages > 1 ? (
+        <nav aria-label="Pagination du catalogue" className="flex items-center justify-between gap-3 pt-1">
+          {view.page > 1 ? <Link href={getCatalogHref(view, view.page - 1) as Route} rel="prev" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">← Précédente</Link> : <span />}
+          <span className="text-sm text-muted-foreground">Page {view.page} / {view.totalPages}</span>
+          {view.page < view.totalPages ? <Link href={getCatalogHref(view, view.page + 1) as Route} rel="next" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">Suivante →</Link> : <span />}
+        </nav>
+      ) : null}
     </div>
   );
 }
@@ -199,10 +283,9 @@ function EmptyResults({ view }: { view: CatalogView }) {
 }
 
 export function RaceCatalogFilter({ view }: { view: CatalogView }) {
-  const eventMatches = view.matches.filter(({ group }) => Boolean(group.eventId && group.eventName));
-  const standaloneRaces = view.matches.filter(({ group }) => !group.eventId || !group.eventName).flatMap(({ group }) => group.races);
   const { location } = view;
   const hasFilters = view.search.length > 0 || view.distance !== "all" || view.period !== "upcoming" || location !== null || view.page > 1;
+  const resetHref = getCatalogHref({ ...parseCatalogQuery(), display: view.display }, 1) as Route;
 
   return (
     <section aria-labelledby="race-catalog-heading" className="space-y-4">
@@ -210,6 +293,7 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
         action="/courses"
         method="get"
         role="search"
+        // Above the results: the town list and the sticky form must cover the cards and the map.
         className="relative z-10 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur lg:sticky lg:top-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:items-end lg:gap-3 lg:p-4 xl:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_150px_120px_auto_auto]"
       >
         <label className="col-span-2 space-y-1 text-xs font-medium text-muted-foreground lg:col-span-1">
@@ -235,38 +319,23 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
             <option value="upcoming">À venir</option><option value="past">Passées</option><option value="all">Toutes</option>
           </select>
         </label>
+        {view.display === "map" ? <input type="hidden" name="vue" value="carte" /> : null}
         <button type="submit" className="min-h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-brand-foreground transition hover:bg-brand-light">Rechercher</button>
-        <Link href="/courses" aria-disabled={!hasFilters} className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface ${!hasFilters ? "pointer-events-none opacity-45" : ""}`}>Réinitialiser</Link>
+        <Link href={resetHref} aria-disabled={!hasFilters} className={`inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground transition hover:border-brand-border hover:bg-brand-surface ${!hasFilters ? "pointer-events-none opacity-45" : ""}`}>Réinitialiser</Link>
       </form>
 
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 id="race-catalog-heading" className="text-xl font-bold text-foreground sm:text-2xl">Événements et courses</h2>
-        <p className="shrink-0 text-xs text-muted-foreground sm:text-sm">{view.filteredRaceCount} course{view.filteredRaceCount !== 1 ? "s" : ""} · {view.eventGroupCount} événement{view.eventGroupCount !== 1 ? "s" : ""}</p>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 id="race-catalog-heading" className="text-xl font-bold text-foreground sm:text-2xl">Événements et courses</h2>
+          <p className="text-xs text-muted-foreground sm:text-sm">{view.filteredRaceCount} course{view.filteredRaceCount !== 1 ? "s" : ""} · {view.eventGroupCount} événement{view.eventGroupCount !== 1 ? "s" : ""}</p>
+        </div>
+        <DisplaySwitch view={view} />
       </div>
 
-      {location ? <LocationSummary view={view} location={location} /> : null}
+      <LocationSummary view={view} />
 
       {view.filteredRaceCount ? (
-        <div className="space-y-5">
-          {eventMatches.length ? (
-            <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {eventMatches.map(({ group, distanceKm }) => <EventRaceGroup key={group.key} group={group} distanceKm={distanceKm} />)}
-            </div>
-          ) : null}
-          {standaloneRaces.length ? (
-            <section aria-labelledby="standalone-races-heading" className="space-y-3">
-              <h3 id="standalone-races-heading" className="text-lg font-bold text-foreground">Autres courses</h3>
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{standaloneRaces.map((race) => <StandaloneRaceCard key={race.id} race={race} />)}</div>
-            </section>
-          ) : null}
-          {view.totalPages > 1 ? (
-            <nav aria-label="Pagination du catalogue" className="flex items-center justify-between gap-3 pt-1">
-              {view.page > 1 ? <Link href={getCatalogHref(view, view.page - 1) as Route} rel="prev" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">← Précédente</Link> : <span />}
-              <span className="text-sm text-muted-foreground">Page {view.page} / {view.totalPages}</span>
-              {view.page < view.totalPages ? <Link href={getCatalogHref(view, view.page + 1) as Route} rel="next" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">Suivante →</Link> : <span />}
-            </nav>
-          ) : null}
-        </div>
+        view.display === "map" ? <MapResults view={view} /> : <ListResults view={view} />
       ) : (
         <EmptyResults view={view} />
       )}

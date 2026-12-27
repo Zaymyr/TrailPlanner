@@ -152,3 +152,27 @@ describe("« near me » results", () => {
     expect(html).not.toContain("à 40 km");
   });
 });
+
+describe("list and map switch", () => {
+  const renderCatalog = (races: PublicRace[], params: CatalogSearchParams) => renderToStaticMarkup(
+    createElement(RaceCatalogFilter, { view: getCatalogView(races, parseCatalogQuery(params), "2026-09-10") }),
+  );
+  const annecy = race({ slug: "annecy", latitude: 45.9, longitude: 6.13 });
+
+  it("keeps the list as the default and links the map without loading it", () => {
+    const html = renderCatalog([annecy], { distance: "ultra" });
+
+    expect(html).toContain('href="/courses/annecy"');
+    expect(html).toMatch(/<a[^>]*rel="nofollow"[^>]*href="\/courses\?distance=ultra&amp;vue=carte"/);
+    expect(html).not.toContain("Chargement de la carte");
+  });
+
+  it("replaces the cards by the map, and keeps the view on the next search", () => {
+    const html = renderCatalog([annecy, race({ slug: "nulle-part", eventId: "33333333-3333-4333-8333-333333333333" })], { vue: "carte" });
+
+    expect(html).toContain("Chargement de la carte");
+    expect(html).toContain('<input type="hidden" name="vue" value="carte"/>');
+    expect(html).toContain("1 événement sans position n’est pas affiché.");
+    expect(html).not.toContain('href="/courses/annecy"');
+  });
+});

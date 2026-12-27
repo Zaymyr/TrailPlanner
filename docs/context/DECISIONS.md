@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Carte des courses : Leaflet et OpenStreetMap, la liste reste la vue par défaut
+
+**Contexte.** Faustin veut voir les courses sur une carte. Le site affiche déjà les tracés GPX avec Leaflet et OpenStreetMap. Mapbox est facturé au chargement.
+
+**Décision.** `/courses` a deux vues, « Liste » et « Carte » (`vue=carte`), avec les mêmes filtres. La carte réutilise Leaflet et OpenStreetMap. Elle montre un point par commune, avec la liste de ses événements.
+
+**Conséquence.** La liste reste la vue par défaut et la seule indexée, et la carte n'est téléchargée que si on l'ouvre. Les fonds de carte viennent des serveurs publics d'OpenStreetMap, sans garantie : prévoir un fournisseur si l'usage grandit. Les crédits OpenStreetMap et GeoNames doivent rester visibles. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#map-view-2026-12-27).
+
 ## 2026-12-27 — Courses près de moi : distance à vol d'oiseau, position arrondie avant l'URL
 
 **Contexte.** Faustin veut que le calendrier `/courses` montre les courses près de chez soi. Les événements ont une position au centre de leur commune, et les adresses de page arrivent dans les journaux et les statistiques.

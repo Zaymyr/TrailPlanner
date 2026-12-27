@@ -24,6 +24,8 @@ export default function robots(): MetadataRoute.Robots {
         "/courses?*&lieu=",
         "/courses?lat=",
         "/courses?*&lat=",
+        "/courses?vue=",
+        "/courses?*&vue=",
       ],
     },
     sitemap: new URL("/sitemap.xml", SITE_URL).toString(),

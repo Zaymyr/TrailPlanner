@@ -5,6 +5,7 @@ title: race_events Table
 scope: database
 
 last_verified: 2026-12-21
+# Catalogue map (2026-12-27): `/courses?vue=carte` places events at `location_latitude` / `location_longitude`; an event without coordinates is left out and counted. Read only: no schema, RLS or visibility change.
 # « Près de moi » catalogue search (2026-12-27): `/courses` filters and sorts events by straight-line distance to `location_latitude` / `location_longitude` (see [Public Race Discovery](../../03-business-rules/public-race-discovery.md)); an event without coordinates is left out of such a search and counted. Read only: no schema, RLS or visibility change.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. Display only: no read, schema, RLS or visibility change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.

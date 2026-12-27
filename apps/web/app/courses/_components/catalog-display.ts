@@ -76,6 +76,12 @@ export const getFormatsRangeLabel = (races: Array<Pick<PublicRace, "distanceKm" 
   return parts.length ? parts.join(" · ") : null;
 };
 
+/** The permanent event hub when it exists, otherwise its edition page (which canonicalizes to the hub). */
+export const getEventHref = (races: PublicRace[]) => {
+  const slug = races.find((race) => race.eventSlug)?.eventSlug ?? races[0]?.eventEditionSlug ?? null;
+  return slug ? `/courses/evenements/${slug}` : null;
+};
+
 /**
  * Straight-line distance shown on an event card. The town centre and the rounded
  * visitor position are only a few kilometres accurate, so nothing finer than 10 km is claimed.

@@ -92,10 +92,12 @@ export default async function CoursesPage({ searchParams }: { searchParams?: Cat
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 pb-6 sm:space-y-8 sm:pt-4 lg:px-2">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListData).replace(/</g, "\\u003c") }}
-      />
+      {catalogView.display === "list" ? (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListData).replace(/</g, "\\u003c") }}
+        />
+      ) : null}
       <header className="max-w-3xl space-y-2 sm:space-y-3">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand sm:text-sm">Calendrier trail</p>
         <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight text-foreground sm:text-5xl">

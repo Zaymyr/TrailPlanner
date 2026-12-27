@@ -41,6 +41,7 @@ describe("server-rendered race catalog query", () => {
       distance: "all",
       period: "upcoming",
       location: null,
+      display: "list",
       page: 1,
     });
     expect(parseCatalogQuery({ q: " x".repeat(80) }).search).toHaveLength(100);
@@ -150,5 +151,35 @@ describe("« near me » search", () => {
     expect(getCatalogHref(parseCatalogQuery(around), 1)).toBe("/courses?lat=45.9&lng=6.13");
     expect(isCanonicalPaginationQuery(params, parseCatalogQuery(params))).toBe(false);
     expect(isCanonicalPaginationQuery({ lieu: "Annecy" }, parseCatalogQuery({ lieu: "Annecy" }))).toBe(false);
+  });
+});
+
+describe("map view", () => {
+  const today = "2026-09-10";
+  const races = Array.from({ length: CATALOG_GROUPS_PER_PAGE + 3 }, (_, index) =>
+    makeRace(index, { date: `2027-01-${String(index + 1).padStart(2, "0")}`, ...(index ? { latitude: 45 + index / 10, longitude: 6 } : {}) }));
+
+  it("shows every located event at once, in the calendar order, and counts the others", () => {
+    const view = getCatalogView(races, parseCatalogQuery({ vue: "carte", page: "2" }), today);
+
+    expect(view).toMatchObject({ display: "map", page: 1, totalPages: 1, unlocatedCount: 1, eventGroupCount: races.length - 1 });
+    expect(view.matches.map(({ group }) => group.races[0]?.slug)).toEqual(races.slice(1).map(({ slug }) => slug));
+  });
+
+  it("finds the same events as the list, apart from those without a position", () => {
+    const params = { q: "race", distance: "trail", lat: "45.5", lng: "6", rayon: "25" };
+    const list = getCatalogView(races, parseCatalogQuery(params), today);
+    const map = getCatalogView(races, parseCatalogQuery({ ...params, vue: "carte" }), today);
+
+    expect(map.filteredRaceCount).toBeGreaterThan(0);
+    expect(map.filteredRaceCount).toBe(list.filteredRaceCount);
+    expect(map.unlocatedCount).toBe(list.unlocatedCount);
+  });
+
+  it("keeps the filters in its link and is never indexed", () => {
+    const params = { q: "ultra", vue: "carte" };
+    expect(getCatalogHref(parseCatalogQuery(params), 1)).toBe("/courses?q=ultra&vue=carte");
+    expect(isCanonicalPaginationQuery({ vue: "carte" }, parseCatalogQuery({ vue: "carte" }))).toBe(false);
+    expect(parseCatalogQuery({ vue: "satellite" }).display).toBe("list");
   });
 });

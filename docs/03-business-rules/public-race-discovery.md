@@ -4,6 +4,7 @@ title: Public Race Discovery
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: business-rule
 last_verified: 2026-12-21
+# Catalogue map (2026-12-27): `/courses?vue=carte` shows the filtered events that have a position on a Leaflet map, one marker per town; the list stays the default and the only indexed view.
 # « Près de moi » catalogue search (2026-12-27): `/courses` can be searched around a town or the visitor (radius 25/50/100/200 km, nearest first, straight-line distance to the town of the event). Coordinates come from the daily position job; URLs with a location are `noindex` and excluded in `robots.ts`.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. Display only: no read, schema, RLS or visibility change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
@@ -66,6 +67,10 @@ related_files:
   - apps/web/app/courses/catalog-query.ts
   - apps/web/app/courses/catalog-location.ts
   - apps/web/app/courses/_components/CatalogLocationField.tsx
+  - apps/web/app/courses/_components/CatalogMap.tsx
+  - apps/web/app/courses/_components/CatalogMapClient.tsx
+  - apps/web/app/courses/_components/catalog-map.ts
+  - apps/web/app/courses/_components/catalog-map.test.ts
   - apps/web/app/courses/_components/CatalogLocationField.test.ts
   - apps/web/lib/geo-distance.ts
   - apps/web/app/courses/catalog-query.test.ts
@@ -200,7 +205,7 @@ Each current public slug resolves to `/courses/[slug]`. A known former slug relo
 
 The dynamic route returns no build-time parameters. The first request for a current or former slug generates the route through ISR, then the normal 15-minute page revalidation applies. This prevents a deployment from replaying every public race detail query and private GPX read while the sitemap continues to expose every canonical URL.
 
-The lightweight `PublicRace` catalog contract contains identity, `eventId`, `editionId`, format/event image URLs, date, display location, normalized city/department/region/country labels, an allowlisted array of searchable location labels, distance, D+, slug, the format official URL, and the parent event website used by the registration CTA. Searchable labels come only from the format's two public location strings and the parent event's public location, city, department, region, and country; codes, organizer JSON and operational fields stay outside the client DTO. Since 2026-12-27 the server contract also carries the event's town-centre `latitude` / `longitude` (nullable), used on the server for the distance filter and never serialized to the browser. Its server-only, explicit-column service read requires `races.web_catalog_is_live`, `races.is_public`, and a live optional parent event; it deliberately does not consult mobile edition visibility or broaden direct client RLS. The separate server-only `PublicRaceDetail` repeats those web gates before reading organizer details, edition dates, ravitos, or the private GPX. It maps only the runner-facing fields required by the page and never serializes either raw organizer JSON object. In particular, the event emergency contact and `services.lastMinuteMessage` are excluded from the DTO even when present in the stored event data.
+The lightweight `PublicRace` catalog contract contains identity, `eventId`, `editionId`, format/event image URLs, date, display location, normalized city/department/region/country labels, an allowlisted array of searchable location labels, distance, D+, slug, the format official URL, and the parent event website used by the registration CTA. Searchable labels come only from the format's two public location strings and the parent event's public location, city, department, region, and country; codes, organizer JSON and operational fields stay outside the client DTO. Since 2026-12-27 the server contract also carries the event's town-centre `latitude` / `longitude` (nullable), used on the server for the distance filter. Only the map view sends them to the browser, one pair per town. Its server-only, explicit-column service read requires `races.web_catalog_is_live`, `races.is_public`, and a live optional parent event; it deliberately does not consult mobile edition visibility or broaden direct client RLS. The separate server-only `PublicRaceDetail` repeats those web gates before reading organizer details, edition dates, ravitos, or the private GPX. It maps only the runner-facing fields required by the page and never serializes either raw organizer JSON object. In particular, the event emergency contact and `services.lastMinuteMessage` are excluded from the DTO even when present in the stored event data.
 
 The detail page applies the established event/format inheritance parser for schedule, equipment, bib pickup, access, runner information and services. Since 2026-12-02 this live-table contract feeds the hero, metadata, structured data and the layout of a format without a published Livret; a published Livret is rendered from its publication instead (`getPublicRacebook`), so the page shows what the organizer published, like the app, not unpublished draft edits. Before serializing practical content, it also requires `racebook_is_live` and applies the effective edition/module entitlement, including active edition capability grants. Those public entitlement, grant, and module-setting reads participate in the same 15-minute ISR data-cache window as the other detail reads; they must never reuse the private Organizer `no-store` loaders and turn an already static course route dynamic during revalidation. Higher-tier drafts and disabled modules therefore remain private even while the catalog identity page stays public.
 
@@ -336,6 +341,21 @@ Nearby-city discovery may use the stored event anchor coordinates as an approxim
 - **Events without coordinates** cannot be placed: they are left out, and the page says how many match the other filters.
 - **Search engines**: any location parameter makes the page `noindex,follow` with `/courses` as canonical, like the other filters.
 - The place travels as hidden fields of the same GET form, so the search is one plain URL rendered by the server. Without JavaScript the rest of the form still works, but a new place cannot be chosen.
+
+### Map view (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+« Liste / Carte » switches `/courses` between the paginated list and `vue=carte`, with the same filters. Switching keeps them, and so does a new search.
+
+- **What it shows**: every matching event that has a position, not one page of them. Without a position an event is left out and counted, so the map and the list agree apart from that count.
+- **One marker per town**: positions are town centres, so the events of one town share a marker and its card lists them all (name, dates, distances, link to the event page). The page says that a point is not a start line, and the map does not zoom closer than level 13.
+- **Groups**: markers that would overlap at the current zoom become one numbered group; a tap zooms on it. Regrouping happens on zoom only (`clusterPlaces`), without an extra library.
+- **First view**: the search radius when there is one, otherwise the results in mainland France when they are the majority, with a line that says how many events are further away; otherwise all the results.
+- **Payload**: `getMapPlaces` sends only what a marker and its card show. Never pass `PublicRace` rows to the client component.
+- **Loading**: Leaflet is a separate chunk (`next/dynamic`, no server render), downloaded only when the map is open.
+- **Credits**: the attribution must keep OpenStreetMap (tiles), geo.api.gouv.fr and GeoNames (CC BY 4.0, foreign towns). Tiles come from the public OpenStreetMap servers, like the GPX map: fair use only, no SLA.
+- **Search engines**: `vue` makes the page `noindex,follow` with `/courses` as canonical; the link is `nofollow` and `robots.ts` excludes it.
 
 Country filters may include country-only rows. City, department, region and nearby-city filters must require their corresponding normalized code or coordinate fields and must never fall back to the display label.
 
