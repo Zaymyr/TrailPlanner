@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Départ et barrières affichés sans Livret quand la course n'a pas d'organisateur
+
+**Contexte.** La fiche publique ne montrait l'heure de départ et les barrières qu'avec un Livret publié. Cette règle protège le brouillon d'un organisateur, mais elle masquait aussi les données du catalogue de courses que personne ne gère dans Pace Yourself.
+
+**Décision.** Sans Livret publié, la fiche affiche le départ, la limite d'arrivée, la note de barrière et les barrières des ravitos si l'événement n'a jamais eu d'organisateur (actif ou retiré). Une donnée provisoire, d'une autre édition ou ambiguë reste masquée. Le reste (accès, dossards, matériel, assistance) attend toujours le Livret.
+
+**Conséquence.** Ces données alimentent aussi la FAQ, les données structurées et le calculateur de barrières. Dès qu'un organisateur est rattaché, elles disparaissent jusqu'à la publication de son Livret. Aucune migration. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#catalogue-schedule-without-a-livret-2026-12-27).
+
 ## 2026-12-27 — Courses près de moi : distance à vol d'oiseau, position arrondie avant l'URL
 
 **Contexte.** Faustin veut que le calendrier `/courses` montre les courses près de chez soi. Les événements ont une position au centre de leur commune, et les adresses de page arrivent dans les journaux et les statistiques.
