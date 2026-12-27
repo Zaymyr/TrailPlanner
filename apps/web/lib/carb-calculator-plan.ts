@@ -7,7 +7,7 @@
 /** Typical carbohydrate content used for the equivalents shown under the result. */
 export const CARB_EQUIVALENT_SOURCES = [
   { id: "gel", label: "gels", unitLabel: "gel", carbsGrams: 25, emoji: "🧃" },
-  { id: "bar", label: "barres", unitLabel: "barre", carbsGrams: 40, emoji: "🍫" },
+  { id: "bar", label: "barres", unitLabel: "barre", carbsGrams: 22, emoji: "🍫" },
   { id: "drink", label: "flasques de boisson (500 ml)", unitLabel: "flasque", carbsGrams: 30, emoji: "🥤" },
 ] as const;
 
