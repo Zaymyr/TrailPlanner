@@ -78,7 +78,7 @@ export function RaceLandingPage({ basePath, eyebrow, heading, intro, breadcrumbL
           Événements et courses{view.totalPages > 1 ? ` · page ${view.page} / ${view.totalPages}` : ""}
         </h2>
         {eventGroups.length ? (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
             {eventGroups.map((group) => <EventRaceGroup key={group.key} group={group} />)}
           </div>
         ) : null}

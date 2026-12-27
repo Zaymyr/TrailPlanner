@@ -4,12 +4,9 @@ import Link from "next/link";
 import type { PublicRaceGroup } from "../../../lib/race-discovery";
 import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
 import { getCatalogHref, type CatalogView } from "../catalog-query";
-import { formatCatalogDate, getEventDateLabel, getEventLocationLabel, getFormatLabelWithinEvent } from "./catalog-display";
+import { formatCatalogDate, getEventDateLabel, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
 
 const isHttpUrl = (value: string | null) => Boolean(value && /^https?:\/\//i.test(value));
-
-/** Formats visible before the « autres formats » disclosure on a catalog card. */
-const VISIBLE_FORMATS = 3;
 
 const getEditionYear = (races: PublicRace[]) => {
   const years = Array.from(
@@ -58,8 +55,8 @@ export function EventRaceGroup({ group }: { group: PublicRaceGroup }) {
   const eventSlug = races.find((race) => race.eventSlug)?.eventSlug ?? races[0]?.eventEditionSlug ?? null;
   const eventHref = eventSlug ? (`/courses/evenements/${eventSlug}` as Route) : null;
   const showFormatDates = new Set(races.map((race) => race.date)).size > 1;
-  const visible = races.slice(0, VISIBLE_FORMATS);
-  const hidden = races.slice(VISIBLE_FORMATS);
+  const formatRows = races.map((race) => <FormatRow key={race.id} race={race} showDate={showFormatDates} eventName={eventName} />);
+  const formatsRange = getFormatsRangeLabel(races);
 
   const identity = (
     <>
@@ -81,23 +78,37 @@ export function EventRaceGroup({ group }: { group: PublicRaceGroup }) {
           <div className="pointer-events-none relative">{identity}</div>
         </div>
       ) : (
-        <div className="space-y-0.5 border-b border-border bg-brand-surface/70 px-4 py-3">{identity}</div>
+        <div className="flex min-h-[7.5rem] flex-col justify-end gap-0.5 border-b border-border bg-brand-surface/70 px-4 pb-3 pt-6">{identity}</div>
       )}
 
-      <ul className="divide-y divide-border">
-        {visible.map((race) => <FormatRow key={race.id} race={race} showDate={showFormatDates} eventName={eventName} />)}
-      </ul>
-      {hidden.length ? (
-        <details className="group border-t border-border">
-          <summary className="flex min-h-11 cursor-pointer items-center justify-center gap-1 text-sm font-semibold text-brand marker:content-none">
-            <span className="group-open:hidden">+ {hidden.length} autre{hidden.length > 1 ? "s" : ""} format{hidden.length > 1 ? "s" : ""}</span>
-            <span className="hidden group-open:inline">Masquer</span>
+      {races.length > 1 ? (
+        // Native <details>: collapsed rows stay in the server HTML, so crawlers keep every format link.
+        <details className="group/formats">
+          <summary className="flex min-h-[3.75rem] cursor-pointer list-none items-center gap-3 px-4 py-2.5 transition hover:bg-brand-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-foreground">
+                <span className="group-open/formats:hidden">Voir les {races.length} formats</span>
+                <span className="hidden group-open/formats:inline">Masquer les formats</span>
+                <span className="sr-only"> de {eventName}</span>
+              </span>
+              {formatsRange ? <span className="block truncate text-xs text-muted-foreground">{formatsRange}</span> : null}
+            </span>
+            <svg
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/formats:rotate-180"
+            >
+              <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </summary>
-          <ul className="divide-y divide-border border-t border-border">
-            {hidden.map((race) => <FormatRow key={race.id} race={race} showDate={showFormatDates} eventName={eventName} />)}
-          </ul>
+          <ul className="divide-y divide-border border-t border-border">{formatRows}</ul>
         </details>
-      ) : null}
+      ) : (
+        <ul>{formatRows}</ul>
+      )}
 
       {eventHref || registrationUrl ? (
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border px-4 py-2">
@@ -179,7 +190,7 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
       {view.filteredRaceCount ? (
         <div className="space-y-5">
           {eventGroups.length ? (
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
               {eventGroups.map((group) => <EventRaceGroup key={group.key} group={group} />)}
             </div>
           ) : null}
