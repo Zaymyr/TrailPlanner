@@ -31,6 +31,7 @@ related_files:
   - supabase/migrations/20260504094253_fix_push_reminders_cron_auth.sql
   - supabase/migrations/20260824114439_add_organizer_import_sessions_and_drafts.sql
   - apps/web/app/api/cron/organizer-import-cleanup/route.ts
+  - apps/web/app/api/cron/event-geography/route.ts
   - apps/web/app/api/cron/tracedetrail-catalog-enrichment/route.ts
   - apps/web/app/api/cron/tracedetrail-catalog-enrichment/route.test.ts
   - apps/web/lib/stripe.ts
@@ -192,6 +193,12 @@ The route selects expired service-only sessions, deletes each temporary object n
 pg_cron job `revenuecat-reconciliation` calls `/api/cron/revenuecat-reconciliation` through pg_net daily at 03:17 UTC with the Vault `cron_secret` as bearer authorization (it must equal the deployment's `CRON_SECRET`). The route enumerates Supabase Auth UUIDs with the server-only service role, checks each RevenueCat subscriber in bounded batches, and reuses the idempotent subscription persistence path. It repairs missed webhook/client-sync writes but does not expire verified access when RevenueCat is unavailable or misconfigured.
 
 RevenueCat's primary delivery path remains `/api/revenuecat/webhook`. Production configuration stores public app API keys for subscriber lookup, the exact entitlement/product identifiers, and either the legacy webhook Authorization value or `REVENUECAT_WEBHOOK_SIGNING_SECRET`. The signing secret is server-only; validation covers the raw request body and rejects stale signatures.
+
+## Event Geography
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+pg_cron job `event-geography` calls `/api/cron/event-geography` through pg_net daily at 04:27 UTC with `CRON_SECRET`. It fills the missing coordinates and INSEE codes of French events from the public API `geo.api.gouv.fr` (no key, one request per department). Rules: [Geocoding](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).
 
 ## Trace de Trail Catalog Enrichment
 
