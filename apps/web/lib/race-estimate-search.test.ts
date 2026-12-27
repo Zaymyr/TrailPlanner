@@ -63,9 +63,26 @@ describe("searchEstimableRaces", () => {
     expect(searchEstimableRaces([last, next], "maures", TODAY).races.map((item) => item.id)).toEqual(["next"]);
   });
 
+  it("puts the format named like the text before the other formats of the event", () => {
+    const templiers = { eventId: "templiers", eventName: "HOKA Les Templiers" };
+    const utmb = { eventId: "utmb", eventName: "HOKA UTMB Mont-Blanc" };
+    const races = [
+      race({ ...templiers, id: "kd-trail", name: "KD Trail", date: "2026-10-17" }),
+      race({ ...templiers, id: "grand-trail", name: "Grand Trail des Templiers", date: "2026-10-18" }),
+      race({ id: "vietnam", eventId: "vietnam", eventName: "Highlands Trail by UTMB", name: "Highlands Trail by UTMB - 10K", date: "2027-01-09" }),
+      race({ ...utmb, id: "occ", name: "HOKA UTMB Mont-Blanc - OCC", date: "2027-08-28" }),
+      race({ ...utmb, id: "utmb", name: "HOKA UTMB Mont-Blanc - UTMB", date: "2027-08-27" }),
+      race({ id: "occitanie", eventId: "occitanie", name: "30 km", searchTerms: ["Occitanie"], date: "2027-02-01" }),
+    ];
+    const idsFor = (query: string) => searchEstimableRaces(races, query, TODAY).races.map((item) => item.id);
+    expect(idsFor("templiers")).toEqual(["grand-trail", "kd-trail"]);
+    expect(idsFor("UTMB")).toEqual(["utmb", "vietnam", "occ"]);
+    expect(idsFor("occ")).toEqual(["occ", "occitanie"]);
+  });
+
   it("lists the soonest races first and reports how many were found", () => {
     const races = Array.from({ length: RACE_ESTIMATE_SEARCH_LIMIT + 3 }, (_, index) =>
-      race({ id: `race-${index}`, date: `2027-06-${String(20 - index).padStart(2, "0")}` }),
+      race({ id: `race-${index}`, date: `2027-06-${String(30 - index).padStart(2, "0")}` }),
     );
     const response = searchEstimableRaces(races, "maures", TODAY);
     expect(response.total).toBe(RACE_ESTIMATE_SEARCH_LIMIT + 3);
