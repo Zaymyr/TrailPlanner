@@ -1,5 +1,7 @@
 "use client";
 
+import type { Route } from "next";
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } from "react";
 
 import { Button } from "../../components/ui/button";
@@ -19,12 +21,14 @@ import {
   type CarbJokeId,
 } from "../../lib/carb-calculator-fun";
 import {
+  CARB_CALCULATOR_LIMITS,
   CARB_CALCULATOR_PRESETS,
   CARB_GAUGE_MAX,
   formatCount,
   formatDurationHours,
   getCarbEquivalents,
   getGaugeRatio,
+  toCarbCalculatorSliders,
   type CarbCalculatorPreset,
 } from "../../lib/carb-calculator-plan";
 import {
@@ -40,6 +44,9 @@ import {
   type CarbBrandProduct,
 } from "../../lib/carb-calculator-brand";
 import { CARB_CALCULATOR_RESULT_PATH } from "../../lib/carb-calculator-embed";
+import { trackToolCalculated, trackToolCtaClicked } from "../../lib/product-analytics";
+import { TRAIL_TIME_CALCULATOR_PATH } from "../../lib/public-tools";
+import { handOverToolCourse, takeHandedOverToolCourse } from "../../lib/tool-course";
 
 type CalculationStatus = "idle" | "calculating" | "ready";
 type ShareStatus = "idle" | "shared" | "copied" | "error";
@@ -293,7 +300,17 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
 
   useEffect(() => {
     const sharedState = parseSharedCarbCalculatorState(window.location.search);
-    if (!sharedState) return;
+    if (!sharedState) {
+      // The time calculator only fills the sliders: the runner still asks for the result.
+      const handedOver = isEmbed ? null : takeHandedOverToolCourse();
+      if (!handedOver?.durationHours) return;
+      const sliders = toCarbCalculatorSliders({ ...handedOver, durationHours: handedOver.durationHours });
+      setDuration(sliders.duration);
+      setDistance(sliders.distance);
+      setElevation(sliders.elevation);
+      setActivePresetId(null);
+      return;
+    }
 
     setDuration(sharedState.duration);
     setDistance(sharedState.distance);
@@ -311,7 +328,7 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
     lastComparisonIdRef.current = sharedState.comparisonId;
     lastJokeIdRef.current = sharedState.jokeId;
     setStatus("ready");
-  }, []);
+  }, [isEmbed]);
 
   useEffect(() => {
     if (status !== "ready" || !shouldFocusResultRef.current) return;
@@ -368,6 +385,7 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
       setComparisonId(nextComparison.id);
       setJokeId(nextJoke.id);
       setStatus("ready");
+      if (!isEmbed) trackToolCalculated({ tool: "carbs", input: activePresetId ? "preset" : "figures" });
       calculationTimerRef.current = null;
     }, CALCULATION_DELAY_MS);
   };
@@ -413,9 +431,9 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
     <div className={isEmbed ? "grid min-w-0 gap-4 md:grid-cols-2" : "grid min-w-0 gap-6 lg:grid-cols-[1fr_1fr]"}>
       {/* Both cards stretch to the taller one; the sliders spread out so the button stays at the bottom. */}
       <Card className="flex min-w-0 flex-col">
-        <CardContent className={`flex flex-1 flex-col justify-between ${isEmbed ? "gap-6 py-5" : "gap-7 py-7"}`}>
+        <CardContent className={`flex flex-1 flex-col justify-between ${isEmbed ? "gap-6 pb-5 pt-5" : "gap-7 pb-7 pt-7"}`}>
           <div className="space-y-2">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Votre course</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Ta course</p>
             <ToolPresetGrid
               presets={CARB_CALCULATOR_PRESETS}
               activeId={activePresetId}
@@ -424,34 +442,44 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
             />
           </div>
 
-          <SliderField
-            label="Durée prévue"
-            output={formatDurationHours(duration)}
-            valueText={formatDurationHours(duration)}
-            min={0.5}
-            max={30}
-            step={0.5}
-            value={duration}
-            disabled={controlsDisabled}
-            onChange={(next) => {
-              setDuration(next);
-              onSliderChange();
-            }}
-            legend={
-              <span className="flex justify-between text-xs font-normal text-muted-foreground">
-                <span>30 min</span>
-                <span>30 h</span>
-              </span>
-            }
-          />
+          <div className="space-y-2">
+            <SliderField
+              label="Durée prévue"
+              output={formatDurationHours(duration)}
+              valueText={formatDurationHours(duration)}
+              {...CARB_CALCULATOR_LIMITS.duration}
+              value={duration}
+              disabled={controlsDisabled}
+              onChange={(next) => {
+                setDuration(next);
+                onSliderChange();
+              }}
+              legend={
+                <span className="flex justify-between text-xs font-normal text-muted-foreground">
+                  <span>30 min</span>
+                  <span>30 h</span>
+                </span>
+              }
+            />
+            {isEmbed ? null : (
+              <Link
+                href={TRAIL_TIME_CALCULATOR_PATH as Route}
+                onClick={() => {
+                  handOverToolCourse({ distanceKm: distance, elevationGainM: elevation, race: null });
+                  trackToolCtaClicked({ tool: "carbs", target: "trail_time_calculator" });
+                }}
+                className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline"
+              >
+                Tu ne connais pas ton temps ? Calcule-le
+              </Link>
+            )}
+          </div>
 
           <SliderField
             label="Distance"
             output={`${distance} km`}
             valueText={`${distance} kilomètres`}
-            min={5}
-            max={200}
-            step={5}
+            {...CARB_CALCULATOR_LIMITS.distance}
             value={distance}
             disabled={controlsDisabled}
             onChange={(next) => {
@@ -470,9 +498,7 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
             label="Dénivelé positif"
             output={`${elevation.toLocaleString("fr-FR")} m`}
             valueText={`${elevation.toLocaleString("fr-FR")} mètres`}
-            min={0}
-            max={15000}
-            step={100}
+            {...CARB_CALCULATOR_LIMITS.elevation}
             value={elevation}
             disabled={controlsDisabled}
             onChange={(next) => {
@@ -491,9 +517,7 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
             label="Tolérance digestive pendant l’effort"
             output={getToleranceLabel(digestiveTolerance)}
             valueText={getToleranceLabel(digestiveTolerance)}
-            min={0}
-            max={100}
-            step={5}
+            {...CARB_CALCULATOR_LIMITS.tolerance}
             value={digestiveTolerance}
             disabled={controlsDisabled}
             stackedOutput
@@ -526,12 +550,12 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
       </Card>
 
       <Card className="flex min-w-0 flex-col border-brand-border bg-brand-surface/50">
-        <CardContent className={`flex min-h-72 flex-1 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
+        <CardContent className={`flex min-h-72 flex-1 flex-col justify-center ${isEmbed ? "space-y-5 pb-5 pt-5" : "space-y-6 pb-7 pt-7"}`}>
           {status !== "ready" || !estimate || !joke || !calculatedInput ? (
             <ToolResultWaiting
               isCalculating={status === "calculating"}
-              eyebrow="À vous de jouer"
-              title="Choisissez votre course, puis lancez le calcul."
+              eyebrow="À toi de jouer"
+              title="Choisis ta course, puis lance le calcul."
               description={
                 isEmbed
                   ? "Le résultat reste caché jusque-là."
@@ -546,7 +570,7 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
               aria-live="polite"
             >
               <div className="space-y-2 text-center">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">Votre point de départ</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-brand">Ton point de départ</p>
                 {estimate.carbsPerHour > 0 ? (
                   <>
                     <CarbGauge

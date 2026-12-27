@@ -41,8 +41,20 @@ describe("course handed over to the next tool", () => {
     expect(takeHandedOverToolCourse()).toBeNull();
   });
 
+  it("keeps the duration found by the time calculator", () => {
+    const course = { distanceKm: 50, elevationGainM: 2500, race: null, durationHours: 9.04 };
+    handOverToolCourse(course);
+    expect(takeHandedOverToolCourse()).toEqual(course);
+  });
+
   it("is ignored when the stored value is not a valid course", () => {
-    for (const value of ["{", "null", JSON.stringify({ distanceKm: 9000, elevationGainM: 1, race: null })]) {
+    const course = { distanceKm: 50, elevationGainM: 1, race: null };
+    for (const value of [
+      "{",
+      "null",
+      JSON.stringify({ ...course, distanceKm: 9000 }),
+      JSON.stringify({ ...course, durationHours: "9" }),
+    ]) {
       storage.set("runner.toolCourse", value);
       expect(takeHandedOverToolCourse()).toBeNull();
     }

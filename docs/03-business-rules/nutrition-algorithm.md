@@ -22,6 +22,7 @@ related_files:
   - apps/web/app/calculateur-glucides-trail/carb-calculator-brand.test.ts
   - apps/web/app/calculateur-glucides-trail/page.tsx
   - apps/web/app/calculateur-glucides-trail/CarbCalculator.tsx
+  - apps/web/app/calculateur-glucides-trail/content.ts
   - apps/web/app/calculateur-glucides-trail/carb-calculator.test.ts
   - apps/web/app/calculateur-glucides-trail/carb-calculator-fun.test.ts
   - apps/web/app/calculateur-glucides-trail/carb-calculator-plan.test.ts
@@ -191,6 +192,10 @@ The page must keep its training-tolerance disclaimer. It presents the result as 
 Its Open Graph and Twitter metadata use the shared public social image. This is acquisition presentation only and does not change calculator inputs, interpolation, or safety copy.
 
 Since 2026-12-15 (maintainer decision) the result shows only the short random joke; the elite comparison headline is no longer displayed, on the page or in the widget. The embeddable widget shows no joke at all, to stay sober on third-party sites. A comparison id is still drawn and kept in share links so their format is unchanged. Historical rule for the comparison data: the result included one random elite and one random joke from the fixed catalogs in `apps/web/lib/carb-calculator-fun.ts`. The compact headline projects the elite's average UTMB speed over the runner's entered distance and reports only the projected time gap, alongside the entered D+. A separate, larger line delivers a short trail-specific joke with an emoji. It does not claim the two courses are equivalent and never affects carbohydrate calculations. A new calculation avoids immediately repeating either the athlete or the joke. The embeddable widget shows the same comparison.
+
+The page around the tool (2026-12-27) never states a figure of its own: its table by duration, its 6-hour gels-and-drink example and its 50 km answer are computed in `app/calculateur-glucides-trail/content.ts` with `estimateCarbs`, the equivalents above and the time engine, for tolerances `0`, `50` and `100`. It quotes four studies, each linked where it is used: Jeukendrup 2014 (grams per hour not corrected for body weight, glucose alone saturating around `60 g/h`), the 2019 ISSN position (`30-50 g/h` in ultra), a 2020 mountain-marathon trial (`120 g/h` in elite runners after four weeks of gut training) and a 2018 gut-training trial. Read the paper again before changing one of these figures. For very long efforts the tool's average target (`60 g/h`) is above the ISSN range: the page says so and advises starting low, and the estimate itself is unchanged. The gut-training steps (four to six weeks ahead, `+10 g/h` at a time, a dose every 20 minutes) are the site's advice, not a published protocol.
+
+The time calculator can hand over its course and its time without the pauses. `toCarbCalculatorSliders` rounds them to the nearest slider step and clamps them to the slider bounds (`CARB_CALCULATOR_LIMITS`, also required from share links); nothing is calculated before the runner asks for it.
 
 Calculator share links are stateless and accept only a complete `duration`, `tolerance`, `distance`, `elevation`, `comparison`, and `joke` query tuple. Duration must be within `0.5..30` on `0.5` steps, tolerance within `0..100` on `5` steps, distance within `5..200 km` on `5 km` steps, elevation within `0..15000 m` on `100 m` steps, and both ids must exist in their fixed catalogs. A valid tuple restores the same inputs, estimate, and copy without replaying the artificial loading delay; invalid or incomplete tuples display the initial calculator state.
 
@@ -547,3 +552,9 @@ Public tools navigation (2026-12-27): `locales/fr.ts` and `locales/en.ts` gain o
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Section durations, hence carbs, water and sodium targets, now count the climb and the descent when a plan has no elevation profile (see [Pacing Algorithm](pacing-algorithm.md#plans-of-races-without-a-gpx-2026-12-27)). Targets per hour, tolerance bands, products and intake spacing are unchanged. On mobile, existing plans without a profile become about 10 % longer, so their totals grow in the same proportion; the golden snapshots of `continuousNutrition.test.ts` were updated for the two cases without a profile only. `alignChronologyToSections` also takes the D+ and D− of the web sections, so « Chronologie » shows the same figures as the two other views, with « ≈ » when they are estimated (`isElevationEstimated`).
+
+## Carb calculator page (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section and « Quick Carb Calculator » were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The explanations around the public tool are described in [Quick Carb Calculator](#quick-carb-calculator). `estimateCarbs`, its duration range, the presets and the equivalents are unchanged, on the page and in the widget.

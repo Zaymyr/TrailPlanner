@@ -36,16 +36,20 @@ export function parseToolGainM(value: string): number | null {
   return meters !== null && meters <= TOOL_GAIN_MAX_M ? Math.round(meters) : null;
 }
 
+/** What one tool passes to the next: the course and, after the time calculator, its duration without the pauses. */
+export type HandedOverToolCourse = ToolCourse & { durationHours?: number };
+
 const HANDOVER_STORAGE_KEY = "runner.toolCourse";
 
 const handoverSchema = z.object({
   distanceKm: z.number().min(TOOL_DISTANCE_MIN_KM).max(TOOL_DISTANCE_MAX_KM),
   elevationGainM: z.number().min(0).max(TOOL_GAIN_MAX_M),
   race: estimableRaceSchema.nullable(),
+  durationHours: z.number().positive().optional(),
 });
 
 /** Called on the link to another tool, so the runner does not type the same course twice. */
-export function handOverToolCourse(course: ToolCourse): void {
+export function handOverToolCourse(course: HandedOverToolCourse): void {
   try {
     window.sessionStorage.setItem(HANDOVER_STORAGE_KEY, JSON.stringify(course));
   } catch {
@@ -54,7 +58,7 @@ export function handOverToolCourse(course: ToolCourse): void {
 }
 
 /** Course left by the previous tool. It is read once: a later visit starts from the default format. */
-export function takeHandedOverToolCourse(): ToolCourse | null {
+export function takeHandedOverToolCourse(): HandedOverToolCourse | null {
   try {
     const raw = window.sessionStorage.getItem(HANDOVER_STORAGE_KEY);
     if (!raw) return null;
