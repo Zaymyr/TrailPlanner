@@ -373,7 +373,7 @@ Nearby-city discovery may use the stored event anchor coordinates as an approxim
 
 The form has a « Région » and a « Dates » field, each opening a panel (`CatalogChoiceFields.tsx`, native `<details>` whose inputs belong to the GET form). They replace the period select and work on the list and on the map. Parsing, matching and counts are in `catalog-choices.ts`.
 
-- **Regions** add up: `region=bretagne&region=corse`. The values are the slugs of the region landing pages, plus `etranger` (« Hors de France ») for every event with another country code. A French event without `location_region_code` is in no region; the daily job `event-geography` fills the missing codes.
+- **Regions** add up: `region=bretagne&region=corse`. The values are the slugs of the region landing pages, plus `etranger` (« Hors de France ») for every event with another country code. A French event without `location_region_code` is in no region. The daily job `event-geography` writes the code with the coordinates, but does not read events that already have coordinates; migration `20261227230000` completed the last six.
 - **Months** add up too: `mois=mai-2027&mois=juin-2027`, with the slugs of the month landing pages.
 - **One weekend**: `weekend=2027-05-15`, always the Saturday. It keeps the formats run from Friday to Sunday, because about one format in ten starts on a Friday. Any other date is ignored.
 - **One kind of date at a time**: a weekend replaces the months, and either one replaces `period`, which goes back to upcoming. The panel clears the other choices the same way.
