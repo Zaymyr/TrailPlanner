@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublicRace } from "../../../lib/public-races";
 import { getCatalogView, parseCatalogQuery, type CatalogSearchParams } from "../catalog-query";
 import { formatProximity, getEventDateLabel, getEventLocationLabel, getFormatsRangeLabel } from "./catalog-display";
-import { EventRaceGroup, RaceCatalogFilter } from "./RaceCatalogFilter";
+import { EventRaceGroup, RaceCatalogFilter, StandaloneRaceCard } from "./RaceCatalogFilter";
 
 const race = (overrides: Partial<PublicRace>): PublicRace => ({
   id: crypto.randomUUID(),
@@ -81,6 +81,36 @@ describe("format label within its event", () => {
     expect(getFormatLabelWithinEvent("Trail du Lac", "Festival des Cimes")).toBe("Trail du Lac");
     expect(getFormatLabelWithinEvent("SaintéLyon", "SaintéLyon")).toBe("SaintéLyon");
     expect(getFormatLabelWithinEvent("Course", null)).toBe("Course");
+  });
+});
+
+describe("card header", () => {
+  const renderCard = (overrides: Partial<PublicRace>) => {
+    const only = race(overrides);
+    return renderToStaticMarkup(createElement(EventRaceGroup, {
+      group: { key: "event", eventId: only.eventId, editionId: only.editionId, eventName: only.eventName, races: [only] },
+    }));
+  };
+  const official = "https://official.example/";
+
+  it("links the event name to its hub, once, and keeps the registration link apart", () => {
+    const html = renderCard({ eventSlug: "evenement", eventWebsiteUrl: official });
+    expect(html.match(/href="\/courses\/evenements\/evenement"/g)).toHaveLength(1);
+    expect(html).toMatch(/<h3[^>]*><a[^>]*href="\/courses\/evenements\/evenement"[^>]*>Événement/);
+    expect(html).toMatch(new RegExp(`<a href="${official}" target="_blank" rel="noopener noreferrer" aria-label="S’inscrire à Événement[^>]*>S’inscrire`));
+    expect(html).not.toContain("Voir l’événement");
+  });
+
+  it("shows no registration link without an official site, and no image without one", () => {
+    const html = renderCard({ eventSlug: "evenement" });
+    expect(html).not.toContain("S’inscrire");
+    expect(html).not.toContain("<img");
+    expect(renderCard({ eventThumbnailUrl: "https://images.example/a.jpg" })).toContain('<img src="https://images.example/a.jpg"');
+  });
+
+  it("links a standalone race to its own page", () => {
+    const html = renderToStaticMarkup(createElement(StandaloneRaceCard, { race: race({ name: "Trail seul", slug: "trail-seul", eventId: null, eventName: null }) }));
+    expect(html).toMatch(/<h3[^>]*><a[^>]*href="\/courses\/trail-seul"[^>]*>Trail seul/);
   });
 });
 
