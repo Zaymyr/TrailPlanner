@@ -252,7 +252,7 @@ export function trackQuickEstimateCompleted(input: {
   });
 }
 
-type PublicTool = "trail_time" | "km_effort" | "carbs";
+type PublicTool = "trail_time" | "km_effort" | "cutoffs" | "carbs";
 
 /** A public calculator showed a result. Only the kind of input is sent, never the values typed. */
 export function trackToolCalculated(input: { tool: PublicTool; input: string; sourceRace?: string | null }) {
@@ -267,7 +267,7 @@ export function trackToolCalculated(input: { tool: PublicTool; input: string; so
 /** The visitor followed one of the next steps offered under the result. */
 export function trackToolCtaClicked(input: {
   tool: PublicTool;
-  target: "planner" | "race_page" | "carb_calculator" | "trail_time_calculator";
+  target: "planner" | "race_page" | "carb_calculator" | "trail_time_calculator" | "cutoff_calculator";
   sourceRace?: string | null;
 }) {
   trackGoogleAnalyticsEvent("tool cta clicked", {

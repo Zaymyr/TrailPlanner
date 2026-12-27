@@ -9,6 +9,7 @@ import {
 import { checkRateLimit, withSecurityHeaders } from "../../../lib/http";
 import { getPublicRaceDetail } from "../../../lib/public-race-detail";
 import { getPublicRaces } from "../../../lib/public-races";
+import { toQuickEstimateCourse } from "../../../lib/race-estimate-course";
 
 const bodySchema = z
   .object({
@@ -42,14 +43,7 @@ export async function POST(request: NextRequest) {
   const detail = await getPublicRaceDetail(race);
   if (!detail) return json({ message: "Race not found." }, 404);
 
-  const course = {
-    distanceKm: detail.distanceKm,
-    elevationGainM: detail.elevationGainM,
-    elevationLossM: detail.elevationLossM ?? detail.routePreview?.stats.lossM ?? null,
-    points: detail.routePreview?.points ?? null,
-    aidStations: detail.aidStations.map((station) => ({ name: station.name, distanceKm: station.distanceKm })),
-  };
-
+  const course = toQuickEstimateCourse(detail);
   const utmbPace = typeof utmbIndex === "number" ? flatPaceFromUtmbIndex(utmbIndex) : null;
   const fromPace = isValidFlatPace(flatPaceMinPerKm) ? estimateCourseTime(course, flatPaceMinPerKm) : null;
   const fromUtmb = utmbPace !== null ? estimateCourseTime(course, utmbPace) : null;

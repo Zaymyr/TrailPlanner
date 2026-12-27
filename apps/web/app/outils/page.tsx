@@ -32,9 +32,9 @@ export default function ToolsPage() {
     <ToolPage
       isHub
       title="Outils trail"
-      intro="Trois questions reviennent avant chaque course : est-elle dure, combien de temps vais-je mettre, que dois-je manger ? Chaque calculateur répond à l’une d’elles, sans créer de compte."
+      intro="Quatre questions reviennent avant chaque course : est-elle dure, combien de temps vais-je mettre, est-ce que je passe les barrières, que dois-je manger ? Chaque calculateur répond à l’une d’elles, sans créer de compte."
       calculator={
-        <ol className="grid gap-4 md:grid-cols-3">
+        <ol className="grid gap-4 md:grid-cols-2">
           {PUBLIC_TOOLS.map((tool, index) => (
             <li key={tool.path}>
               <Link

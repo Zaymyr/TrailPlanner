@@ -466,6 +466,14 @@ related_files:
   - apps/web/app/calculateur-temps-trail/page.tsx
   - apps/web/app/calculateur-temps-trail/content.ts
   - apps/web/app/calculateur-temps-trail/TrailTimeCalculator.tsx
+  - apps/web/app/calculateur-barrieres-horaires/page.tsx
+  - apps/web/app/calculateur-barrieres-horaires/content.ts
+  - apps/web/app/calculateur-barrieres-horaires/content.test.ts
+  - apps/web/app/calculateur-barrieres-horaires/CutoffCalculator.tsx
+  - apps/web/app/calculateur-barrieres-horaires/CutoffFields.tsx
+  - apps/web/app/calculateur-barrieres-horaires/useCutoffInput.ts
+  - apps/web/components/tools/ToolCourseLink.tsx
+  - apps/web/components/tools/ToolPaceFields.tsx
   - apps/web/components/tools/ToolPage.tsx
   - apps/web/components/tools/ToolCalculator.tsx
   - apps/web/components/tools/ToolCourseFields.tsx
@@ -969,9 +977,11 @@ The calculator's bounded duration/tolerance interpolation lives in `apps/web/lib
 
 `/calculateur-km-effort` (2026-12-27) turns a distance and a D+ into one figure, the common km-effort (distance + D+ / 100, `lib/km-effort.ts`). The course comes from the same fields as the time calculator, the calculation stays in the browser. The result adds the D+ per kilometre, the ITRA points of that km-effort and the share of the catalogue that climbs less per kilometre (rounded to 5 %, hidden under 100 comparable races). « Calculer mon temps sur cette course » hands the course over to the time calculator. The page reads the cached catalogue (`revalidate = 900`) for its table of 11 well-known courses: labels are fixed in `REFERENCE_COURSES`, figures come from the latest published edition within 10 % of the expected distance, and a course that is not found is left out. The ITRA scale is copied from itra.run with its reading date in the code: check it there before changing it.
 
-`/outils` (2026-12-27) is the hub of the public tools, in the order a runner uses them (is it hard, how long, what to eat), then the planner. `PUBLIC_TOOLS` in `lib/public-tools.ts` is the single list behind the hub, the footer column « Outils », the sitemap and the active state of the « Outils » entry of `header-tabs.tsx` and `header-menu.tsx` (after « Planificateur »): add a tool there, and in `llms-content.ts`. `app/outils/tool-seo.ts` builds the metadata, the breadcrumb (Accueil, Outils trail, tool) and the JSON-LD of the hub and of every tool page.
+`/calculateur-barrieres-horaires` (2026-12-27) compares the passages of a runner with the cutoffs of a race. The course and the level come from the same fields as the time calculator; `useCutoffInput` holds the start time, up to 15 intermediate cutoffs and the finish. A preset shows invented cutoffs, marked as an example, so the first calculation works at once. A catalogue race is filled with the start and the cutoffs its page publishes (`GET /api/race-estimate/cutoffs?raceId=`), or left empty with a sentence that says so. The « Jour » column appears only when a cutoff can fall on another day. The result gives the smallest margin, one line per cutoff (passage, limit, margin, status) and the slowest flat pace that passes them all. A typed course is computed in the browser (`lib/cutoff-calculator.ts`), a catalogue race through `POST /api/race-estimate/cutoffs`, with the browser as fallback. Rules in [Pacing Algorithm](../03-business-rules/pacing-algorithm.md#cutoff-margins-2026-12-27).
 
-`components/tools/` holds the frame shared by the public tools: `ToolPage` (header, sections, FAQ, next steps), `ToolCalculator` (form and result cards, « Calculer » delay, link styles), `ToolCourseFields` (presets, race search, distance and D+, with `useToolCourse`), `ToolPresetGrid`, `ToolResultWaiting`, `RunnerIcon` (also used by the carb calculator and its widget) and `RacePicker`, a small search on `GET /api/race-estimate/races`. A course goes from one tool to the next through `sessionStorage` (`lib/tool-course.ts`, key `runner.toolCourse`), validated and read once: a reload starts from the default format. Tool pages speak to the runner with « tu ».
+`/outils` (2026-12-27) is the hub of the public tools, in the order a runner uses them (is it hard, how long, do I make the cutoffs, what to eat), then the planner. `PUBLIC_TOOLS` in `lib/public-tools.ts` is the single list behind the hub, the footer column « Outils », the sitemap and the active state of the « Outils » entry of `header-tabs.tsx` and `header-menu.tsx` (after « Planificateur »): add a tool there, and in `llms-content.ts`. `app/outils/tool-seo.ts` builds the metadata, the breadcrumb (Accueil, Outils trail, tool) and the JSON-LD of the hub and of every tool page.
+
+`components/tools/` holds the frame shared by the public tools: `ToolPage` (header, sections, FAQ, next steps), `ToolCalculator` (form and result cards, « Calculer » delay, link styles), `ToolCourseFields` (presets, race search, distance and D+, with `useToolCourse`), `ToolPaceFields` (flat pace, 10 km time or UTMB Index, with `useToolPace`), `ToolPresetGrid`, `ToolResultWaiting`, `RunnerIcon` (also used by the carb calculator and its widget) and `RacePicker`, a small search on `GET /api/race-estimate/races`. A course goes from one tool to the next through `sessionStorage` (`lib/tool-course.ts`, key `runner.toolCourse`), validated and read once: a reload starts from the default format. `ToolCourseLink` does the same from any other page, such as a course page, and keeps the URL of the tool clean. Tool pages speak to the runner with « tu ».
 
 `/a-propos` and `/methodologie` explain the product mission, editorial safeguards, calculator assumptions, source policy, and correction path. They are linked from the global footer and included in the sitemap to provide public trust and provenance signals.
 
@@ -1533,3 +1543,9 @@ New public pages `/outils` and `/calculateur-km-effort`, described above with th
 <!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/calculateur-glucides-trail` and its shared-result page move to the common tool frame, described above with the other tools. `ToolFaqItem` gains an optional `source` link, shown under the answer and left out of the `FAQPage` text. `HandedOverToolCourse` adds an optional `durationHours` to the course passed between tools; the time calculator now offers the carb calculator for a catalogue race too. `/methodologie` gains the `#glucides` anchor. No table, RLS, auth or API route change.
+
+## Cutoff calculator (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/cutoffs` (GET and POST), described above with the other tools. The page is in the sitemap, `/llms.txt` and the footer, and linked from `/outils`, `/methodologie`, the time calculator, the blog guide `estimer-temps-trail-dplus` and every course page with reference times. `HandedOverToolCourse` adds an optional `pace`, so the level typed in the time calculator is kept. `toQuickEstimateCourse` (`lib/race-estimate-course.ts`) is the one conversion of a catalogue race for the estimate engine, used by the course pages and both routes. No table, RLS or auth change.

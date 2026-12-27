@@ -13,6 +13,8 @@ related_files:
   - apps/web/app/(planner)/race-planner/utils/quick-estimate-storage.ts
   - apps/web/lib/trail-time-calculator.ts
   - apps/web/lib/trail-time-calculator.test.ts
+  - apps/web/lib/cutoff-calculator.ts
+  - apps/web/lib/cutoff-calculator.test.ts
   - apps/web/lib/km-effort.ts
   - apps/web/lib/km-effort.test.ts
   - apps/web/app/(planner)/race-planner/utils/__tests__/quick-estimate.test.ts
@@ -64,6 +66,17 @@ Calibration check (2026-12-27): with one constant flat pace of 6:21 /km, the mod
 The UTMB Index is converted to a comfortable flat pace as `3.2 × 1000 / index` min/km (index clamped to 150–1000, pace to 3–15 min/km): 800 → 4:00, 520 → 6:09, 400 → 8:00. The 3.2 reference is a calibration assumption (an index around 950 lands near elite times on long mountain ultras with this model), not a published UTMB formula. <!-- TODO: verify with maintainer — UTMB Index → flat pace calibration --> When both inputs are given, the flat pace drives the main estimate and the UTMB figure is shown as a comparison. Public course pages reuse the module for three reference levels (5:00, 6:30, 8:00 /km).
 
 The public trail time calculator (`/calculateur-temps-trail`, `lib/trail-time-calculator.ts`) runs the same `estimateCourseTime` in the browser from a typed distance and D+, with a flat pace, a 10 km time or a UTMB Index, and shows a ±10 % range rounded outwards to 5 minutes (to the minute under two hours). `getKmEffort` (`lib/km-effort.ts`, also behind `/calculateur-km-effort`) is the common km-effort (distance + D+ / 100), display only: the engine also counts the descent. Its explanations are mirrored on `/methodologie#temps-trail`: change both with the formula. The inputs of the last estimate stay in `sessionStorage` (`quick-estimate-storage.ts`, `runner.quickEstimate`) so that the planner prefills them.
+
+## Cutoff margins (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full -->
+
+`lib/cutoff-calculator.ts` (behind `/calculateur-barrieres-horaires`) never changes the pace model: each cutoff becomes a checkpoint of `estimateCourseTime`, and the margin is the limit minus the estimated passage, in whole minutes, before any stop. The calculator and the course page agree, because added checkpoints move the total by less than a minute (17 seconds at most when measured).
+
+- **Status.** `late` below zero, `tight` under 10 % of the time already run (`TRAIL_TIME_RANGE_RATIO`, the range of the time calculator), `ok` above.
+- **Day of a cutoff.** Rules give a clock, rarely a day. Without a day, the first one after the start and after the previous cutoff is used. From 100 km-effort (`MULTI_DAY_KM_EFFORT`) a cutoff can fall more than 24 hours after the start, so days nobody could make are skipped: under 7 minutes per km-effort for the finish, 4 for an intermediate cutoff. « 05:00 → 12:00 » on 170 km and 11,000 m therefore means 55 hours. On 19 long races with a known limit the guess was right for 18; it fails on very generous limits (the Diagonale des Fous gives 66 hours and 42 were guessed), so the runner can always change the day.
+- **Slowest pace.** The slowest flat pace, by steps of 5 seconds, that passes every cutoff without a stop. It is null when no accepted pace does.
+- **Usual cutoffs.** `USUAL_FINISH_CUTOFF` (8 to 10.5 minutes per km-effort, median 9.4) comes from 53 catalogue formats with a published start and finish cutoff, read on 2026-12-27. Fixed-time loops and formats that share the cutoff of a longer race are left out. The table and the example of the page are computed from it: change the constant and its reading date together, on the page and on `/methodologie#barrieres-horaires`.
 
 ## Plans of races without a GPX (2026-12-27)
 

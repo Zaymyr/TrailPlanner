@@ -7,11 +7,7 @@ import type { ReferenceEstimate, UtmbIndexEstimate } from "./race-time-estimates
 export type RaceFaqItem = {
   question: string;
   answer: string;
-  /** Anchor of the answer on the page, when another block links to it. */
-  id?: string;
 };
-
-export const CUTOFF_ANSWER_ID = "barriere-horaire";
 
 /** Index quoted in the finishing time answer, close to the middle of the published ones. */
 const QUOTED_UTMB_INDEX = 500;
@@ -90,7 +86,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
       intermediateCutoffs.length ? `Barrières horaires intermédiaires : ${intermediateCutoffs.join(" ; ")}.` : null,
       schedule.cutoffNote?.trim() ? ensurePeriod(schedule.cutoffNote) : null,
     ].filter((value): value is string => Boolean(value));
-    items.push({ id: CUTOFF_ANSWER_ID, question: `${race.name} : quelle est la barrière horaire ?`, answer: sentences.join(" ") });
+    items.push({ question: `${race.name} : quelle est la barrière horaire ?`, answer: sentences.join(" ") });
   }
 
   if (estimates.length) {
