@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
+import { calculateDistanceKm } from "../../../lib/geo-distance";
 import { checkRateLimitAsync, withSecurityHeaders } from "../../../lib/http";
 import { buildGoogleMapsUrl } from "../../../lib/location-utils";
 
@@ -9,6 +10,8 @@ const searchParamsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(6).default(5),
   biasLat: z.coerce.number().finite().optional(),
   biasLng: z.coerce.number().finite().optional(),
+  /** "town" returns towns only (public race catalogue); the default also returns addresses. */
+  kind: z.enum(["place", "town"]).default("place"),
 });
 
 const nominatimRowSchema = z.object({
@@ -40,6 +43,13 @@ const photonFeatureSchema = z.object({
   }),
 });
 
+const communeSchema = z.object({
+  nom: z.string().min(1),
+  centre: z.object({ coordinates: z.tuple([z.number(), z.number()]) }),
+  departement: z.object({ nom: z.string().min(1) }).nullable().optional(),
+  population: z.number().nullable().optional(),
+});
+
 const photonResponseSchema = z.object({ features: z.array(photonFeatureSchema) });
 
 /** One provider-neutral result, scored and deduplicated before the shortlist is returned. */
@@ -57,6 +67,8 @@ type LocationCandidate = {
 
 const COUNTRY_CODES = ["fr", "mc", "be", "ch", "lu"];
 const PHOTON_LANGUAGES = ["fr", "en", "de"];
+const PHOTON_TOWN_TYPES = ["city", "town", "village", "municipality"];
+const TOWN_PROVIDER_TIMEOUT_MS = 5_000;
 const USER_AGENT = "PaceYourself/organizer-address-search";
 
 const normalizeSearchText = (value: string) =>
@@ -68,26 +80,6 @@ const normalizeSearchText = (value: string) =>
     .trim();
 
 const tokenizeSearchText = (value: string) => normalizeSearchText(value).split(/\s+/).filter(Boolean);
-
-const toRadians = (value: number) => (value * Math.PI) / 180;
-
-const calculateDistanceKm = (
-  leftLat: number,
-  leftLng: number,
-  rightLat: number,
-  rightLng: number,
-) => {
-  const earthRadiusKm = 6371;
-  const deltaLat = toRadians(rightLat - leftLat);
-  const deltaLng = toRadians(rightLng - leftLng);
-  const startLat = toRadians(leftLat);
-  const endLat = toRadians(rightLat);
-  const a =
-    Math.sin(deltaLat / 2) ** 2 +
-    Math.cos(startLat) * Math.cos(endLat) * Math.sin(deltaLng / 2) ** 2;
-
-  return 2 * earthRadiusKm * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-};
 
 const scoreSuggestion = (
   query: string,
@@ -127,6 +119,12 @@ const scoreSuggestion = (
 
   return score;
 };
+
+const rankCandidates = (query: string, candidates: LocationCandidate[], bias?: { lat: number; lng: number }) =>
+  candidates
+    .map((candidate) => ({ candidate, score: scoreSuggestion(query, candidate, bias) }))
+    .sort((left, right) => right.score - left.score)
+    .map(({ candidate }) => candidate);
 
 const toNominatimCandidate = (row: z.infer<typeof nominatimRowSchema>): LocationCandidate | null => {
   const lat = Number(row.lat);
@@ -208,8 +206,12 @@ const searchNominatim = async (request: NextRequest, query: string, limit: numbe
     .filter((candidate): candidate is LocationCandidate => Boolean(candidate));
 };
 
-/** Photon (komoot, OpenStreetMap data) is built for type-ahead: partial words, typos and named places. */
-const searchPhoton = async (request: NextRequest, query: string, limit: number, bias?: { lat: number; lng: number }) => {
+const fetchPhotonFeatures = async (
+  request: NextRequest,
+  query: string,
+  limit: number,
+  { bias, signal }: { bias?: { lat: number; lng: number }; signal?: AbortSignal } = {},
+) => {
   const upstreamUrl = new URL("https://photon.komoot.io/api/");
   const language = (request.headers.get("accept-language") ?? "fr").slice(0, 2).toLowerCase();
   upstreamUrl.searchParams.set("q", query);
@@ -223,20 +225,119 @@ const searchPhoton = async (request: NextRequest, query: string, limit: number, 
   const response = await fetch(upstreamUrl, {
     headers: { Accept: "application/json", "User-Agent": USER_AGENT },
     cache: "no-store",
+    signal,
   });
   if (!response.ok) throw new Error(`Photon responded ${response.status}`);
 
   return photonResponseSchema.parse(await response.json()).features
     // Photon has no country filter: keep France and its neighbours, like the Nominatim search.
-    .filter((feature) => COUNTRY_CODES.includes(feature.properties.countrycode?.toLowerCase() ?? ""))
+    .filter((feature) => COUNTRY_CODES.includes(feature.properties.countrycode?.toLowerCase() ?? ""));
+};
+
+/** Photon (komoot, OpenStreetMap data) is built for type-ahead: partial words, typos and named places. */
+const searchPhoton = async (request: NextRequest, query: string, limit: number, bias?: { lat: number; lng: number }) =>
+  (await fetchPhotonFeatures(request, query, limit, { bias }))
     .map(toPhotonCandidate)
     .filter((candidate): candidate is LocationCandidate => Boolean(candidate));
+
+const searchPhotonTowns = async (request: NextRequest, query: string, limit: number) =>
+  (await fetchPhotonFeatures(request, query, limit, { signal: AbortSignal.timeout(TOWN_PROVIDER_TIMEOUT_MS) }))
+    .map(({ geometry, properties }, rank) => ({
+      name: properties.name?.trim() ?? "",
+      area: joinParts([properties.county ?? properties.state, properties.country], ", "),
+      isTown: properties.osm_key === "place" && PHOTON_TOWN_TYPES.includes(properties.osm_value ?? ""),
+      isFrench: properties.countrycode?.toLowerCase() === "fr",
+      lat: geometry.coordinates[1],
+      lng: geometry.coordinates[0],
+      importance: Math.max(0, 0.8 - rank * 0.06),
+    }))
+    .filter((town) => town.isTown && town.name)
+    .map(({ name, area, isFrench, lat, lng, importance }) => ({
+      isFrench,
+      candidate: { label: name, subtitle: area || null, lat, lng, importance, kindBonus: 0, addressParts: [] } satisfies LocationCandidate,
+    }));
+
+/** Official French commune register: complete, ranked by population, and it accepts a postcode. */
+const searchFrenchTowns = async (query: string, limit: number): Promise<LocationCandidate[]> => {
+  const upstreamUrl = new URL("https://geo.api.gouv.fr/communes");
+  if (/^\d{5}$/.test(query)) upstreamUrl.searchParams.set("codePostal", query);
+  else upstreamUrl.searchParams.set("nom", query.replace(/\bst(e?)\b\.?/giu, "saint$1"));
+  upstreamUrl.searchParams.set("boost", "population");
+  upstreamUrl.searchParams.set("fields", "nom,centre,departement,population");
+  upstreamUrl.searchParams.set("limit", limit.toString());
+
+  const response = await fetch(upstreamUrl, {
+    headers: { Accept: "application/json", "User-Agent": USER_AGENT },
+    cache: "no-store",
+    signal: AbortSignal.timeout(TOWN_PROVIDER_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`geo.api.gouv.fr responded ${response.status}`);
+
+  return z.array(communeSchema).parse(await response.json()).map(({ nom, centre, departement, population }) => ({
+    label: nom,
+    subtitle: departement?.nom ?? null,
+    lat: centre.coordinates[1],
+    lng: centre.coordinates[0],
+    // Bigger towns first among equal name matches: 0 for a hamlet, about 1 for Paris.
+    importance: Math.log10(Math.max(1, population ?? 1)) / 6.3,
+    kindBonus: 0,
+    addressParts: [],
+  }));
+};
+
+/**
+ * Towns for the public catalogue. France comes from the official register; Photon only adds the
+ * neighbouring countries, or replaces the register when it is down. Nominatim is left out: its usage
+ * policy excludes type-ahead search, and this field is open to every visitor.
+ */
+const searchTowns = async (request: NextRequest, query: string, limit: number): Promise<LocationCandidate[]> => {
+  const [french, photon] = await Promise.allSettled([
+    searchFrenchTowns(query, limit),
+    searchPhotonTowns(request, query, limit),
+  ]);
+  if (french.status === "rejected" && photon.status === "rejected") {
+    throw new AggregateError([french.reason, photon.reason], "Every town search provider failed");
+  }
+  if (french.status === "rejected") console.warn("French commune search failed", french.reason);
+  if (photon.status === "rejected") console.warn("Photon town search failed", photon.reason);
+
+  const frenchTowns = french.status === "fulfilled" ? french.value : null;
+  const photonTowns = photon.status === "fulfilled" ? photon.value : [];
+  const towns = rankCandidates(query, [
+    ...(frenchTowns ?? []),
+    ...photonTowns.filter((town) => !frenchTowns || !town.isFrench).map((town) => town.candidate),
+  ]);
+  // Homonyms are kept: only the area (department, canton) tells them apart.
+  const townKey = (town: LocationCandidate) => `${town.label}|${town.subtitle}`;
+  return towns.filter((town, index) => towns.findIndex((other) => townKey(other) === townKey(town)) === index);
 };
 
 const isSamePlace = (left: LocationCandidate, right: LocationCandidate) =>
   normalizeSearchText(left.label) === normalizeSearchText(right.label) ||
   (calculateDistanceKm(left.lat, left.lng, right.lat, right.lng) < 0.03 &&
     tokenizeSearchText(left.label)[0] === tokenizeSearchText(right.label)[0]);
+
+/** Named places and postal addresses, for the organizer forms. */
+const searchPlaces = async (request: NextRequest, query: string, limit: number, bias?: { lat: number; lng: number }) => {
+  // Both providers in parallel: Photon finds named places and partial words, Nominatim stays strong
+  // on exact postal addresses. Either one failing still returns the other's results.
+  const [photon, nominatim] = await Promise.allSettled([
+    searchPhoton(request, query, limit, bias),
+    searchNominatim(request, query, limit),
+  ]);
+  if (photon.status === "rejected" && nominatim.status === "rejected") {
+    throw new AggregateError([photon.reason, nominatim.reason], "Every address search provider failed");
+  }
+  if (photon.status === "rejected") console.warn("Photon address search failed", photon.reason);
+  if (nominatim.status === "rejected") console.warn("Nominatim address search failed", nominatim.reason);
+
+  const places = rankCandidates(query, [
+    ...(photon.status === "fulfilled" ? photon.value : []),
+    ...(nominatim.status === "fulfilled" ? nominatim.value : []),
+  ], bias);
+  // The same place from both providers keeps only its best-ranked entry.
+  return places.filter((place, index) => places.findIndex((other) => isSamePlace(other, place)) === index);
+};
 
 const getRateLimitKey = (request: NextRequest) =>
   request.headers.get("cf-connecting-ip") ??
@@ -249,6 +350,7 @@ export async function GET(request: NextRequest) {
     limit: request.nextUrl.searchParams.get("limit") ?? undefined,
     biasLat: request.nextUrl.searchParams.get("biasLat") ?? undefined,
     biasLng: request.nextUrl.searchParams.get("biasLng") ?? undefined,
+    kind: request.nextUrl.searchParams.get("kind") ?? undefined,
   });
 
   if (!parsedParams.success) {
@@ -268,42 +370,26 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const { q, limit, biasLat, biasLng } = parsedParams.data;
+  const { q, limit, biasLat, biasLng, kind } = parsedParams.data;
   const bias = typeof biasLat === "number" && typeof biasLng === "number" ? { lat: biasLat, lng: biasLng } : undefined;
 
-  // Both providers in parallel: Photon finds named places and partial words, Nominatim stays strong
-  // on exact postal addresses. Either one failing still returns the other's results.
-  const [photon, nominatim] = await Promise.allSettled([
-    searchPhoton(request, q, limit, bias),
-    searchNominatim(request, q, limit),
-  ]);
-
-  if (photon.status === "rejected" && nominatim.status === "rejected") {
-    console.error("Unable to search addresses", photon.reason, nominatim.reason);
+  let suggestions: LocationCandidate[];
+  try {
+    suggestions = kind === "town" ? await searchTowns(request, q, limit) : await searchPlaces(request, q, limit, bias);
+  } catch (error) {
+    console.error("Unable to search addresses", error);
     return withSecurityHeaders(NextResponse.json({ suggestions: [] }, { status: 502 }));
   }
-  if (photon.status === "rejected") console.warn("Photon address search failed", photon.reason);
-  if (nominatim.status === "rejected") console.warn("Nominatim address search failed", nominatim.reason);
 
-  const ranked = [
-    ...(photon.status === "fulfilled" ? photon.value : []),
-    ...(nominatim.status === "fulfilled" ? nominatim.value : []),
-  ]
-    .map((candidate) => ({ candidate, score: scoreSuggestion(q, candidate, bias) }))
-    .sort((left, right) => right.score - left.score)
-    .map(({ candidate }) => candidate);
-
-  const suggestions = ranked
-    // The same place from both providers keeps only its best-ranked entry.
-    .filter((candidate, index) => ranked.findIndex((other) => isSamePlace(other, candidate)) === index)
-    .slice(0, limit)
-    .map((candidate) => ({
-      label: candidate.label,
-      lat: Number(candidate.lat.toFixed(6)),
-      lng: Number(candidate.lng.toFixed(6)),
-      googleMapsUrl: buildGoogleMapsUrl({ label: candidate.label, lat: candidate.lat, lng: candidate.lng }),
-      subtitle: candidate.subtitle,
-    }));
-
-  return withSecurityHeaders(NextResponse.json({ suggestions }));
+  return withSecurityHeaders(
+    NextResponse.json({
+      suggestions: suggestions.slice(0, limit).map((candidate) => ({
+        label: candidate.label,
+        lat: Number(candidate.lat.toFixed(6)),
+        lng: Number(candidate.lng.toFixed(6)),
+        googleMapsUrl: buildGoogleMapsUrl({ label: candidate.label, lat: candidate.lat, lng: candidate.lng }),
+        subtitle: candidate.subtitle,
+      })),
+    }),
+  );
 }

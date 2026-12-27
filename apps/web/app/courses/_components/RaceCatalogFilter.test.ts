@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import type { PublicRace } from "../../../lib/public-races";
-import { getEventDateLabel, getEventLocationLabel, getFormatsRangeLabel } from "./catalog-display";
-import { EventRaceGroup } from "./RaceCatalogFilter";
+import { getCatalogView, parseCatalogQuery, type CatalogSearchParams } from "../catalog-query";
+import { formatProximity, getEventDateLabel, getEventLocationLabel, getFormatsRangeLabel } from "./catalog-display";
+import { EventRaceGroup, RaceCatalogFilter } from "./RaceCatalogFilter";
 
 const race = (overrides: Partial<PublicRace>): PublicRace => ({
   id: crypto.randomUUID(),
@@ -110,5 +111,44 @@ describe("collapsed formats", () => {
     ])).toBe("12,5 à 80 km · jusqu’à 950 m D+");
     expect(getFormatsRangeLabel([{ distanceKm: 10, elevationGainM: null }, { distanceKm: 10, elevationGainM: null }])).toBe("10 km");
     expect(getFormatsRangeLabel([{ distanceKm: null, elevationGainM: null }])).toBeNull();
+  });
+});
+
+describe("« near me » results", () => {
+  const renderCatalog = (races: PublicRace[], params: CatalogSearchParams) => renderToStaticMarkup(
+    createElement(RaceCatalogFilter, { view: getCatalogView(races, parseCatalogQuery(params), "2026-09-10") }),
+  );
+  const chambery = race({ slug: "chambery", latitude: 45.57, longitude: 5.92 });
+  const unlocated = race({ slug: "nulle-part", eventId: "33333333-3333-4333-8333-333333333333" });
+  const annecy = { lat: "45.9", lng: "6.13", lieu: "Annecy" };
+
+  it("does not claim more precision than a town centre gives", () => {
+    expect(formatProximity(0)).toBe("à moins de 10 km");
+    expect(formatProximity(9.9)).toBe("à moins de 10 km");
+    expect(formatProximity(41.6)).toBe("à 42 km");
+  });
+
+  it("shows the distance on the card, says what it means and what is left out", () => {
+    const html = renderCatalog([chambery, unlocated], annecy);
+
+    expect(html).toContain("à 40 km");
+    expect(html).toContain("à vol d’oiseau");
+    expect(html).toContain("1 événement sans position n’est pas affiché.");
+    expect(html).not.toContain("nulle-part");
+  });
+
+  it("offers a wider radius when nothing is close enough", () => {
+    const html = renderCatalog([chambery], { ...annecy, rayon: "25" });
+
+    expect(html).toContain("à moins de 25 km");
+    expect(html).toContain("/courses?lieu=Annecy&amp;lat=45.9&amp;lng=6.13&amp;rayon=50");
+  });
+
+  it("adds no distance and no notice to the ordinary catalogue", () => {
+    const html = renderCatalog([chambery, unlocated], {});
+
+    expect(html).toContain("nulle-part");
+    expect(html).not.toContain("à vol d’oiseau");
+    expect(html).not.toContain("à 40 km");
   });
 });

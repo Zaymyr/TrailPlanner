@@ -2,6 +2,7 @@
 title: Geocoding
 scope: integration
 last_verified: 2026-12-17
+# « Près de moi » catalogue search (2026-12-27): `GET /api/location-search?kind=town` returns towns only, from the official French commune register plus Photon for the neighbouring countries; the haversine helper moved to `lib/geo-distance.ts`.
 # Organizer field search (2026-12-17): the organizer dashboard gains « Rechercher un paramètre » (button atop the section navigation, Ctrl+K / ⌘K, the shared CommandPalette) that opens the right tab and module after the usual background save, then scrolls to, focuses and highlights the field; editor field wrappers carry `data-organizer-field` anchors (dashboard/field-anchor.ts, field-search-index.ts, field-search-reveal.ts); no data, table, RLS or contract change.
 # Livret supporter note (2026-11-16): the public name of the supporter_guide surface is now "Livret supporter" (formerly "Livret accompagnateur"); comment-only change, no data or contract change.
 # Assisted legacy conversion (2026-11-15): proposed locations enter structured objects as manual labels and never invent coordinates.
@@ -35,6 +36,10 @@ related_files:
   - apps/mobile/lib/racebook.ts
   - apps/mobile/lib/fetchWithTimeout.ts
   - apps/web/app/api/location-search/route.ts
+  - apps/web/lib/geo-distance.ts
+  - apps/web/lib/geo-distance.test.ts
+  - apps/web/app/courses/_components/CatalogLocationField.tsx
+  - apps/web/app/courses/_components/CatalogLocationField.test.ts
   - apps/web/app/api/location-search/route.test.ts
   - apps/web/lib/location-utils.ts
   - apps/web/app/organizer/_components/dashboard/address-autocomplete-field.tsx
@@ -119,6 +124,17 @@ The format-level `Accès - <format>` context and `Accès différents pour ce for
 - a France-neighbor country filter (`fr`, `mc`, `be`, `ch`, `lu`), sent to Nominatim and applied locally to Photon results (Photon has no country parameter);
 - optional `biasLat` / `biasLng` query params to favor suggestions near a known event or format location (also forwarded to Photon as `lat` / `lon`);
 - a wider upstream fetch window plus local relevance scoring and deduplication before returning the final shortlist.
+
+### `kind=town` (public catalogue, 2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The « Autour d'une ville » field of `/courses` calls the same route with `kind=town`. Only the providers and the labels change; rate limit, headers and payload are shared.
+
+- France comes from `https://geo.api.gouv.fr/communes` (`boost=population`): every commune, homonyms told apart by department in `subtitle`, five digits searched as a postcode, « St » / « Ste » expanded to « Saint » / « Sainte ».
+- Photon adds Belgium, Switzerland, Luxembourg and Monaco, places of type city, town, village or municipality only. When the register is down, Photon's French towns replace it. Each provider has 5 s to answer; the route answers 502 only when both fail.
+- Nominatim is never called here: its usage policy excludes type-ahead search, and this field is open to every visitor.
+- `label` is the bare town name (it goes into the URL as `lieu`), never an address.
 
 The route returns a narrow payload:
 

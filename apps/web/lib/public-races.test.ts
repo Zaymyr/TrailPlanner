@@ -74,6 +74,8 @@ describe("public race slug resolution", () => {
             location_department: "Haute-Savoie",
             location_region: "Auvergne-Rhône-Alpes",
             location_country: "France",
+            location_latitude: 45.9024,
+            location_longitude: 6.1264,
             race_date: "2026-09-12",
             thumbnail_url: "https://images.example/event.png",
             website_url: "https://event.example/",
@@ -90,7 +92,7 @@ describe("public race slug resolution", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getPublicRaces()).resolves.toEqual([
-      expect.objectContaining({ slug: race.slug, editionId: null, raceThumbnailUrl: null, eventThumbnailUrl: null }),
+      expect.objectContaining({ slug: race.slug, editionId: null, raceThumbnailUrl: null, eventThumbnailUrl: null, latitude: null, longitude: null }),
       expect.objectContaining({
         slug: "visible",
         eventName: "Événement public",
@@ -101,6 +103,8 @@ describe("public race slug resolution", () => {
         locationDepartment: "Haute-Savoie",
         locationRegion: "Auvergne-Rhône-Alpes",
         locationCountry: "France",
+        latitude: 45.9024,
+        longitude: 6.1264,
         eventWebsiteUrl: "https://event.example/",
         searchTerms: ["Annecy", "Haute-Savoie", "Auvergne-Rhône-Alpes", "France"],
       }),

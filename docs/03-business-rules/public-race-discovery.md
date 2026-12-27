@@ -4,6 +4,7 @@ title: Public Race Discovery
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: business-rule
 last_verified: 2026-12-21
+# « Près de moi » catalogue search (2026-12-27): `/courses` can be searched around a town or the visitor (radius 25/50/100/200 km, nearest first, straight-line distance to the town of the event). Coordinates come from the daily position job; URLs with a location are `noindex` and excluded in `robots.ts`.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. Display only: no read, schema, RLS or visibility change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
 # AI-citable answers (2026-12-15): every course page renders a server-side answer summary under the hero and a visible « Questions fréquentes » block (distance/D+, cutoffs, finishing time, aid stations, date and start) mirrored in FAQPage JSON-LD (`race-faq.ts`); `/llms.txt` maps the site for AI assistants.
@@ -63,6 +64,10 @@ related_files:
   - apps/web/lib/race-discovery.ts
   - apps/web/app/courses/page.tsx
   - apps/web/app/courses/catalog-query.ts
+  - apps/web/app/courses/catalog-location.ts
+  - apps/web/app/courses/_components/CatalogLocationField.tsx
+  - apps/web/app/courses/_components/CatalogLocationField.test.ts
+  - apps/web/lib/geo-distance.ts
   - apps/web/app/courses/catalog-query.test.ts
   - apps/web/app/courses/[slug]/page.tsx
   - apps/web/app/courses/[slug]/race-structured-data.ts
@@ -195,7 +200,7 @@ Each current public slug resolves to `/courses/[slug]`. A known former slug relo
 
 The dynamic route returns no build-time parameters. The first request for a current or former slug generates the route through ISR, then the normal 15-minute page revalidation applies. This prevents a deployment from replaying every public race detail query and private GPX read while the sitemap continues to expose every canonical URL.
 
-The lightweight `PublicRace` catalog contract contains identity, `eventId`, `editionId`, format/event image URLs, date, display location, normalized city/department/region/country labels, an allowlisted array of searchable location labels, distance, D+, slug, the format official URL, and the parent event website used by the registration CTA. Searchable labels come only from the format's two public location strings and the parent event's public location, city, department, region, and country; codes, coordinates, organizer JSON and operational fields stay outside the client DTO. Its server-only, explicit-column service read requires `races.web_catalog_is_live`, `races.is_public`, and a live optional parent event; it deliberately does not consult mobile edition visibility or broaden direct client RLS. The separate server-only `PublicRaceDetail` repeats those web gates before reading organizer details, edition dates, ravitos, or the private GPX. It maps only the runner-facing fields required by the page and never serializes either raw organizer JSON object. In particular, the event emergency contact and `services.lastMinuteMessage` are excluded from the DTO even when present in the stored event data.
+The lightweight `PublicRace` catalog contract contains identity, `eventId`, `editionId`, format/event image URLs, date, display location, normalized city/department/region/country labels, an allowlisted array of searchable location labels, distance, D+, slug, the format official URL, and the parent event website used by the registration CTA. Searchable labels come only from the format's two public location strings and the parent event's public location, city, department, region, and country; codes, organizer JSON and operational fields stay outside the client DTO. Since 2026-12-27 the server contract also carries the event's town-centre `latitude` / `longitude` (nullable), used on the server for the distance filter and never serialized to the browser. Its server-only, explicit-column service read requires `races.web_catalog_is_live`, `races.is_public`, and a live optional parent event; it deliberately does not consult mobile edition visibility or broaden direct client RLS. The separate server-only `PublicRaceDetail` repeats those web gates before reading organizer details, edition dates, ravitos, or the private GPX. It maps only the runner-facing fields required by the page and never serializes either raw organizer JSON object. In particular, the event emergency contact and `services.lastMinuteMessage` are excluded from the DTO even when present in the stored event data.
 
 The detail page applies the established event/format inheritance parser for schedule, equipment, bib pickup, access, runner information and services. Since 2026-12-02 this live-table contract feeds the hero, metadata, structured data and the layout of a format without a published Livret; a published Livret is rendered from its publication instead (`getPublicRacebook`), so the page shows what the organizer published, like the app, not unpublished draft edits. Before serializing practical content, it also requires `racebook_is_live` and applies the effective edition/module entitlement, including active edition capability grants. Those public entitlement, grant, and module-setting reads participate in the same 15-minute ISR data-cache window as the other detail reads; they must never reuse the private Organizer `no-store` loaders and turn an already static course route dynamic during revalidation. Higher-tier drafts and disabled modules therefore remain private even while the catalog identity page stays public.
 
@@ -317,6 +322,20 @@ The 2027 extension publishes 15 organizer-verified formats across the Trail du P
 Regional landing pages are enabled for French regions (2026-11-22). A format belongs to a region only through its live parent event's `location_country_code = 'FR'` and `location_region_code` (INSEE); migration `20261122230000` backfilled the code from the exact normalized `location_region` name for the 87 French events that had the name but no code. The derived `PublicRace.regionSlug` is the only region value added to the catalog DTO. Departmental and city pages are still not enabled; they must follow the same rules. Free-text `location`/`location_text`, postal-code guesses and runtime city-to-region lookup remain unacceptable sources of truth.
 
 Nearby-city discovery may use the stored event anchor coordinates as an approximate straight-line prefilter. It must be labelled accordingly and must not imply route distance or that a multi-city trail lies wholly inside the anchor municipality.
+
+### Near me search (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/courses?lieu=Annecy&lat=45.9&lng=6.13&rayon=50` keeps the events whose town centre is within the radius, nearest first, whatever the period. It combines with the text, distance and period filters.
+
+- **Where the centre comes from**: a town picked in « Autour d'une ville » (or typed, then resolved when the form is submitted), or the browser position after a click on « Près de moi ». Nothing asks for the position on page load.
+- **Privacy**: the browser position is rounded to 0.1 degree (about 10 km) in the browser, before it enters the URL, because URLs reach logs and analytics. Its label is « Ma position ». A town keeps two decimals: its name is in the URL anyway. The server rounds any value to two decimals and stores nothing.
+- **Radius**: `rayon` is 25, 50, 100 or 200; anything else gives the default, 100. An incomplete or invalid `lat` / `lng` pair is ignored and the ordinary catalogue is shown.
+- **What a distance means**: a straight line between two town centres. The page says so, and shows « à moins de 10 km » below 10 km because nothing finer is known. Never present it as a road distance. The same line credits the sources of the positions, geo.api.gouv.fr and GeoNames (CC BY 4.0).
+- **Events without coordinates** cannot be placed: they are left out, and the page says how many match the other filters.
+- **Search engines**: any location parameter makes the page `noindex,follow` with `/courses` as canonical, like the other filters.
+- The place travels as hidden fields of the same GET form, so the search is one plain URL rendered by the server. Without JavaScript the rest of the form still works, but a new place cannot be chosen.
 
 Country filters may include country-only rows. City, department, region and nearby-city filters must require their corresponding normalized code or coordinate fields and must never fall back to the display label.
 
