@@ -2,6 +2,7 @@
 title: Mobile UX Audit
 scope: workflow
 last_verified: 2026-12-17
+# First-launch language (2026-12-27): after a cleared state the first screen is the language choice (test ids `language-choice-fr` / `language-choice-en`); the authenticated-shell flow picks French before signing in.
 # E-mail consent (2026-12-17): Profil → Réglages shows « Communications par e-mail » (switch, saved immediately) before Mises à jour; signup shows an optional unchecked consent checkbox above the CTA.
 # Mobile session replay (2026-12-17): PostHog replays of native sessions (new binaries only) can support UX audits; personal fields are masked, so audit content, not values.
 # Nutrition without a plan (2026-12-08): Profil → Infos perso → Ma nutrition → Mes produits opens Nutrition; Mon plan → Pour mon plan keeps only free training.

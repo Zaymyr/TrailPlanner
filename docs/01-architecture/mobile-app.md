@@ -5,6 +5,7 @@ title: Mobile App Architecture
 # GPX elevation hysteresis (2026-12-21): D+ / D- (web `parseGpx` stats, cumulative profile totals, mobile `parseGpxForRaceImport`) now use a 2 m hysteresis from the last retained altitude instead of a per-point 1 m threshold, which dropped every 1 m step of integer-rounded GPX (Openrunner) and under-reported D+ by about a third. Stored values change only on the next GPX import.
 scope: architecture
 last_verified: 2026-12-21
+# First-launch language (2026-12-27): the root layout shows `LanguageChoiceScreen` (components/onboarding) above everything once startup is finished, only when the device had no session at launch and no stored language (`lib/languageChoice.ts`); see § Language registry. New copy keys onboarding.languageTitle / languageHint (fr/en/types).
 # Mobile race selector (2026-12-25): `RaceSelector` reads every public live race page by page on `id` (`apps/mobile/lib/pagedRead.ts`) instead of the first 1,000 by name; no schema or RLS change.
 # Consent popup (2026-12-17): the root layout mounts `EmailConsentPromptSheet` (components/account), a one-time bottom sheet asking identified accounts never asked (`marketing_email_prompted_at` null) for promos/deals e-mails, 4 s after the layout is idle (same eligibility as the launch announcement, never over it); copy profile.emailConsentPrompt* (fr/en/types).
 # E-mail consent (2026-12-17): signup gains an optional unchecked consent checkbox (auth metadata via lib/marketingEmailConsent.ts, guest upgrade writes the profile); Profil > Réglages gains « Communications par e-mail » (ProfileEmailConsentSection, identified accounts only) calling the web `/api/account/email-consent`; copy keys auth.marketingConsentLabel and profile.emailConsent* (fr/en/types).
@@ -194,6 +195,9 @@ related_files:
   - apps/mobile/lib/trailSignature.test.ts
   - apps/mobile/components/themed/TrailSeedProvider.tsx
   - apps/mobile/components/onboarding/OnboardingRacebookIntro.tsx
+  - apps/mobile/components/onboarding/LanguageChoiceScreen.tsx
+  - apps/mobile/lib/languageChoice.ts
+  - apps/mobile/lib/languageChoice.test.ts
   - apps/mobile/lib/helpTutorial.ts
   - apps/mobile/components/help/SpotlightTutorial.tsx
   - apps/mobile/hooks/useRacebookOnboardingTour.ts
@@ -908,6 +912,8 @@ Mobile only, no migration, no analytics change:
 ## Language registry (2026-12-04)
 
 The app languages come from the registry shared with the web (`packages/shared/src/locales.ts`). Mobile reads it through `apps/mobile/lib/localeRegistry.ts`, a one-line re-export by relative path, because the Mobile Pre-Check rejects the shared package name under `app/` and `lib/` (a comment containing it fails too). `apps/mobile/lib/i18n.tsx` validates the stored choice (`trailplanner.locale`) with `isLocale`, maps the phone language with `matchLocale` (English when the phone language is not offered) and resolves the dictionaries with `buildLocaleTranslations`: a text missing from a language is read from English, then French. `ProfileLanguageSection` builds its tabs from `LOCALE_OPTIONS`; the translated names passed as props are used when present, otherwise the native name of the registry. No visible change for French and English.
+
+First launch (2026-12-27): `LanguageChoiceScreen` is the first screen of a new install, before the guest session and the « Je cours » / « J’accompagne » welcome. One card per registry language, phone language first, each written in its own language; touching a card stores the choice and moves on. It waits for the startup update check, because an update restarts the app. People who already have a session (guest or account) are never asked and keep the language they see; the choice stays editable in Profil > Réglages.
 
 The dictionary types in `apps/mobile/locales/types.ts` are still written by hand; deriving them from `fr.ts` like the web is a later step. See `docs/01-architecture/web-app.md` § Language foundation.
 
