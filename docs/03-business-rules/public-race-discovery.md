@@ -18,6 +18,7 @@ last_verified: 2026-12-21
 # Structured access phase (2026-11-15): public race pages summarize parking and shuttle collections without exposing each logistics record; historical text remains the fallback.
 ai_priority: high
 related_files:
+  - apps/web/lib/public-catalogue-schedule.ts
   - apps/web/lib/race-seo-quality.ts
   - apps/web/lib/race-seo-quality.test.ts
   - apps/web/app/courses/evenements/[slug]/suivre/page.tsx
@@ -212,7 +213,7 @@ The lightweight `PublicRace` catalog contract contains identity, `eventId`, `edi
 
 The detail page applies the established event/format inheritance parser for schedule, equipment, bib pickup, access, runner information and services. Since 2026-12-02 this live-table contract feeds the hero, metadata, structured data and the layout of a format without a published Livret; a published Livret is rendered from its publication instead (`getPublicRacebook`), so the page shows what the organizer published, like the app, not unpublished draft edits. Before serializing practical content, it also requires `racebook_is_live` and applies the effective edition/module entitlement, including active edition capability grants. Those public entitlement, grant, and module-setting reads participate in the same 15-minute ISR data-cache window as the other detail reads; they must never reuse the private Organizer `no-store` loaders and turn an already static course route dynamic during revalidation. Higher-tier drafts and disabled modules therefore remain private even while the catalog identity page stays public.
 
-Aid stations have a narrower public summary contract. Every web-public format may expose only station id, name, kilometer, and the water/solid flags, even without an Organizer offer or a published Livret coureur. Detailed cutoff, altitude, cumulative elevation, assistance, drop-bag, note, relay, and product information remains absent from the server payload unless the Livret is published and the effective `aid_stations` module is active. An explicit race-level `aid_stations = false` setting removes both summary and details. When only the summary is available, the page keeps the route/profile markers and ordered timeline, then links to the app without promising unpublished detail.
+Aid stations have a narrower public summary contract. Every web-public format may expose only station id, name, kilometer, and the water/solid flags, even without an Organizer offer or a published Livret coureur. Detailed cutoff, altitude, cumulative elevation, assistance, drop-bag, note, relay, and product information remains absent from the server payload unless the Livret is published and the effective `aid_stations` module is active, with one exception for start times and cutoffs, see [Catalogue schedule without a Livret](#catalogue-schedule-without-a-livret-2026-12-27). An explicit race-level `aid_stations = false` setting removes both summary and details. When only the summary is available, the page keeps the route/profile markers and ordered timeline, then links to the app without promising unpublished detail.
 
 Outside that summary exception, the loader exposes only available covered values, D+/D-, altitude bounds, participation mode, format then event official websites, and event social profiles. It must not generate course difficulty, expected duration, weather, aid-station values, or other claims from absent source data.
 
@@ -237,9 +238,21 @@ Runners ask search engines and AI assistants « barrière horaire de X », « te
 - before « À propos », a visible « Questions fréquentes sur X » block built by `buildRaceFaq` (questions phrased « X : quelle est la barrière horaire ? », so no French elision issue with the course name): distance and D+/D−/max altitude, cutoff (finish clock with start clock, Livret maximum time, intermediate aid-station cutoffs sorted by km, cutoff note), finishing time per reference level with its flat pace, aid stations (first 12 listed by km), date, place and start;
 - the same questions are emitted as `FAQPage` JSON-LD (`@id` `<canonical>#faq`), except on the Trail TST demo.
 
-A published Livret's start, finish cutoff and maximum duration win over the live-table schedule, as in the hero. A question whose facts are missing is omitted, never answered vaguely; intermediate cutoffs only appear when the detailed aid-station contract is public (published Livret with the `aid_stations` module).
+A published Livret's start, finish cutoff and maximum duration win over the live-table schedule, as in the hero. A question whose facts are missing is omitted, never answered vaguely; intermediate cutoffs only appear when the detailed aid-station contract is public (published Livret with the `aid_stations` module) or when they belong to the catalogue schedule below.
 
 `/llms.txt` (`app/llms.txt/route.ts`, same 15-minute revalidation as the sitemap) is a Markdown map of the site following llmstxt.org: product summary, how a course page answers, tools (planner, `/outils` hub, km-effort, trail time, cutoff and carbohydrate calculators, methodology), the catalogue with the indexable distance, region and month landing pages (same five-format threshold, demo excluded), Livret and organizer pages, French blog guides, then an Optional section with the sitemap.
+
+### Catalogue schedule without a Livret (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A web-public format without a published Livret exposes `schedule.startTime`, `finishCutoffTime` (with its day), `cutoffNote`, and the cutoff of each aid station. They feed the hero, summary, FAQ, JSON-LD, metadata and cutoff calculator through the existing components. `getPublicRaceDetail` applies the conditions with `lib/public-catalogue-schedule.ts`; all must hold:
+
+- the event has no `race_event_organizers` row, active or revoked, since a stored schedule may then be an unpublished draft. A refused lookup hides the schedule; an unreachable Supabase fails the render so ISR keeps the last good page;
+- the race has no explicit `aid_stations = false` setting;
+- the schedule, or the station for its own cutoff, is not `provisional`, and its edition key (`sourceEdition`, `source_edition`, `edition`, `edition_year`), when present, contains the race year.
+
+Doubtful values are left out: a finish clock and note when the note names another year (the start stays), a note that only says the cutoffs are unknown or unconfirmed, and a finish clock without a day that would require more than 12 km/h on the race day (it belongs to a later day; the note stays). Altitude, assistance, drop bags, notes, products and every other practical module stay behind the Livret. A published Livret is unchanged.
 
 ## Catalog Event Grouping
 
@@ -493,6 +506,6 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 
 <!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-- `GET /api/race-estimate/cutoffs?raceId=` (60 requests per minute and IP) returns the start time and the cutoffs of one web-public race. `readPublishedCutoffs` reads `PublicRaceDetail` only, so the Livret gate (`racebook_is_live`) applies: a cutoff the course page hides is never returned, and the calculator then asks the runner to copy the rules.
+- `GET /api/race-estimate/cutoffs?raceId=` (60 requests per minute and IP) returns the start time and the cutoffs of one web-public race. `readPublishedCutoffs` reads `PublicRaceDetail` only, so the same gates apply (published Livret, or catalogue schedule of an event without organizer): a cutoff the course page hides is never returned, and the calculator then asks the runner to copy the rules.
 - Organizer cutoffs are free text. One without a readable clock is left out, and a day is returned only when the organizer chose it (`cutoffDayOffset` of the station, `schedule.finishCutoffDayOffset`), wrote a date or, for the finish, a maximum time in `schedule.cutoffNote` (« 66 h max »). `readFinishCutoffDay` (`lib/finish-cutoff-day.ts`) keeps that duration only when it ends at the finish clock, within 5 minutes. The published Livret view and the Livret supporter use the same order through `resolveOfficialCutoffSchedule`, whose `dayOffset` now matches the runner RaceBook of the app: a start at 22:00 and a finish at 16:00 with « 66 h max » read « J+3 · 16:00 » and 66 hours, not « J+1 · 16:00 » and 18 hours. The app reads the chosen day, not yet the maximum time. The finish comes from the schedule, otherwise from the last station within 0.2 km of the published distance.
 - `POST /api/race-estimate/cutoffs` (20 requests per minute and IP) computes the margins on the real profile. Like `POST /api/race-estimate`, it returns times only: never route points, elevations or the GPX. Both answer 404 for a race that is not web-public and 503 when the catalogue cannot be read.

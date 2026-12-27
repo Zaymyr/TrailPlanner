@@ -213,7 +213,7 @@ describe("public race detail", () => {
     expect(JSON.stringify(detail)).not.toContain("Contenu Complet privé");
   });
 
-  it("returns only the public aid-station summary when no organizer offer is active", async () => {
+  it("returns only the public aid-station summary when an organizer has no active offer", async () => {
     const fetchMock = vi.fn().mockImplementation((url: string) => {
       if (url.includes("/rest/v1/races?")) return jsonResponse([{
         id: baseRace.id,
@@ -225,6 +225,7 @@ describe("public race detail", () => {
       if (url.includes("/rest/v1/race_events?")) return jsonResponse([{ id: baseRace.eventId, is_live: true, organizer_details: {} }]);
       if (url.includes("/rest/v1/race_event_editions?")) return jsonResponse([{ id: baseRace.editionId, event_id: baseRace.eventId, end_date: "2026-09-13" }]);
       if (url.includes("/rest/v1/organizer_racebook_module_settings?")) return jsonResponse([]);
+      if (url.includes("/rest/v1/race_event_organizers?")) return jsonResponse([{ id: "77777777-7777-4777-8777-777777777777" }]);
       if (url.includes("/rest/v1/organizer_edition_entitlements?")) return jsonResponse([]);
       if (url.includes("/rest/v1/organizer_edition_capability_grants?")) return jsonResponse([]);
       if (url.includes("/rest/v1/race_aid_stations?")) return jsonResponse([{
@@ -248,6 +249,145 @@ describe("public race detail", () => {
     expect(JSON.stringify(detail)).not.toMatch(/12:30|note privée|dropBagAvailable|assistanceAllowed/);
     const stationUrl = String(fetchMock.mock.calls.find(([url]) => String(url).includes("race_aid_stations?"))?.[0]);
     expect(stationUrl).not.toMatch(/assistance_allowed|notes|organizer_details/);
+  });
+
+  describe("catalogue schedule without a published Livret", () => {
+    const stubCatalogueRace = ({
+      schedule = {},
+      station = { cutoffTime: "12:30" },
+      organizers = [],
+      organizersStatus = 200,
+      racebookIsLive = false,
+      settings = [],
+    }: {
+      schedule?: Record<string, unknown>;
+      station?: Record<string, unknown>;
+      organizers?: unknown[];
+      organizersStatus?: number;
+      racebookIsLive?: boolean;
+      settings?: unknown[];
+    } = {}) => {
+      const fetchMock = vi.fn().mockImplementation((url: string) => {
+        if (url.includes("/rest/v1/races?")) return jsonResponse([{
+          id: baseRace.id,
+          event_id: baseRace.eventId,
+          edition_id: baseRace.editionId,
+          racebook_is_live: racebookIsLive,
+          organizer_details: {
+            schedule: { startTime: "06:00", finishCutoffTime: "18:00", cutoffNote: "Temps limite 12 h.", note: "note interne", ...schedule },
+            access: { startAddress: "adresse privée" },
+          },
+        }]);
+        if (url.includes("/rest/v1/race_events?")) return jsonResponse([{ id: baseRace.eventId, is_live: true, organizer_details: {} }]);
+        if (url.includes("/rest/v1/race_event_editions?")) return jsonResponse([{ id: baseRace.editionId, event_id: baseRace.eventId, end_date: "2026-09-12" }]);
+        if (url.includes("/rest/v1/race_event_organizers?")) return jsonResponse(organizers, organizersStatus);
+        if (url.includes("/rest/v1/organizer_racebook_module_settings?")) return jsonResponse(settings);
+        if (url.includes("/rest/v1/organizer_edition_entitlements?")) return jsonResponse([{ tier: "essential", status: "active" }]);
+        if (url.includes("/rest/v1/organizer_edition_capability_grants?")) return jsonResponse([]);
+        if (url.includes("/rest/v1/race_aid_stations?")) return jsonResponse([
+          {
+            id: "44444444-4444-4444-8444-444444444444",
+            name: "Refuge",
+            km: 20,
+            notes: "note privée",
+            organizer_details: { altitudeM: 1234, dropBagAvailable: true, organizerNote: "consigne privée", ...station },
+          },
+          { id: "44444444-4444-4444-8444-444444444445", name: "Col", km: 30, organizer_details: { altitudeM: 1900 } },
+        ]);
+        return jsonResponse([], 404);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      return fetchMock;
+    };
+    const hiddenSchedule = { startTime: null, finishCutoffTime: null, finishCutoffDayOffset: null, cutoffNote: null, note: null };
+
+    it("shows the start and cutoffs, and nothing else, when no organizer manages the event", async () => {
+      const fetchMock = stubCatalogueRace({ schedule: { sourceEdition: 2026 }, station: { cutoffTime: "12:30", edition: 2026 } });
+      const detail = await getPublicRaceDetail(baseRace);
+
+      expect(detail?.practical.schedule).toEqual({
+        startTime: "06:00", finishCutoffTime: "18:00", finishCutoffDayOffset: null, cutoffNote: "Temps limite 12 h.", note: null,
+      });
+      expect(detail?.aidStations).toHaveLength(2);
+      expect(detail?.aidStationDetails).toEqual([expect.objectContaining({ name: "Refuge", cutoffTime: "12:30", altitudeM: null, dropBagAvailable: false, note: null })]);
+      expect(detail?.racebookAvailable).toBe(false);
+      expect(JSON.stringify(detail)).not.toMatch(/privée|note interne|1234|1900/);
+      const organizerCall = fetchMock.mock.calls.find(([url]) => String(url).includes("race_event_organizers?"));
+      expect(organizerCall?.[1]).toEqual(expect.objectContaining({
+        next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: ["public-races"] },
+      }));
+    });
+
+    it("hides them when the event has or had an organizer", async () => {
+      const fetchMock = stubCatalogueRace({ organizers: [{ id: "77777777-7777-4777-8777-777777777777" }] });
+      const detail = await getPublicRaceDetail(baseRace);
+
+      expect(detail?.practical.schedule).toEqual(hiddenSchedule);
+      expect(detail?.aidStationDetails).toBeNull();
+      expect(detail?.aidStations).toHaveLength(2);
+      // Revoked memberships are not filtered out: their draft may still be stored.
+      expect(String(fetchMock.mock.calls.find(([url]) => String(url).includes("race_event_organizers?"))?.[0])).not.toContain("revoked_at");
+    });
+
+    it("hides them when the organizer lookup is refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      stubCatalogueRace({ organizersStatus: 403 });
+      const detail = await getPublicRaceDetail(baseRace);
+
+      expect(detail?.practical.schedule).toEqual(hiddenSchedule);
+      expect(detail?.aidStationDetails).toBeNull();
+    });
+
+    it("hides them when the aid-station module is disabled for the race", async () => {
+      stubCatalogueRace({ settings: [{ race_id: baseRace.id, module_key: "aid_stations", is_enabled: false }] });
+      const detail = await getPublicRaceDetail(baseRace);
+
+      expect(detail?.practical.schedule).toEqual(hiddenSchedule);
+      expect(detail?.aidStationDetails).toBeNull();
+    });
+
+    it.each([
+      ["provisional", { provisional: true }],
+      ["from an older edition", { sourceEdition: 2025 }],
+    ])("hides a schedule that is %s", async (_label, provenance) => {
+      stubCatalogueRace({ schedule: provenance });
+      expect((await getPublicRaceDetail(baseRace))?.practical.schedule).toEqual(hiddenSchedule);
+    });
+
+    it.each([{ provisional: true }, { edition: 2025 }, { source_edition: "2025" }])("hides a station cutoff marked %j", async (provenance) => {
+      stubCatalogueRace({ station: { cutoffTime: "12:30", ...provenance } });
+      const detail = await getPublicRaceDetail(baseRace);
+
+      expect(detail?.aidStationDetails).toBeNull();
+      expect(detail?.practical.schedule.startTime).toBe("06:00");
+    });
+
+    it("keeps only the start when the note dates the cutoff from another year", async () => {
+      stubCatalogueRace({ schedule: { cutoffNote: "Arrivée 18h00 (données 2025)." } });
+      expect((await getPublicRaceDetail(baseRace))?.practical.schedule).toEqual({ ...hiddenSchedule, startTime: "06:00" });
+    });
+
+    it("drops a note that only says the cutoffs are unknown", async () => {
+      stubCatalogueRace({ schedule: { finishCutoffTime: null, cutoffNote: "Aucune barrière horaire 2026 publiée." } });
+      expect((await getPublicRaceDetail(baseRace))?.practical.schedule.cutoffNote).toBeNull();
+    });
+
+    it("drops a finish clock that can only be on a later day", async () => {
+      stubCatalogueRace({ schedule: { startTime: "18:00", finishCutoffTime: "20:00", cutoffNote: "Arrivée dim. 20h00." } });
+      expect((await getPublicRaceDetail(baseRace))?.practical.schedule).toEqual({
+        ...hiddenSchedule, startTime: "18:00", cutoffNote: "Arrivée dim. 20h00.",
+      });
+    });
+
+    it("leaves a published Livret unchanged, without the organizer lookup", async () => {
+      const fetchMock = stubCatalogueRace({ racebookIsLive: true, schedule: { provisional: true } });
+      const detail = await getPublicRaceDetail(baseRace);
+
+      expect(detail?.practical.schedule).toEqual(expect.objectContaining({ startTime: "06:00", note: "note interne" }));
+      expect(detail?.aidStationDetails).toHaveLength(2);
+      expect(detail?.aidStationDetails?.[0]).toEqual(expect.objectContaining({ altitudeM: 1234, note: "consigne privée" }));
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes("race_event_organizers?"))).toBe(false);
+    });
   });
 
   it("hides every aid-station projection after an explicit module opt-out", async () => {
