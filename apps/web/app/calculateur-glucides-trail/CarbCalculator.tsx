@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode, type SVGProps } f
 
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
+import { RunnerIcon } from "../../components/tools/RunnerIcon";
+import { ToolPresetGrid } from "../../components/tools/ToolPresetGrid";
+import { ToolResultWaiting } from "../../components/tools/ToolResultWaiting";
 import { estimateCarbs } from "../../lib/carb-calculator";
 import {
   buildCarbCalculatorShareUrl,
@@ -61,21 +64,6 @@ const getToleranceLabel = (value: number) => {
   if (value <= 65) return "Ça passe généralement bien";
   return "Je mange facilement en courant";
 };
-
-function RunnerIcon(props: SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" {...props}>
-      <circle cx="14.5" cy="4.5" r="2.25" fill="currentColor" />
-      <path
-        d="m12.8 8.2-2.9 3.1 3.2 2.1 2.4 3.5m-2.7-8.7 3.2 2.4 3.1-.8M13.1 13.4l-3.5 5.1m5.9-1.6 2.2 2.6M9.9 11.3 6.2 9.7"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 function ShareIcon(props: SVGProps<SVGSVGElement>) {
   return (
@@ -428,30 +416,12 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
         <CardContent className={`flex flex-1 flex-col justify-between ${isEmbed ? "gap-6 py-5" : "gap-7 py-7"}`}>
           <div className="space-y-2">
             <p className="text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">Votre course</p>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {CARB_CALCULATOR_PRESETS.map((preset) => {
-                const isActive = preset.id === activePresetId;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    disabled={controlsDisabled}
-                    onClick={() => applyPreset(preset)}
-                    className={`min-h-11 rounded-lg border px-2 py-1.5 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-wait disabled:opacity-60 ${
-                      isActive
-                        ? "border-brand bg-brand text-brand-foreground"
-                        : "border-border bg-card text-foreground hover:border-brand-border hover:bg-brand-surface"
-                    }`}
-                  >
-                    <span className="block text-sm font-bold leading-tight">{preset.label}</span>
-                    <span className={`block text-[11px] leading-tight ${isActive ? "text-brand-foreground/85" : "text-muted-foreground"}`}>
-                      {preset.detail}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+            <ToolPresetGrid
+              presets={CARB_CALCULATOR_PRESETS}
+              activeId={activePresetId}
+              disabled={controlsDisabled}
+              onSelect={applyPreset}
+            />
           </div>
 
           <SliderField
@@ -558,27 +528,16 @@ export function CarbCalculator({ variant = "page" }: CarbCalculatorProps) {
       <Card className="flex min-w-0 flex-col border-brand-border bg-brand-surface/50">
         <CardContent className={`flex min-h-72 flex-1 flex-col justify-center ${isEmbed ? "space-y-5 py-5" : "space-y-6 py-7"}`}>
           {status !== "ready" || !estimate || !joke || !calculatedInput ? (
-            <div className="space-y-3 text-center" role="status" aria-live="polite">
-              {status === "calculating" ? (
-                <>
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand text-brand-foreground">
-                    <RunnerIcon className="h-8 w-8 motion-safe:animate-pulse" />
-                  </div>
-                  <p className="font-semibold text-foreground">Le petit traileur fait les calculs…</p>
-                  <p className="text-sm text-muted-foreground">Encore quelques foulées.</p>
-                </>
-              ) : (
-                <>
-                  <p className="text-sm font-semibold uppercase tracking-[0.14em] text-brand">À vous de jouer</p>
-                  <p className="text-lg font-semibold text-foreground">Choisissez votre course, puis lancez le calcul.</p>
-                  <p className="text-sm text-muted-foreground">
-                    {isEmbed
-                      ? "Le résultat reste caché jusque-là."
-                      : "Le résultat et le petit mot du jour restent cachés jusque-là."}
-                  </p>
-                </>
-              )}
-            </div>
+            <ToolResultWaiting
+              isCalculating={status === "calculating"}
+              eyebrow="À vous de jouer"
+              title="Choisissez votre course, puis lancez le calcul."
+              description={
+                isEmbed
+                  ? "Le résultat reste caché jusque-là."
+                  : "Le résultat et le petit mot du jour restent cachés jusque-là."
+              }
+            />
           ) : (
             <div
               ref={resultRef}

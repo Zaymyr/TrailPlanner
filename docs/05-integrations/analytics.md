@@ -684,3 +684,16 @@ Presentation only (loading and error states, field labels, contrast), see [Organ
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Presentation only (text sizes, touch targets, mobile header), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#organizer-mobile-header-and-touch-targets-2026-12-26). No change to this document's subject.
+
+## Public tools (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Helpers in `apps/web/lib/product-analytics.ts`, consent-gated like the other web events. The values typed by the runner (distance, D+, pace, index) are never sent.
+
+| Event | Where | Properties |
+|---|---|---|
+| `tool calculated` | `/calculateur-temps-trail`, each displayed result | `tool: trail_time`, `input` (pace, flat10k, utmb), `source_race` when a catalogue race was chosen |
+| `tool cta clicked` | the links under the result | `tool`, `target` (planner, race_page, carb_calculator), `source_race` |
+
+Reading: `tool calculated` -> `tool cta clicked` (planner) -> `quick estimate completed` -> `sign up completed`.

@@ -207,3 +207,9 @@ Goal: let the visitor feel the plan before asking for anything. A visitor (no se
 Terms of Use label (2026-11-29): the profile and the Premium modal show « Conditions d'utilisation (EULA) » on iOS only, where the link opens Apple's standard EULA, and « Conditions d'utilisation » elsewhere (`resolveTermsOfUseLabel`).
 
 Guest Premium wall (2026-11-29): `usePremiumAccountPrompt` now shows the same branded account sheet as the plan wall (source `premium`) instead of a three-button system alert. The contract is unchanged: no checkout for an anonymous session, `rememberAuthIntent({ kind: 'premium', source })` before sign-up or sign-in opens, and no stored intent when the guest closes the sheet.
+
+## Estimate inputs shared with the time calculator (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`QuickRaceEstimate` and `RunnerProfileStep` now read and write the last estimate inputs through `utils/quick-estimate-storage.ts` (same `runner.quickEstimate` session key and content). `/calculateur-temps-trail` writes the same key, so a visitor who continues to the planner finds the pace already filled. Offers, prices and lock rules are unchanged.

@@ -82,6 +82,8 @@ export type PublicRace = {
   hasAidStations?: boolean;
   /** True when a GPX trace is stored (`gpx_storage_path` or `gpx_path`); undefined when not read. */
   hasRoute?: boolean;
+  /** True when the planner can build a plan from the stored GPX (`gpx_storage_path` only); undefined when not read. */
+  hasPlannerGpx?: boolean;
   raceThumbnailUrl: string | null;
   eventThumbnailUrl: string | null;
   thumbnailUrl: string | null;
@@ -296,6 +298,7 @@ const toPublicRace = (
   elevationGainM: race.elevation_gain_m,
   hasAidStations: race.has_aid_stations === true,
   hasRoute: Boolean(race.gpx_storage_path || race.gpx_path),
+  hasPlannerGpx: Boolean(race.gpx_storage_path),
   raceThumbnailUrl: race.thumbnail_url,
   eventThumbnailUrl: event?.thumbnail_url ?? null,
   thumbnailUrl: race.thumbnail_url ?? event?.thumbnail_url ?? null,

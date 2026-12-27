@@ -47,6 +47,39 @@ describe("estimateCourseTime", () => {
     expect(result!.totalSeconds).toBeGreaterThan(3600 + 4 * 360);
   });
 
+  it("counts the descent of a loop whose D- is unknown or stored as 0", () => {
+    const known = estimateCourseTime({ distanceKm: 30, elevationGainM: 1500, elevationLossM: 1500 }, 6.5);
+    expect(known?.totalSeconds).toBe(50 * 6.5 * 60);
+    expect(estimateCourseTime({ distanceKm: 30, elevationGainM: 1500, elevationLossM: null }, 6.5)).toEqual(known);
+    expect(estimateCourseTime({ distanceKm: 30, elevationGainM: 1500, elevationLossM: 0 }, 6.5)).toEqual(known);
+  });
+
+  it("keeps uphill-only formats without a descent", () => {
+    const vertical = estimateCourseTime({ distanceKm: 4, elevationGainM: 1000, elevationLossM: 0 }, 6);
+    expect(vertical?.totalSeconds).toBe(14 * 6 * 60);
+  });
+
+  it("reads an unknown D- from the profile, at the D+ scale", () => {
+    const points = [
+      { distanceKm: 0, elevationM: 100 },
+      { distanceKm: 5, elevationM: 300 },
+      { distanceKm: 10, elevationM: 100 },
+    ];
+    const known = estimateCourseTime({ distanceKm: 10, elevationGainM: 400, elevationLossM: 400, points }, 6);
+    expect(estimateCourseTime({ distanceKm: 10, elevationGainM: 400, elevationLossM: 0, points }, 6)).toEqual(known);
+    expect(estimateCourseTime({ distanceKm: 10, elevationGainM: 400, elevationLossM: null, points }, 6)).toEqual(known);
+  });
+
+  it("gives an ultra the same time with or without published aid stations", () => {
+    const course = { distanceKm: 100, elevationGainM: 5000, elevationLossM: 5000 };
+    const aidStations = [15, 32, 48, 61, 79, 90].map((distanceKm) => ({ name: `km ${distanceKm}`, distanceKm }));
+    const bare = estimateCourseTime(course, 6.5)!.totalSeconds;
+    const withStations = estimateCourseTime({ ...course, aidStations }, 6.5)!.totalSeconds;
+    expect(Math.abs(withStations - bare)).toBeLessThan(120);
+    // Fatigue slows the second half: the time exceeds the equivalent flat distance at a constant pace.
+    expect(bare).toBeGreaterThan((100 + 50 + 5000 / 300) * 6.5 * 60);
+  });
+
   it("ignores stations outside the course and rejects invalid paces", () => {
     const course = { distanceKm: 20, elevationGainM: 500, elevationLossM: null, aidStations: [{ name: "Hors parcours", distanceKm: 25 }] };
     expect(estimateCourseTime(course, 6)?.checkpoints.map((checkpoint) => checkpoint.name)).toEqual(["Arrivée"]);

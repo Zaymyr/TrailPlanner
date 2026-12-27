@@ -372,3 +372,5 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The organizer format editor shows « comme l’édition » only when `race_date` equals the edition start date; without a stored date, the date field is open. The column is unchanged, see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#organizer-mobile-header-and-touch-targets-2026-12-26).
+
+Public tools race search (2026-12-27): `PublicRace` gains `hasPlannerGpx` (a stored `gpx_storage_path`), returned by `GET /api/race-estimate/races` so that the trail time calculator offers the planner only when it can open the course. No schema, RLS, visibility or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#race-search-of-the-public-tools-2026-12-27).

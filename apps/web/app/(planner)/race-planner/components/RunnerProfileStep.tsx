@@ -6,7 +6,7 @@ import { Input } from "../../../../components/ui/input";
 import { Label } from "../../../../components/ui/label";
 import { fetchUserProfile, updateUserProfile } from "../../../../lib/profile-client";
 import type { UserProfile } from "../../../../lib/profile-types";
-import { readStoredQuickEstimateInputs, type StoredQuickEstimateInputs } from "./QuickRaceEstimate";
+import { readStoredQuickEstimateInputs, type StoredQuickEstimateInputs } from "../utils/quick-estimate-storage";
 
 export function RunnerProfileStep({ token, locale, onComplete }: {
   token: string; locale: string; onComplete: (profile: UserProfile) => void;

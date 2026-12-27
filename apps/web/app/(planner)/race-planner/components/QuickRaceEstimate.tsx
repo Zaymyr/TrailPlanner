@@ -8,25 +8,8 @@ import { trackGoogleAnalyticsEvent } from "../../../../lib/google-analytics";
 import { trackQuickEstimateCompleted } from "../../../../lib/product-analytics";
 import { rememberFunnelSourceRace } from "../../../../lib/race-funnel-source";
 import { FLAT_PACE_MAX, FLAT_PACE_MIN, formatDurationHm, formatPaceMinPerKm, type QuickEstimateResult } from "../utils/quick-estimate";
+import { readStoredQuickEstimateInputs, storeQuickEstimateInputs } from "../utils/quick-estimate-storage";
 import { EstimateJourney, type EstimateJourneyStep } from "./EstimateJourney";
-
-export const QUICK_ESTIMATE_STORAGE_KEY = "runner.quickEstimate";
-
-export type StoredQuickEstimateInputs = { flatPaceMinPerKm: number | null; utmbIndex: number | null };
-
-export function readStoredQuickEstimateInputs(): StoredQuickEstimateInputs | null {
-  try {
-    const raw = window.sessionStorage.getItem(QUICK_ESTIMATE_STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<StoredQuickEstimateInputs>;
-    return {
-      flatPaceMinPerKm: typeof parsed.flatPaceMinPerKm === "number" ? parsed.flatPaceMinPerKm : null,
-      utmbIndex: typeof parsed.utmbIndex === "number" ? parsed.utmbIndex : null,
-    };
-  } catch {
-    return null;
-  }
-}
 
 /** Reference flat distance of the « temps sur le plat » input. */
 const FLAT_REFERENCE_KM = 10;
@@ -281,14 +264,7 @@ export function QuickRaceEstimate({
       if (!(data.fromPace ?? data.fromUtmb)) throw new Error("empty estimate");
       setResult(data);
       goToPhase("result");
-      try {
-        window.sessionStorage.setItem(
-          QUICK_ESTIMATE_STORAGE_KEY,
-          JSON.stringify({ flatPaceMinPerKm: hasPace ? flatPaceMinPerKm : null, utmbIndex: hasIndex ? index : null }),
-        );
-      } catch {
-        // Storage is a convenience only.
-      }
+      storeQuickEstimateInputs({ flatPaceMinPerKm: hasPace ? flatPaceMinPerKm : null, utmbIndex: hasIndex ? index : null });
       trackQuickEstimateCompleted({
         input: hasPace && hasIndex ? "pace_and_utmb" : hasPace ? "pace" : "utmb",
         sourceRace: race.id,
