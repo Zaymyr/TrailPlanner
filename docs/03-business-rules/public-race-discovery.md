@@ -67,6 +67,7 @@ related_files:
   - apps/web/app/courses/[slug]/race-structured-data.ts
   - apps/web/app/courses/[slug]/race-structured-data.test.ts
   - apps/web/app/courses/[slug]/race-time-estimates.ts
+  - apps/web/app/courses/[slug]/race-time-estimates.test.ts
   - apps/web/app/courses/[slug]/race-faq.ts
   - apps/web/app/courses/[slug]/race-faq.test.ts
   - apps/web/app/llms.txt/route.ts
@@ -292,6 +293,8 @@ Meta description: with reference times it keeps « Temps estimé de … », foll
 
 Time estimates: the three reference times need distance and D+, not a GPX. When D+ is missing and the distance is known, `RaceTimeEstimates` shows « Estimation disponible dès que le dénivelé est publié par l’organisateur. » instead of nothing. The « Estimer mon temps » CTA stays: the planner opens with D+ shown as « — ».
 
+Under the same condition the block also states the km-effort of the course (distance + D+ ÷ 100, linked to `/calculateur-km-effort`, left out when D+ is 0) and the times for the UTMB Indexes 300, 350, 400, 450, 500, 600, 700 and 800 (`buildUtmbIndexEstimates`). They use the flat pace the trail time calculator derives from an index, so the course page and the calculator give the same time; the note says it is an approximation. No ITRA points are shown on a race: only the organizer's certification gives them. When the FAQ publishes a cutoff, the note links to that answer (`#barriere-horaire`, `CUTOFF_ANSWER_ID`).
+
 ## Prefiltered Landing Pages
 
 Landing pages share one contract (`lib/race-landing-pages.ts`, `RaceLandingPage`): they list only dated upcoming formats (today included, Europe/Paris; never the Trail TST demo), exist and are indexable only with at least five such formats (`MIN_INDEXABLE_RACES`), group formats into the `/courses` event cards, paginate 12 groups per page (`/page/<n>`, self-canonical, `prev`/`next`; `/page/1` and out-of-range pages are not found), emit a page-scoped `ItemList` and a breadcrumb, keep titles ≤ 60 and descriptions ≤ 160 characters (page number included), and link to every other indexable distance, region and month page. `/courses` shows the same selections. Regions are `/courses/regions/<slug>` for the 18 French INSEE regions; months are `/courses/mois/<mois>-<année>` (`mai-2027`), so a month page disappears (404) once its formats have passed.
@@ -419,6 +422,8 @@ The hero shell mounts `RaceFunnelTracker`, which emits `race page viewed` and `r
 
 A 2026-11-23 URL Inspection pass found 392 of 830 format URLs never crawled and most blog articles unknown to Google. To shorten crawl paths, format pages link to distance-matched blog guides (« Pour préparer cette course »), and the home page and every blog article link to the indexable distance, region and month landing pages. These links follow the landing-page eligibility rules (upcoming formats, `MIN_INDEXABLE_RACES`), so they never point to a 404 selection. No route, canonical or structured-data change.
 
+Since 2026-12-27 these blocks always show every indexable region, sorted by name; only the months are limited (8 on the home page, 6 under an article). The former cap applied to every group in INSEE code order, which left the last regions out: Occitanie, Provence-Alpes-Côte d’Azur and Auvergne-Rhône-Alpes, the three largest of the catalogue, had no link from these pages. Never cap distances or regions again.
+
 ## Course weather touch (2026-11-23)
 
 The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../07-design-system/components.md) "Course weather".
@@ -448,3 +453,10 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 - Reference times on course pages now count the descent when the stored D− is 0 (see [Pacing Algorithm](pacing-algorithm.md)). The hero still hides that D−: an assumed descent is used for the time, never displayed as a fact.
 - `/calculateur-km-effort` reads the same cached catalogue on the server (`getPublicRaces`) for two aggregates: the D+ per kilometre percentiles of the formats with a distance and a D+ (needs 100 of them), and 11 well-known courses found by event slug and distance. Relays, duos and multi-day versions are skipped because they share the distance of the solo race, not its effort. Renaming one of these event slugs removes the course from the table without an error.
 - `/llms.txt` describes the carb calculator by what it really uses, the duration and the digestive tolerance (not the intensity), with its table from 30 min to 24 h and its sources.
+
+## Course page figures by UTMB Index (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- The FAQ adds the km-effort to the distance answer and the time for an index of 500 to the finishing-time answer, both also in the `FAQPage` JSON-LD. Neither appears without its facts (no D+, no estimate).
+- `getSiblingFormatLabel` compares labels with their spaces removed. A faulty pattern removed the letter « s » instead, so a label written without a space, such as « Trail 25km », showed its distance twice (« Trail 25km · 25 km »).

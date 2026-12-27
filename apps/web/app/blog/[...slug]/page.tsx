@@ -131,7 +131,7 @@ export default async function BlogPostPage({ params }: PageProps) {
         catalogRaceId={catalogRaceId}
       />
       <div className="px-4 pb-8 sm:px-6">
-        <CourseDiscoveryLinks title="Prépare ta prochaine course" featured={ARTICLE_EVENT_LINKS[post.meta.canonicalPath.replace("/blog/", "")] ?? []} maxPerGroup={6} />
+        <CourseDiscoveryLinks title="Prépare ta prochaine course" featured={ARTICLE_EVENT_LINKS[post.meta.canonicalPath.replace("/blog/", "")] ?? []} maxMonths={6} />
       </div>
     </>
   );

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
+import { CUTOFF_ANSWER_ID, buildRaceAnswerSummary, buildRaceFaq, buildRaceFaqStructuredData } from "./race-faq";
 
 const emptyPractical = {
   schedule: { startTime: null, finishCutoffTime: null, cutoffNote: null, note: null },
@@ -66,7 +66,7 @@ describe("race FAQ", () => {
       "Ultra des Crêtes : quand et où ?",
     ]);
     expect(plain(items[0].answer)).toBe(
-      "Ultra des Crêtes fait 62,5 km pour 3 200 m de dénivelé positif et 3 150 m de dénivelé négatif. Le point culminant est à 1 820 m d’altitude.",
+      "Ultra des Crêtes fait 62,5 km pour 3 200 m de dénivelé positif et 3 150 m de dénivelé négatif. Cela représente 95 km-effort (distance + D+ ÷ 100). Le point culminant est à 1 820 m d’altitude.",
     );
     expect(items[1].answer).toBe(
       "L’heure limite d’arrivée est 22:00 pour un départ à 06:00. Barrières horaires intermédiaires : Lac A (km 15,2) à 11:00 ; Col B (km 38) à 16:30. Mise hors course au-delà des barrières.",
@@ -77,6 +77,28 @@ describe("race FAQ", () => {
     expect(items[4].answer).toBe(
       "Ultra des Crêtes a lieu le 13 juin 2027 à Gérardmer, Vosges. Le départ est donné à 06:00 depuis Place du Tilleul.",
     );
+  });
+
+  it("quotes one UTMB Index only when its estimate exists", () => {
+    const answerFor = (indexEstimates: { utmbIndex: number; totalSeconds: number }[]) =>
+      buildRaceFaq(race, { formattedDate: null, estimates, indexEstimates })
+        .find((item) => item.question.endsWith("combien de temps pour finir ?"))?.answer;
+    expect(answerFor([{ utmbIndex: 400, totalSeconds: 50_000 }, { utmbIndex: 500, totalSeconds: 11 * 3600 }])).toContain(
+      "Avec un indice UTMB de 500, compte environ 11 h 00. Ce sont des repères",
+    );
+    expect(answerFor([])).not.toContain("indice UTMB");
+  });
+
+  it("gives the cutoff answer, and only this one, an anchor", () => {
+    const anchors = buildRaceFaq(race, { formattedDate: "13 juin 2027", estimates }).filter((item) => item.id);
+    expect(anchors.map((item) => [item.id, item.question])).toEqual([
+      [CUTOFF_ANSWER_ID, "Ultra des Crêtes : quelle est la barrière horaire ?"],
+    ]);
+  });
+
+  it("leaves the km-effort out of a race without D+", () => {
+    const flat = buildRaceFaq({ ...race, elevationGainM: 0 }, { formattedDate: null, estimates: [] });
+    expect(flat[0].answer).not.toContain("km-effort");
   });
 
   it("prefers the published Livret clocks and its official time limit", () => {

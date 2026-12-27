@@ -1,9 +1,20 @@
 import { formatDurationHm, formatPaceMinPerKm } from "../../(planner)/race-planner/utils/quick-estimate";
 import type { PublicRaceDetail } from "../../../lib/public-race-detail";
 import type { PublicRacebook } from "../../../lib/public-racebook-view";
-import type { ReferenceEstimate } from "./race-time-estimates";
+import { getKmEffort } from "../../../lib/km-effort";
+import type { ReferenceEstimate, UtmbIndexEstimate } from "./race-time-estimates";
 
-export type RaceFaqItem = { question: string; answer: string };
+export type RaceFaqItem = {
+  question: string;
+  answer: string;
+  /** Anchor of the answer on the page, when another block links to it. */
+  id?: string;
+};
+
+export const CUTOFF_ANSWER_ID = "barriere-horaire";
+
+/** Index quoted in the finishing time answer, close to the middle of the published ones. */
+const QUOTED_UTMB_INDEX = 500;
 
 type RaceFaqInput = Pick<
   PublicRaceDetail,
@@ -22,6 +33,7 @@ type RaceFaqOptions = {
   formattedDate: string | null;
   formattedEndDate?: string | null;
   estimates: ReferenceEstimate[];
+  indexEstimates?: UtmbIndexEstimate[];
   /** Displayed D− (an import placeholder 0 is already filtered out by the caller). */
   elevationLossM?: number | null;
   racebook?: Pick<PublicRacebook, "startTime" | "finishCutoff" | "maximumDuration"> | null;
@@ -42,7 +54,7 @@ const MAX_LISTED_AID_STATIONS = 12;
  * facts are missing is left out rather than answered vaguely.
  */
 export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceFaqItem[] {
-  const { formattedDate, formattedEndDate = null, estimates, racebook = null } = options;
+  const { formattedDate, formattedEndDate = null, estimates, indexEstimates = [], racebook = null } = options;
   const elevationLossM = options.elevationLossM === undefined ? race.elevationLossM : options.elevationLossM;
   const schedule = race.practical.schedule;
   const startTime = racebook?.startTime ?? schedule.startTime;
@@ -55,9 +67,12 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
       elevationLossM !== null && elevationLossM !== undefined ? `${formatMeters(elevationLossM)} de dénivelé négatif` : null,
     ].filter((value): value is string => Boolean(value));
     const altitude = race.maxAltitudeM !== null ? ` Le point culminant est à ${formatMeters(race.maxAltitudeM)} d’altitude.` : "";
+    const kmEffort = race.elevationGainM
+      ? ` Cela représente ${Math.round(getKmEffort(race.distanceKm, race.elevationGainM)).toLocaleString("fr-FR")} km-effort (distance + D+ ÷ 100).`
+      : "";
     items.push({
       question: `${race.name} : quelle distance et quel dénivelé ?`,
-      answer: `${race.name} fait ${formatKm(race.distanceKm)}${metrics.length ? ` pour ${joinFrench(metrics)}` : ""}.${altitude}`,
+      answer: `${race.name} fait ${formatKm(race.distanceKm)}${metrics.length ? ` pour ${joinFrench(metrics)}` : ""}.${kmEffort}${altitude}`,
     });
   }
 
@@ -75,7 +90,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
       intermediateCutoffs.length ? `Barrières horaires intermédiaires : ${intermediateCutoffs.join(" ; ")}.` : null,
       schedule.cutoffNote?.trim() ? ensurePeriod(schedule.cutoffNote) : null,
     ].filter((value): value is string => Boolean(value));
-    items.push({ question: `${race.name} : quelle est la barrière horaire ?`, answer: sentences.join(" ") });
+    items.push({ id: CUTOFF_ANSWER_ID, question: `${race.name} : quelle est la barrière horaire ?`, answer: sentences.join(" ") });
   }
 
   if (estimates.length) {
@@ -83,9 +98,13 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
     const levels = sorted.map(
       (estimate) => `${formatDurationHm(estimate.totalSeconds)} pour un profil ${estimate.label.toLowerCase()} (${formatPaceMinPerKm(estimate.flatPaceMinPerKm)} sur le plat)`,
     );
+    const quotedIndex = indexEstimates.find((estimate) => estimate.utmbIndex === QUOTED_UTMB_INDEX);
+    const indexSentence = quotedIndex
+      ? ` Avec un indice UTMB de ${quotedIndex.utmbIndex}, compte environ ${formatDurationHm(quotedIndex.totalSeconds)}.`
+      : "";
     items.push({
       question: `${race.name} : combien de temps pour finir ?`,
-      answer: `Selon l’estimation Pace Yourself, qui tient compte de la distance, du dénivelé et de la fatigue (hors pauses), il faut environ ${joinFrench(levels)}. Ce sont des repères, pas des barrières horaires officielles.`,
+      answer: `Selon l’estimation Pace Yourself, qui tient compte de la distance, du dénivelé et de la fatigue (hors pauses), il faut environ ${joinFrench(levels)}.${indexSentence} Ce sont des repères, pas des barrières horaires officielles.`,
     });
   }
 

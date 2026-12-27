@@ -10,6 +10,7 @@ describe("course detail display helpers", () => {
     expect(getSiblingFormatLabel({ name: "La Rand’Eaunes", eventName: "Les Amaz’Eaunes", distanceKm: 10 })).toBe("La Rand’Eaunes · 10 km");
     expect(getSiblingFormatLabel({ name: "GRF 166 Relais à 4", eventName: "Grand Raid du Finistère", distanceKm: 166 })).toBe("GRF 166 Relais à 4 · 166 km");
     expect(getSiblingFormatLabel({ name: "SaintéLyon — 80 km", eventName: "SaintéLyon", distanceKm: 80 })).toBe("80 km");
+    expect(getSiblingFormatLabel({ name: "Trail 25km", eventName: null, distanceKm: 25 })).toBe("Trail 25km");
     expect(getSiblingFormatLabel({ name: "Ultra", eventName: null, distanceKm: 158.68 })).toBe("Ultra · 158,68 km");
     expect(getSiblingFormatLabel({ name: "Marche", eventName: null, distanceKm: null })).toBe("Marche");
   });

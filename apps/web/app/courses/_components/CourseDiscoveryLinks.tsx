@@ -2,7 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 
 import { getPublicRaces } from "../../../lib/public-races";
-import { buildLandingCrossLinks, getTodayInFrance } from "../../../lib/race-landing-pages";
+import { MONTH_GROUP_HEADING, buildLandingCrossLinks, getTodayInFrance } from "../../../lib/race-landing-pages";
 
 type FeaturedLink = { href: string; label: string };
 
@@ -10,8 +10,8 @@ type CourseDiscoveryLinksProps = {
   title?: string;
   /** Extra links shown first, e.g. the event an article is about. */
   featured?: FeaturedLink[];
-  /** Cap per group so the block stays compact on content pages. */
-  maxPerGroup?: number;
+  /** Next months shown. Distances and regions are always complete, or the last regions would get no link from here. */
+  maxMonths?: number;
 };
 
 /**
@@ -20,10 +20,10 @@ type CourseDiscoveryLinksProps = {
  * minimum). Used on the home page and blog articles so crawlers reach the
  * catalogue from every content page.
  */
-export async function CourseDiscoveryLinks({ title = "Trouver ta course", featured = [], maxPerGroup = 8 }: CourseDiscoveryLinksProps) {
+export async function CourseDiscoveryLinks({ title = "Trouver ta course", featured = [], maxMonths = 8 }: CourseDiscoveryLinksProps) {
   const races = await getPublicRaces().catch(() => []);
   const groups = buildLandingCrossLinks(races, getTodayInFrance())
-    .map((group) => ({ ...group, links: group.links.slice(0, maxPerGroup) }))
+    .map((group) => (group.heading === MONTH_GROUP_HEADING ? { ...group, links: group.links.slice(0, maxMonths) } : group))
     .filter((group) => group.links.length);
 
   if (!groups.length && !featured.length) return null;
