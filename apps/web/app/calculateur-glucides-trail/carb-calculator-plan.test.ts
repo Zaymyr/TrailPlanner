@@ -22,7 +22,7 @@ describe("carb calculator plan helpers", () => {
   it("converts the total into gels, bars and drink flasks", () => {
     expect(getCarbEquivalents(360).map(({ id, count }) => [id, count])).toEqual([
       ["gel", 14.4],
-      ["bar", 9],
+      ["bar", 16.4],
       ["drink", 12],
     ]);
     expect(getCarbEquivalents(0)).toEqual([]);
