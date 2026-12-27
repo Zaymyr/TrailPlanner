@@ -758,6 +758,8 @@ export type MobileTranslations = {
     hidePassword: string;
   };
   onboarding: {
+    languageTitle: string;
+    languageHint: string;
     stepLabel: string;
     welcomeKicker: string;
     welcomeTitle: string;

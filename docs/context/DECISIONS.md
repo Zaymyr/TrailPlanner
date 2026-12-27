@@ -12,6 +12,14 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** Le texte des réponses reste dans la page envoyée aux moteurs de recherche et aux IA, avec les mêmes données structurées. Tout nouveau bloc doit apporter une information absente du reste de la fiche. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#shorter-course-page-2026-12-27).
 
+## 2026-12-27 — Appli : la langue est demandée en tout premier, une seule fois
+
+**Contexte.** À la première ouverture, l'appli suivait la langue du téléphone sans rien demander. Le choix n'existait que dans le profil.
+
+**Décision.** Le choix de la langue est le premier écran d'une nouvelle installation, avant l'accueil et avant toute création de session. La langue du téléphone est proposée en premier.
+
+**Conséquence.** Les personnes qui utilisent déjà l'appli ne voient pas cette question et gardent leur langue. Le consentement aux e-mails ne change pas : case à l'inscription par e-mail, fenêtre après Google ou Apple, rien pour un invité. Détail : [mobile-app.md](../01-architecture/mobile-app.md#language-registry-2026-12-04).
+
 ## 2026-12-27 — Départ et barrières affichés sans Livret quand la course n'a pas d'organisateur
 
 **Contexte.** La fiche publique ne montrait l'heure de départ et les barrières qu'avec un Livret publié. Cette règle protège le brouillon d'un organisateur, mais elle masquait aussi les données du catalogue de courses que personne ne gère dans Pace Yourself.

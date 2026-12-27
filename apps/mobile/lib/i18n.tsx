@@ -23,13 +23,16 @@ const DEVICE_FALLBACK_LOCALE: Locale = 'en';
 // English, then French. A language missing from this object does not compile.
 const dictionaries: LocaleDictionaries<Locale, typeof REFERENCE_LOCALE, MobileTranslations> = { fr, en };
 
-const translations: Record<Locale, MobileTranslations> = buildLocaleTranslations<Locale, MobileTranslations>(
+/** Every resolved dictionary, for the one screen shown before a language is chosen. */
+export const translations: Record<Locale, MobileTranslations> = buildLocaleTranslations<Locale, MobileTranslations>(
   localeRegistry,
   dictionaries,
 );
 
 type I18nContextValue = {
   locale: Locale;
+  /** The person picked a language on this device (first launch or profile); false while it follows the phone. */
+  hasChosenLocale: boolean;
   setLocale: (locale: Locale) => void;
   t: MobileTranslations;
 };
@@ -47,12 +50,14 @@ const resolveDeviceLocale = (): Locale => {
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('fr');
+  const [hasChosenLocale, setHasChosenLocale] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(LOCALE_STORAGE_KEY)
       .then((stored) => {
         setLocaleState(isLocale(stored) ? stored : resolveDeviceLocale());
+        setHasChosenLocale(isLocale(stored));
       })
       .catch(() => setLocaleState(resolveDeviceLocale()))
       .finally(() => setLoaded(true));
@@ -60,12 +65,16 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const setLocale = useCallback((newLocale: Locale) => {
     setLocaleState(newLocale);
+    setHasChosenLocale(true);
     AsyncStorage.setItem(LOCALE_STORAGE_KEY, newLocale).catch(() => {});
   }, []);
 
   const t = useMemo(() => translations[locale], [locale]);
 
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo(
+    () => ({ locale, hasChosenLocale, setLocale, t }),
+    [hasChosenLocale, locale, setLocale, t],
+  );
 
   // Don't render until locale is resolved to avoid flicker
   if (!loaded) return null;
