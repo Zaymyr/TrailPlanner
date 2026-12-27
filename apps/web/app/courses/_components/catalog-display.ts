@@ -56,6 +56,26 @@ export const getEventLocationLabel = (races: PublicRace[]) => {
   return `${distinctLocations.size} lieu${distinctLocations.size > 1 ? "x" : ""} de départ`;
 };
 
+/**
+ * One-line recap of an event's collapsed formats: distance range, then the
+ * highest D+. Unknown values are skipped; null when no format has either.
+ */
+export const getFormatsRangeLabel = (races: Array<Pick<PublicRace, "distanceKm" | "elevationGainM">>) => {
+  const distances = races.map((race) => race.distanceKm).filter((value): value is number => value !== null);
+  const gains = races.map((race) => race.elevationGainM).filter((value): value is number => value !== null && value > 0);
+  const parts: string[] = [];
+  if (distances.length) {
+    const shortest = Math.min(...distances).toLocaleString("fr-FR");
+    const longest = Math.max(...distances).toLocaleString("fr-FR");
+    parts.push(shortest === longest ? `${longest} km` : `${shortest} à ${longest} km`);
+  }
+  if (gains.length) {
+    const highest = Math.round(Math.max(...gains)).toLocaleString("fr-FR");
+    parts.push(`jusqu’à ${highest} m D+`);
+  }
+  return parts.length ? parts.join(" · ") : null;
+};
+
 const normalizeLabel = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
