@@ -76,6 +76,13 @@ export const getFormatsRangeLabel = (races: Array<Pick<PublicRace, "distanceKm" 
   return parts.length ? parts.join(" · ") : null;
 };
 
+/**
+ * Straight-line distance shown on an event card. The town centre and the rounded
+ * visitor position are only a few kilometres accurate, so nothing finer than 10 km is claimed.
+ */
+export const formatProximity = (distanceKm: number) =>
+  distanceKm < 10 ? "à moins de 10 km" : `à ${Math.round(distanceKm).toLocaleString("fr-FR")} km`;
+
 const normalizeLabel = (value: string) =>
   value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 

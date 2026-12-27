@@ -3,8 +3,10 @@ import Link from "next/link";
 
 import type { PublicRaceGroup } from "../../../lib/race-discovery";
 import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
+import { CATALOG_RADII_KM, OWN_POSITION_LABEL, type CatalogLocation } from "../catalog-location";
 import { getCatalogHref, type CatalogView } from "../catalog-query";
-import { formatCatalogDate, getEventDateLabel, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
+import { CatalogLocationField } from "./CatalogLocationField";
+import { formatCatalogDate, formatProximity, getEventDateLabel, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
 
 const isHttpUrl = (value: string | null) => Boolean(value && /^https?:\/\//i.test(value));
 
@@ -43,7 +45,8 @@ function FormatRow({ race, showDate, eventName = null }: { race: PublicRace; sho
   );
 }
 
-export function EventRaceGroup({ group }: { group: PublicRaceGroup }) {
+/** `distanceKm`: straight line from the visitor's search centre, only set by a « near me » search. */
+export function EventRaceGroup({ group, distanceKm = null }: { group: PublicRaceGroup; distanceKm?: number | null }) {
   const { races, eventName } = group;
   const dateLabel = getEventDateLabel(races);
   const locationLabel = getEventLocationLabel(races);
@@ -57,6 +60,12 @@ export function EventRaceGroup({ group }: { group: PublicRaceGroup }) {
   const showFormatDates = new Set(races.map((race) => race.date)).size > 1;
   const formatRows = races.map((race) => <FormatRow key={race.id} race={race} showDate={showFormatDates} eventName={eventName} />);
   const formatsRange = getFormatsRangeLabel(races);
+
+  const proximity = distanceKm !== null ? (
+    <p className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-xs font-semibold ${imageUrl ? "bg-black/60 text-white" : "border border-brand-border bg-card text-brand"}`}>
+      {formatProximity(distanceKm)}
+    </p>
+  ) : null;
 
   const identity = (
     <>
@@ -76,9 +85,13 @@ export function EventRaceGroup({ group }: { group: PublicRaceGroup }) {
           <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/50 to-black/10" aria-hidden="true" />
           {eventHref ? <Link href={eventHref} className="absolute inset-0 z-0" aria-label={`Voir l’événement ${eventName}`} /> : null}
           <div className="pointer-events-none relative">{identity}</div>
+          {proximity}
         </div>
       ) : (
-        <div className="flex min-h-[7.5rem] flex-col justify-end gap-0.5 border-b border-border bg-brand-surface/70 px-4 pb-3 pt-6">{identity}</div>
+        <div className="relative flex min-h-[7.5rem] flex-col justify-end gap-0.5 border-b border-border bg-brand-surface/70 px-4 pb-3 pt-6">
+          {identity}
+          {proximity}
+        </div>
       )}
 
       {races.length > 1 ? (
@@ -149,10 +162,47 @@ export function StandaloneRaceCard({ race }: { race: PublicRace }) {
 const fieldClassName =
   "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-foreground outline-none transition focus:border-brand-border focus:ring-2 focus:ring-ring/30";
 
+const pluralize = (count: number, singular: string, plural = `${singular}s`) => `${count} ${count === 1 ? singular : plural}`;
+
+/** What a « near me » search shows, what its distances mean, and what it leaves out. */
+function LocationSummary({ view, location }: { view: CatalogView; location: CatalogLocation }) {
+  const isOwnPosition = !location.label || location.label === OWN_POSITION_LABEL;
+  return (
+    <div className="space-y-1 text-sm text-muted-foreground">
+      <p>
+        <span className="font-semibold text-foreground">{isOwnPosition ? "Ta position" : location.label}</span> et {location.radiusKm} km à la ronde, du plus proche au plus loin.{" "}
+        <Link href={getCatalogHref({ ...view, location: null }, 1) as Route} className="font-semibold text-brand hover:underline">Voir partout</Link>
+      </p>
+      <p className="text-xs">
+        Distances à vol d’oiseau, jusqu’à la commune de l’événement (positions : geo.api.gouv.fr, GeoNames).
+        {view.unlocatedCount ? ` ${pluralize(view.unlocatedCount, "événement sans position n’est pas affiché", "événements sans position ne sont pas affichés")}.` : null}
+      </p>
+    </div>
+  );
+}
+
+function EmptyResults({ view }: { view: CatalogView }) {
+  const { location } = view;
+  const widerRadius = location ? CATALOG_RADII_KM.find((radius) => radius > location.radiusKm) : undefined;
+  const linkClassName = "inline-flex min-h-11 items-center font-semibold text-brand hover:underline";
+  return (
+    <div className="space-y-3 rounded-2xl border border-border bg-card p-6 text-center text-muted-foreground">
+      <p>{location ? `Aucune course ne correspond à ces filtres à moins de ${location.radiusKm} km.` : "Aucune course ne correspond à ces filtres."}</p>
+      <p className="flex flex-wrap justify-center gap-x-6">
+        {location && widerRadius ? (
+          <Link href={getCatalogHref({ ...view, location: { ...location, radiusKm: widerRadius } }, 1) as Route} className={linkClassName}>Chercher à {widerRadius} km</Link>
+        ) : null}
+        <Link href="/courses" className={linkClassName}>Réinitialiser les filtres</Link>
+      </p>
+    </div>
+  );
+}
+
 export function RaceCatalogFilter({ view }: { view: CatalogView }) {
-  const eventGroups = view.groups.filter((group) => Boolean(group.eventId && group.eventName));
-  const standaloneRaces = view.groups.filter((group) => !group.eventId || !group.eventName).flatMap((group) => group.races);
-  const hasFilters = view.search.length > 0 || view.distance !== "all" || view.period !== "upcoming" || view.page > 1;
+  const eventMatches = view.matches.filter(({ group }) => Boolean(group.eventId && group.eventName));
+  const standaloneRaces = view.matches.filter(({ group }) => !group.eventId || !group.eventName).flatMap(({ group }) => group.races);
+  const { location } = view;
+  const hasFilters = view.search.length > 0 || view.distance !== "all" || view.period !== "upcoming" || location !== null || view.page > 1;
 
   return (
     <section aria-labelledby="race-catalog-heading" className="space-y-4">
@@ -160,12 +210,19 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
         action="/courses"
         method="get"
         role="search"
-        className="grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur lg:sticky lg:top-2 lg:z-10 lg:grid-cols-[minmax(0,1fr)_190px_190px_auto_auto] lg:items-end lg:gap-3 lg:p-4"
+        className="relative z-10 grid grid-cols-2 gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur lg:sticky lg:top-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] lg:items-end lg:gap-3 lg:p-4 xl:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_150px_120px_auto_auto]"
       >
         <label className="col-span-2 space-y-1 text-xs font-medium text-muted-foreground lg:col-span-1">
           Course ou lieu
           <input name="q" type="search" defaultValue={view.search} maxLength={100} placeholder="Ville, département, région, pays…" className={fieldClassName} />
         </label>
+        <CatalogLocationField
+          // A new search restarts the field from the URL.
+          key={location ? `${location.lat},${location.lng},${location.label}` : "anywhere"}
+          location={location}
+          fieldClassName={fieldClassName}
+          className="col-span-2 lg:col-span-3 xl:col-span-1"
+        />
         <label className="space-y-1 text-xs font-medium text-muted-foreground">
           Distance
           <select name="distance" defaultValue={view.distance} className={fieldClassName}>
@@ -187,11 +244,13 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
         <p className="shrink-0 text-xs text-muted-foreground sm:text-sm">{view.filteredRaceCount} course{view.filteredRaceCount !== 1 ? "s" : ""} · {view.eventGroupCount} événement{view.eventGroupCount !== 1 ? "s" : ""}</p>
       </div>
 
+      {location ? <LocationSummary view={view} location={location} /> : null}
+
       {view.filteredRaceCount ? (
         <div className="space-y-5">
-          {eventGroups.length ? (
+          {eventMatches.length ? (
             <div className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {eventGroups.map((group) => <EventRaceGroup key={group.key} group={group} />)}
+              {eventMatches.map(({ group, distanceKm }) => <EventRaceGroup key={group.key} group={group} distanceKm={distanceKm} />)}
             </div>
           ) : null}
           {standaloneRaces.length ? (
@@ -209,10 +268,7 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
           ) : null}
         </div>
       ) : (
-        <div className="space-y-3 rounded-2xl border border-border bg-card p-6 text-center text-muted-foreground">
-          <p>Aucune course ne correspond à ces filtres.</p>
-          <Link href="/courses" className="inline-flex min-h-11 items-center font-semibold text-brand hover:underline">Réinitialiser les filtres</Link>
-        </div>
+        <EmptyResults view={view} />
       )}
     </section>
   );

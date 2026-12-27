@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-27 — Courses près de moi : distance à vol d'oiseau, position arrondie avant l'URL
+
+**Contexte.** Faustin veut que le calendrier `/courses` montre les courses près de chez soi. Les événements ont une position au centre de leur commune, et les adresses de page arrivent dans les journaux et les statistiques.
+
+**Décision.** Recherche autour d'une ville ou de la position du visiteur, rayon de 25 à 200 km (100 par défaut), du plus proche au plus loin. La position n'est demandée qu'au clic, elle est arrondie à environ 10 km dans le navigateur et n'est jamais enregistrée en base. La distance est à vol d'oiseau et annoncée comme telle.
+
+**Conséquence.** Un événement sans position n'apparaît pas dans cette recherche, la page dit combien. Ces pages ne sont pas indexées. La politique de confidentialité mentionne la position approximative. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#near-me-search-2026-12-27).
+
 ## 2026-12-27 — Position des événements : remplie chaque jour, jamais devinée
 
 **Contexte.** Faustin veut trouver les courses près de chez soi et les voir sur une carte. Seuls 122 des 315 événements à venir avaient une position : elle n'était écrite que par des migrations, jamais à la création d'un événement.

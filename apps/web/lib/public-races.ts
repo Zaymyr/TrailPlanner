@@ -36,6 +36,8 @@ const eventSchema = z.object({
   location_region_code: z.string().nullable().optional(),
   location_country: z.string().nullable().optional(),
   location_country_code: z.string().nullable().optional(),
+  location_latitude: z.number().nullable().optional(),
+  location_longitude: z.number().nullable().optional(),
   race_date: z.string().nullable(),
   thumbnail_url: z.string().nullable(),
   website_url: z.string().nullable(),
@@ -75,6 +77,9 @@ export type PublicRace = {
   locationCountry: string | null;
   /** French region landing-page slug, derived from the normalized INSEE region code only. */
   regionSlug?: string | null;
+  /** Centre of the event's town, never the start line; null when unknown. */
+  latitude?: number | null;
+  longitude?: number | null;
   searchTerms: string[];
   distanceKm: number | null;
   elevationGainM: number | null;
@@ -126,6 +131,8 @@ const eventSelect = [
   "location_region_code",
   "location_country",
   "location_country_code",
+  "location_latitude",
+  "location_longitude",
   "race_date",
   "thumbnail_url",
   "website_url",
@@ -279,6 +286,8 @@ const toPublicRace = (
   locationRegion: event?.location_region ?? null,
   locationCountry: event?.location_country ?? null,
   regionSlug: event?.location_country_code === "FR" ? getFrenchRegionByCode(event.location_region_code)?.slug ?? null : null,
+  latitude: event?.location_latitude ?? null,
+  longitude: event?.location_longitude ?? null,
   searchTerms: Array.from(
     new Set(
       [

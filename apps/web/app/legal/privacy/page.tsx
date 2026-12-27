@@ -35,6 +35,11 @@ export default function PrivacyPage() {
           <li>Données de compte : e-mail, langue préférée et informations fournies lors de l&apos;inscription.</li>
           <li>Données d&apos;usage : interactions avec les pages, préférences de planification et métriques de performance.</li>
           <li>Données techniques : type de navigateur, adresse IP tronquée et identifiants de session nécessaires.</li>
+          <li>
+            Position approximative : uniquement si vous cliquez sur « Près de moi » dans le calendrier des courses. Elle est
+            arrondie à environ 10 km dans votre navigateur avant de servir à trier les courses, et n&apos;est pas enregistrée
+            dans votre compte.
+          </li>
         </ul>
       </section>
 

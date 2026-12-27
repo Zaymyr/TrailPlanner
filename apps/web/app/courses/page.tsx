@@ -76,7 +76,7 @@ export default async function CoursesPage({ searchParams }: { searchParams?: Cat
   const query = parseCatalogQuery(searchParams);
   const catalogView = getCatalogView(races, query, todayIso);
   if (query.page > catalogView.totalPages) notFound();
-  const visibleRaces = catalogView.groups.flatMap((group) => group.races);
+  const visibleRaces = catalogView.matches.flatMap(({ group }) => group.races);
   const itemListData = {
     "@context": "https://schema.org",
     "@type": "ItemList",

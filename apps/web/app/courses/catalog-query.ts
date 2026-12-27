@@ -1,3 +1,4 @@
+import { calculateDistanceKm } from "../../lib/geo-distance";
 import {
   filterPublicRaces,
   getRaceTemporalStatus,
@@ -7,6 +8,7 @@ import {
   type RacePeriodFilter,
 } from "../../lib/race-discovery";
 import type { PublicRace } from "../../lib/public-races";
+import { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM, type CatalogLocation } from "./catalog-location";
 
 export const CATALOG_GROUPS_PER_PAGE = 12;
 
@@ -17,24 +19,54 @@ export type CatalogSearchParams = {
   distance?: SearchParamValue;
   period?: SearchParamValue;
   page?: SearchParamValue;
+  lat?: SearchParamValue;
+  lng?: SearchParamValue;
+  rayon?: SearchParamValue;
+  lieu?: SearchParamValue;
 };
 
 export type CatalogQuery = {
   search: string;
   distance: RaceDistanceFilter;
   period: RacePeriodFilter;
+  location: CatalogLocation | null;
   page: number;
 };
 
+/** One event (or standalone race) kept by the filters, with its straight-line distance to the search centre. */
+export type CatalogMatch = { group: PublicRaceGroup; distanceKm: number | null };
+
 export type CatalogView = CatalogQuery & {
-  groups: PublicRaceGroup[];
+  matches: CatalogMatch[];
   filteredRaceCount: number;
+  /** Events left out of a location search because their position is unknown. */
+  unlocatedCount: number;
   eventGroupCount: number;
   totalPages: number;
   firstRacePosition: number;
 };
 
 const firstValue = (value: SearchParamValue) => (Array.isArray(value) ? value[0] : value);
+
+const parseCoordinate = (value: SearchParamValue, limit: number) => {
+  const text = firstValue(value)?.trim() ?? "";
+  if (!/^-?\d{1,3}(\.\d+)?$/.test(text)) return null;
+  const coordinate = Number(text);
+  // About one kilometre: enough for a town, and a longer value never travels through the links.
+  return Math.abs(coordinate) <= limit ? Number(coordinate.toFixed(2)) : null;
+};
+
+const parseCatalogLocation = (searchParams: CatalogSearchParams): CatalogLocation | null => {
+  const lat = parseCoordinate(searchParams.lat, 90);
+  const lng = parseCoordinate(searchParams.lng, 180);
+  if (lat === null || lng === null) return null;
+  return {
+    lat,
+    lng,
+    radiusKm: CATALOG_RADII_KM.find((radius) => String(radius) === firstValue(searchParams.rayon)) ?? DEFAULT_CATALOG_RADIUS_KM,
+    label: (firstValue(searchParams.lieu) ?? "").trim().slice(0, 80) || null,
+  };
+};
 
 export const parseCatalogQuery = (searchParams: CatalogSearchParams = {}): CatalogQuery => {
   const distanceValue = firstValue(searchParams.distance);
@@ -49,6 +81,7 @@ export const parseCatalogQuery = (searchParams: CatalogSearchParams = {}): Catal
     period: (["past", "all"] as const).includes(periodValue as "past" | "all")
       ? (periodValue as RacePeriodFilter)
       : "upcoming",
+    location: parseCatalogLocation(searchParams),
     page: Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1,
   };
 };
@@ -69,23 +102,42 @@ const orderGroups = (groups: PublicRaceGroup[], period: RacePeriodFilter, todayI
   return [...upcoming, ...undated, ...past];
 };
 
+const getGroupPosition = (group: PublicRaceGroup) => {
+  const race = group.races.find((candidate) => typeof candidate.latitude === "number" && typeof candidate.longitude === "number");
+  return race ? { lat: race.latitude as number, lng: race.longitude as number } : null;
+};
+
+/** Keeps the events inside the radius, nearest first. Equal distances keep the calendar order. */
+const applyLocation = (groups: PublicRaceGroup[], location: CatalogLocation) => {
+  const located = groups.flatMap((group) => {
+    const position = getGroupPosition(group);
+    return position ? [{ group, distanceKm: calculateDistanceKm(location.lat, location.lng, position.lat, position.lng) }] : [];
+  });
+  return {
+    matches: located
+      .filter((match) => match.distanceKm <= location.radiusKm)
+      .sort((left, right) => left.distanceKm - right.distanceKm),
+    unlocatedCount: groups.length - located.length,
+  };
+};
+
 export const getCatalogView = (races: PublicRace[], query: CatalogQuery, todayIso: string): CatalogView => {
   const filteredRaces = filterPublicRaces(races, { ...query, todayIso });
-  const allGroups = orderGroups(groupPublicRacesByEvent(filteredRaces), query.period, todayIso);
-  const totalPages = Math.max(1, Math.ceil(allGroups.length / CATALOG_GROUPS_PER_PAGE));
-  const groupOffset = (query.page - 1) * CATALOG_GROUPS_PER_PAGE;
-  const groups = allGroups.slice(groupOffset, groupOffset + CATALOG_GROUPS_PER_PAGE);
-  const firstRacePosition = allGroups
-    .slice(0, groupOffset)
-    .reduce((count, group) => count + group.races.length, 0) + 1;
+  const filteredGroups = orderGroups(groupPublicRacesByEvent(filteredRaces), query.period, todayIso);
+  const { matches: allMatches, unlocatedCount } = query.location
+    ? applyLocation(filteredGroups, query.location)
+    : { matches: filteredGroups.map((group): CatalogMatch => ({ group, distanceKm: null })), unlocatedCount: 0 };
+  const countRaces = (matches: CatalogMatch[]) => matches.reduce((count, { group }) => count + group.races.length, 0);
+  const offset = (query.page - 1) * CATALOG_GROUPS_PER_PAGE;
 
   return {
     ...query,
-    groups,
-    filteredRaceCount: filteredRaces.length,
-    eventGroupCount: allGroups.filter((group) => Boolean(group.eventId && group.eventName)).length,
-    totalPages,
-    firstRacePosition,
+    matches: allMatches.slice(offset, offset + CATALOG_GROUPS_PER_PAGE),
+    filteredRaceCount: countRaces(allMatches),
+    unlocatedCount,
+    eventGroupCount: allMatches.filter(({ group }) => Boolean(group.eventId && group.eventName)).length,
+    totalPages: Math.max(1, Math.ceil(allMatches.length / CATALOG_GROUPS_PER_PAGE)),
+    firstRacePosition: countRaces(allMatches.slice(0, offset)) + 1,
   };
 };
 
@@ -94,6 +146,12 @@ export const getCatalogHref = (query: CatalogQuery, page: number) => {
   if (query.search) params.set("q", query.search);
   if (query.distance !== "all") params.set("distance", query.distance);
   if (query.period !== "upcoming") params.set("period", query.period);
+  if (query.location) {
+    if (query.location.label) params.set("lieu", query.location.label);
+    params.set("lat", String(query.location.lat));
+    params.set("lng", String(query.location.lng));
+    if (query.location.radiusKm !== DEFAULT_CATALOG_RADIUS_KM) params.set("rayon", String(query.location.radiusKm));
+  }
   if (page > 1) params.set("page", String(page));
   const serialized = params.toString();
   return serialized ? `/courses?${serialized}` : "/courses";
