@@ -450,10 +450,23 @@ related_files:
   - apps/web/app/calculateur-glucides-trail/CarbCalculator.tsx
   - apps/web/app/calculateur-glucides-trail/carb-calculator-fun.test.ts
   - apps/web/app/calculateur-glucides-trail/CarbCalculatorLanding.tsx
+  - apps/web/app/outils/page.tsx
+  - apps/web/app/outils/tool-seo.ts
+  - apps/web/app/calculateur-km-effort/page.tsx
+  - apps/web/app/calculateur-km-effort/content.ts
+  - apps/web/app/calculateur-km-effort/KmEffortCalculator.tsx
+  - apps/web/lib/public-tools.ts
+  - apps/web/lib/public-tools.test.ts
+  - apps/web/lib/tool-course.ts
+  - apps/web/lib/tool-course.test.ts
+  - apps/web/lib/km-effort.ts
+  - apps/web/lib/km-effort.test.ts
   - apps/web/app/calculateur-temps-trail/page.tsx
   - apps/web/app/calculateur-temps-trail/content.ts
   - apps/web/app/calculateur-temps-trail/TrailTimeCalculator.tsx
   - apps/web/components/tools/ToolPage.tsx
+  - apps/web/components/tools/ToolCalculator.tsx
+  - apps/web/components/tools/ToolCourseFields.tsx
   - apps/web/components/tools/RacePicker.tsx
   - apps/web/components/tools/ToolPresetGrid.tsx
   - apps/web/components/tools/ToolResultWaiting.tsx
@@ -952,7 +965,11 @@ The calculator's bounded duration/tolerance interpolation lives in `apps/web/lib
 
 `/calculateur-temps-trail` (2026-12-27) is the public trail time calculator, a server-rendered page around a client form. The runner starts from a preset, a catalogue race (`RacePicker`) or a typed distance and D+, then gives a flat pace, a 10 km time or a UTMB Index. As on the carb calculator, nothing is shown before « Calculer » and any change hides the result. A typed course is computed in the browser with `estimateCourseTime`; a catalogue race goes through `POST /api/race-estimate` (profile and aid stations stay on the server) and falls back to the browser calculation when the route does not answer. The result shows the time, its ±10 % range, the average pace, the km-effort and the ravito passages when known. « Construire mon plan de course » is offered only when the planner can open the course: most catalogue races have no stored GPX (`PublicRace.hasPlannerGpx`), and for them the main button leads to the race page. Below the form, the method, a table of times from 10 to 170 km computed from the same engine, the limits and the FAQ are in the HTML; `WebApplication`, `BreadcrumbList` and `FAQPage` JSON-LD mirror them.
 
-`components/tools/` holds the frame shared by the public tools: `ToolPage` (header, sections, FAQ, next steps), `ToolPresetGrid`, `ToolResultWaiting`, `RunnerIcon` (also used by the carb calculator and its widget) and `RacePicker`, a small search on `GET /api/race-estimate/races` that, unlike `RaceCatalogModal`, accepts races without a GPX. Tool pages speak to the runner with « tu ».
+`/calculateur-km-effort` (2026-12-27) turns a distance and a D+ into one figure, the common km-effort (distance + D+ / 100, `lib/km-effort.ts`). The course comes from the same fields as the time calculator, the calculation stays in the browser. The result adds the D+ per kilometre, the ITRA points of that km-effort and the share of the catalogue that climbs less per kilometre (rounded to 5 %, hidden under 100 comparable races). « Calculer mon temps sur cette course » hands the course over to the time calculator. The page reads the cached catalogue (`revalidate = 900`) for its table of 11 well-known courses: labels are fixed in `REFERENCE_COURSES`, figures come from the latest published edition within 10 % of the expected distance, and a course that is not found is left out. The ITRA scale is copied from itra.run with its reading date in the code: check it there before changing it.
+
+`/outils` (2026-12-27) is the hub of the public tools, in the order a runner uses them (is it hard, how long, what to eat), then the planner. `PUBLIC_TOOLS` in `lib/public-tools.ts` is the single list behind the hub, the footer column « Outils », the sitemap and the active state of the « Outils » entry of `header-tabs.tsx` and `header-menu.tsx` (after « Planificateur »): add a tool there, and in `llms-content.ts`. `app/outils/tool-seo.ts` builds the metadata, the breadcrumb (Accueil, Outils trail, tool) and the JSON-LD of the hub, the km-effort and the time pages. The carb calculator keeps its own page and metadata for now.
+
+`components/tools/` holds the frame shared by the public tools: `ToolPage` (header, sections, FAQ, next steps), `ToolCalculator` (form and result cards, « Calculer » delay, link styles), `ToolCourseFields` (presets, race search, distance and D+, with `useToolCourse`), `ToolPresetGrid`, `ToolResultWaiting`, `RunnerIcon` (also used by the carb calculator and its widget) and `RacePicker`, a small search on `GET /api/race-estimate/races` that, unlike `RaceCatalogModal`, accepts races without a GPX. A course goes from one tool to the next through `sessionStorage` (`lib/tool-course.ts`, key `runner.toolCourse`), validated and read once: a reload starts from the default format. Tool pages speak to the runner with « tu ».
 
 `/a-propos` and `/methodologie` explain the product mission, editorial safeguards, calculator assumptions, source policy, and correction path. They are linked from the global footer and included in the sitemap to provide public trust and provenance signals.
 
@@ -1090,7 +1107,7 @@ Organizer material, bib, access, services, sponsors, partner slots, products, an
 - `RootChrome` owns the single public `<main>` landmark and its `#main-content` skip target. Route pages rendered inside it must not add a second `<main>`. `/admin` and `/admin/*` are standalone: `AdminShell` draws the only header, `<main id="admin-main">` and skip link there, so admin pages must not rely on the site header (the « Admin » entries of `header-auth.tsx` / `header-menu.tsx` still point to `/admin`).
 - Admin pages read the token with `useAdminAccessToken()` and render only once `AdminShell` has verified the session; a page component outside the shell (or a test rendering one alone) must provide `AdminAccessProvider`. Desktop navigation keeps account-only destinations, locale, theme and sign-out inside the account menu; unauthenticated organizer links target `/organisateurs`.
 - Browser-wide security headers are emitted from `next.config.mjs`. The CSP starts as `Content-Security-Policy-Report-Only` so Stripe, Supabase, PostHog, Google Analytics and Cloudinary violations can be observed before enforcement.
-- The shared footer uses grouped, 44 px-tall links laid out in two columns from phone width (brand and support line spanning both) and the canonical support address. Cookie consent is a full-width bottom bar so it does not cover the central reading column.
+- The shared footer uses grouped, 44 px-tall links laid out in two columns from phone width (brand and support line spanning both), three from `sm`, then one row from `lg` with a wider first column so that the canonical support address fits. Cookie consent is a full-width bottom bar so it does not cover the central reading column.
 
 - Keep the public legal identity synchronized with the current business registration and tax regime. Consumer mediation details must not be invented; add the selected mediator before treating the B2C legal surface as complete.
 - Admin publication management distinguishes operational Admin, payment Stripe, payment by bank transfer, and Offert. Stripe and bank-transfer origins remain derived from valid payment history; the organizer header renders Admin and Offert separately.
@@ -1496,3 +1513,9 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 New public page `/calculateur-temps-trail` and route `GET /api/race-estimate/races`, described above with the carb calculator. The page is in the sitemap, `/llms.txt` and the footer, and linked from `/methodologie`, the carb calculator and the blog guide `estimer-temps-trail-dplus`. No table, RLS or auth change.
+
+## Tools hub and km-effort calculator (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+New public pages `/outils` and `/calculateur-km-effort`, described above with the other tools, new « Outils » entry in the site navigation and new footer column. Both pages are in the sitemap and `/llms.txt`; the km-effort page is linked from `/methodologie`, the time calculator and the blog guide `estimer-temps-trail-dplus`. No table, RLS, auth or API route change.

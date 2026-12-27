@@ -110,7 +110,7 @@ export function getRaceTemporalStatus(race: PublicRace, todayIso: string): RaceT
   return race.date.slice(0, 10) < todayIso ? "past" : "upcoming";
 }
 
-const normalizeCatalogSearch = (value: string) =>
+export const normalizeCatalogSearch = (value: string) =>
   value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

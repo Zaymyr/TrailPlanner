@@ -48,6 +48,10 @@ export default function MethodologyPage() {
               par l’allure confortable du coureur sur le plat.
             </p>
             <p>
+              Les km-effort affichés par nos outils suivent la formule courante, distance + D+ ÷ 100. Ils servent à
+              comparer deux parcours et ne comptent ni la descente ni la fatigue, contrairement au calcul du temps.
+            </p>
+            <p>
               Après 7 heures d’effort, l’allure baisse progressivement, jusqu’à 30 % à partir de 22 heures. Le calcul
               avance par étapes de 5 km au plus pour appliquer cette fatigue tout au long du parcours. Les temps sont
               donnés hors arrêts aux ravitos.

@@ -539,3 +539,5 @@ Product catalogue grid (2026-12-13): `/settings` becomes a filterable card grid 
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
 
 Shared tool components (2026-12-27): the presets, the waiting card and the runner icon of `CarbCalculator.tsx` moved to `apps/web/components/tools/`, shared with the trail time calculator. Same markup and texts, on the page and in the widget; the estimate is unchanged.
+
+Public tools navigation (2026-12-27): `locales/fr.ts` and `locales/en.ts` gain only `navigation.tools` (« Outils » / « Tools »). No change to this document's subject.

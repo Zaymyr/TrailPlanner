@@ -693,7 +693,7 @@ Helpers in `apps/web/lib/product-analytics.ts`, consent-gated like the other web
 
 | Event | Where | Properties |
 |---|---|---|
-| `tool calculated` | `/calculateur-temps-trail`, each displayed result | `tool: trail_time`, `input` (pace, flat10k, utmb), `source_race` when a catalogue race was chosen |
-| `tool cta clicked` | the links under the result | `tool`, `target` (planner, race_page, carb_calculator), `source_race` |
+| `tool calculated` | `/calculateur-temps-trail` and `/calculateur-km-effort`, each displayed result | `tool` (trail_time, km_effort), `input` (trail_time: pace, flat10k, utmb; km_effort: race, figures), `source_race` when a catalogue race was chosen |
+| `tool cta clicked` | the links under the result | `tool`, `target` (planner, race_page, carb_calculator, trail_time_calculator), `source_race` |
 
-Reading: `tool calculated` -> `tool cta clicked` (planner) -> `quick estimate completed` -> `sign up completed`.
+Reading: `tool calculated` (km_effort) -> `tool cta clicked` (trail_time_calculator) -> `tool calculated` (trail_time) -> `tool cta clicked` (planner) -> `quick estimate completed` -> `sign up completed`.
