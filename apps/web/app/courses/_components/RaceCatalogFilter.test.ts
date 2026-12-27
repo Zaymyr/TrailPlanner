@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
 
 import type { PublicRace } from "../../../lib/public-races";
-import { getEventDateLabel, getEventLocationLabel } from "./catalog-display";
+import { getEventDateLabel, getEventLocationLabel, getFormatsRangeLabel } from "./catalog-display";
+import { EventRaceGroup } from "./RaceCatalogFilter";
 
 const race = (overrides: Partial<PublicRace>): PublicRace => ({
   id: crypto.randomUUID(),
@@ -26,6 +29,12 @@ const race = (overrides: Partial<PublicRace>): PublicRace => ({
   eventWebsiteUrl: null,
   updatedAt: null,
   ...overrides,
+});
+
+vi.mock("server-only", () => ({}));
+// The components rely on Next's automatic JSX runtime; the test transform needs React in scope.
+vi.hoisted(async () => {
+  (globalThis as { React?: unknown }).React = await import("react");
 });
 
 describe("catalog event labels", () => {
@@ -71,5 +80,35 @@ describe("format label within its event", () => {
     expect(getFormatLabelWithinEvent("Trail du Lac", "Festival des Cimes")).toBe("Trail du Lac");
     expect(getFormatLabelWithinEvent("SaintéLyon", "SaintéLyon")).toBe("SaintéLyon");
     expect(getFormatLabelWithinEvent("Course", null)).toBe("Course");
+  });
+});
+
+describe("collapsed formats", () => {
+  const renderGroup = (races: PublicRace[]) => renderToStaticMarkup(createElement(EventRaceGroup, {
+    group: { key: "event", eventId: races[0].eventId, editionId: races[0].editionId, eventName: "Événement", races },
+  }));
+
+  it("keeps every format link in the HTML of a closed disclosure", () => {
+    const html = renderGroup(["a", "b", "c", "d"].map((slug) => race({ slug })));
+    const details = html.slice(html.indexOf("<details"), html.indexOf("</details>"));
+    expect(details).toMatch(/^<details class="[^"]*">/);
+    expect(details).toContain("Voir les 4 formats");
+    for (const slug of ["a", "b", "c", "d"]) expect(details).toContain(`href="/courses/${slug}"`);
+  });
+
+  it("shows the only format of an event without a disclosure", () => {
+    const html = renderGroup([race({ slug: "solo" })]);
+    expect(html).not.toContain("<details");
+    expect(html).toContain('href="/courses/solo"');
+  });
+
+  it("recaps the distance range and the highest D+, skipping unknown values", () => {
+    expect(getFormatsRangeLabel([
+      { distanceKm: 12.5, elevationGainM: null },
+      { distanceKm: 80, elevationGainM: 950 },
+      { distanceKm: null, elevationGainM: 0 },
+    ])).toBe("12,5 à 80 km · jusqu’à 950 m D+");
+    expect(getFormatsRangeLabel([{ distanceKm: 10, elevationGainM: null }, { distanceKm: 10, elevationGainM: null }])).toBe("10 km");
+    expect(getFormatsRangeLabel([{ distanceKm: null, elevationGainM: null }])).toBeNull();
   });
 });

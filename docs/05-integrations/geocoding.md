@@ -25,6 +25,12 @@ related_files:
   - supabase/migrations/20260910082051_backfill_catalog_race_event_geography.sql
   - supabase/migrations/20260910103118_enrich_catalog_through_may_2027.sql
   - supabase/migrations/20260910083131_correct_translantau_country_code.sql
+  - supabase/migrations/20261227210000_schedule_event_geography.sql
+  - supabase/migrations/20261227210100_locate_reviewed_catalog_events.sql
+  - apps/web/lib/event-geography.ts
+  - apps/web/lib/event-geography.test.ts
+  - apps/web/app/api/cron/event-geography/route.ts
+  - apps/web/app/api/cron/event-geography/route.test.ts
   - apps/web/app/organizer/_components/dashboard/structured-content-editors.tsx
   - apps/mobile/lib/racebook.ts
   - apps/mobile/lib/fetchWithTimeout.ts
@@ -150,6 +156,21 @@ The initial 2026-09-10 enrichment uses `geo.api.gouv.fr` administrative data and
 
 The public `/courses` search reads only the normalized locality names alongside public format/event location strings. It does not expose or search coordinates, organizer JSON, or stable codes, and it does not turn text matching into a claim of exact geographic containment.
 
+### Daily job: missing coordinates (2026-12-27)
+
+<!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`POST /api/cron/event-geography` (pg_cron `event-geography`, 04:27 UTC, `CRON_SECRET`; manual run in `/admin/system/maintenance`) runs `fillMissingEventGeography` (`apps/web/lib/event-geography.ts`). Before it, only migrations wrote coordinates: a new event, or an event whose label was edited (the trigger clears its geography), stayed without a position. On 2026-12-27, 122 of the 315 upcoming public events had one.
+
+- **Scope**: `race_events` without `location_latitude`, French or without a country code. Foreign events are never touched by the job.
+- **Commune to look for** (`getCommuneTarget`): `location_city` plus the department (code, else name). Without a curated city, only two explicit label shapes ending with « France » are read: « …, 58370 Glux-en-Glenne, France » and « Commune, Département[, Région], France ». Anything else is reported, not guessed. A Corsican postcode alone is not enough (20xxx covers 2A and 2B).
+- **Match** (`matchCommune`): exact name in the department register of `geo.api.gouv.fr`, ignoring accents, case and punctuation. No match or several matches: nothing is written. The name decides, never the stored `location_city_code` alone: eight rows held a postcode there, and a postcode can be the INSEE code of another commune.
+- **Write**: coordinates of the commune centre, the proven INSEE commune code, and the normalized fields still empty. Existing names are kept. The `PATCH` filters on `location`, `location_city` and `location_latitude is null`, so an edit made in the meantime wins. The public catalog cache is refreshed once.
+- **Result**: `{ scanned, updated, skipped, unresolved[] }`. `no_exact_locality` and `no_exact_commune` are normal and logged (HTTP 200); `department_unavailable` and `update_failed` answer 502. The next daily run tries again.
+- **To locate an unresolved event**: put the official commune name in `location_city` (and the department), the job does the rest.
+
+`20261227210100_locate_reviewed_catalog_events.sql` holds the reviewed exceptions: the official commune name of eight French events (resorts, hamlets, unofficial spellings), and the town coordinates of 34 foreign events from GeoNames (geonames.org, CC BY 4.0, matched on country and exact town name). Any public page that shows these positions must credit GeoNames. Multi-commune starts, islands, parks and villages absent from GeoNames stay without coordinates.
+
 ## Gotchas
 
 - The location-search route rate limits with the DB-backed `checkRateLimitAsync` (30 requests per minute per IP, in-memory fallback), since the in-memory map is ineffective across serverless instances.
@@ -160,7 +181,7 @@ The public `/courses` search reads only the normalized locality names alongside 
 - Do not confuse format-location inheritance with access inheritance. Format access uses its own `access.overrideEnabled` flag and may copy event start/finish access metadata only when the organizer enables a specific access value.
 - The same access override gates format-specific runner information on mobile; disabling it preserves both runner text and geocoded access metadata while hiding the runner-info block.
 - Do not replace the canonical text fields with geocoded JSON. Publication and normal text display still depend on the string fields.
-- Do not use free-text parsing as a fallback for exact catalog geography. A missing normalized field means “not curated yet,” not permission to guess.
+- Do not use free-text parsing as a fallback for exact catalog geography. A missing normalized field means “not curated yet,” not permission to guess. The daily job reads only the two explicit label shapes above, and only an exact match in the official register is written.
 - Do not promote country-level international evidence into a city anchor. Venues, islands, provinces and multi-city races require separate locality verification before nearby-city discovery is enabled.
 - Commune-centre coordinates are approximate discovery anchors, not exact start lines, course geometry or routing distances.
 - Do not assume every historical organizer row has geocoded metadata or a `bibPickup.locations[]` array; old single-location rows should parse through the legacy fallback without losing their free-text schedule.

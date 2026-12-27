@@ -23,6 +23,7 @@ vi.mock("../../../cron/lundi-reel-automation/route", () => ({ GET: vi.fn() }));
 vi.mock("../../../cron/flyover-orders/route", () => ({ GET: vi.fn() }));
 vi.mock("../../../cron/organizer-import-cleanup/route", () => ({ GET: vi.fn() }));
 vi.mock("../../../cron/social-posts-publish/route", () => ({ GET: vi.fn() }));
+vi.mock("../../../cron/event-geography/route", () => ({ GET: vi.fn() }));
 
 import { POST } from "./route";
 

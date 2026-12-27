@@ -5,6 +5,7 @@ title: race_events Table
 scope: database
 
 last_verified: 2026-12-21
+# Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. Display only: no read, schema, RLS or visibility change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
 # Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list was lenient until 2026-12-24.
@@ -212,7 +213,7 @@ The mobile Livret may separately load an owner's linked plan for personal reflec
 | `location_department`, `location_department_code` | nullable `text` | paired curated values | Normalized French department or equivalent second-level area. |
 | `location_region`, `location_region_code` | nullable `text` | paired curated values | Normalized French region or equivalent first-level area. |
 | `location_country`, `location_country_code` | nullable `text` | country code is checked as two uppercase letters | Normalized country identity. |
-| `location_latitude`, `location_longitude` | nullable `double precision` | valid ranges; both null or both present | Approximate event anchor used for nearby-city discovery. |
+| `location_latitude`, `location_longitude` | nullable `double precision` | valid ranges; both null or both present | Approximate event anchor used for nearby-city discovery. Since 2026-12-27 the daily job `event-geography` fills missing French values, see [Geocoding](../../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27). |
 | `slug` | `text` not null | unique `race_events_slug_key`; `race_events_slug_format_check` (lowercase ASCII words joined by single hyphens, 1-160 characters); added by `20261122230000_add_race_event_slugs_and_region_codes.sql` | Durable year-free public slug of the event hub `/courses/evenements/<slug>`. Generated on insert by `build_race_event_slug(name)` (accents folded, trailing edition year stripped), suffixed with the first 8 hex characters of the id on a collision; never changed afterwards. |
 | `short_name` | nullable `text` | `race_events_short_name_check`: null, or 1-40 characters once trimmed and no « … »; added by `20261119150000_add_race_events_short_name.sql` | Short event name shown by the admin reel hook (« Nom court (vidéo) »). Null: the reel derives one from `name` (`getReelShortName`). |
 
