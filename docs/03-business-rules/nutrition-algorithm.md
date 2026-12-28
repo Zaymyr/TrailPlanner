@@ -558,3 +558,9 @@ Section durations, hence carbs, water and sodium targets, now count the climb an
 <!-- NEEDS REVIEW: 2026-12-27 — this section and « Quick Carb Calculator » were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The explanations around the public tool are described in [Quick Carb Calculator](#quick-carb-calculator). `estimateCarbs`, its duration range, the presets and the equivalents are unchanged, on the page and in the widget.
+
+## Race results and next race (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`plan/new` can receive the corrected flat pace of a race result. It changes the pace of the new plan, hence its durations and totals; the hourly targets and every nutrition rule are unchanged. See [Race Results](race-results.md).

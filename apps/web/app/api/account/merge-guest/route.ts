@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { withSecurityHeaders } from "../../../../lib/http";
-import { moveGuestOwnedReferences } from "../../../../lib/guest-merge";
+import { mergeGuestRaceResults, moveGuestOwnedReferences } from "../../../../lib/guest-merge";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -289,6 +289,8 @@ export async function POST(request: NextRequest) {
   try {
     await mergeProfiles(adminClient, sourceUser.id, targetUser.id);
     await mergeFavoriteProducts(adminClient, sourceUser.id, targetUser.id);
+
+    await mergeGuestRaceResults(adminClient, sourceUser.id, targetUser.id);
 
     await moveGuestOwnedReferences(adminClient, sourceUser.id, targetUser.id);
 

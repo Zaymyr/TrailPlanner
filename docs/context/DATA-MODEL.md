@@ -45,6 +45,11 @@ No generated Supabase types file (`Database` type) exists in the repo; code uses
 - Purpose: per-plan aid station snapshot.
 - Key columns: `plan_id` → `race_plans` (cascade), `name`, `km`, `water_available`, `notes`, `order_index`. No product columns.
 
+### race_results — [doc](../02-database/tables/race-results.md)
+- Purpose: the real time a runner types after a race (one row per runner and format).
+- Key columns: `user_id`, `race_id` (composite PK), `status` finished/dnf/dns, `finish_minutes`, `stop_minutes`, `planned_minutes`.
+- RLS: owner only (incl. anonymous users).
+
 Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
 
 ## Products — [doc](../02-database/tables/products.md)

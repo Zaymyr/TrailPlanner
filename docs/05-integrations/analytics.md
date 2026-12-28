@@ -699,3 +699,19 @@ Helpers in `apps/web/lib/product-analytics.ts`, consent-gated like the other web
 | `tool cta clicked` | the links under the result, and « Tu ne connais pas ton temps ? » in the carb form | `tool`, `target` (planner, race_page, carb_calculator, trail_time_calculator, cutoff_calculator), `source_race` |
 
 Reading: `tool calculated` (km_effort) -> `tool cta clicked` (trail_time_calculator) -> `tool calculated` (trail_time) -> `tool cta clicked` (planner) -> `quick estimate completed` -> `sign up completed`.
+
+## Race results (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Mobile, in « Mes courses ». The time typed by the runner is never sent, only its gap with the plan in percent.
+
+| Event | When | Properties |
+|---|---|---|
+| `race result question viewed` | the question is shown for a race, once per screen life | `race_id` |
+| `race result answered` | the answer is saved | `race_id`, `status` (finished, dnf, dns), `gap_percent` (finished only) |
+| `race result nearby races viewed` | the list of races is shown | `race_id`, `nearby_race_count` |
+| `race result pace accepted` | the profile pace was changed | `race_id`, `previous_pace_seconds_per_km`, `new_pace_seconds_per_km` |
+| `race result next race clicked` | « Préparer » | `race_id`, `next_race_id`, `position`, `away_km` |
+
+`plan created` gains the source `race_result`. Reading: question viewed -> answered -> next race clicked -> `plan created` (source `race_result`). Rules: [Race Results](../03-business-rules/race-results.md).

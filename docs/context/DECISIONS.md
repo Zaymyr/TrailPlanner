@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-28 — Après la course : le temps réel fait revenir le coureur
+
+**Contexte.** Au 28 décembre, 13 coureurs sur 530 ont un plan sur un deuxième événement, et aucun résultat n'était enregistré. Les rappels envoyés par le serveur échouaient chaque jour depuis fin septembre.
+
+**Décision.** Le lendemain de la course, l'appli demande « Tu as mis combien ? », propose une allure corrigée et montre trois courses proches avec un temps estimé. Le résultat n'est lisible que par le coureur, et son allure ne change que s'il accepte. Un message est envoyé seulement s'il aide pour une course précise : « Ton prochain plan t'attend » disparaît du serveur, avec un rappel par téléphone et 200 envois au plus par jour. Le calendrier complet (3 semaines avant, 3 jours avant, avis, 30 jours après) suit dans une deuxième PR, avec 4 notifications au plus par course.
+
+**Conséquence.** Les temps estimés sont des fourchettes de ±10 %. Les courses proches partent du lieu de l'événement, jamais de la position du téléphone. La fonction `push-reminders` doit être déployée à la main après la migration. Détail : [race-results.md](../03-business-rules/race-results.md), [supabase-edge-functions.md](../05-integrations/supabase-edge-functions.md).
+
 ## 2026-12-28 — Performance : purge ciblée, démarrage expliqué à l'écran, lectures admin partagées
 
 **Contexte.** L'audit du 23 décembre montre trois attentes : 58 % des visites de fiches course attendaient un recalcul, l'appli attendait la mise à jour au démarrage sans limite, et la console admin approchait le délai SQL de 8 s.

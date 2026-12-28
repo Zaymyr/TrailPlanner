@@ -20,3 +20,26 @@ export async function moveGuestOwnedReferences(
     if (error) throw error;
   }
 }
+
+/**
+ * Race results are unique per runner and race, so they cannot be moved with a plain owner update: when both
+ * accounts answered for the same race, the answer of the real account is kept.
+ */
+export async function mergeGuestRaceResults(
+  adminClient: SupabaseClient,
+  sourceUserId: string,
+  targetUserId: string
+) {
+  const { data, error } = await adminClient
+    .from("race_results")
+    .select("race_id, status, finish_minutes, stop_minutes, planned_minutes, created_at, updated_at")
+    .eq("user_id", sourceUserId);
+  if (error) throw error;
+  if (!data?.length) return;
+
+  const { error: upsertError } = await adminClient.from("race_results").upsert(
+    data.map((row) => ({ ...row, user_id: targetUserId })),
+    { onConflict: "user_id,race_id", ignoreDuplicates: true }
+  );
+  if (upsertError) throw upsertError;
+}

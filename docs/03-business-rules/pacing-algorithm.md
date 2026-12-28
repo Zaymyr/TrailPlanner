@@ -195,3 +195,9 @@ This is onboarding guidance, not the full planner segment model.
 - [Plan Storage](plan-storage.md)
 - [race_plans](../02-database/tables/race-plans.md)
 - [Packages](../01-architecture/packages.md)
+
+## From a real time to a flat pace (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`solveFlatPace` runs the pace engine backwards: it searches the flat pace that gives the real moving time. The engine itself is unchanged and is not calibrated with the real times. See [Race Results](race-results.md).

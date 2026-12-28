@@ -73,6 +73,7 @@ related_tables:
   - race_event_updates
   - race_event_update_reads
   - racebook_gear_checks
+  - race_results
   - products
   - user_favorite_race_events
   - user_profiles
@@ -143,6 +144,7 @@ User-owned tables include:
 - `race_event_updates.created_by`
 - `race_event_update_reads.user_id`
 - `racebook_gear_checks.user_id`
+- `race_results.user_id`
 - `organizer_import_sessions.created_by`
 - `organizer_import_usage.user_id`
 
@@ -255,6 +257,8 @@ Organizer portal tables added by `20260528120000_add_organizer_portal.sql` relat
 - `race_event_update_reads.user_id -> user_profiles(user_id) on delete cascade`
 - `racebook_gear_checks.user_id -> user_profiles(user_id) on delete cascade`
 - `racebook_gear_checks.race_id -> races(id) on delete cascade`
+- `race_results.user_id -> user_profiles(user_id) on delete cascade`
+- `race_results.race_id -> races(id) on delete cascade`
 - `race_aid_station_products.race_aid_station_id -> race_aid_stations(id) on delete cascade`
 - `race_aid_station_products.product_id -> products(id) on delete cascade`
 - `organizer_import_sessions.event_id -> race_events(id) on delete cascade`

@@ -1,9 +1,28 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
+import {
+  addDays,
+  buildRaceResultReminderCopy,
+  chunkArray,
+  FILTER_CHUNK_SIZE,
+  getReminderRaceName,
+  isUnfinishedPlanReminderDue,
+  limitReminders,
+  parisDay,
+  RACE_RESULT_MAX_DAYS,
+  RACE_RESULT_MIN_DAYS,
+  selectRaceResultPlans,
+  UNFINISHED_PLAN_MAX_AGE_MS,
+  UNFINISHED_PLAN_MIN_AGE_MS,
+  type ReminderPlan,
+} from "./push-reminder-rules.ts";
+
 const EXPO_PUSH_API_URL = "https://exp.host/--/api/v2/push/send";
-const INACTIVITY_REMINDER_DELAY_MS = 72 * 60 * 60 * 1000;
-const UNFINISHED_PLAN_REMINDER_DELAY_MS = 24 * 60 * 60 * 1000;
 const EXPO_PUSH_CHUNK_SIZE = 100;
+/** Supabase's Data API caps every read at 1000 rows by default. */
+const READ_PAGE_SIZE = 500;
+const DEVICE_COLUMNS =
+  "id,user_id,expo_push_token,platform,locale,app_version,notifications_enabled,last_seen_at";
 
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -14,7 +33,7 @@ const corsHeaders = {
 
 type PushPlatform = "ios" | "android";
 type PushLocale = "fr" | "en";
-type PushNotificationKind = "inactive-user" | "unfinished-plan";
+type PushNotificationKind = "race-result" | "unfinished-plan";
 
 type PushDeviceRow = {
   id: string;
@@ -27,11 +46,7 @@ type PushDeviceRow = {
   last_seen_at: string;
 };
 
-type PushPlanRow = {
-  id: string;
-  user_id: string;
-  name: string;
-  updated_at: string;
+type PushPlanRow = ReminderPlan & {
   planner_values: PlannerValuesLike | null;
 };
 
@@ -213,43 +228,6 @@ function isIncompletePlan(plannerValues?: PlannerValuesLike | null) {
   return getPlannerSupplyCount(plannerValues) === 0;
 }
 
-function chunkArray<T>(items: T[], chunkSize: number) {
-  const chunks: T[][] = [];
-
-  for (let index = 0; index < items.length; index += chunkSize) {
-    chunks.push(items.slice(index, index + chunkSize));
-  }
-
-  return chunks;
-}
-
-function dedupePendingRemindersByToken(reminders: PendingReminder[]) {
-  const seenReminderKeys = new Set<string>();
-  return reminders.filter((reminder) => {
-    const key = `${reminder.expoPushToken}:${reminder.dedupeKey}`;
-    if (seenReminderKeys.has(key)) {
-      return false;
-    }
-
-    seenReminderKeys.add(key);
-    return true;
-  });
-}
-
-function buildInactiveReminderCopy(locale: PushLocale) {
-  if (locale === "fr") {
-    return {
-      title: "Ton prochain plan t’attend",
-      body: "Cela fait quelques jours. Reviens voir ton plan pour reprendre ta préparation.",
-    };
-  }
-
-  return {
-    title: "Your next plan is waiting",
-    body: "It has been a few days. Come back to review your plan and keep your build going.",
-  };
-}
-
 function buildUnfinishedPlanReminderCopy(locale: PushLocale, planName: string) {
   if (locale === "fr") {
     return {
@@ -264,23 +242,26 @@ function buildUnfinishedPlanReminderCopy(locale: PushLocale, planName: string) {
   };
 }
 
-async function fetchExistingDedupes(pushDeviceIds: string[], dedupeKeys: string[]) {
-  if (pushDeviceIds.length === 0 || dedupeKeys.length === 0) {
-    return new Set<string>();
+async function fetchExistingDedupes(reminders: PendingReminder[]) {
+  const existing = new Set<string>();
+
+  for (const chunk of chunkArray(reminders, FILTER_CHUNK_SIZE)) {
+    const { data, error } = await serviceClient
+      .from("push_notification_events")
+      .select("push_device_id,dedupe_key")
+      .in("push_device_id", [...new Set(chunk.map((reminder) => reminder.pushDeviceId))])
+      .in("dedupe_key", [...new Set(chunk.map((reminder) => reminder.dedupeKey))]);
+
+    if (error) {
+      throw error;
+    }
+
+    for (const row of (data ?? []) as Array<{ push_device_id: string; dedupe_key: string }>) {
+      existing.add(`${row.push_device_id}:${row.dedupe_key}`);
+    }
   }
 
-  const { data, error } = await serviceClient
-    .from("push_notification_events")
-    .select("push_device_id,dedupe_key")
-    .in("push_device_id", pushDeviceIds)
-    .in("dedupe_key", dedupeKeys);
-
-  if (error) {
-    throw error;
-  }
-
-  const rows = (data ?? []) as Array<{ push_device_id: string; dedupe_key: string }>;
-  return new Set(rows.map((row) => `${row.push_device_id}:${row.dedupe_key}`));
+  return existing;
 }
 
 async function storeNotificationEvents(reminders: PendingReminder[], results: ExpoPushResult[]) {
@@ -328,13 +309,15 @@ async function disableDevicesByToken(tokens: string[]) {
     return 0;
   }
 
-  const { error } = await serviceClient
-    .from("push_devices")
-    .update({ notifications_enabled: false })
-    .in("expo_push_token", tokens);
+  for (const chunk of chunkArray(tokens, FILTER_CHUNK_SIZE)) {
+    const { error } = await serviceClient
+      .from("push_devices")
+      .update({ notifications_enabled: false })
+      .in("expo_push_token", chunk);
 
-  if (error) {
-    throw error;
+    if (error) {
+      throw error;
+    }
   }
 
   return tokens.length;
@@ -390,112 +373,151 @@ async function sendExpoPushMessages(messages: ExpoPushMessage[]) {
   return results;
 }
 
-async function fetchInactiveDevices(cutoffIso: string) {
-  const { data, error } = await serviceClient
-    .from("push_devices")
-    .select("id,user_id,expo_push_token,platform,locale,app_version,notifications_enabled,last_seen_at")
-    .eq("notifications_enabled", true)
-    .lte("last_seen_at", cutoffIso);
+const REMINDER_PLAN_COLUMNS = "id,user_id,name,updated_at,race_id,planner_values";
 
-  if (error) {
-    throw error;
+/** Plans whose race took place in the last few days. */
+async function fetchRecentlyRacedPlans(now: Date) {
+  const today = parisDay(now);
+  const plans: PushPlanRow[] = [];
+
+  for (let from = 0; ; from += READ_PAGE_SIZE) {
+    const { data, error } = await serviceClient
+      .from("race_plans")
+      .select(`${REMINDER_PLAN_COLUMNS},races!inner(name,race_date,distance_km,race_events(name))`)
+      .gte("races.race_date", addDays(today, -RACE_RESULT_MAX_DAYS))
+      .lte("races.race_date", addDays(today, -RACE_RESULT_MIN_DAYS))
+      .order("id")
+      .range(from, from + READ_PAGE_SIZE - 1);
+
+    if (error) {
+      throw error;
+    }
+
+    const page = (data ?? []) as unknown as PushPlanRow[];
+    plans.push(...page);
+    if (page.length < READ_PAGE_SIZE) {
+      return plans;
+    }
   }
-
-  return (data ?? []) as PushDeviceRow[];
 }
 
-async function fetchLatestIncompletePlans(cutoffIso: string) {
-  const { data, error } = await serviceClient
-    .from("race_plans")
-    .select("id,user_id,name,updated_at,planner_values")
-    .lte("updated_at", cutoffIso)
-    .order("updated_at", { ascending: false });
+async function fetchAnsweredRaces(plans: PushPlanRow[]) {
+  const answered = new Set<string>();
+  const raceIds = [...new Set(plans.flatMap((plan) => (plan.race_id ? [plan.race_id] : [])))];
 
-  if (error) {
-    throw error;
+  for (const chunk of chunkArray(raceIds, FILTER_CHUNK_SIZE)) {
+    for (let from = 0; ; from += READ_PAGE_SIZE) {
+      const { data, error } = await serviceClient
+        .from("race_results")
+        .select("user_id,race_id")
+        .in("race_id", chunk)
+        .order("race_id")
+        .order("user_id")
+        .range(from, from + READ_PAGE_SIZE - 1);
+
+      if (error) {
+        throw error;
+      }
+
+      const page = (data ?? []) as Array<{ user_id: string; race_id: string }>;
+      page.forEach((row) => answered.add(`${row.user_id}:${row.race_id}`));
+      if (page.length < READ_PAGE_SIZE) {
+        break;
+      }
+    }
   }
 
+  return answered;
+}
+
+async function fetchLatestIncompletePlans(now: Date) {
   const latestByUserId = new Map<string, PushPlanRow>();
-  for (const row of (data ?? []) as PushPlanRow[]) {
-    if (latestByUserId.has(row.user_id)) {
-      continue;
+
+  for (let from = 0; ; from += READ_PAGE_SIZE) {
+    const { data, error } = await serviceClient
+      .from("race_plans")
+      .select(`${REMINDER_PLAN_COLUMNS},races(name,race_date,distance_km,race_events(name))`)
+      .gte("updated_at", new Date(now.getTime() - UNFINISHED_PLAN_MAX_AGE_MS).toISOString())
+      .lte("updated_at", new Date(now.getTime() - UNFINISHED_PLAN_MIN_AGE_MS).toISOString())
+      .order("updated_at", { ascending: false })
+      .order("id")
+      .range(from, from + READ_PAGE_SIZE - 1);
+
+    if (error) {
+      throw error;
     }
 
-    if (!isIncompletePlan(row.planner_values)) {
-      continue;
+    const page = (data ?? []) as unknown as PushPlanRow[];
+    for (const plan of page) {
+      if (latestByUserId.has(plan.user_id)) continue;
+      if (!isIncompletePlan(plan.planner_values) || !isUnfinishedPlanReminderDue(plan, now)) continue;
+      latestByUserId.set(plan.user_id, plan);
     }
-
-    latestByUserId.set(row.user_id, row);
+    if (page.length < READ_PAGE_SIZE) {
+      return [...latestByUserId.values()];
+    }
   }
-
-  return [...latestByUserId.values()];
 }
 
-async function fetchEnabledDevicesForUsers(userIds: string[]) {
-  if (userIds.length === 0) {
-    return [];
-  }
-
-  const { data, error } = await serviceClient
-    .from("push_devices")
-    .select("id,user_id,expo_push_token,platform,locale,app_version,notifications_enabled,last_seen_at")
-    .eq("notifications_enabled", true)
-    .in("user_id", userIds);
-
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []) as PushDeviceRow[];
-}
-
-async function buildPendingReminders() {
-  const inactivityCutoffIso = new Date(Date.now() - INACTIVITY_REMINDER_DELAY_MS).toISOString();
-  const unfinishedPlanCutoffIso = new Date(Date.now() - UNFINISHED_PLAN_REMINDER_DELAY_MS).toISOString();
-
-  const inactiveDevices = await fetchInactiveDevices(inactivityCutoffIso);
-  const incompletePlans = await fetchLatestIncompletePlans(unfinishedPlanCutoffIso);
-  const usersWithIncompletePlans = new Set(incompletePlans.map((plan) => plan.user_id));
-  const devicesForIncompletePlans = await fetchEnabledDevicesForUsers(incompletePlans.map((plan) => plan.user_id));
+async function fetchEnabledDevicesByUser(userIds: string[]) {
   const devicesByUserId = new Map<string, PushDeviceRow[]>();
 
-  devicesForIncompletePlans.forEach((device) => {
-    const current = devicesByUserId.get(device.user_id) ?? [];
-    current.push(device);
-    devicesByUserId.set(device.user_id, current);
-  });
+  for (const chunk of chunkArray([...new Set(userIds)], FILTER_CHUNK_SIZE)) {
+    const { data, error } = await serviceClient
+      .from("push_devices")
+      .select(DEVICE_COLUMNS)
+      .eq("notifications_enabled", true)
+      .in("user_id", chunk);
+
+    if (error) {
+      throw error;
+    }
+
+    for (const device of (data ?? []) as PushDeviceRow[]) {
+      devicesByUserId.set(device.user_id, [...(devicesByUserId.get(device.user_id) ?? []), device]);
+    }
+  }
+
+  return devicesByUserId;
+}
+
+/** Most useful reminder first: `limitReminders` keeps one per device. */
+async function buildPendingReminders(now: Date) {
+  const racedPlans = await fetchRecentlyRacedPlans(now);
+  const resultPlans = selectRaceResultPlans(racedPlans, await fetchAnsweredRaces(racedPlans), now);
+  const incompletePlans = await fetchLatestIncompletePlans(now);
+  const devicesByUserId = await fetchEnabledDevicesByUser(
+    [...resultPlans, ...incompletePlans].map((plan) => plan.user_id),
+  );
 
   const pendingReminders: PendingReminder[] = [];
 
-  inactiveDevices.forEach((device) => {
-    if (usersWithIncompletePlans.has(device.user_id)) {
-      return;
-    }
-
-    const locale = normalizeLocale(device.locale);
-    const copy = buildInactiveReminderCopy(locale);
-    pendingReminders.push({
-      userId: device.user_id,
-      pushDeviceId: device.id,
-      expoPushToken: device.expo_push_token,
-      dedupeKey: `inactive-user:${device.last_seen_at}`,
-      kind: "inactive-user",
-      href: "/(app)/plans",
-      title: copy.title,
-      body: copy.body,
-      payload: {
+  resultPlans.forEach((plan) => {
+    (devicesByUserId.get(plan.user_id) ?? []).forEach((device) => {
+      const copy = buildRaceResultReminderCopy(normalizeLocale(device.locale), getReminderRaceName(plan));
+      pendingReminders.push({
+        userId: device.user_id,
+        pushDeviceId: device.id,
+        expoPushToken: device.expo_push_token,
+        dedupeKey: `race-result:${plan.race_id}`,
+        kind: "race-result",
+        planId: plan.id,
         href: "/(app)/plans",
-        kind: "inactive-user",
-        lastSeenAt: device.last_seen_at,
-      },
+        title: copy.title,
+        body: copy.body,
+        payload: {
+          href: "/(app)/plans",
+          kind: "race-result",
+          planId: plan.id,
+          raceId: plan.race_id,
+        },
+      });
     });
   });
 
   incompletePlans.forEach((plan) => {
-    const devices = devicesByUserId.get(plan.user_id) ?? [];
-    devices.forEach((device) => {
-      const locale = normalizeLocale(device.locale);
-      const copy = buildUnfinishedPlanReminderCopy(locale, plan.name);
+    (devicesByUserId.get(plan.user_id) ?? []).forEach((device) => {
+      const copy = buildUnfinishedPlanReminderCopy(normalizeLocale(device.locale), plan.name);
       pendingReminders.push({
         userId: device.user_id,
         pushDeviceId: device.id,
@@ -547,16 +569,12 @@ export async function upsertPushDevice(input: PushRegisterInput) {
 }
 
 export async function sendScheduledPushReminders(): Promise<ReminderRunSummary> {
-  const candidates = await buildPendingReminders();
-  const uniqueCandidates = dedupePendingRemindersByToken(candidates);
-  const existingDedupes = await fetchExistingDedupes(
-    uniqueCandidates.map((candidate) => candidate.pushDeviceId),
-    uniqueCandidates.map((candidate) => candidate.dedupeKey),
-  );
-
-  const remindersToSend = uniqueCandidates.filter(
+  const candidates = await buildPendingReminders(new Date());
+  const existingDedupes = await fetchExistingDedupes(candidates);
+  const newCandidates = candidates.filter(
     (candidate) => !existingDedupes.has(`${candidate.pushDeviceId}:${candidate.dedupeKey}`),
   );
+  const remindersToSend = limitReminders(newCandidates);
 
   if (remindersToSend.length === 0) {
     return {

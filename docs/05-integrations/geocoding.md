@@ -254,3 +254,9 @@ Presentation only (loading and error states, field labels, contrast), see [Organ
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Presentation only (text sizes, touch targets, mobile header), see [Organizer Race Management](../03-business-rules/organizer-race-management.md#organizer-mobile-header-and-touch-targets-2026-12-26). No change to this document's subject.
+
+## Shared distance helper (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The haversine formula of `apps/web/lib/geo-distance.ts` now lives in `packages/shared/src/geo-distance.ts`; the web file re-exports it. No geocoding call was added: the mobile app reads the stored event positions.
