@@ -1,5 +1,6 @@
 ---
 title: race_event_update_reads Table
+# RaceBook request (2026-12-28): the mobile catalog event sheet gains a prefilled mail to the organizer; update receipts are unchanged.
 scope: database
 last_verified: 2026-12-08
 # Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.

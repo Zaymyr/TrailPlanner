@@ -34,6 +34,7 @@ import {
   CatalogFiltersModal,
   CatalogRaceRow,
 } from '../../components/catalog/CatalogPresentation';
+import { RacebookRequestCard } from '../../components/catalog/RacebookRequestCard';
 import { EmptyState } from '../../components/themed/EmptyState';
 import { ErrorState } from '../../components/themed/ErrorState';
 import { BriefToast } from '../../components/themed/BriefToast';
@@ -58,6 +59,7 @@ import { useI18n } from '../../lib/i18n';
 import { lightHaptic } from '../../lib/haptics';
 import { captureAnalyticsEvent } from '../../lib/posthog';
 import { canShowRacebook } from '../../lib/racebook';
+import { canRequestRacebook } from '../../lib/racebookRequest';
 import {
   getOrganizerDemoResults,
   getRacebookOnboardingResults,
@@ -112,6 +114,8 @@ type Race = {
 
 type EventGroup = {
   id: string;
+  slug?: string | null;
+  website_url?: string | null;
   name: string;
   location: string | null;
   race_date: string | null;
@@ -138,6 +142,8 @@ const ORGANIZER_UPDATES_PREVIEW_LIMIT = 3;
 
 const EVENT_CATALOG_SELECT = `
   id,
+  slug,
+  website_url,
   name,
   location,
   race_date,
@@ -806,6 +812,8 @@ export default function CatalogScreen() {
             }
           >).map((event) => ({
             id: event.id,
+            slug: event.slug,
+            website_url: event.website_url,
             name: event.name,
             location: event.location,
             race_date: event.race_date,
@@ -1062,6 +1070,20 @@ export default function CatalogScreen() {
       ? t.catalog.singleFormatLabel
       : t.catalog.multipleFormatsLabel.replace('{count}', String(selectedEvent.races.length))
     : null;
+  // Read from the whole event: the open sheet may only hold the formats kept by a distance filter.
+  const selectedCatalogEvent = selectedEvent
+    ? eventGroups.find((event) => event.id === selectedEvent.id) ?? selectedEvent
+    : null;
+  const canRequestSelectedRacebook = selectedCatalogEvent !== null
+    && !onboardingMode
+    && selectedCatalogEvent.id !== '__orphans__'
+    && !isDemoRaceEventId(selectedCatalogEvent.id)
+    && !organizerEventIds.has(selectedCatalogEvent.id)
+    && canRequestRacebook(
+      selectedCatalogEvent.races,
+      selectedCatalogEvent.race_date,
+      (race) => isRaceRacebookAvailable(selectedCatalogEvent, race),
+    );
   const selectedFormatsCote = selectedFormatsLabel ? splitCountLabel(selectedFormatsLabel) : null;
 
   function resetFilters() {
@@ -1675,7 +1697,11 @@ export default function CatalogScreen() {
               ) : null;
             })() : null}
 
-            <Text style={styles.sheetHint}>{locale === 'fr' ? 'Choisis ta distance, puis ouvre son Livret coureur.' : 'Choose your distance, then open its Race Book.'}</Text>
+            {canRequestSelectedRacebook && selectedCatalogEvent ? (
+              <RacebookRequestCard event={selectedCatalogEvent} />
+            ) : (
+              <Text style={styles.sheetHint}>{locale === 'fr' ? 'Choisis ta distance, puis ouvre son Livret coureur.' : 'Choose your distance, then open its Race Book.'}</Text>
+            )}
 
             <ScrollView contentContainerStyle={styles.sheetContent}>
               {selectedEvent?.races.map((race) => {
@@ -1693,8 +1719,9 @@ export default function CatalogScreen() {
                 const racePast = isRacePast(race, selectedEvent.race_date);
                 const showPlanAction = onboardingMode !== 'racebook' && race.elevation_gain_m !== null
                   && (!racePast || Boolean(ownedPlanId));
-                // A finished format never promises a RaceBook "coming soon".
-                const showRacebookAction = racebookAvailable || !racePast;
+                // "Coming soon" is never promised for a finished format, nor while the
+                // sheet invites the runner to ask the organizer for the RaceBook.
+                const showRacebookAction = racebookAvailable || (!racePast && !canRequestSelectedRacebook);
                 const startTime = readOrganizerStartTime(race.organizer_details);
                 return <CatalogRaceRow
                   key={race.id}

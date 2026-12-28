@@ -990,6 +990,27 @@ export const en: MobileTranslations = {
     racebookSponsorDiscover: 'Discover',
     racebookUnavailableTitle: 'Info unavailable',
     racebookUnavailableBody: "The organizer hasn't shared this information yet.",
+    racebookRequestBody: 'No Race Book for this race yet. Tell the organizer you would like one: the email is already written.',
+    racebookRequestCta: 'Ask for the Race Book',
+    racebookRequestNoEmailTitle: "The organizer's address is missing",
+    racebookRequestNoEmailBody: 'Copy it from the race website, then come back here to prepare the email. All you have to do is paste it.',
+    racebookRequestNoEmailNoSiteBody: "The email is already written. Just add the organizer's address.",
+    racebookRequestOpenSite: 'Open website',
+    racebookRequestPrepareMail: 'Prepare email',
+    racebookRequestMailFailed: 'Unable to open your mail app.',
+    racebookRequestSiteFailed: 'Unable to open the race website.',
+    racebookRequestMailSubject: 'A Race Book for {event}?',
+    racebookRequestMailBody: `Hello,
+
+I am interested in your race, {event}, and I use the Pace Yourself app to prepare my trail races.
+
+Your race is listed there, but without a Race Book. I would love to find your official information in one place: course, aid stations, schedule, bib pickup and mandatory gear.
+
+Would you consider offering one to your runners? Everything is explained here for organizers:
+{url}
+
+Thank you, and good luck with the preparations!
+`,
     createPlan: 'Create plan',
     viewFormats: 'View distances',
     livretAvailableBadge: 'Race book available',
