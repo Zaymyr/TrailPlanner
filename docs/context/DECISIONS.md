@@ -4,6 +4,30 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-28 — Catalogue : une seule page type, pour que le visiteur garde ses repères
+
+**Contexte.** Les pages région, distance et mois n'avaient ni recherche ni carte, et gardaient des rangées de bulles. Faustin veut que le visiteur prenne des habitudes et ne soit jamais perdu d'une page à l'autre.
+
+**Décision.** `/courses` et toutes les pages région, distance et mois utilisent le même composant : même recherche déjà réglée sur le choix, même bascule « Liste / Carte », mêmes cartes d'événement. Les bulles deviennent trois listes repliées, aussi sur l'accueil et le blog. Les pages événement et course finissent toutes par « Autres courses » : région, mois et alentours sur la carte.
+
+**Conséquence.** Une évolution du catalogue s'applique partout d'un coup, et aucune page du catalogue ne doit avoir son propre gabarit. Les adresses, les pages indexées et les liens lus par Google ne changent pas. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#one-template-for-the-whole-catalogue-2026-12-28).
+
+## 2026-12-27 — Calendrier : régions et dates dans les filtres, un week-end va du vendredi au dimanche
+
+**Contexte.** Faustin trouve « Explorer le calendrier » difficile sur mobile : des dizaines de bulles, placées après la carte. Il veut une liste à choix multiple et la recherche d'un week-end précis.
+
+**Décision.** Le formulaire de `/courses` a un champ « Région » (plusieurs choix) et un champ « Dates » (un week-end, plusieurs mois ou une période). Un week-end garde les formats du vendredi au dimanche. Les bulles deviennent deux listes repliées.
+
+**Conséquence.** Les filtres marchent aussi sur la carte et ne sont pas indexés : les pages région et mois restent les seules visées par Google, et leurs liens restent dans le HTML. Un événement français sans code région n'apparaît dans aucune région. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#region-and-date-choices-2026-12-27).
+
+## 2026-12-27 — Carte des courses : Leaflet et OpenStreetMap, la liste reste la vue par défaut
+
+**Contexte.** Faustin veut voir les courses sur une carte. Le site affiche déjà les tracés GPX avec Leaflet et OpenStreetMap. Mapbox est facturé au chargement.
+
+**Décision.** `/courses` a deux vues, « Liste » et « Carte » (`vue=carte`), avec les mêmes filtres. La carte réutilise Leaflet et OpenStreetMap. Elle montre un point par commune, avec la liste de ses événements.
+
+**Conséquence.** La liste reste la vue par défaut et la seule indexée, et la carte n'est téléchargée que si on l'ouvre. Les fonds de carte viennent des serveurs publics d'OpenStreetMap, sans garantie : prévoir un fournisseur si l'usage grandit. Les crédits OpenStreetMap et GeoNames doivent rester visibles. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#map-view-2026-12-27).
+
 ## 2026-12-27 — Fiche course : une information, un seul endroit
 
 **Contexte.** Sur téléphone, Faustin trouve qu'on ne sait pas où regarder. La fiche mesurait environ 6 000 px et répétait l'heure de départ six fois, avec des blocs vides (tracé absent, météo trop tôt).

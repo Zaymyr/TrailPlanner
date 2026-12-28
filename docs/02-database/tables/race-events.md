@@ -5,6 +5,9 @@ title: race_events Table
 scope: database
 
 last_verified: 2026-12-21
+# One catalogue template (2026-12-28): `/courses` and the distance, region and month pages share one page component, and event and course pages link to a map search around the event position; no new column read, no schema, RLS or visibility change.
+# Catalogue region and date choices (2026-12-27): `/courses` filters by several `location_region_code`, by country code for « Hors de France », and by weekend or months of the format date. Migration `20261227230000` fills the region code of the last six French events that only had the region name. No schema, RLS or visibility change.
+# Catalogue map (2026-12-27): `/courses?vue=carte` places events at `location_latitude` / `location_longitude`; an event without coordinates is left out and counted. Read only: no schema, RLS or visibility change.
 # « Près de moi » catalogue search (2026-12-27): `/courses` filters and sorts events by straight-line distance to `location_latitude` / `location_longitude` (see [Public Race Discovery](../../03-business-rules/public-race-discovery.md)); an event without coordinates is left out of such a search and counted. Read only: no schema, RLS or visibility change.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. The card header (date, title, place) is white on the veiled image or on the brand colour with a relief drawing, links to the event hub as a whole, and carries « S’inscrire »; the bottom « Voir l’événement » row is gone. Display only: no read, schema, RLS or visibility change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
@@ -93,13 +96,15 @@ related_files:
   - apps/web/app/courses/page.tsx
   - apps/web/app/courses/catalog-query.ts
   - apps/web/app/courses/catalog-location.ts
+  - apps/web/app/courses/catalog-choices.ts
   - apps/web/app/courses/catalog-query.test.ts
   - apps/web/app/courses/[slug]/page.tsx
   - apps/web/app/courses/[slug]/race-metadata.ts
   - apps/web/app/courses/_components/RaceCatalogFilter.tsx
   - apps/web/app/courses/_components/RaceCatalogFilter.test.ts
   - apps/web/app/courses/_components/catalog-display.ts
-  - apps/web/app/courses/_components/PublicRaceLinks.tsx
+  - apps/web/app/courses/_components/RaceCards.tsx
+  - apps/web/app/courses/_components/OtherRaces.tsx
   - apps/web/app/courses/distances/[category]/[[...page]]/page.tsx
   - apps/web/app/courses/regions/[region]/[[...page]]/page.tsx
   - apps/web/lib/race-landing-pages.ts

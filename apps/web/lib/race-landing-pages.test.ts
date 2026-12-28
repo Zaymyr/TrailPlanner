@@ -14,7 +14,6 @@ import {
   getLandingRaces,
   getTodayInFrance,
   monthLandingCopy,
-  paginateLandingRaces,
   parseLandingPageSegments,
   parseMonthSlug,
   regionLandingCopy,
@@ -96,17 +95,6 @@ describe("race landing pages", () => {
     expect(parseLandingPageSegments(["page", "2", "x"])).toBeNull();
     expect(getLandingPagePath("/courses/regions/bretagne", 1)).toBe("/courses/regions/bretagne");
     expect(getLandingPagePath("/courses/regions/bretagne", 2)).toBe("/courses/regions/bretagne/page/2");
-  });
-
-  it("paginates event groups with continuous ItemList positions", () => {
-    const races = many(30);
-    const first = paginateLandingRaces(races, 1);
-    const third = paginateLandingRaces(races, 3);
-    expect(first.totalPages).toBe(3);
-    expect(first.groups).toHaveLength(12);
-    expect(third.groups).toHaveLength(6);
-    expect(third.firstRacePosition).toBe(25);
-    expect(third.raceCount).toBe(30);
   });
 
   it("keeps every title within 60 characters and every description within 160", () => {

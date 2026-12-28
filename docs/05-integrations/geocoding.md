@@ -28,6 +28,7 @@ related_files:
   - supabase/migrations/20260910083131_correct_translantau_country_code.sql
   - supabase/migrations/20261227210000_schedule_event_geography.sql
   - supabase/migrations/20261227210100_locate_reviewed_catalog_events.sql
+  - supabase/migrations/20261227230000_fill_missing_event_region_codes.sql
   - apps/web/lib/event-geography.ts
   - apps/web/lib/event-geography.test.ts
   - apps/web/app/api/cron/event-geography/route.ts
@@ -183,6 +184,7 @@ The public `/courses` search reads only the normalized locality names alongside 
 - **Match** (`matchCommune`): exact name in the department register of `geo.api.gouv.fr`, ignoring accents, case and punctuation. No match or several matches: nothing is written. The name decides, never the stored `location_city_code` alone: eight rows held a postcode there, and a postcode can be the INSEE code of another commune.
 - **Write**: coordinates of the commune centre, the proven INSEE commune code, and the normalized fields still empty. Existing names are kept. The `PATCH` filters on `location`, `location_city` and `location_latitude is null`, so an edit made in the meantime wins. The public catalog cache is refreshed once.
 - **Result**: `{ scanned, updated, skipped, unresolved[] }`. `no_exact_locality` and `no_exact_commune` are normal and logged (HTTP 200); `department_unavailable` and `update_failed` answer 502. The next daily run tries again.
+- **Events that already have coordinates are never read**, even when another normalized field is empty. `20261227230000_fill_missing_event_region_codes.sql` completed the six region codes missing on 2026-12-27; an import that writes coordinates must also write `location_region_code`.
 - **To locate an unresolved event**: put the official commune name in `location_city` (and the department), the job does the rest.
 
 `20261227210100_locate_reviewed_catalog_events.sql` holds the reviewed exceptions: the official commune name of eight French events (resorts, hamlets, unofficial spellings), and the town coordinates of 34 foreign events from GeoNames (geonames.org, CC BY 4.0, matched on country and exact town name). Any public page that shows these positions must credit GeoNames. Multi-commune starts, islands, parks and villages absent from GeoNames stay without coordinates.

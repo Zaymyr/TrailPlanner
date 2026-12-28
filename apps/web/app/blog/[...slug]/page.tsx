@@ -130,8 +130,8 @@ export default async function BlogPostPage({ params }: PageProps) {
         canonicalUrl={canonicalUrl}
         catalogRaceId={catalogRaceId}
       />
-      <div className="px-4 pb-8 sm:px-6">
-        <CourseDiscoveryLinks title="Prépare ta prochaine course" featured={ARTICLE_EVENT_LINKS[post.meta.canonicalPath.replace("/blog/", "")] ?? []} maxMonths={6} />
+      <div className="mx-auto w-full max-w-6xl px-4 pb-8 sm:px-6 lg:px-8">
+        <CourseDiscoveryLinks title="Prépare ta prochaine course" featured={ARTICLE_EVENT_LINKS[post.meta.canonicalPath.replace("/blog/", "")] ?? []} />
       </div>
     </>
   );
