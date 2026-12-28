@@ -1,5 +1,6 @@
 ---
 # Startup update screen (2026-12-28): the launch screen now shows what happens (check, new update, download, installation); the check waits at most 2.5 s and a long download can be skipped; see § Startup update screen.
+# App Store languages (2026-12-28): `app.config.ts` declares `CFBundleLocalizations: ['fr', 'en']` so the App Store lists French as well as English, and the store marketing version moves to `1.1.4`; runtime `1.1.2` unchanged, a new iOS binary is required.
 title: Mobile App Architecture
 # Supporter Guide structured access (2026-12-21): `SupporterGuidePayload.practical.access[]` gains optional `parkings` and `shuttleLines` (`SupporterGuideParking`, `SupporterGuideShuttleLine` in @trailplanner/shared, schemaVersion still 1, free text kept for older clients), built by `apps/web/lib/supporter-guide.ts` with the RaceBook rules (format list wins over the event list, hidden when the format switches the section off); the Livret supporter « Pratique » tab (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx` via `buildGuideAccessPresentation`) shows one block per parking and shuttle line like the RaceBook; no migration.
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
@@ -463,7 +464,8 @@ The app config in `apps/mobile/app.config.ts` declares:
 - owner `pace-yourself`;
 - scheme `paceyourself`;
 - production Android/iOS identifier `com.paceyourself.app` and development identifier `com.paceyourself.app.dev`, selected by `APP_VARIANT=development`;
-- app version `1.1.3` (the `1.1.2` App Store train is closed; runtime unchanged);
+- app version `1.1.4` (the `1.1.3` App Store train is closed; runtime unchanged);
+- iOS languages `CFBundleLocalizations: ['fr', 'en']`, the list shown by the App Store;
 - shared iOS/Android runtime version `1.1.2` for the current native release line;
 - an OTA-visible iOS native-release marker, defaulting to available build `18` and the public App Store listing; `EXPO_PUBLIC_IOS_LATEST_BUILD` and `EXPO_PUBLIC_IOS_NATIVE_UPDATE_URL` may replace those public values when the next binary is actually installable;
 - an `EAS_UPDATE_RUNTIME_VERSION` override reserved for explicitly approved legacy OTA publication; ordinary builds and updates remain on `1.1.2`;
@@ -939,6 +941,8 @@ Mobile only, no migration, no analytics change:
 
 The app languages come from the registry shared with the web (`packages/shared/src/locales.ts`). Mobile reads it through `apps/mobile/lib/localeRegistry.ts`, a one-line re-export by relative path, because the Mobile Pre-Check rejects the shared package name under `app/` and `lib/` (a comment containing it fails too). `apps/mobile/lib/i18n.tsx` validates the stored choice (`trailplanner.locale`) with `isLocale`, maps the phone language with `matchLocale` (English when the phone language is not offered) and resolves the dictionaries with `buildLocaleTranslations`: a text missing from a language is read from English, then French. `ProfileLanguageSection` builds its tabs from `LOCALE_OPTIONS`; the translated names passed as props are used when present, otherwise the native name of the registry. No visible change for French and English.
 
+Adding a language also means adding its code to `CFBundleLocalizations` in `apps/mobile/app.config.ts` and shipping a new iOS binary, otherwise the App Store does not list it. `localeRegistry.test.ts` fails when the two lists differ.
+
 First launch (2026-12-27): `LanguageChoiceScreen` is the first screen of a new install, before the guest session and the « Je cours » / « J’accompagne » welcome. One card per registry language, phone language first, each written in its own language; touching a card stores the choice and moves on. It waits for the startup update check, because an update restarts the app. People who already have a session (guest or account) are never asked and keep the language they see; the choice stays editable in Profil > Réglages.
 
 The dictionary types in `apps/mobile/locales/types.ts` are still written by hand; deriving them from `fr.ts` like the web is a later step. See `docs/01-architecture/web-app.md` § Language foundation.
@@ -955,12 +959,14 @@ Event `organizer_details.programme[].type` gains `podium` (animation/concert/kid
 
 Secondary information and organizer free text open in a bottom sheet instead of an inline collapse: `apps/mobile/components/themed/DetailSheet.tsx` (`DetailSheet`, `DetailSheetRow`, `DetailSheetNote`, `useDetailSheetItem`). Primary information stays visible in the list; a row is pressable (discreet forward chevron) only when it has something more to show. Four lists use it, each with one sheet for the whole list: the Livret supporter Programme (animations with a description or a place; « Y aller » builds a Maps search from the place and the edition town), `RacebookServicesSection` (services with a description; directions / website / call as labelled buttons through the same `onOpenUrl`), `RacebookAidStationsSection` (ravitos with organizer details, replacing the single-open inline expansion) and `RacebookAccessSection` (parking and shuttle rows, replacing the accordions; pasted links stay in the list and in the sheet footer for legacy free text, while structured parkings and shuttle lines show a summary in the list and one block per item in the sheet, built by `lib/racebookAccessFormat.ts`). Both Livrets share the three RaceBook sections. `SupporterGuideTimelineEntry` gains an optional `description` (animation entries only, `schemaVersion` still 1): `parseProgramme()` in `apps/web/lib/supporter-guide.ts` now publishes the organizer's programme description, shown in full on the web Livret supporter and in the mobile sheet. No migration, no organizer editor change, no new analytics event: `racebook aid station opened` and `racebook access detail opened` now fire on each sheet opening. The last ravito viewed remains the target passed to the plan hand-off (`targetAidStationId`), but returning to the Livret no longer reopens it.
 
-## Race results and next race (2026-12-28)
 
-<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-« Mes courses » (`app/(app)/plans.tsx`) starts with `RaceResultSection` when a race of the runner took place in the last 90 days: `RaceResultForm` asks for the time and the stops, `RaceResultSheet` compares with the plan, proposes the corrected flat pace and lists three nearby upcoming races. `useRaceResult` loads and saves the answer, `lib/raceResultApi.ts` holds the Supabase calls, and `usePlansScreen` now exposes `plans` and `userId`. `plan/new` accepts a `flatPace` param (3 to 15 min/km, ignored otherwise) that replaces the profile pace for this plan only; its creation source is `race_result`. Strings: `raceResult` in the three locale files. No native module, no geolocation, so the change ships by OTA. Rules: [Race Results](../03-business-rules/race-results.md).
+## Map credit, singular figures and passage clocks (2026-12-28)
 
-« Ton prochain plan t'attend » no longer exists: the server does not send it, and `clearInactivityReminder` removes the one an older version left on the phone. The messages around a race are listed in [Supabase Edge Functions](../05-integrations/supabase-edge-functions.md).
+<!-- NEEDS REVIEW: 2026-12-28 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-Store review: closing the result sheet right after a finished race asks for it (`hasFinishedRace` in `appReviewPolicy.ts`, no session threshold, same 60-day cooldown and 3 attempts). For 14 days after a race (`hasRecentRace`), the usual prompts of the app start and of « Mes courses » stay silent, so that they do not use this moment.
+Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView.
+
+The Livret supporter hero uses singular labels when a figure is one (`racesMetricOne`, `distancesMetricOne`, `daysMetricOne`): « 1 Jour », not « 1 Jours ».
+
+`formatCheckpointTime` (`apps/mobile/lib/planSummary.ts`) rounds a passage to the nearest minute before writing its clock, as the elapsed time and `formatPersonalPassageClock` of the Livret already do. The same passage therefore has the same clock in the plan and in the Livret coureur (it could differ by one minute).

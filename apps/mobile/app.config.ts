@@ -27,7 +27,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     slug: 'pace-yourself-app',
     owner: 'pace-yourself',
     scheme: 'paceyourself',
-    version: '1.1.3',
+    version: '1.1.4',
     updates: {
       url: 'https://u.expo.dev/c713a8a0-cd94-4f6e-9468-063c9c20da6c',
     },
@@ -51,6 +51,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
         CFBundleAllowMixedLocalizations: true,
+        // Languages listed on the App Store; keep aligned with packages/shared/src/locales.ts.
+        CFBundleLocalizations: ['fr', 'en'],
         UIBackgroundModes: ['processing'],
       },
     },

@@ -974,3 +974,9 @@ If a collection cannot be loaded, the points of the format stay read-only for th
 - A format shows « comme l’édition » only when its stored date is the edition start date. Without a stored date, the date field is open and « Utiliser l’édition » fills it in.
 
 Plans of races without a GPX (2026-12-27): a format whose organizer gave a distance and a D+ but no GPX can now be opened in the planner, with its published ravitos. Uploading the GPX remains the way to give runners the real profile; plans already created are not rewritten. See [Plan Storage](plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).
+
+## RaceBook map credit (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView. Nothing changes for the organizer.

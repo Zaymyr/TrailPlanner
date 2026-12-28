@@ -284,8 +284,11 @@ export type MobileTranslations = {
     sectionPractical: string;
     allRaces: string;
     racesMetric: string;
+    racesMetricOne: string;
     distancesMetric: string;
+    distancesMetricOne: string;
     daysMetric: string;
+    daysMetricOne: string;
     firstStart: string;
     kindStart: string;
     kindFinishCutoff: string;
