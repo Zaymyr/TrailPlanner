@@ -1,5 +1,5 @@
 ---
-# Startup update budget (2026-12-28): a cold start waits at most 2.5 s for an OTA update, then opens the installed version and finishes the download in the background; see § Startup update budget.
+# Startup update screen (2026-12-28): the launch screen now shows what happens (check, new update, download, installation); the check waits at most 2.5 s and a long download can be skipped; see § Startup update screen.
 title: Mobile App Architecture
 # Supporter Guide structured access (2026-12-21): `SupporterGuidePayload.practical.access[]` gains optional `parkings` and `shuttleLines` (`SupporterGuideParking`, `SupporterGuideShuttleLine` in @trailplanner/shared, schemaVersion still 1, free text kept for older clients), built by `apps/web/lib/supporter-guide.ts` with the RaceBook rules (format list wins over the event list, hidden when the format switches the section off); the Livret supporter « Pratique » tab (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx` via `buildGuideAccessPresentation`) shows one block per parking and shuttle line like the RaceBook; no migration.
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
@@ -104,6 +104,7 @@ related_files:
   - apps/mobile/scripts/run-mobile-ux-audit.mjs
   - apps/mobile/app/_layout.tsx
   - apps/mobile/lib/startupUpdate.ts
+  - apps/mobile/components/AppLaunchScreen.tsx
   - apps/mobile/lib/startupUpdate.test.ts
   - apps/mobile/app/(app)/plans.tsx
   - apps/mobile/app/share/plan/[token].tsx
@@ -504,7 +505,7 @@ Runtime `1.1.1` / iOS build 17 cannot receive the current `main` bundle: `expo-h
 
 - global error handling;
 - fonts and splash handling;
-- Expo Updates startup check, limited to 2.5 s (see [Startup update budget](#startup-update-budget-2026-12-28)), and foreground checks;
+- Expo Updates startup check, shown on the launch screen (see [Startup update screen](#startup-update-screen-2026-12-28)), and foreground checks;
 - Supabase auth state listeners;
 - trial status initialization;
 - premium state gating through `usePremium`;
@@ -539,15 +540,22 @@ French inactivity and unfinished-plan notifications come from `apps/mobile/local
 Shared hidden-screen headers use `apps/mobile/components/navigation/AppHeaderTitle.tsx` with explicit title-container insets from `apps/mobile/app/(app)/_layout.tsx`. When a screen adds extra header actions, keep enough right inset for those icons so long French titles truncate cleanly instead of overlapping the header buttons on narrow iPhones.
 Race detail stacks use minimal iOS back indicators so dynamic route segments such as `[id]/racebook` are never exposed as user-facing copy. Every RaceBook exit replaces the active route with the Courses catalog instead of following arbitrary navigation history, including after a direct opening.
 
-### Startup update budget (2026-12-28)
+### Startup update screen (2026-12-28)
 
-Before this change the launch screen waited for the update check and the whole download, without any limit: on a slow network, exactly the race-day case, the app stayed closed (Android cold start 2.6 s at the median, 7.5 s at p95 over 60 days).
+Before this change `AppLaunchScreen` received a title and a subtitle for each step but only gave them to screen readers: the runner saw an animated logo, whatever the duration, and could think the app had crashed. The update check also had no time limit. The steps are now written under the logo:
 
-- `resolveStartupUpdate` (`lib/startupUpdate.ts`, pure, tested) gives the check and the download one shared budget of 2.5 s (`STARTUP_UPDATE_BUDGET_MS`). An update ready in time applies as before: download screen, then restart.
-- Past the budget the installed version opens. The download goes on in the background and applies at the next cold start. A late answer never reloads the app nor changes the screen; a late failure is only logged.
+| Step | Text shown | Wait |
+| --- | --- | --- |
+| Check | « Recherche des mises à jour » | 2.5 s at most (`STARTUP_UPDATE_CHECK_BUDGET_MS`) |
+| Update found | « Nouvelle mise à jour disponible », then the percentage when the server gives the size | the whole download; « Ouvrir l'appli sans attendre » after 5 s (`STARTUP_UPDATE_SKIP_DELAY_MS`) |
+| Installation | « Installation de la mise à jour », « L'appli redémarre, c'est normal. » | 0.9 s, then the restart |
+| Opening | « Ouverture de l'application » | session and first route |
+
+- `resolveStartupUpdate` (`lib/startupUpdate.ts`, pure, tested) drives the check, the download and the skip.
+- Without an answer in time, or when the runner skips, the installed version opens. The work goes on in the background and applies at the next cold start. A late answer never reloads the app nor changes the screen; a late failure is only logged.
 - A rollback directive found in time applies as before; a late one is downloaded so the next cold start honours it.
-- No foreground check starts while that download runs (`foregroundUpdateCheckInFlightRef`).
-- Consequence: a runner on a slow network may use the previous version for one more session, so never count on an OTA being active at the first launch after its publication.
+- No foreground check starts while background work runs (`foregroundUpdateCheckInFlightRef`).
+- The development app skips update checks, so these steps can only be seen in a production build.
 - `app session started` measures the effect (`startup_ms`, `update_outcome`), see [analytics](../05-integrations/analytics.md).
 
 ## Mobile visual consistency contract

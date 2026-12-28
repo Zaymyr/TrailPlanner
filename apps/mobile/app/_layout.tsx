@@ -54,7 +54,7 @@ import {
 import { supabase, supabaseInitError } from '../lib/supabase';
 import { clearOfflineCache, readStoredAuthSession } from '../lib/offlineCache';
 import { isNetworkFailure } from '../lib/offlineCacheFormat';
-import { resolveStartupUpdate } from '../lib/startupUpdate';
+import { resolveStartupUpdate, STARTUP_UPDATE_SKIP_DELAY_MS } from '../lib/startupUpdate';
 import { respondToAlert } from '../lib/raceLiveSession';
 import { I18nProvider, useI18n } from '../lib/i18n';
 import { shouldAskLanguage } from '../lib/languageChoice';
@@ -191,6 +191,8 @@ function RootLayoutContent() {
   const segments = useSegments();
   const router = useRouter();
   const startupUpdateRunRef = useRef(false);
+  const skipStartupUpdateRef = useRef<(() => void) | null>(null);
+  const [canSkipStartupUpdate, setCanSkipStartupUpdate] = useState(false);
   const startupUpdateOutcomeRef = useRef<'none' | 'deferred' | 'error'>('none');
   const startupDurationMsRef = useRef<number | null>(null);
   const foregroundUpdateCheckInFlightRef = useRef(false);
@@ -270,15 +272,18 @@ function RootLayoutContent() {
         check: () => Updates.checkForUpdateAsync(),
         download: () => Updates.fetchUpdateAsync(),
         onDownloading: () => setUpdateState({ status: 'downloading', detail: null }),
+        skipped: new Promise<void>((resolve) => {
+          skipStartupUpdateRef.current = resolve;
+        }),
         onBackgroundSettled: (error) => {
           foregroundUpdateCheckInFlightRef.current = false;
           if (error) console.warn('Background OTA update download failed:', error);
         },
       });
 
-      // Slow network: open the installed version. The update keeps downloading and
-      // applies at the next cold start, never by reloading an app in use.
-      if (resolution === 'expired') {
+      // No answer in time, or the runner chose to open the app: the update keeps
+      // downloading and applies at the next cold start, never by reloading an app in use.
+      if (resolution === 'deferred') {
         startupUpdateOutcomeRef.current = 'deferred';
         setUpdateState({ status: 'done', detail: null });
         return;
@@ -566,6 +571,14 @@ function RootLayoutContent() {
           : undefined,
     });
   }, [analyticsAuthState, analyticsScreenName, isPremium, locale, segments]);
+
+  // A long download must never lock a runner out (e.g. race start on a weak network).
+  useEffect(() => {
+    setCanSkipStartupUpdate(false);
+    if (updateState.status !== 'downloading') return undefined;
+    const timer = setTimeout(() => setCanSkipStartupUpdate(true), STARTUP_UPDATE_SKIP_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [updateState.status]);
 
   // Time spent on the launch screen, before any first-launch question.
   useEffect(() => {
@@ -1151,6 +1164,7 @@ function RootLayoutContent() {
                   ? t.common.loading
                   : launchOverlayScreen.detail
               }
+              showUpdateProgress={isLaunchBlocking && updateState.status === 'downloading'}
               isCompleting={isLaunchOverlayCompleting}
               isFinishing={isLaunchOverlayFinishing}
               primaryAction={
@@ -1186,7 +1200,13 @@ function RootLayoutContent() {
                       onPress: () => setUpdateState({ status: 'done', detail: null }),
                       variant: 'secondary',
                     }
-                  : undefined
+                  : isLaunchBlocking && updateState.status === 'downloading' && canSkipStartupUpdate
+                    ? {
+                        label: t.appUpdate.openNowCta,
+                        onPress: () => skipStartupUpdateRef.current?.(),
+                        variant: 'secondary',
+                      }
+                    : undefined
               }
             />
           </View>

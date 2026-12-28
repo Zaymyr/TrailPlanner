@@ -1,64 +1,73 @@
-/** Longest time a cold start waits for an update before opening the installed version. */
-export const STARTUP_UPDATE_BUDGET_MS = 2_500;
+/** Longest time a cold start waits for the answer « is there an update? ». */
+export const STARTUP_UPDATE_CHECK_BUDGET_MS = 2_500;
+/** Download time after which the launch screen offers to open the installed version. */
+export const STARTUP_UPDATE_SKIP_DELAY_MS = 5_000;
 
 export type StartupUpdateResolution =
   | 'upToDate'
-  /** Downloaded in time: the app can reload into it. */
+  /** Downloaded: the app can reload into it. */
   | 'updateReady'
   /** The server asks to go back to the embedded version (seen at check time). */
   | 'rollbackFound'
   /** Same directive, downloaded. */
   | 'rollbackReady'
-  /** Too slow: open the installed version, the download goes on in the background. */
-  | 'expired';
+  /** No answer in time, or the runner chose not to wait: the work goes on in the background. */
+  | 'deferred';
 
 type StartupUpdateOptions = {
   check: () => Promise<{ isAvailable: boolean; isRollBackToEmbedded: boolean }>;
   download: () => Promise<{ isNew: boolean; isRollBackToEmbedded: boolean }>;
   onDownloading: () => void;
-  /** Called once the background work of an expired start ends, with its error if it failed. */
+  /** Resolves when the runner asks to open the app without waiting for the download. */
+  skipped: Promise<void>;
+  /** Called once the background work of a deferred start ends, with its error if it failed. */
   onBackgroundSettled: (error: unknown | null) => void;
-  budgetMs?: number;
+  checkBudgetMs?: number;
 };
 
 /**
- * Check and download share one budget. An error within it rejects; after it, the result only reaches
+ * Only the check has a time limit: once an update is found, the screen says so and waits for it,
+ * unless the runner skips. An error before the app opens rejects; after it, the result only reaches
  * `onBackgroundSettled`, so a late answer can never reload the app while the runner uses it.
  */
 export async function resolveStartupUpdate({
   check,
   download,
   onDownloading,
+  skipped,
   onBackgroundSettled,
-  budgetMs = STARTUP_UPDATE_BUDGET_MS,
+  checkBudgetMs = STARTUP_UPDATE_CHECK_BUDGET_MS,
 }: StartupUpdateOptions): Promise<StartupUpdateResolution> {
-  let expired = false;
+  let deferred = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const work = (async (): Promise<StartupUpdateResolution> => {
     const found = await check();
+    clearTimeout(timer);
     if (found.isRollBackToEmbedded) {
       // Late, the directive still has to be stored for the next cold start.
-      if (expired) await download();
+      if (deferred) await download();
       return 'rollbackFound';
     }
     if (!found.isAvailable) return 'upToDate';
-    if (!expired) onDownloading();
+    if (!deferred) onDownloading();
     const downloaded = await download();
     if (downloaded.isRollBackToEmbedded) return 'rollbackReady';
     return downloaded.isNew ? 'updateReady' : 'upToDate';
   })();
 
-  const budget = new Promise<StartupUpdateResolution>((resolve) => {
-    timer = setTimeout(() => {
-      expired = true;
-      resolve('expired');
-    }, budgetMs);
+  const openWithoutWaiting = new Promise<StartupUpdateResolution>((resolve) => {
+    const defer = () => {
+      deferred = true;
+      resolve('deferred');
+    };
+    timer = setTimeout(defer, checkBudgetMs);
+    void skipped.then(defer);
   });
 
   try {
-    const resolution = await Promise.race([work, budget]);
-    if (resolution === 'expired') {
+    const resolution = await Promise.race([work, openWithoutWaiting]);
+    if (resolution === 'deferred') {
       void work.then(() => onBackgroundSettled(null), onBackgroundSettled);
     }
     return resolution;

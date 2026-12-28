@@ -1,5 +1,5 @@
 ---
-# Startup update budget (2026-12-28): the root layout stops waiting for an OTA update after 2.5 s (see mobile-app.md); session bootstrap and listeners are unchanged.
+# Startup update screen (2026-12-28): the root layout shows the update steps, limits the check to 2.5 s and lets the runner skip a long download (see mobile-app.md); session bootstrap and listeners are unchanged.
 title: Auth Flows
 scope: auth
 last_verified: 2026-12-17
