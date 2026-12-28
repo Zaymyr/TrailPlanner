@@ -1,12 +1,19 @@
 import { DEFAULT_RACEBOOK_ACCENT_COLOR } from '@pace-yourself/design-system';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { Colors } from '../../constants/colors';
 import type { MobileGpxPreviewPoint } from '../../lib/gpx';
 import type { RacebookAidStation } from '../../lib/racebook';
 import { elevationProfileFromRoute, getCourseProgressAtDistance, projectDistanceOnRoute } from '../../lib/racebookCourseVisuals';
+
+/** OpenStreetMap's licence requires this credit, linked, on every map drawn from its tiles. */
+const OSM_COPYRIGHT_URL = 'https://www.openstreetmap.org/copyright';
+
+function isOsmCopyrightUrl(url: string) {
+  return url.startsWith(OSM_COPYRIGHT_URL);
+}
 
 type RacebookLeafletMapProps = {
   points: MobileGpxPreviewPoint[];
@@ -126,7 +133,9 @@ function buildMapHtml(
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 18,
+        attribution: '&copy; <a href="${OSM_COPYRIGHT_URL}">OpenStreetMap</a>',
       }).addTo(map);
+      L.control.attribution({ position: 'bottomright', prefix: false }).addTo(map);
 
       const route = L.polyline(points, {
         color: '${routeColor}',
@@ -274,6 +283,12 @@ export function RacebookLeafletMap({
         scrollEnabled={false}
         nestedScrollEnabled
         setSupportMultipleWindows={false}
+        onShouldStartLoadWithRequest={(request) => {
+          // The credit opens in the browser: loading it here would replace the map.
+          if (!isOsmCopyrightUrl(request.url)) return true;
+          void Linking.openURL(OSM_COPYRIGHT_URL).catch(() => undefined);
+          return false;
+        }}
       />
       </View>
       {!interactive && onPress ? (

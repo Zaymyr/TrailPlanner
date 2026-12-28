@@ -400,7 +400,8 @@ export function formatKm(distanceKm: number) {
 export function formatCheckpointTime(checkpoint: PlanSummaryCheckpoint, departureTime?: Date | null) {
   const elapsed = `+${formatDuration(checkpoint.arrivalMinute)}`;
   if (!departureTime) return elapsed;
-  return `${formatClock(addMinutes(departureTime, checkpoint.arrivalMinute))} · ${elapsed}`;
+  // Same rounding as the elapsed time and the Livret coureur: a truncated clock showed 13:05 next to 13:06.
+  return `${formatClock(addMinutes(departureTime, Math.round(checkpoint.arrivalMinute)))} · ${elapsed}`;
 }
 
 function getWaterLabel(
