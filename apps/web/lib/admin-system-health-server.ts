@@ -21,6 +21,7 @@ import {
   type ScheduledTask,
   type SystemHealthResponse,
 } from "./admin-system-health";
+import { shareAcrossInstances } from "./admin-shared-read";
 import { callServiceRpc, getServiceJson, settleSource } from "./admin-service-rest";
 import { getResendConfig } from "./resend";
 import type { SupabaseServiceConfig } from "./supabase";
@@ -33,7 +34,10 @@ import type { SupabaseServiceConfig } from "./supabase";
  */
 
 const getJson = getServiceJson;
-const rpc = (supabase: SupabaseServiceConfig, name: string) => callServiceRpc(supabase, name);
+/** The overview, the inbox and its counters all need these two reads within the same second. */
+const HEALTH_SHARE_MS = 60_000;
+const rpc = (supabase: SupabaseServiceConfig, name: string) =>
+  shareAcrossInstances(`rpc:${name}`, HEALTH_SHARE_MS, () => callServiceRpc(supabase, name));
 const settle = <T>(promise: Promise<T>) => settleSource(promise, "Admin system health source");
 
 export const loadScheduledTasks = async (supabase: SupabaseServiceConfig, now: Date): Promise<ScheduledTask[]> =>

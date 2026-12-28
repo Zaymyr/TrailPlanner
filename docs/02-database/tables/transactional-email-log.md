@@ -1,4 +1,5 @@
 ---
+# Shared admin reads (2026-12-28): only the scheduled-task and pg_net reads of the health page are shared for 60 s; the journal is still read at each request.
 title: transactional_email_log Table
 scope: database
 last_verified: 2026-12-17

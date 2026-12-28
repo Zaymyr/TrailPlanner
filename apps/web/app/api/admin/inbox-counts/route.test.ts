@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearAdminSharedReads } from "../../../../lib/admin-shared-read";
 import { GET } from "./route";
 
 const authMock = vi.hoisted(() => ({ requireAdminAuth: vi.fn() }));
@@ -15,6 +16,9 @@ const systemIncident = { id: "system:cron:reel-automation", type: "system", titl
 
 const request = () => new NextRequest("http://localhost/api/admin/inbox-counts", { headers: { authorization: "Bearer admin" } });
 const countResponse = (count: number) => new Response("[]", { status: 200, headers: { "content-range": `0-0/${count}` } });
+
+vi.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+beforeEach(clearAdminSharedReads);
 
 describe("GET /api/admin/inbox-counts", () => {
   const fetchMock = vi.fn();

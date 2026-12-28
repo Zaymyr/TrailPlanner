@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearAdminSharedReads } from "../../../../lib/admin-shared-read";
 import { GET } from "./route";
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn() }));
@@ -28,6 +29,9 @@ const flyover = {
 };
 
 let failing: string | null = null;
+
+vi.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+beforeEach(clearAdminSharedReads);
 
 describe("GET /api/admin/inbox", () => {
   beforeEach(() => {

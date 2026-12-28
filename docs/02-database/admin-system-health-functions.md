@@ -1,4 +1,5 @@
 ---
+# Shared reads (2026-12-28): the console shares the result of both functions for 60 s; the SQL functions are unchanged.
 title: Admin System Health Functions
 scope: database
 last_verified: 2026-11-26
@@ -21,7 +22,7 @@ Read-only SQL functions the admin console (lot 3, « Santé des systèmes ») ca
 
 ## Key Concepts
 
-- Both functions are `SECURITY DEFINER` with `search_path = ''`, revoked from `public`, `anon`, `authenticated`, executable by `service_role` only; they are called by `lib/admin-system-health-server.ts` (`POST /rest/v1/rpc/<name>` with `{}`).
+- Both functions are `SECURITY DEFINER` with `search_path = ''`, revoked from `public`, `anon`, `authenticated`, executable by `service_role` only; they are called by `lib/admin-system-health-server.ts` (`POST /rest/v1/rpc/<name>` with `{}`), which shares each result for 60 s between the overview, the inbox, the badges and the health page (`lib/admin-shared-read.ts`, since 2026-12-28).
 - Created by `20261123090000_admin_system_health.sql`, with the `transactional_email_log` table and its purge job. Control script: `supabase/tests/admin_system_health_checks.sql`.
 
 ## `public.admin_cron_job_status()`
@@ -37,7 +38,7 @@ One row per `cron.job`, ordered by name:
 
 The job `command` is never returned: `push-reminders-daily` and `organizer-import-cleanup-hourly` embed a secret in it (the later jobs read Vault at run time).
 
-`purge_cron_job_run_details()` (same migration, `SECURITY DEFINER`, empty search path, service role only) deletes `cron.job_run_details` rows older than 7 days; the pg_cron job `cron-job-run-details-purge` (`41 4 * * *`) runs it daily, because Supabase never purges that table and `admin_cron_job_status()` reads it on every badge refresh.
+`purge_cron_job_run_details()` (same migration, `SECURITY DEFINER`, empty search path, service role only) deletes `cron.job_run_details` rows older than 7 days; the pg_cron job `cron-job-run-details-purge` (`41 4 * * *`) runs it daily, because Supabase never purges that table and `admin_cron_job_status()` reads it on badge refreshes (at most once a minute since 2026-12-28).
 
 Jobs created by the migrations (names are the console's catalog, `SCHEDULED_TASKS` in `lib/admin-system-health.ts`): `push-reminders-daily` (`0 9 * * *`, Edge Function), `organizer-import-cleanup-hourly` (`17 * * * *`), `social-posts-publish` (`*/5 * * * *`), `reel-automation` (`17 * * * *`), `carousel-automation` (`47 * * * *`), `lundi-reel-automation` (`32 * * * *`, « La course du lundi », since 2026-12-06), `demo-race-refresh` (`5 * * * *`), `flyover-orders` (`*/10 * * * *`), `course-terrain` (`3-59/10 * * * *`, « Terrain des parcours », no manual run yet), `event-geography` (`27 4 * * *`, « Position des événements », since 2026-12-27, manual run included), `transactional-email-log-purge` (`23 4 * * *`). Schedules are UTC.
 

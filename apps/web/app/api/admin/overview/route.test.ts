@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearAdminSharedReads } from "../../../../lib/admin-shared-read";
 import { GET } from "./route";
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn() }));
@@ -61,6 +62,9 @@ const routes: Array<[string, (url: string, init?: RequestInit) => Response]> = [
   ["transactional_email_log", () => Response.json([])],
   ["runner_billing_events", () => Response.json([])],
 ];
+
+vi.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+beforeEach(clearAdminSharedReads);
 
 describe("GET /api/admin/overview", () => {
   beforeEach(() => {

@@ -1,3 +1,4 @@
+import { shareInMemory } from "./admin-shared-read";
 import type { SupabaseServiceConfig } from "./supabase";
 
 /**
@@ -17,7 +18,22 @@ export const shiftDateKey = (date: string, days: number) => {
   return value.toISOString().slice(0, 10);
 };
 
-export const fetchGrowthMetrics = async (
+const OPEN_PERIOD_SHARE_MS = 5 * 60_000;
+const CLOSED_PERIOD_SHARE_MS = 60 * 60_000;
+
+/** Kept in the server's memory only: the organizer follow-ups carry e-mail addresses. */
+export const fetchGrowthMetrics = (
+  supabase: SupabaseServiceConfig,
+  range: { start: string; end: string },
+  now = new Date(),
+): Promise<Record<string, unknown>> =>
+  shareInMemory(
+    `growth:${range.start}:${range.end}`,
+    range.end > parisDateKey(now) ? OPEN_PERIOD_SHARE_MS : CLOSED_PERIOD_SHARE_MS,
+    () => readGrowthMetrics(supabase, range),
+  );
+
+const readGrowthMetrics = async (
   supabase: SupabaseServiceConfig,
   range: { start: string; end: string },
 ): Promise<Record<string, unknown>> => {
