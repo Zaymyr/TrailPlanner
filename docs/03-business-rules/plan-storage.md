@@ -317,6 +317,8 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 
 `POST /api/plans/from-catalog` creates the plan of a race without a stored GPX from `races.distance_km`, `races.elevation_gain_m` and `race_aid_stations`: `elevation_profile` is `[]`, `plan_gpx_path` is null, `plan_course_stats` holds `distanceKm` and `elevationGainM` (the column is not null), and nothing is written to Storage. It answers 409 when the distance or the D+ is null or 0. The visitor preview (`loadCatalogRaceLocally`) follows the same rule through `GET /api/race-catalog/[id]/course`. Timing: [Pacing Algorithm](pacing-algorithm.md#plans-of-races-without-a-gpx-2026-12-27). A plan created before the race receives its GPX is not updated on the web: the runner imports the file in the plan, which keeps the catalogue aid stations when the file only holds a finish.
 
+
+
 ## Passage clock rounding (2026-12-28)
 
 <!-- NEEDS REVIEW: 2026-12-28 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->

@@ -34,6 +34,7 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-3 pl-5 leading-7 text-muted-foreground">
           <li>Données de compte : e-mail, langue préférée et informations fournies lors de l&apos;inscription.</li>
           <li>Données d&apos;usage : interactions avec les pages, préférences de planification et métriques de performance.</li>
+          <li>Résultats de course : temps que vous saisissez vous-même après une course, visible par vous seul dans l&apos;application.</li>
           <li>Données techniques : type de navigateur, adresse IP tronquée et identifiants de session nécessaires.</li>
           <li>
             Position approximative : uniquement si vous cliquez sur « Près de moi » dans le calendrier des courses. Elle est

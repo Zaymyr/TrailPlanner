@@ -124,3 +124,9 @@ Restoring a saved planner selection from `planId` is a read/navigation concern a
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
 
 Plans of races without a GPX (2026-12-27): `POST /api/plans/from-catalog` keeps the same `user_id + race_id` guard and unique index when the race has no GPX; there is simply no Storage object to clean up when the insert loses the race. See [Plan Storage](../03-business-rules/plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).
+
+## App reminders touch (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The foreground effect of `apps/mobile/app/_layout.tsx` no longer schedules the inactivity reminder; it only clears local reminders. The auth listeners and their deduplication are unchanged.

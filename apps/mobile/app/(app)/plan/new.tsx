@@ -18,6 +18,7 @@ import { ensureAppSession, isAnonymousSession } from '../../../lib/appSession';
 import { noteReviewPlanCreated } from '../../../lib/appReview';
 import { captureAnalyticsEvent } from '../../../lib/posthog';
 import { fetchRaceAidStations, fetchRaceElevationProfile } from '../../../lib/raceProfile';
+import { readFlatPaceParam } from '../../../lib/raceResult';
 import { clearUnfinishedPlanReminder } from '../../../lib/reminderNotifications';
 import { supabase } from '../../../lib/supabase';
 import { completeOnboarding } from '../../../lib/onboardingStatus';
@@ -123,7 +124,7 @@ function buildPlannerValues(values: PlanFormValues) {
 }
 
 export default function NewPlanScreen() {
-  const { raceId, catalogRaceId, catalogEventId, onboarding, racebookTab, racebookCourseTab, targetAidStationId } = useLocalSearchParams<{
+  const { raceId, catalogRaceId, catalogEventId, onboarding, racebookTab, racebookCourseTab, targetAidStationId, flatPace } = useLocalSearchParams<{
     raceId?: string;
     catalogRaceId?: string;
     /** The catalog event sheet that opened plan creation: leaving the guest wall reopens it. */
@@ -132,9 +133,12 @@ export default function NewPlanScreen() {
     racebookTab?: string;
     racebookCourseTab?: string;
     targetAidStationId?: string;
+    /** Flat pace (min/km) from the runner's last race: this plan starts from it, the profile is untouched. */
+    flatPace?: string;
   }>();
+  const flatPaceMinPerKm = readFlatPaceParam(flatPace);
   const resolvedRaceId = raceId ?? catalogRaceId ?? null;
-  const planCreationSource = catalogRaceId ? 'catalog' : raceId ? 'preselected_race' : 'selector';
+  const planCreationSource = catalogRaceId && flatPaceMinPerKm ? 'race_result' : catalogRaceId ? 'catalog' : raceId ? 'preselected_race' : 'selector';
   const router = useRouter();
   const { t } = useI18n();
   const isFocused = useIsFocused();
@@ -358,7 +362,10 @@ export default function NewPlanScreen() {
         .eq('user_id', uid)
         .maybeSingle();
 
-      defaultPlanValues = buildDefaultPlanValues(profileResult.data as UserPlanDefaultsProfile | null);
+      const profile = profileResult.data as UserPlanDefaultsProfile | null;
+      defaultPlanValues = buildDefaultPlanValues(
+        flatPaceMinPerKm ? { ...profile, comfortable_flat_pace_min_per_km: flatPaceMinPerKm } : profile,
+      );
     }
 
     if (!resolvedRaceId) {
@@ -425,7 +432,7 @@ export default function NewPlanScreen() {
     setSelectedRace(null);
     setLoading(false);
     setShowRaceSelector(true);
-  }, [createPlanDraft, resolvedRaceId, showGuestPlanWall]);
+  }, [createPlanDraft, flatPaceMinPerKm, resolvedRaceId, showGuestPlanWall]);
 
   useFocusEffect(
     useCallback(() => {

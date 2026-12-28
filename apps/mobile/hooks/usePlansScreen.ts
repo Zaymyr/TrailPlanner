@@ -18,6 +18,7 @@ import {
 import { createPlanShareLink } from '../lib/planShareLinks';
 import { fetchPlansScreenBootstrap, readPlansScreenBootstrap } from '../lib/plansScreenBootstrap';
 import { captureAnalyticsEvent } from '../lib/posthog';
+import { hasRecentRace } from '../lib/raceResult';
 import { syncPushDeviceRegistration } from '../lib/pushRegistration';
 import { getSession } from '../lib/raceLiveSession';
 import { clearUnfinishedPlanReminder, syncLatestUnfinishedPlanReminder } from '../lib/reminderNotifications';
@@ -29,7 +30,10 @@ export function usePlansScreen() {
   const router = useRouter();
   const initialBootstrapRef = useRef(readPlansScreenBootstrap());
   const [plans, setPlans] = useState<PlanRow[]>(() => initialBootstrapRef.current?.plans ?? []);
+  const plansRef = useRef(plans);
+  plansRef.current = plans;
   const [isAnonymous, setIsAnonymous] = useState(() => initialBootstrapRef.current?.isAnonymous ?? false);
+  const [userId, setUserId] = useState<string | null>(() => initialBootstrapRef.current?.userId ?? null);
   const [loading, setLoading] = useState(() => initialBootstrapRef.current == null);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +54,7 @@ export function usePlansScreen() {
       const bootstrap = await fetchPlansScreenBootstrap();
       setIsAnonymous(bootstrap.isAnonymous);
       setPlans(bootstrap.plans);
+      setUserId(bootstrap.userId);
       setOfflineSavedAt(bootstrap.offlineSavedAt);
       // Device copy shown offline: reminders are resynchronized on the next online load.
       if (bootstrap.offlineSavedAt) return bootstrap;
@@ -104,7 +109,8 @@ export function usePlansScreen() {
       initialBootstrapRef.current = null;
       syncActivePlan();
       const reviewTimer = setTimeout(() => {
-        void maybePromptForAppReview();
+        // Just after a race, the opinion is asked once the runner has typed a result.
+        if (!hasRecentRace(plansRef.current)) void maybePromptForAppReview();
       }, 650);
 
       return () => {
@@ -381,6 +387,8 @@ export function usePlansScreen() {
     error,
     offlineSavedAt,
     refreshing,
+    plans,
+    userId,
     sections,
     collapsedSections,
     activePlanId,

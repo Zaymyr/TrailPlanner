@@ -1580,3 +1580,9 @@ New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `POST /api/cron/event-geography` (`GET` is an alias; `CRON_SECRET`) fills the missing coordinates of French events through `lib/event-geography.ts`. `POST /api/admin/system/cron-run` accepts it as `event-geography`, and `lib/admin-system-health.ts` names it « Position des événements ». The coordinates are not read by a public page yet. See [Geocoding](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).
+
+## Race results: privacy page (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/legal/privacy` lists the race times typed in the app among the collected data. The web has no result screen. See [Race Results](../03-business-rules/race-results.md).

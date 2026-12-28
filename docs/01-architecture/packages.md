@@ -203,3 +203,9 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `packages/shared/src/plan-timeline/unknown-profile.ts`, exported from the `plan-timeline` index, holds the rule for courses without an elevation profile: `buildElevationSpread`, `resolveUnknownElevationLossM`, `estimateEvenLegSeconds`, `FATIGUE_STEP_KM` and `UPHILL_ONLY_GAIN_PER_KM`. The web planner, the public quick estimate and the mobile plan import it, so do not copy these constants in an app. `buildPlanSectionSummary` returns empty `profilePoints` in that case. See [Pacing Algorithm](../03-business-rules/pacing-algorithm.md#plans-of-races-without-a-gpx-2026-12-27).
+
+## Race result and distance helpers (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`@trailplanner/shared` gains `race-result.ts` (flat pace solver, time estimate, nearby race ranking) and `geo-distance.ts` (haversine, moved from the web). Mobile reads them by relative path through `apps/mobile/lib/raceResultShared.ts`. See [Race Results](../03-business-rules/race-results.md).

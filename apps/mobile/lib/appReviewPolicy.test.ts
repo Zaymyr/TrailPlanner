@@ -58,4 +58,15 @@ describe('app review policy', () => {
       ),
     ).toBe(false);
   });
+
+  it('asks right after a finished race, within the cooldown and maximum attempts', () => {
+    const now = new Date('2026-11-02T12:00:00Z').getTime();
+    const newcomer = { ...eligibleState, pendingPrompt: false, sessionCount: 1 };
+    const context = { hasFinishedRace: true, now };
+    expect(shouldRequestAppReview(newcomer, context)).toBe(true);
+    expect(shouldRequestAppReview({ ...newcomer, promptCount: MAX_PROMPT_COUNT }, context)).toBe(false);
+    expect(
+      shouldRequestAppReview({ ...newcomer, lastPromptAt: '2026-10-20T12:00:00Z' }, context),
+    ).toBe(false);
+  });
 });

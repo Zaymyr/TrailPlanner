@@ -93,6 +93,7 @@ related_tables:
   - race_event_updates
   - race_event_update_reads
   - racebook_gear_checks
+  - race_results
   - race_events
   - products
   - user_favorite_race_events
@@ -345,6 +346,14 @@ Declared in `20260629123858_add_race_event_favorites_and_updates.sql`.
 - Authenticated users can select only their own receipts.
 - Authenticated users can insert only their own receipts and only for updates whose parent event is live.
 - The composite `(update_id, user_id)` primary key keeps repeated read marking idempotent; no client update/delete path is granted.
+
+### Race Results
+
+`race_results`:
+
+- `anon` has no table privileges.
+- Authenticated runners can select, insert, update and delete only rows owned by their `auth.uid()`; no organizer or admin client path reads them.
+- User-profile or race deletion cascades the row.
 
 ### RaceBook Gear Checklist
 

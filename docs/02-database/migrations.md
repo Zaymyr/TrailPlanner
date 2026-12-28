@@ -69,6 +69,8 @@ related_files:
   - supabase/migrations/20260924093224_add_racebook_sponsor_presentation_analytics.sql
   - supabase/migrations/20260924140119_add_racebook_gear_checks.sql
   - supabase/tests/racebook_gear_checks.sql
+  - supabase/migrations/20261228100000_add_race_results.sql
+  - supabase/tests/race_results_checks.sql
   - supabase/migrations/20260829204032_seed_trail_tst_sponsors.sql
   - supabase/migrations/20260804143259_add_onboarding_completion_to_user_profiles.sql
   - supabase/migrations/20260830154837_add_mobile_onboarding_statuses.sql
@@ -128,6 +130,7 @@ related_tables:
   - user_favorite_race_events
   - user_profiles
   - racebook_gear_checks
+  - race_results
   - subscriptions
   - premium_grants
   - organizer_edition_entitlements
@@ -166,6 +169,8 @@ related_tables:
 `20260914055319_harden_privileged_database_access.sql` removes client-writable profile roles from database authorization, clears untrusted legacy admin labels, protects server-owned profile entitlement/analytics fields, restricts user-created races to private standalone rows, restricts privileged SECURITY DEFINER RPCs to `service_role`, enables invoker security on `product_brand_review`, pins advisor-reported function search paths, optimizes the replaced owner/admin RLS predicates, and adds five targeted foreign-key indexes. `supabase/tests/privileged_database_access_checks.sql` verifies profile-field and race-publication escalation denial, trusted-metadata-only admin resolution, view security, and RPC privileges in a rollback transaction.
 
 `20260930104930_remove_personal_race_creation.sql` retires runner-owned standalone race creation by restricting `races_insert` to trusted administrators. Legacy owner update/delete policies remain available for cleanup, and organizer authoring continues through service-role routes. The privileged-access rollback test now asserts that a normal authenticated user cannot insert even a private standalone race. The repository version matches the production migration-history entry; its recorded statement and the effective `races_insert` policy were verified before reconciling the filename.
+
+`20261228100000_add_race_results.sql` adds the owner-only real results typed after a race. It must be applied before the `push-reminders` Edge Function that reads the table is deployed.
 
 `20260924140119_add_racebook_gear_checks.sql` adds the owner-scoped, per-format RaceBook equipment checklist. Authenticated clients receive only select/insert/delete grants under matching `auth.uid()` policies; `anon` receives none, and the composite key makes repeated checks idempotent. `supabase/tests/racebook_gear_checks.sql` verifies RLS, privileges, policies, and both cascading parents.
 

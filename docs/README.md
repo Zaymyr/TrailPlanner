@@ -54,6 +54,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [race_course_terrain](02-database/tables/race-course-terrain.md)
 - [race_awards](02-database/tables/race-awards.md)
 - [racebook_gear_checks](02-database/tables/racebook-gear-checks.md)
+- [race_results](02-database/tables/race-results.md)
 - [race_edition_services](02-database/tables/race-edition-services.md)
 - [race_aid_station_products](02-database/tables/race-aid-station-products.md)
 - [races](02-database/tables/races.md)
@@ -117,6 +118,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 
 - [Nutrition Algorithm](03-business-rules/nutrition-algorithm.md)
 - [Pacing Algorithm](03-business-rules/pacing-algorithm.md)
+- [Race Results and Next Race](03-business-rules/race-results.md)
 - [GPX Import](03-business-rules/gpx-import.md)
 - [Course Terrain from OpenStreetMap](03-business-rules/course-terrain.md)
 - [Organizer Race Management](03-business-rules/organizer-race-management.md)

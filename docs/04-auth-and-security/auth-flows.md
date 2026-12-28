@@ -296,3 +296,9 @@ Guest account sheet (2026-11-29): the Premium price now opens the same branded s
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `useVerifiedSession` also checks the session one second after the access token expires, see [Session Management](../04-auth-and-security/session-management.md). No change to this document's subject.
+
+## Race results in the guest merge (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/api/account/merge-guest` copies the `race_results` of the guest with `mergeGuestRaceResults` before the guest Auth user, and so its rows, are deleted. When both accounts answered for the same race, the answer of the real account is kept. Test: `apps/web/lib/guest-merge.test.ts`. See [race_results](../02-database/tables/race-results.md).

@@ -138,6 +138,7 @@ related_tables:
   - race_event_updates
   - race_event_update_reads
   - racebook_gear_checks
+  - race_results
   - products
   - user_favorite_race_events
   - user_profiles
@@ -270,6 +271,7 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `race_event_organizers` | Approved event-scoped organizer memberships plus each member's dashboard-onboarding completion. |
 | `race_event_updates` | Manual organizer announcements stored as runner-visible event history. |
 | `race_event_update_reads` | Owner-scoped receipts recording which organizer announcements a runner has seen. |
+| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format. |
 | `racebook_gear_checks` | Owner-scoped per-format equipment checks used by the mobile RaceBook checklist. |
 | `race_events` | Event grouping table used by code; creation migration is not visible in this repo; organizer details are a nullable JSONB extension and explicit normalized geography supports future catalog filters. |
 | `race_event_editions` | Canonical yearly start/end date ranges and mobile catalog visibility for organizer events, with one current edition per event. |
@@ -397,6 +399,7 @@ erDiagram
 - [race_event_updates](tables/race-event-updates.md)
 - [race_event_update_reads](tables/race-event-update-reads.md)
 - [racebook_gear_checks](tables/racebook-gear-checks.md)
+- [race_results](tables/race-results.md)
 - [products](tables/products.md)
 - [user_favorite_race_events](tables/user-favorite-race-events.md)
 - [user_profiles](tables/user-profiles.md)

@@ -78,8 +78,6 @@ export type MobileTranslations = {
     nativeOpenErrorBody: string;
   };
   reminders: {
-    inactivityTitle: string;
-    inactivityBody: string;
     unfinishedPlanTitle: string;
     unfinishedPlanBody: string;
   };
@@ -144,6 +142,49 @@ export type MobileTranslations = {
     fatigueHigh: string;
     sectionTimingLockedHint: string;
     sectionTimingReset: string;
+  };
+  raceResult: {
+    question: string;
+    questionHint: string;
+    hours: string;
+    minutes: string;
+    stopsLabel: string;
+    stopsNone: string;
+    submit: string;
+    dnfAction: string;
+    dnsAction: string;
+    errorMissing: string;
+    errorInvalid: string;
+    errorStops: string;
+    errorTooFast: string;
+    saveFailed: string;
+    cardTitle: string;
+    cardDnfTitle: string;
+    cardBody: string;
+    cardCta: string;
+    planned: string;
+    real: string;
+    gapSlower: string;
+    gapFaster: string;
+    gapNone: string;
+    paceTitle: string;
+    paceChange: string;
+    paceHint: string;
+    paceAccept: string;
+    paceAccepted: string;
+    paceSame: string;
+    paceUnknown: string;
+    paceFailed: string;
+    dnfBody: string;
+    nearbyTitle: string;
+    nearbyHint: string;
+    nearbyMeta: string;
+    nearbyTime: string;
+    nearbyCta: string;
+    nearbyEmpty: string;
+    nearbyFailed: string;
+    browse: string;
+    edit: string;
   };
   planFollow: {
     myPlansTab: string;

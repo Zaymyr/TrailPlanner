@@ -218,3 +218,9 @@ Admin console (2026-11-23, lot 5): `GET /api/admin/user-notifications` lists the
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `useVerifiedSession` also checks the session one second after the access token expires, see [Session Management](../04-auth-and-security/session-management.md). No change to this document's subject.
+
+## App reminders touch (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`apps/mobile/app/_layout.tsx` no longer schedules the inactivity reminder and delays the store review prompt after a race. No e-mail, template or deep link changes.

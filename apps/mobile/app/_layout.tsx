@@ -46,10 +46,10 @@ import {
   noteReviewSessionStart,
 } from '../lib/appReview';
 import { syncPushDeviceRegistration } from '../lib/pushRegistration';
+import { hasRecentRace } from '../lib/raceResult';
 import {
   clearInactivityReminder,
   clearUnfinishedPlanReminder,
-  refreshInactivityReminder,
 } from '../lib/reminderNotifications';
 import { supabase, supabaseInitError } from '../lib/supabase';
 import { clearOfflineCache, readStoredAuthSession } from '../lib/offlineCache';
@@ -415,20 +415,10 @@ function RootLayoutContent() {
       }
     };
 
-    const syncInactivityReminder = async () => {
-      if (authenticatedPushUserId) {
-        await Promise.all([
-          clearInactivityReminder(),
-          clearUnfinishedPlanReminder(),
-        ]);
-        return;
-      }
-
-      await refreshInactivityReminder({
-        title: t.reminders.inactivityTitle,
-        body: t.reminders.inactivityBody,
-        href: '/(app)/plans',
-      });
+    const clearLocalReminders = async () => {
+      await clearInactivityReminder();
+      // An account gets its reminders from the server.
+      if (authenticatedPushUserId) await clearUnfinishedPlanReminder();
     };
 
     const flushActiveUsage = async () => {
@@ -455,7 +445,7 @@ function RootLayoutContent() {
     if (AppState.currentState === 'active') {
       activeUsageStartedAtRef.current = Date.now();
       void noteReviewSessionStart();
-      void syncInactivityReminder();
+      void clearLocalReminders();
       syncBackendPushRegistrationForCurrentSession();
     }
 
@@ -470,7 +460,7 @@ function RootLayoutContent() {
       if (previousState !== 'active' && nextState === 'active') {
         activeUsageStartedAtRef.current = Date.now();
         void noteReviewSessionStart();
-        void syncInactivityReminder();
+        void clearLocalReminders();
         void checkForForegroundUpdate();
         syncBackendPushRegistrationForCurrentSession();
       }
@@ -484,8 +474,6 @@ function RootLayoutContent() {
     authenticatedPushUserId,
     t.appUpdate.readyNotificationBody,
     t.appUpdate.readyNotificationTitle,
-    t.reminders.inactivityBody,
-    t.reminders.inactivityTitle,
     syncBackendPushRegistration,
     updateState.status,
   ]);
@@ -1063,9 +1051,12 @@ function RootLayoutContent() {
           try {
             const { data, error } = await supabase
               .from('race_plans')
-              .select('id')
-              .limit(1);
+              .select('id, races(race_date)')
+              .order('updated_at', { ascending: false })
+              .limit(100);
             if (cancelled || error || !data?.length) return;
+            // Just after a race, the opinion is asked once the runner has typed a result.
+            if (hasRecentRace(data as unknown as Parameters<typeof hasRecentRace>[0])) return;
             await maybePromptForAppReview({ hasExistingPlan: true });
           } finally {
             appReviewCheckInFlightRef.current = false;

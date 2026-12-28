@@ -54,6 +54,8 @@ related_files:
   - supabase/tests/organizer_edition_capability_grants_checks.sql
   - supabase/migrations/20260924140119_add_racebook_gear_checks.sql
   - supabase/tests/racebook_gear_checks.sql
+  - supabase/migrations/20261228100000_add_race_results.sql
+  - supabase/tests/race_results_checks.sql
   - supabase/migrations/20260928123934_add_partner_link_settings.sql
   - supabase/tests/partner_link_settings_checks.sql
   - supabase/migrations/20261105115106_admin_user_notifications.sql
@@ -70,6 +72,7 @@ related_tables:
   - race_event_edition_branding
   - organizer_edition_capability_grants
   - racebook_gear_checks
+  - race_results
   - partner_link_settings
   - user_notifications
   - feedback_survey_campaigns
@@ -153,6 +156,8 @@ The organizer entitlement/payment pair is the current service-only projection-pl
 `organizer_edition_capability_grants` is the service-only current-state module-grant example: an allowlisted invoker RPC retains activation/revocation audit while the web layer combines it with a separate commercial entitlement.
 `racebook_publications` additionally demonstrates immutable JSON history with optimistic revision checks, exact retention, restoration-as-a-new-version, and asset cleanup that is queued only after all retained references disappear.
 For visibility-gated aggregate RPCs such as sponsor impressions, select an existing row that already satisfies the production publication invariants. Do not force an arbitrary fixture live when completeness or parent-visibility triggers are designed to reject that transition.
+
+Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account.
 
 ## Do Not
 

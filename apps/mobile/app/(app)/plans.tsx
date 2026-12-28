@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FollowedRacesSection } from '../../components/plans/FollowedRacesSection';
 import { RecentRacesSection } from '../../components/plans/RecentRacesSection';
+import { RaceResultSection } from '../../components/plans/RaceResultSection';
 import { PlansList } from '../../components/plans/PlansList';
 import { FollowedPlansList } from '../../components/plans/FollowedPlansList';
 import { Colors } from '../../constants/colors';
@@ -59,6 +60,8 @@ export default function PlansScreen() {
     error,
     offlineSavedAt,
     refreshing,
+    plans,
+    userId,
     sections,
     collapsedSections,
     activePlanId,
@@ -92,6 +95,13 @@ export default function PlansScreen() {
   }, [router]);
   const handleOpenRacebook = useCallback((raceId: string) => {
     router.push({ pathname: '/(app)/race/[id]/racebook', params: { id: raceId, returnTo: 'plans' } });
+  }, [router]);
+  // The plan starts at the pace of the race just run, which is the one behind the time shown.
+  const handlePrepareRace = useCallback((raceId: string, flatPaceMinPerKm: number) => {
+    router.push({
+      pathname: '/(app)/plan/new',
+      params: { catalogRaceId: raceId, flatPace: String(flatPaceMinPerKm) },
+    });
   }, [router]);
   const rootHelpAction = (
     <RootScreenActionMenu
@@ -235,6 +245,18 @@ export default function PlansScreen() {
                 variationKey="plans-offline"
               />
             ) : null}
+            {/* A result needs the network: nothing is asked over the offline copy. */}
+            {offlineSavedAt || !userId ? null : (
+              <RaceResultSection
+                locale={locale}
+                onBrowseRaces={handleBrowseRaces}
+                onPrepareRace={handlePrepareRace}
+                plans={plans}
+                t={t}
+                userId={userId}
+              />
+            )}
+
             <FollowedRacesSection
               events={followedEventsWithoutPlan}
               locale={locale}
