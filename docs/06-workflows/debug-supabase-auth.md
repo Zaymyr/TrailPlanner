@@ -104,3 +104,9 @@ An Expo development client may intentionally skip OTA update checks based on its
 <!-- NEEDS REVIEW: 2026-12-24 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `useVerifiedSession` also checks the session one second after the access token expires, see [Session Management](../04-auth-and-security/session-management.md). No change to this document's subject.
+
+## App reminders touch (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`apps/mobile/app/_layout.tsx` no longer schedules the inactivity reminder and reads the race dates of the plans before the store review prompt. The session bootstrap and the auth debugging steps are unchanged.
