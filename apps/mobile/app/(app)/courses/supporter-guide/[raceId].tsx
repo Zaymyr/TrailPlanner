@@ -605,14 +605,14 @@ export default function SupporterGuideScreen() {
         planPaceLabel={null}
         planPaceCaption=""
         metricsOverride={[
-          { label: copy.racesMetric, value: String(guide.formats.length) },
+          { label: guide.formats.length === 1 ? copy.racesMetricOne : copy.racesMetric, value: String(guide.formats.length) },
           ...(distances.length > 0 ? [{
-            label: copy.distancesMetric,
+            label: distances.length === 1 ? copy.distancesMetricOne : copy.distancesMetric,
             value: distances.length === 1
               ? formatDistance(distances[0]!, locale)
               : formatDistanceRange(Math.min(...distances), Math.max(...distances), locale),
           }] : []),
-          ...(days ? [{ label: copy.daysMetric, value: String(days) }] : []),
+          ...(days ? [{ label: days === 1 ? copy.daysMetricOne : copy.daysMetric, value: String(days) }] : []),
         ]}
         backLabel={t.common.back}
         linksLabel={t.catalog.racebookOrganizerLinks}

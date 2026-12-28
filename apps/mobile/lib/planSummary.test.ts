@@ -106,6 +106,16 @@ describe('buildPlanSummary', () => {
     );
   });
 
+  it('rounds the passage clock to the nearest minute, like the elapsed time and the Livret', () => {
+    const plan = buildStoredRacePlanFromValues({
+      id: 'plan-rounding',
+      values: { ...DEFAULT_PLAN_VALUES, name: 'Trail arrondi', raceDistanceKm: 10 },
+    });
+    const checkpoint = { ...buildPlanSummary(plan, {}).checkpoints.at(-1)!, arrivalMinute: 425.7 };
+
+    expect(formatCheckpointTime(checkpoint, new Date(2026, 9, 29, 6, 0))).toBe('13:06 · +7h06');
+  });
+
   it('keeps the saved fatigue level when rebuilding card and recap durations', () => {
     const buildPlan = (fatigueLevel: number) =>
       buildStoredRacePlanFromValues({
