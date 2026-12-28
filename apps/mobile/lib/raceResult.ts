@@ -88,6 +88,19 @@ function daysSinceRace(raceDate: string | null | undefined, now: Date) {
   return date ? Math.round((startOfDayMs(now) - startOfDayMs(date)) / DAY_MS) : null;
 }
 
+/** The store review waits this long for the result of a race before the usual prompts come back. */
+const REVIEW_WAIT_DAYS = 14;
+
+export function hasRecentRace(
+  plans: readonly { races?: { race_date?: string | null } | null }[],
+  now = new Date(),
+): boolean {
+  return plans.some((plan) => {
+    const days = daysSinceRace(plan.races?.race_date, now);
+    return days != null && days >= 0 && days <= REVIEW_WAIT_DAYS;
+  });
+}
+
 function hasCourseFigures(plan: PlanRow) {
   return (plan.planner_values?.raceDistanceKm ?? 0) > 0;
 }

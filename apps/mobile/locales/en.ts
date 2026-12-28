@@ -77,8 +77,6 @@ export const en: MobileTranslations = {
     nativeOpenErrorBody: 'Open the App Store to install the latest version.',
   },
   reminders: {
-    inactivityTitle: 'Your next plan is waiting',
-    inactivityBody: 'It has been a few days. Come back to review your plan and keep your build going.',
     unfinishedPlanTitle: 'Your plan is not finished yet',
     unfinishedPlanBody: 'Come back to finish {name} and add your fueling.',
   },

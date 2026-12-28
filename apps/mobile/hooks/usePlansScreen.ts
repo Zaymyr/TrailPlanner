@@ -18,6 +18,7 @@ import {
 import { createPlanShareLink } from '../lib/planShareLinks';
 import { fetchPlansScreenBootstrap, readPlansScreenBootstrap } from '../lib/plansScreenBootstrap';
 import { captureAnalyticsEvent } from '../lib/posthog';
+import { hasRecentRace } from '../lib/raceResult';
 import { syncPushDeviceRegistration } from '../lib/pushRegistration';
 import { getSession } from '../lib/raceLiveSession';
 import { clearUnfinishedPlanReminder, syncLatestUnfinishedPlanReminder } from '../lib/reminderNotifications';
@@ -29,6 +30,8 @@ export function usePlansScreen() {
   const router = useRouter();
   const initialBootstrapRef = useRef(readPlansScreenBootstrap());
   const [plans, setPlans] = useState<PlanRow[]>(() => initialBootstrapRef.current?.plans ?? []);
+  const plansRef = useRef(plans);
+  plansRef.current = plans;
   const [isAnonymous, setIsAnonymous] = useState(() => initialBootstrapRef.current?.isAnonymous ?? false);
   const [userId, setUserId] = useState<string | null>(() => initialBootstrapRef.current?.userId ?? null);
   const [loading, setLoading] = useState(() => initialBootstrapRef.current == null);
@@ -106,7 +109,8 @@ export function usePlansScreen() {
       initialBootstrapRef.current = null;
       syncActivePlan();
       const reviewTimer = setTimeout(() => {
-        void maybePromptForAppReview();
+        // Just after a race, the opinion is asked once the runner has typed a result.
+        if (!hasRecentRace(plansRef.current)) void maybePromptForAppReview();
       }, 650);
 
       return () => {

@@ -3,7 +3,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getNotificationsModule } from './notifications';
 
 const REMINDER_NOTIFICATIONS_STORAGE_KEY = 'trailplanner.reminderNotifications';
-const THREE_DAYS_MS = 72 * 60 * 60 * 1000;
 const DEFAULT_UNFINISHED_PLAN_DELAY_MS = 24 * 60 * 60 * 1000;
 
 type ReminderNotificationsState = {
@@ -181,7 +180,7 @@ async function scheduleReminderNotification({
   delayMs,
 }: ReminderCopy & {
   href: string;
-  reminderType: 'inactivity' | 'unfinished-plan';
+  reminderType: 'unfinished-plan';
   planId?: string;
   delayMs: number;
 }): Promise<string | null> {
@@ -210,67 +209,7 @@ export function isPlanReminderNeeded(plannerValues?: PlannerValuesLike | null): 
   return getSupplyCount(plannerValues) === 0;
 }
 
-export async function refreshInactivityReminder({
-  title,
-  body,
-  href,
-  delayMs = THREE_DAYS_MS,
-  requestIfNeeded = false,
-}: ReminderCopy & {
-  href: string;
-  delayMs?: number;
-  requestIfNeeded?: boolean;
-}): Promise<boolean> {
-  return serializeReminderStateMutation(() =>
-    refreshInactivityReminderInternal({
-      title,
-      body,
-      href,
-      delayMs,
-      requestIfNeeded,
-    }),
-  );
-}
-
-async function refreshInactivityReminderInternal({
-  title,
-  body,
-  href,
-  delayMs,
-  requestIfNeeded,
-}: ReminderCopy & {
-  href: string;
-  delayMs: number;
-  requestIfNeeded: boolean;
-}): Promise<boolean> {
-  const hasPermission = await ensureReminderPermissions({ requestIfNeeded });
-  if (!hasPermission) {
-    return false;
-  }
-
-  const currentState = await readState();
-  await cancelScheduledReminderNotifications({
-    reminderType: 'inactivity',
-    notificationId: currentState.inactivityNotificationId,
-  });
-
-  const notificationId = await scheduleReminderNotification({
-    title,
-    body,
-    href,
-    reminderType: 'inactivity',
-    delayMs,
-  });
-  if (!notificationId) return false;
-
-  await writeState({
-    ...currentState,
-    inactivityNotificationId: notificationId,
-  });
-
-  return true;
-}
-
+/** The "come back" reminder is no longer scheduled: this removes the one an older version left on the phone. */
 export async function clearInactivityReminder(): Promise<void> {
   return serializeReminderStateMutation(clearInactivityReminderInternal);
 }

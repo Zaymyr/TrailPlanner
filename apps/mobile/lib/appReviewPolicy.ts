@@ -18,6 +18,8 @@ export type AppReviewEligibilityState = {
 
 export type AppReviewEligibilityContext = {
   hasExistingPlan?: boolean;
+  /** The runner has just typed the time of a finished race: the best moment to ask. */
+  hasFinishedRace?: boolean;
   now?: number;
 };
 
@@ -50,6 +52,8 @@ export function shouldRequestAppReview(
 ) {
   if (state.promptCount >= MAX_PROMPT_COUNT) return false;
   if (!isPromptCooldownElapsed(state.lastPromptAt, context.now ?? Date.now())) return false;
+
+  if (context.hasFinishedRace) return true;
 
   if (context.hasExistingPlan) {
     return state.sessionCount >= MIN_RETURNING_PLAN_SESSION_COUNT;

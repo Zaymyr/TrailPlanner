@@ -7,6 +7,7 @@ import {
   compareRaceResult,
   computePlanTimes,
   formatFlatPace,
+  hasRecentRace,
   parseFinishTime,
   pickRaceForResult,
   readFlatPaceParam,
@@ -239,5 +240,17 @@ describe('pace handed to plan creation', () => {
     for (const value of [undefined, '', '0', '2', '40', 'abc']) expect(readFlatPaceParam(value)).toBeNull();
     expect(formatFlatPace(6 + 31 / 60)).toBe('6:31');
     expect(formatFlatPace(5.9999)).toBe('6:00');
+  });
+});
+
+describe('store review timing', () => {
+  it('waits for the result during the two weeks after a race', () => {
+    const now = new Date(2026, 10, 20, 10);
+    const raced = (race_date: string | null) => [{ races: { race_date } }];
+    expect(hasRecentRace(raced('2026-11-14'), now)).toBe(true);
+    expect(hasRecentRace(raced('2026-11-20'), now)).toBe(true);
+    expect(hasRecentRace(raced('2026-11-05'), now)).toBe(false);
+    expect(hasRecentRace(raced('2026-12-01'), now)).toBe(false);
+    expect(hasRecentRace([{ races: null }, ...raced(null)], now)).toBe(false);
   });
 });

@@ -1,8 +1,9 @@
 import { spacing } from '@pace-yourself/design-system';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useRaceResult } from '../../hooks/useRaceResult';
+import { maybePromptForAppReview } from '../../lib/appReview';
 import { formatDuration } from '../../lib/planSummary';
 import { getRaceResultName } from '../../lib/raceResult';
 import type { MobileTranslations } from '../../locales/types';
@@ -12,6 +13,8 @@ import { Text } from '../themed/Text';
 import { RaceResultForm } from './RaceResultForm';
 import { RaceResultSheet } from './RaceResultSheet';
 import type { PlanRow } from './types';
+
+const REVIEW_DELAY_MS = 650;
 
 type Props = {
   plans: PlanRow[];
@@ -30,6 +33,7 @@ export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onB
   const { current, save } = useRaceResult(plans, userId);
   const [editingRaceId, setEditingRaceId] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
+  const reviewDueRef = useRef(false);
   if (!current) return null;
 
   const { plan, result } = current;
@@ -44,6 +48,7 @@ export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onB
         onSave={async (answer) => {
           await save(plan, answer);
           setEditingRaceId(null);
+          reviewDueRef.current = answer.status === 'finished';
           if (answer.status !== 'dns') setSheetVisible(true);
         }}
         plan={plan}
@@ -76,7 +81,13 @@ export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onB
           setSheetVisible(false);
           onBrowseRaces();
         }}
-        onClose={() => setSheetVisible(false)}
+        onClose={() => {
+          setSheetVisible(false);
+          if (!reviewDueRef.current) return;
+          reviewDueRef.current = false;
+          // Once the result is read and its sheet is gone; the policy keeps its own limits.
+          setTimeout(() => void maybePromptForAppReview({ hasFinishedRace: true }), REVIEW_DELAY_MS);
+        }}
         onEdit={() => {
           setSheetVisible(false);
           setEditingRaceId(plan.race_id);

@@ -78,8 +78,6 @@ export type MobileTranslations = {
     nativeOpenErrorBody: string;
   };
   reminders: {
-    inactivityTitle: string;
-    inactivityBody: string;
     unfinishedPlanTitle: string;
     unfinishedPlanBody: string;
   };

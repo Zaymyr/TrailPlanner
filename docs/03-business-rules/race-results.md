@@ -52,7 +52,7 @@ Each time is an estimate from distance and elevation only (`estimateRaceMovingMi
 - The real times are not used to calibrate the pace engine, and no organizer or other runner can read them.
 - `race_results.planned_minutes` freezes the planned time at the answer: the plan can change later.
 - A race without a position, or without a similar race around it, shows no list.
-- The day-after push is described in [Supabase Edge Functions](../05-integrations/supabase-edge-functions.md).
+- The day-after push and the « Trouve ta prochaine course ! » push are described in [Supabase Edge Functions](../05-integrations/supabase-edge-functions.md).
 - Merging a guest account keeps the answers of the real account when both answered (`mergeGuestRaceResults`).
 
 ## Related Docs

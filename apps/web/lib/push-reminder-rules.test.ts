@@ -7,6 +7,7 @@ import {
   getReminderRaceName,
   isRaceResultReminderDue,
   isUnfinishedPlanReminderDue,
+  keepLatestDevices,
   limitReminders,
   parisDay,
   selectRaceResultPlans,
@@ -19,7 +20,7 @@ const buildPlan = (overrides: Partial<ReminderPlan> = {}, raceDate: string | nul
   name: "Mon plan",
   updated_at: "2027-04-10T08:00:00Z",
   race_id: "race-1",
-  races: { name: "Tiken Trail", race_date: raceDate, distance_km: distanceKm, race_events: { name: "Tiken Event" } },
+  races: { name: "Tiken Trail", race_date: raceDate, distance_km: distanceKm, race_events: { id: "event-1", name: "Tiken Event" } },
   ...overrides,
 });
 
@@ -36,7 +37,7 @@ describe("scheduled push reminder rules", () => {
 
   it("names the event when the format is only a distance", () => {
     const named = (name: string) =>
-      getReminderRaceName(buildPlan({ races: { name, race_date: null, distance_km: 60, race_events: { name: "Tiken Event" } } }));
+      getReminderRaceName(buildPlan({ races: { name, race_date: null, distance_km: 60, race_events: { id: "event-1", name: "Tiken Event" } } }));
     expect(named("La Grande Traversée 60 km")).toBe("La Grande Traversée 60 km");
     expect(named("60 km")).toBe("Tiken Event");
   });
@@ -59,19 +60,39 @@ describe("scheduled push reminder rules", () => {
     ).toEqual(["saturday"]);
   });
 
-  it("recalls an unfinished plan between one and seven days, and never after the race", () => {
-    const plan = buildPlan();
+  it("recalls an unfinished plan between one and seven days, only without a dated race", () => {
+    const plan = buildPlan({ race_id: null, races: null });
     expect(isUnfinishedPlanReminderDue(plan, new Date("2027-04-11T07:00:00Z"))).toBe(false);
     expect(isUnfinishedPlanReminderDue(plan, new Date("2027-04-12T09:00:00Z"))).toBe(true);
-    expect(isUnfinishedPlanReminderDue(plan, new Date("2027-04-17T07:00:00Z"))).toBe(false);
-    expect(isUnfinishedPlanReminderDue(buildPlan({}, "2027-04-11"), new Date("2027-04-12T09:00:00Z"))).toBe(false);
-    expect(isUnfinishedPlanReminderDue(buildPlan({ updated_at: "invalid" }), new Date())).toBe(false);
+    expect(isUnfinishedPlanReminderDue(plan, new Date("2027-04-17T09:00:00Z"))).toBe(false);
+    expect(isUnfinishedPlanReminderDue(buildPlan({}, "2027-06-11"), new Date("2027-04-12T09:00:00Z"))).toBe(false);
+    expect(isUnfinishedPlanReminderDue(buildPlan({ race_id: null, races: null, updated_at: "invalid" }), new Date())).toBe(false);
   });
 
-  it("keeps the first reminder of a device and stops at the run limit", () => {
-    const reminders = ["a", "b", "a", "c", "d"].map((token, index) => ({ expoPushToken: token, index }));
-    expect(limitReminders(reminders).map((reminder) => reminder.index)).toEqual([0, 1, 3, 4]);
-    expect(limitReminders(reminders, 2).map((reminder) => reminder.index)).toEqual([0, 1]);
+  it("never sends a runner several messages at once, nor two within two days, nor the same one twice", () => {
+    const now = new Date("2027-04-19T09:00:00Z");
+    const ten = Array.from({ length: 10 }, (_, index) => ({ userId: "a", dedupeKey: `message-${index}` }));
+    expect(limitReminders(ten, [], now).map((reminder) => reminder.dedupeKey)).toEqual(["message-0"]);
+
+    const sentAt = (created_at: string, dedupe_key = "message-0") => [{ user_id: "a", dedupe_key, created_at }];
+    expect(limitReminders(ten, sentAt("2027-04-18T09:00:05Z"), now)).toEqual([]);
+    expect(limitReminders(ten, sentAt("2027-04-17T09:00:05Z"), now).map((reminder) => reminder.dedupeKey)).toEqual(["message-1"]);
+    expect(limitReminders(ten.slice(0, 1), sentAt("2026-04-17T09:00:00Z"), now)).toEqual([]);
+  });
+
+  it("stops at the run limit", () => {
+    const reminders = ["a", "b", "c"].map((userId) => ({ userId, dedupeKey: "next-race" }));
+    expect(limitReminders(reminders, [], new Date(), 2).map((reminder) => reminder.userId)).toEqual(["a", "b"]);
+  });
+
+  it("uses only the last phone of a runner", () => {
+    const device = (id: string, user_id: string, last_seen_at: string) => ({ id, user_id, last_seen_at });
+    const latest = keepLatestDevices([
+      device("old", "a", "2026-09-01T10:00:00Z"),
+      device("new", "a", "2027-04-01T10:00:00Z"),
+      device("other", "b", "2026-10-01T10:00:00Z"),
+    ]);
+    expect([...latest.values()].map(({ id }) => id)).toEqual(["new", "other"]);
   });
 
   it("counts days in France, across months and the summer time change", () => {
