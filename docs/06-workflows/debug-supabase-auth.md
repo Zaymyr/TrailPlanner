@@ -1,4 +1,5 @@
 ---
+# Startup update budget (2026-12-28): the root layout stops waiting for an OTA update after 2.5 s (see mobile-app.md); session bootstrap is unchanged, but a phone may run the previous version for one more session.
 title: Debug Supabase Auth
 scope: workflow
 last_verified: 2026-12-17

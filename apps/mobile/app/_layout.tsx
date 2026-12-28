@@ -54,6 +54,7 @@ import {
 import { supabase, supabaseInitError } from '../lib/supabase';
 import { clearOfflineCache, readStoredAuthSession } from '../lib/offlineCache';
 import { isNetworkFailure } from '../lib/offlineCacheFormat';
+import { resolveStartupUpdate } from '../lib/startupUpdate';
 import { respondToAlert } from '../lib/raceLiveSession';
 import { I18nProvider, useI18n } from '../lib/i18n';
 import { shouldAskLanguage } from '../lib/languageChoice';
@@ -79,6 +80,7 @@ import { isUnsupportedDevelopmentUpdateError, shouldSkipOtaUpdateCheck } from '.
 import { consumePendingDeepLink } from '../lib/pendingDeepLink';
 import { resolveRunnerDeepLinkRoute, type RunnerDeepLinkRoute } from '../lib/runnerDeepLink';
 
+const JS_STARTED_AT = Date.now();
 const SNOOZE_OPTIONS_MINUTES = [5, 10, 15] as const;
 const appVariant = Constants.expoConfig?.android?.package === 'com.paceyourself.app.dev' ? 'development' : 'production';
 
@@ -189,6 +191,8 @@ function RootLayoutContent() {
   const segments = useSegments();
   const router = useRouter();
   const startupUpdateRunRef = useRef(false);
+  const startupUpdateOutcomeRef = useRef<'none' | 'deferred' | 'error'>('none');
+  const startupDurationMsRef = useRef<number | null>(null);
   const foregroundUpdateCheckInFlightRef = useRef(false);
   const hasShownForegroundUpdateNotificationRef = useRef(false);
   const pushRegistrationInFlightRef = useRef(false);
@@ -261,9 +265,27 @@ function RootLayoutContent() {
         console.warn('expo-updates emergency launch detected:', emergencyLaunchDetail);
       }
 
-      const updateCheck = await Updates.checkForUpdateAsync();
+      foregroundUpdateCheckInFlightRef.current = true;
+      const resolution = await resolveStartupUpdate({
+        check: () => Updates.checkForUpdateAsync(),
+        download: () => Updates.fetchUpdateAsync(),
+        onDownloading: () => setUpdateState({ status: 'downloading', detail: null }),
+        onBackgroundSettled: (error) => {
+          foregroundUpdateCheckInFlightRef.current = false;
+          if (error) console.warn('Background OTA update download failed:', error);
+        },
+      });
 
-      if (updateCheck.isRollBackToEmbedded) {
+      // Slow network: open the installed version. The update keeps downloading and
+      // applies at the next cold start, never by reloading an app in use.
+      if (resolution === 'expired') {
+        startupUpdateOutcomeRef.current = 'deferred';
+        setUpdateState({ status: 'done', detail: null });
+        return;
+      }
+      foregroundUpdateCheckInFlightRef.current = false;
+
+      if (resolution === 'rollbackFound') {
         setUpdateState({
           status: Updates.isEmbeddedLaunch ? 'rollback' : 'rollingBack',
           detail: emergencyLaunchDetail,
@@ -276,19 +298,7 @@ function RootLayoutContent() {
         return;
       }
 
-      if (!updateCheck.isAvailable) {
-        if (Updates.isEmergencyLaunch) {
-          setUpdateState({ status: 'rollback', detail: emergencyLaunchDetail });
-          return;
-        }
-        setUpdateState({ status: 'done', detail: null });
-        return;
-      }
-
-      setUpdateState({ status: 'downloading', detail: null });
-      const fetchResult = await Updates.fetchUpdateAsync();
-
-      if (fetchResult.isRollBackToEmbedded) {
+      if (resolution === 'rollbackReady') {
         setUpdateState({
           status: 'rollingBack',
           detail: emergencyLaunchDetail,
@@ -298,19 +308,25 @@ function RootLayoutContent() {
         return;
       }
 
-      if (fetchResult.isNew) {
+      if (resolution === 'updateReady') {
         setUpdateState({ status: 'restarting', detail: null });
         await wait(900);
         await Updates.reloadAsync();
         return;
       }
 
+      if (Updates.isEmergencyLaunch) {
+        setUpdateState({ status: 'rollback', detail: emergencyLaunchDetail });
+        return;
+      }
       setUpdateState({ status: 'done', detail: null });
     } catch (error) {
+      foregroundUpdateCheckInFlightRef.current = false;
       if (isUnsupportedDevelopmentUpdateError(error)) {
         setUpdateState({ status: 'done', detail: null });
         return;
       }
+      startupUpdateOutcomeRef.current = 'error';
       // No network (e.g. race start in the mountains): open the installed
       // version directly so the device copies of RaceBooks and plans stay
       // reachable. The update is checked again on the next foreground.
@@ -551,6 +567,13 @@ function RootLayoutContent() {
     });
   }, [analyticsAuthState, analyticsScreenName, isPremium, locale, segments]);
 
+  // Time spent on the launch screen, before any first-launch question.
+  useEffect(() => {
+    if (startupDurationMsRef.current !== null) return;
+    if (!ready || updateState.status !== 'done' || shouldHoldForPremium) return;
+    startupDurationMsRef.current = Date.now() - JS_STARTED_AT;
+  }, [ready, shouldHoldForPremium, updateState.status]);
+
   useEffect(() => {
     if (!ready || !segments[0] || hasTrackedAppSessionRef.current) return;
 
@@ -562,6 +585,8 @@ function RootLayoutContent() {
       auth_state: analyticsAuthState,
       premium_state: isPremium ? 'premium' : 'free',
       update_channel: typeof Updates.channel === 'string' ? Updates.channel : undefined,
+      startup_ms: startupDurationMsRef.current ?? undefined,
+      update_outcome: startupUpdateOutcomeRef.current,
     });
   }, [analyticsAuthState, analyticsScreenName, isPremium, locale, ready, segments]);
 
