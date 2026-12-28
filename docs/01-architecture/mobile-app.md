@@ -1,5 +1,6 @@
 ---
 # Startup update screen (2026-12-28): the launch screen now shows what happens (check, new update, download, installation); the check waits at most 2.5 s and a long download can be skipped; see § Startup update screen.
+# App Store languages (2026-12-28): `app.config.ts` declares `CFBundleLocalizations: ['fr', 'en']` so the App Store lists French as well as English, and the store marketing version moves to `1.1.4`; runtime `1.1.2` unchanged, a new iOS binary is required.
 title: Mobile App Architecture
 # Supporter Guide structured access (2026-12-21): `SupporterGuidePayload.practical.access[]` gains optional `parkings` and `shuttleLines` (`SupporterGuideParking`, `SupporterGuideShuttleLine` in @trailplanner/shared, schemaVersion still 1, free text kept for older clients), built by `apps/web/lib/supporter-guide.ts` with the RaceBook rules (format list wins over the event list, hidden when the format switches the section off); the Livret supporter « Pratique » tab (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx` via `buildGuideAccessPresentation`) shows one block per parking and shuttle line like the RaceBook; no migration.
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
@@ -463,7 +464,8 @@ The app config in `apps/mobile/app.config.ts` declares:
 - owner `pace-yourself`;
 - scheme `paceyourself`;
 - production Android/iOS identifier `com.paceyourself.app` and development identifier `com.paceyourself.app.dev`, selected by `APP_VARIANT=development`;
-- app version `1.1.3` (the `1.1.2` App Store train is closed; runtime unchanged);
+- app version `1.1.4` (the `1.1.3` App Store train is closed; runtime unchanged);
+- iOS languages `CFBundleLocalizations: ['fr', 'en']`, the list shown by the App Store;
 - shared iOS/Android runtime version `1.1.2` for the current native release line;
 - an OTA-visible iOS native-release marker, defaulting to available build `18` and the public App Store listing; `EXPO_PUBLIC_IOS_LATEST_BUILD` and `EXPO_PUBLIC_IOS_NATIVE_UPDATE_URL` may replace those public values when the next binary is actually installable;
 - an `EAS_UPDATE_RUNTIME_VERSION` override reserved for explicitly approved legacy OTA publication; ordinary builds and updates remain on `1.1.2`;
@@ -938,6 +940,8 @@ Mobile only, no migration, no analytics change:
 ## Language registry (2026-12-04)
 
 The app languages come from the registry shared with the web (`packages/shared/src/locales.ts`). Mobile reads it through `apps/mobile/lib/localeRegistry.ts`, a one-line re-export by relative path, because the Mobile Pre-Check rejects the shared package name under `app/` and `lib/` (a comment containing it fails too). `apps/mobile/lib/i18n.tsx` validates the stored choice (`trailplanner.locale`) with `isLocale`, maps the phone language with `matchLocale` (English when the phone language is not offered) and resolves the dictionaries with `buildLocaleTranslations`: a text missing from a language is read from English, then French. `ProfileLanguageSection` builds its tabs from `LOCALE_OPTIONS`; the translated names passed as props are used when present, otherwise the native name of the registry. No visible change for French and English.
+
+Adding a language also means adding its code to `CFBundleLocalizations` in `apps/mobile/app.config.ts` and shipping a new iOS binary, otherwise the App Store does not list it. `localeRegistry.test.ts` fails when the two lists differ.
 
 First launch (2026-12-27): `LanguageChoiceScreen` is the first screen of a new install, before the guest session and the « Je cours » / « J’accompagne » welcome. One card per registry language, phone language first, each written in its own language; touching a card stores the choice and moves on. It waits for the startup update check, because an update restarts the app. People who already have a session (guest or account) are never asked and keep the language they see; the choice stays editable in Profil > Réglages.
 

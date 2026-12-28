@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import appConfig from '../app.config';
 import { buildLocaleTranslations, LOCALE_OPTIONS, localeRegistry, matchLocale } from './localeRegistry';
 import { en } from '../locales/en';
 import { fr } from '../locales/fr';
@@ -24,6 +25,12 @@ describe('mobile language registry', () => {
 
   it('keeps the profile tabs in the registry order', () => {
     expect(LOCALE_OPTIONS.map((option) => `${option.shortLabel} ${option.label}`)).toEqual(['FR Français', 'EN English']);
+  });
+
+  it('declares every app language to the App Store', () => {
+    const { ios } = appConfig({ config: {} } as Parameters<typeof appConfig>[0]);
+
+    expect(ios?.infoPlist?.CFBundleLocalizations).toEqual([...localeRegistry.locales]);
   });
 
   it('maps the phone language to a supported one', () => {

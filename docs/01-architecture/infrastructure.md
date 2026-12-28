@@ -1,5 +1,6 @@
 ---
 # Targeted public cache (2026-12-28): the hourly `demo-race-refresh` job purges the public lists only when the demo changed what they show; schedule and job are unchanged.
+# App Store languages (2026-12-28): `app.config.ts` declares `CFBundleLocalizations: ['fr', 'en']` so the App Store lists French as well as English, and the store marketing version moves to `1.1.4`; runtime `1.1.2` unchanged, a new iOS binary is required.
 title: Infrastructure
 scope: architecture
 last_verified: 2026-12-08
@@ -134,7 +135,9 @@ The ignored-build command only saves build capacity on Preview deployments by sk
 
 `apps/mobile/app.config.ts` declares OTA updates through `expo-updates`:
 
-- App Store / Play Store marketing version `1.1.3`. App Store Connect closed the `1.1.2` train once that version was approved (2026-11-18 uploads of builds 20/21 were rejected with « Invalid Pre-Release Train »), so the next store binaries carry `1.1.3` while staying on runtime `1.1.2`: no native module was added since build 18, only native configuration (associated domains / App Links, the Android screen-feature plugin), so `1.1.2` OTAs remain safe for build 18.
+- App Store / Play Store marketing version `1.1.4`. The live App Store release uses build 22 (`1.1.3`), so the `1.1.3` train is closed and the next iOS binary needs `1.1.4`; the runtime stays `1.1.2`.
+- `1.1.3` history: App Store Connect closed the `1.1.2` train once that version was approved (2026-11-18 uploads of builds 20/21 were rejected with « Invalid Pre-Release Train »), so the following store binaries carried `1.1.3` while staying on runtime `1.1.2`: no native module was added since build 18, only native configuration (associated domains / App Links, the Android screen-feature plugin), so `1.1.2` OTAs remain safe for build 18.
+- iOS languages: `CFBundleLocalizations: ['fr', 'en']`. The App Store reads its « Languages » line from the binary; without this key it listed English only, because the French texts live in JavaScript. The development region stays English, like the app fallback for other phone languages.
 - project id `c713a8a0-cd94-4f6e-9468-063c9c20da6c`
 - updates URL `https://u.expo.dev/c713a8a0-cd94-4f6e-9468-063c9c20da6c`
 - channels are set by the EAS profile.
