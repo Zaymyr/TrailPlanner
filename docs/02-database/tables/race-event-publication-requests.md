@@ -1,4 +1,5 @@
 ---
+# Targeted public cache (2026-12-28): public pages reuse more cached reads and organizer saves purge the public lists only when they changed; the publication flow is unchanged.
 title: race_event_publication_requests Table
 scope: database
 last_verified: 2026-12-17

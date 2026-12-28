@@ -199,7 +199,7 @@ export default async function RacePage({ params }: PageProps) {
     getPublicRaceDetail(resolution.race),
     // Only feeds related links here: a failed catalogue read must not take the course page down.
     getPublicRaces().catch((): PublicRace[] => []),
-    getPublicRacebook(resolution.race.id),
+    getPublicRacebook(resolution.race),
   ]);
   if (!detail) notFound();
 

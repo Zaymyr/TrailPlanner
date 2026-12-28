@@ -18,6 +18,7 @@ import {
 } from "../../../../../lib/organizer-dashboard-details";
 import { eventDetailSchema, eventEditionSchema, loadOrganizerEventDetail } from "../../../../../lib/organizer-event-detail";
 import { isOrganizerEditionModuleSelected } from "../../../../../lib/organizer-module-settings";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../lib/public-catalog-state";
 import { invalidateRacebookCache } from "../../../../../lib/racebook-cache";
 
 const updateEventSchema = z.object({
@@ -157,6 +158,7 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
 
   if (Object.keys(updatePayload).length === 0 && !updatesEdition) return jsonError("No fields to update.", 400);
 
+  const catalogBefore = await readPublicCatalogState(auth.serviceConfig, parsedParams.data.id);
   const response = Object.keys(updatePayload).length > 0
     ? await fetch(
         `${auth.serviceConfig.supabaseUrl}/rest/v1/race_events?id=eq.${parsedParams.data.id}`,
@@ -203,7 +205,10 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
   }
 
   const event = z.array(eventDetailSchema.omit({ races: true })).parse(await response.json())[0] ?? null;
-  await invalidateRacebookCache({ editionId, eventId: parsedParams.data.id });
+  await invalidateRacebookCache(
+    { editionId, eventId: parsedParams.data.id },
+    { catalog: await hasPublicCatalogChanged(auth.serviceConfig, parsedParams.data.id, catalogBefore) },
+  );
   return withSecurityHeaders(
     NextResponse.json({
       edition,

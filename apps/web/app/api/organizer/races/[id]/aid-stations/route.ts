@@ -14,6 +14,7 @@ import {
   parseOrganizerAidStationDetails,
 } from "../../../../../../lib/organizer-dashboard-details";
 import { isOrganizerRaceModuleSelected } from "../../../../../../lib/organizer-module-settings";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../../lib/public-catalog-state";
 import { invalidatePublicRaceCache } from "../../../../../../lib/public-race-cache";
 
 const aidStationRowSchema = z.object({
@@ -101,6 +102,7 @@ export async function PUT(request: NextRequest, context: { params: { id?: string
   if (!parsedBody.success) return jsonError("Invalid aid stations.", 400);
 
   const sortedAidStations = sortAidStationsByDistance(parsedBody.data.aidStations);
+  const catalogBefore = await readPublicCatalogState(auth.serviceConfig, race.event_id);
   const replaceResponse = await fetch(
     `${auth.serviceConfig.supabaseUrl}/rest/v1/rpc/replace_race_aid_stations`,
     {
@@ -130,7 +132,10 @@ export async function PUT(request: NextRequest, context: { params: { id?: string
   }
 
   const aidStations = z.array(aidStationRowSchema).parse(await replaceResponse.json());
-  invalidatePublicRaceCache({ raceId: race.id, editionId: race.edition_id, eventId: race.event_id });
+  invalidatePublicRaceCache(
+    { raceId: race.id, editionId: race.edition_id, eventId: race.event_id },
+    { catalog: await hasPublicCatalogChanged(auth.serviceConfig, race.event_id, catalogBefore) },
+  );
   return withSecurityHeaders(
     NextResponse.json({
       aidStations: aidStations.map((station) => ({

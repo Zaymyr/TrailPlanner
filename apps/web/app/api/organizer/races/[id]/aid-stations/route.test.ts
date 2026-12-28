@@ -23,6 +23,12 @@ const putRequest = (body: Record<string, unknown>) =>
     body: JSON.stringify(body),
   });
 
+// Covered in lib/public-catalog-state.test.ts: these tests answer `fetch` call by call.
+vi.mock("../../../../../../lib/public-catalog-state", () => ({
+  readPublicCatalogState: async () => "state",
+  hasPublicCatalogChanged: async () => false,
+}));
+
 describe("/api/organizer/races/[id]/aid-stations", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());

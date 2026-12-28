@@ -1,4 +1,5 @@
 ---
+# Targeted public cache (2026-12-28): the hourly `demo-race-refresh` job purges the public lists only when the demo changed what they show; schedule and job are unchanged.
 title: Infrastructure
 scope: architecture
 last_verified: 2026-12-08

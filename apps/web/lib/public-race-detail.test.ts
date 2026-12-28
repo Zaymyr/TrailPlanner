@@ -32,6 +32,9 @@ const baseRace: PublicRace = {
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+// Never `public-races`: a catalogue change must not recompute every race page's detail.
+const DETAIL_TAGS = [`public-race:${baseRace.id}`, `public-edition:${baseRace.editionId}`, `public-event:${baseRace.eventId}`];
+
 describe("public race detail", () => {
   beforeEach(() => {
     vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
@@ -140,12 +143,12 @@ describe("public race detail", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toContain("web_catalog_is_live=eq.true&is_public=eq.true");
     expect(fetchMock.mock.calls.find(([url]) => String(url).includes("race_event_editions?"))?.[0]).not.toContain("is_visible=eq.true");
     expect(fetchMock.mock.calls[0]?.[1]).toEqual(expect.objectContaining({
-      next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: ["public-races"] },
+      next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: DETAIL_TAGS },
     }));
     for (const endpoint of ["organizer_racebook_module_settings?", "organizer_edition_entitlements?"]) {
       const publicModuleCall = fetchMock.mock.calls.find(([url]) => String(url).includes(endpoint));
       expect(publicModuleCall?.[1]).toEqual(expect.objectContaining({
-        next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: ["public-races"] },
+        next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: DETAIL_TAGS },
       }));
       expect(publicModuleCall?.[1]).not.toEqual(expect.objectContaining({ cache: "no-store" }));
     }
@@ -165,7 +168,6 @@ describe("public race detail", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await expect(getPublicRaceDetail(baseRace)).resolves.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("masks a populated module above the active edition tier", async () => {
@@ -314,7 +316,7 @@ describe("public race detail", () => {
       expect(JSON.stringify(detail)).not.toMatch(/privée|note interne|1234|1900/);
       const organizerCall = fetchMock.mock.calls.find(([url]) => String(url).includes("race_event_organizers?"));
       expect(organizerCall?.[1]).toEqual(expect.objectContaining({
-        next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: ["public-races"] },
+        next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: DETAIL_TAGS },
       }));
     });
 

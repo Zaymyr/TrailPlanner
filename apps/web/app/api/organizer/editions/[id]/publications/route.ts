@@ -5,6 +5,7 @@ import { withSecurityHeaders } from "../../../../../../lib/http";
 import { loadOrganizerEditionEntitlement } from "../../../../../../lib/organizer-entitlements";
 import { jsonError, requireEventOrganizer, requireOrganizerAuth, serviceHeaders, uuidParamSchema } from "../../../../../../lib/organizer";
 import { validateOrganizerEditionPublication } from "../../../../../../lib/organizer-publication";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../../lib/public-catalog-state";
 import { invalidateRacebookCache } from "../../../../../../lib/racebook-cache";
 import { hasBlockingRacebookPublicationIssue } from "../../../../../../lib/racebook-publication-checks";
 import {
@@ -96,6 +97,7 @@ export async function POST(request: NextRequest, context: { params: { id?: strin
         })),
       }, { status: 409 }));
     }
+    const catalogBefore = await readPublicCatalogState(auth.serviceConfig, edition.event_id);
     const response = await fetch(`${auth.serviceConfig.supabaseUrl}/rest/v1/rpc/publish_racebook_snapshots`, {
       method: "POST",
       headers: serviceHeaders(auth.serviceConfig),
@@ -128,7 +130,10 @@ export async function POST(request: NextRequest, context: { params: { id?: strin
       if (!state) throw new Error("Publication state not found after bulk publication.");
       return { raceId: publication.race_id, ...serializePublicationState(state, publication) };
     }));
-    await invalidateRacebookCache({ editionId: edition.id, eventId: edition.event_id });
+    await invalidateRacebookCache(
+      { editionId: edition.id, eventId: edition.event_id },
+      { catalog: await hasPublicCatalogChanged(auth.serviceConfig, edition.event_id, catalogBefore) },
+    );
     return withSecurityHeaders(NextResponse.json({
       publishedRaceIds: publications.map((publication) => publication.race_id),
       states,

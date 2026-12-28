@@ -29,7 +29,7 @@ describe("public supporter guide helpers", () => {
 });
 
 describe("getPublicSupporterGuide", () => {
-  const edition = { id: "edition-1", formats: [{ id: "race-a" }, { id: "race-b" }] };
+  const edition = { id: "edition-1", supporterGuideFormatIds: ["race-a", "race-b"] };
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
   it("uses an ISR-compatible cached fetch and skips formats that are not public", async () => {
@@ -45,11 +45,17 @@ describe("getPublicSupporterGuide", () => {
       "https://pace-yourself.com/api/supporter-guide?raceId=race-b",
     ]);
     expect(calls[0].init.cache).toBeUndefined();
-    expect(calls[0].init.next).toEqual({ revalidate: 900, tags: ["racebook:edition:edition-1"] });
+    expect(calls[0].init.next).toEqual({ revalidate: 900, tags: ["racebook:edition:edition-1", "public-edition:edition-1"] });
   });
 
   it("returns null when no format exposes a public guide", async () => {
     const fetchImpl = (async () => json(404, {})) as unknown as typeof fetch;
     expect(await getPublicSupporterGuide(edition, fetchImpl)).toBeNull();
+  });
+
+  it("asks nothing when no format has a public Livret", async () => {
+    const fetchImpl = vi.fn();
+    expect(await getPublicSupporterGuide({ id: "edition-1", supporterGuideFormatIds: [] }, fetchImpl)).toBeNull();
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

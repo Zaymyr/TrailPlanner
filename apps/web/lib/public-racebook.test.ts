@@ -9,6 +9,7 @@ import { PUBLIC_RACES_REVALIDATE_SECONDS } from "./public-races";
 const RACE_ID = "11111111-1111-4111-8111-111111111111";
 const EVENT_ID = "22222222-2222-4222-8222-222222222222";
 const EDITION_ID = "33333333-3333-4333-8333-333333333333";
+const race = { id: RACE_ID, eventId: EVENT_ID, editionId: EDITION_ID };
 const PUBLICATION_ID = "44444444-4444-4444-8444-444444444444";
 
 const jsonResponse = (body: unknown, status = 200) =>
@@ -86,7 +87,7 @@ describe("getPublicRacebook", () => {
       racebook_publications: [publication],
     });
 
-    const racebook = await getPublicRacebook(RACE_ID);
+    const racebook = await getPublicRacebook(race);
 
     expect(racebook?.gear.required.map((item) => item.label)).toEqual(["Téléphone chargé"]);
     expect(racebook?.maximumDuration).toBe("8 h 00");
@@ -98,7 +99,7 @@ describe("getPublicRacebook", () => {
       // A `no-store` read would turn the ISR race page into a dynamic route.
       expect(options.cache).toBeUndefined();
       expect(options.next?.revalidate).toBe(PUBLIC_RACES_REVALIDATE_SECONDS);
-      expect(options.next?.tags).toEqual(expect.arrayContaining(["public-races", `public-race:${RACE_ID}`]));
+      expect(options.next?.tags).toEqual([`public-race:${RACE_ID}`, `public-edition:${race.editionId}`, `public-event:${race.eventId}`]);
     }
   });
 
@@ -115,15 +116,15 @@ describe("getPublicRacebook", () => {
       racebook_publications: [publication],
     });
 
-    await expect(getPublicRacebook(RACE_ID)).resolves.toBeNull();
+    await expect(getPublicRacebook(race)).resolves.toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("racebook_publications"))).toBe(false);
   });
 
   it("returns nothing when the format was never published or the read fails", async () => {
     stubSupabase({ races: [publicRace], racebook_publication_states: [{ current_publication_id: null }] });
-    await expect(getPublicRacebook(RACE_ID)).resolves.toBeNull();
+    await expect(getPublicRacebook(race)).resolves.toBeNull();
 
     vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ message: "boom" }, 500)));
-    await expect(getPublicRacebook(RACE_ID)).resolves.toBeNull();
+    await expect(getPublicRacebook(race)).resolves.toBeNull();
   });
 });

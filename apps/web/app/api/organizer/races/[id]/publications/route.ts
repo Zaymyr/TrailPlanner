@@ -14,6 +14,7 @@ import {
   racebookPublicationRowSchema,
   serializePublicationState,
 } from "../../../../../../lib/racebook-publications";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../../lib/public-catalog-state";
 import { invalidateRacebookCache } from "../../../../../../lib/racebook-cache";
 import { hasBlockingRacebookPublicationIssue } from "../../../../../../lib/racebook-publication-checks";
 import { listAffiliatePartnerSlots } from "../../../../../../lib/racebook-partner-slots";
@@ -114,8 +115,12 @@ export async function POST(request: NextRequest, context: { params: { id?: strin
         checks,
       }, { status: 409 }));
     }
+    const catalogBefore = await readPublicCatalogState(auth.serviceConfig, auth.race.event_id);
     const result = await publishRacebookSnapshot(auth.serviceConfig, auth.race.id, auth.user.id, body.data.makePublic);
-    await invalidateRacebookCache({ raceId: auth.race.id, editionId: auth.race.edition_id, eventId: auth.race.event_id });
+    await invalidateRacebookCache(
+      { raceId: auth.race.id, editionId: auth.race.edition_id, eventId: auth.race.event_id },
+      { catalog: await hasPublicCatalogChanged(auth.serviceConfig, auth.race.event_id, catalogBefore) },
+    );
     return withSecurityHeaders(NextResponse.json({
       state: serializePublicationState(result.state, result.publication),
       publication: historyItem(result.publication),
