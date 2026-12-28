@@ -96,6 +96,7 @@ related_files:
   - apps/mobile/hooks/useRevenueCatBilling.ts
   - apps/mobile/components/premium/PremiumUpsellModal.tsx
   - apps/mobile/app/(app)/catalog.tsx
+  - apps/mobile/components/catalog/RacebookRequestCard.tsx
   - apps/mobile/hooks/useGuestAccountPrompt.ts
   - apps/mobile/app/(app)/race/[id]/racebook.tsx
   - apps/mobile/app/(app)/plan/[id]/edit.tsx
@@ -288,6 +289,8 @@ Courses root loading, retry, empty-result presentation, and pull-to-refresh emit
 Pinned search/quick-filter presentation, native date-filter entry, and the revised format action layout also emit no new event. The shared root `?` menu reuses the existing help, feedback, and race-request handlers so their established analytics boundaries remain unchanged.
 
 Pressing an enabled `Créer un plan` action in Courses emits `catalog create plan clicked` before navigation. The event uses the bounded `create_plan` action and `event_formats|personal_races` catalog section, includes the selected race id/name, and includes the public parent event id/name only when the format belongs to a catalog event. `onboarding_kind` distinguishes guided Plan selection from ordinary use. This is a click-intent metric; keep `plan created` as the separate persisted-outcome metric.
+
+The event sheet emits `racebook request clicked` from « Demander le Livret coureur » with the public `event_id` and `event_name`, `has_contact_email`, and a bounded `action`: `requested` (button pressed), then `site_opened`, `mail_opened` or `text_shared`. The address and the mail text are never sent. The app cannot know whether the mail was really sent, so count distinct persons with `action = requested` as interest, not as sent mails.
 
 ## Mobile PostHog
 

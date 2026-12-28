@@ -1,5 +1,6 @@
 ---
 title: Schema Overview
+# RaceBook request (2026-12-28): the mobile catalog query also reads `race_events.slug` and `website_url` (already public) to prepare the mail; no table, column or RLS change.
 scope: database
 last_verified: 2026-12-08
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.

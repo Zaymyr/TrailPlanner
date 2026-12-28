@@ -1,5 +1,6 @@
 ---
 title: Add New Table
+# RaceBook request (2026-12-28): no table added, runner requests are not stored; this workflow is unchanged.
 scope: workflow
 last_verified: 2026-12-08
 # Complete list reads (2026-12-24): PostgREST cuts any response at 1,000 rows; read a table that can outgrow it with `readAllRowsById` (`apps/web/lib/supabase-paged-read.ts`).
