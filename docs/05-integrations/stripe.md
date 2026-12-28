@@ -1,4 +1,5 @@
 ---
+# Shared admin reads (2026-12-28): `lib/admin-system-health-server.ts` shares its scheduled-task and pg_net reads for 60 s; the Stripe webhook health is still read at each request.
 title: Stripe Integration
 scope: integration
 last_verified: 2026-11-23

@@ -6,7 +6,7 @@ import { organizerTierSchema } from "./organizer-entitlements";
 import { organizerFeatureKeySchema } from "./organizer-features";
 import { isOrganizerModuleAvailable, ORGANIZER_MODULES, type OrganizerModuleKey } from "./organizer-modules";
 import { publicRaceCacheTags } from "./public-race-cache";
-import { PUBLIC_RACES_REVALIDATE_SECONDS } from "./public-races";
+import { PUBLIC_RACES_REVALIDATE_SECONDS, type PublicRace } from "./public-races";
 import { buildPublicRacebook, type PublicRacebook } from "./public-racebook-view";
 import { moduleMask, racebookPublishedSnapshotV1Schema } from "./racebook-publications";
 import { getSupabaseServiceConfig, type SupabaseServiceConfig } from "./supabase";
@@ -46,13 +46,15 @@ async function fetchRows<T>(config: SupabaseServiceConfig, path: string, schema:
  * same module mask. `null` when the format has no public publication: the race
  * page then keeps its factual sections only.
  */
-export async function getPublicRacebook(raceId: string): Promise<PublicRacebook | null> {
+export async function getPublicRacebook(
+  { id: raceId, editionId, eventId }: Pick<PublicRace, "id" | "editionId" | "eventId">,
+): Promise<PublicRacebook | null> {
   const config = getSupabaseServiceConfig();
   if (!config) return null;
 
   try {
     const id = encodeURIComponent(raceId);
-    const baseTags = publicRaceCacheTags({ raceId });
+    const baseTags = publicRaceCacheTags({ raceId, editionId, eventId });
     const race = (await fetchRows(
       config,
       `races?id=eq.${id}&select=id,event_id,edition_id,is_live,racebook_is_live,racebook_preview_is_visible,race_events(is_live)&limit=1`,

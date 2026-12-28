@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearAdminSharedReads } from "../../../../../lib/admin-shared-read";
 import { GET } from "./route";
 
 const mocks = vi.hoisted(() => ({ gate: vi.fn() }));
@@ -15,6 +16,9 @@ const request = () => new Request("http://localhost/api/admin/system/health", { 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
 
 let cronFails = false;
+
+vi.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+beforeEach(clearAdminSharedReads);
 
 describe("GET /api/admin/system/health", () => {
   const env = { ...process.env };

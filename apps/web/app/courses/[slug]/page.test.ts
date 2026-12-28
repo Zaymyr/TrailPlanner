@@ -133,7 +133,7 @@ describe("public race legacy slug page", () => {
 
     const page = await RacePage({ params: { slug: canonicalRace.slug } });
 
-    expect(getPublicRacebook).toHaveBeenCalledWith(canonicalRace.id);
+    expect(getPublicRacebook).toHaveBeenCalledWith(canonicalRace);
     expect(hasProp(page, "id", "route")).toBe(true);
     expect(hasProp(page, "racebook", null)).toBe(true);
   });

@@ -426,25 +426,27 @@ const loadPublicRace = async (
 ): Promise<PublicRace | null> => {
   if (!race) return null;
 
-  const events = race.event_id
-    ? await fetchPublicRows(
-        `race_events?select=${eventSelect}&id=eq.${encodeURIComponent(race.event_id)}&is_live=eq.true&limit=1`,
-        eventSchema,
-        { strict: true },
-      )
-    : [];
-  const editions = race.edition_id
-    ? await fetchPublicEditionRows(
-        `race_event_editions?select=id,slug,updated_at&id=eq.${encodeURIComponent(race.edition_id)}&limit=1`,
-      )
-    : [];
+  const [events, editions, eventSlugs] = await Promise.all([
+    race.event_id
+      ? fetchPublicRows(
+          `race_events?select=${eventSelect}&id=eq.${encodeURIComponent(race.event_id)}&is_live=eq.true&limit=1`,
+          eventSchema,
+          { strict: true },
+        )
+      : [],
+    race.edition_id
+      ? fetchPublicEditionRows(
+          `race_event_editions?select=id,slug,updated_at&id=eq.${encodeURIComponent(race.edition_id)}&limit=1`,
+        )
+      : [],
+    race.event_id
+      ? fetchEventSlugs(`id=eq.${encodeURIComponent(race.event_id)}&is_live=eq.true&limit=1`)
+      : new Map<string, string>(),
+  ]);
 
   // A format attached to an unpublished event must not become public merely
   // because its own flags are still live.
   if (race.event_id && !events[0]) return null;
-  const eventSlugs = race.event_id
-    ? await fetchEventSlugs(`id=eq.${encodeURIComponent(race.event_id)}&is_live=eq.true&limit=1`)
-    : new Map<string, string>();
 
   return toPublicRace(race, events[0], editions[0], race.event_id ? eventSlugs.get(race.event_id) ?? null : null);
 };

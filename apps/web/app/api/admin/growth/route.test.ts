@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { clearAdminSharedReads } from "../../../../lib/admin-shared-read";
 import { GET } from "./route";
 
 const eventId = "33333333-3333-3333-3333-333333333333";
@@ -63,6 +64,9 @@ const metrics = {
     }],
   },
 };
+
+vi.mock("next/cache", () => ({ unstable_cache: (load: () => unknown) => load }));
+beforeEach(clearAdminSharedReads);
 
 describe("GET /api/admin/growth", () => {
   beforeEach(() => {

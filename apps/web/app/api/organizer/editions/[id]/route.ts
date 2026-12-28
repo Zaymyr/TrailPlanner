@@ -9,6 +9,7 @@ import {
   serviceHeaders,
   uuidParamSchema,
 } from "../../../../../lib/organizer";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../lib/public-catalog-state";
 import { invalidateRacebookCache } from "../../../../../lib/racebook-cache";
 
 const updateEditionSchema = z.object({ isVisible: z.boolean() });
@@ -103,6 +104,7 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
   const organizer = await requireEventOrganizer(auth.serviceConfig, auth.user, editionRead.edition.event_id);
   if (organizer !== true) return organizer.error;
 
+  const catalogBefore = await readPublicCatalogState(auth.serviceConfig, editionRead.edition.event_id);
   const response = await fetch(
     `${auth.serviceConfig.supabaseUrl}/rest/v1/race_event_editions?id=eq.${parsedParams.data.id}`,
     {
@@ -117,7 +119,10 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
   const edition = z.array(editionSchema).parse(await response.json())[0] ?? null;
   if (!edition) return jsonError("Event edition not found.", 404);
 
-  await invalidateRacebookCache({ editionId: parsedParams.data.id, eventId: editionRead.edition.event_id });
+  await invalidateRacebookCache(
+    { editionId: parsedParams.data.id, eventId: editionRead.edition.event_id },
+    { catalog: await hasPublicCatalogChanged(auth.serviceConfig, editionRead.edition.event_id, catalogBefore) },
+  );
   return withSecurityHeaders(NextResponse.json({ edition }));
 }
 

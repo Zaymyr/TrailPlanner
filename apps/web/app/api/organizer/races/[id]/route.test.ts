@@ -11,6 +11,12 @@ vi.mock("../../../../../lib/organizer-publication-tier", () => ({
 const raceId = "11111111-1111-1111-1111-111111111111";
 const eventId = "22222222-2222-2222-2222-222222222222";
 
+const cacheMocks = vi.hoisted(() => ({ revalidateTag: vi.fn(), hasPublicCatalogChanged: vi.fn(async () => false) }));
+vi.mock("next/cache", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/cache")>()),
+  revalidateTag: cacheMocks.revalidateTag,
+}));
+
 const organizerMocks = vi.hoisted(() => ({
   loadRaceForOrganizer: vi.fn(),
 }));
@@ -36,6 +42,12 @@ const patchRequest = (body: Record<string, unknown>) =>
     },
     body: JSON.stringify(body),
   });
+
+// Covered in lib/public-catalog-state.test.ts: these tests answer `fetch` call by call.
+vi.mock("../../../../../lib/public-catalog-state", () => ({
+  readPublicCatalogState: async () => "state",
+  hasPublicCatalogChanged: cacheMocks.hasPublicCatalogChanged,
+}));
 
 describe("/api/organizer/races/[id] PATCH", () => {
   beforeEach(() => {
@@ -88,6 +100,26 @@ describe("/api/organizer/races/[id] PATCH", () => {
       name: "Trail 42 2027",
       external_site_url: "https://grand-trail.example/42k",
     });
+  });
+
+  it.each([
+    ["keeps the public lists cached when the save leaves them unchanged", false],
+    ["refreshes the public lists when the save changes them", true],
+  ])("%s", async (_name, catalogChanged) => {
+    cacheMocks.revalidateTag.mockClear();
+    cacheMocks.hasPublicCatalogChanged.mockResolvedValue(catalogChanged);
+    vi.mocked(fetch).mockResolvedValueOnce(buildJsonResponse([{
+      id: raceId, edition_group_id: "33333333-3333-3333-3333-333333333333", series_name: "Trail 42", name: "Trail 42", slug: "trail-42", event_id: eventId, distance_km: 42,
+      elevation_gain_m: 1800, elevation_loss_m: 1700, location_text: "Chamonix", race_date: "2027-09-12", thumbnail_url: null, gpx_storage_path: null, is_live: true, organizer_details: null,
+    }]));
+
+    const response = await PATCH(patchRequest({ name: "Trail 42" }), { params: { id: raceId } });
+
+    expect(response.status).toBe(200);
+    const tags = cacheMocks.revalidateTag.mock.calls.map(([tag]) => tag);
+    expect(tags).toContain(`public-race:${raceId}`);
+    expect(tags.includes("public-races")).toBe(catalogChanged);
+    cacheMocks.hasPublicCatalogChanged.mockResolvedValue(false);
   });
 
   it("rejects Racebook publication without an active paid or admin entitlement", async () => {

@@ -79,6 +79,22 @@ describe("public event edition slug resolution", () => {
     expect(resolution?.edition.nextEdition).toEqual(expect.objectContaining({ slug: "festival-des-cimes-2027" }));
   });
 
+  it("asks for the Livret supporter only on formats with a public Livret, or on all when unknown", async () => {
+    const otherRaceId = "55555555-5555-4555-8555-555555555555";
+    getPublicRaces.mockResolvedValue([publicRace, { ...publicRace, id: otherRaceId }]);
+    const stub = (livretStatus: number) => vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.includes("slug=eq.festival-des-cimes-2026")) return jsonResponse([{ id: editionId, event_id: eventId, slug: "festival-des-cimes-2026", edition_year: 2026, start_date: "2026-09-12", end_date: "2026-09-13", updated_at: null }]);
+      if (url.includes("race_events?")) return jsonResponse([{ id: eventId, name: "Festival des Cimes", location: "Annecy", thumbnail_url: null, website_url: null, updated_at: null }]);
+      if (url.includes("racebook_is_live=eq.true")) return new Response(JSON.stringify([{ id: otherRaceId }]), { status: livretStatus });
+      return jsonResponse([]);
+    }));
+
+    stub(200);
+    expect((await resolvePublicRaceEventEditionSlug("festival-des-cimes-2026"))?.edition.supporterGuideFormatIds).toEqual([otherRaceId]);
+    stub(500);
+    expect((await resolvePublicRaceEventEditionSlug("festival-des-cimes-2026"))?.edition.supporterGuideFormatIds).toHaveLength(2);
+  });
+
   it("resolves a historical slug and keeps hidden events unavailable", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(jsonResponse([]))

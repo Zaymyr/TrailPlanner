@@ -1,4 +1,5 @@
 ---
+# Parallel detail reads (2026-12-28): the public course page reads the GPX preview in parallel with the event and edition; preview rules, storage and import are unchanged.
 title: GPX Import
 # GPX D+/D- recompute (2026-12-21): /admin/system/maintenance gains « Recalculer le D+/D- des GPX » (MaintenancePanel `GpxElevationCard`) on `POST /api/admin/race-catalog/gpx-elevation-recompute` (lib/gpx-elevation-recompute.ts): dry run then real run by batches of 20 races ordered by id, re-parses each private `race-gpx` object with `parseGpx` and patches only `elevation_gain_m` / `elevation_loss_m` when they differ by 1 m or more; real runs are audited (`maintenance.gpx-elevation-recompute`) with previous values; frozen Livret versions and saved plans are untouched.
 # GPX elevation hysteresis (2026-12-21): D+ / D- (web `parseGpx` stats, cumulative profile totals, mobile `parseGpxForRaceImport`) now use a 2 m hysteresis from the last retained altitude instead of a per-point 1 m threshold, which dropped every 1 m step of integer-rounded GPX (Openrunner) and under-reported D+ by about a third. Stored values change only on the next GPX import.

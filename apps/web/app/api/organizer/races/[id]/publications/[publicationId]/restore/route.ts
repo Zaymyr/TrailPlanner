@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { withSecurityHeaders } from "../../../../../../../../lib/http";
 import { jsonError, loadRaceForOrganizer, requireOrganizerAuth, serviceHeaders } from "../../../../../../../../lib/organizer";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../../../../lib/public-catalog-state";
 import { invalidateRacebookCache } from "../../../../../../../../lib/racebook-cache";
 import {
   loadRacebookPublicationState,
@@ -21,6 +22,7 @@ export async function POST(request: NextRequest, context: { params: { id?: strin
   const race = await loadRaceForOrganizer(auth.serviceConfig, auth.user, params.data.id);
   if ("error" in race) return race.error;
 
+  const catalogBefore = await readPublicCatalogState(auth.serviceConfig, race.event_id);
   const response = await fetch(`${auth.serviceConfig.supabaseUrl}/rest/v1/rpc/restore_racebook_publication`, {
     method: "POST",
     headers: serviceHeaders(auth.serviceConfig),
@@ -40,7 +42,10 @@ export async function POST(request: NextRequest, context: { params: { id?: strin
   if (!publication) return jsonError("Publication introuvable.", 404);
   const state = await loadRacebookPublicationState(auth.serviceConfig, race.id);
   if (!state) return jsonError("Publication state not found.", 502);
-  await invalidateRacebookCache({ raceId: race.id, editionId: race.edition_id, eventId: race.event_id });
+  await invalidateRacebookCache(
+    { raceId: race.id, editionId: race.edition_id, eventId: race.event_id },
+    { catalog: await hasPublicCatalogChanged(auth.serviceConfig, race.event_id, catalogBefore) },
+  );
   return withSecurityHeaders(NextResponse.json({
     state: serializePublicationState(state, publication),
     publication: {

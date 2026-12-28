@@ -45,8 +45,9 @@ export function setPrivateRacebookCacheHeaders(response: Response) {
 
 export async function invalidateRacebookCache(
   scope: { raceId?: string | null; editionId?: string | null; eventId?: string | null },
+  options: { catalog?: boolean } = {},
 ) {
-  invalidatePublicRaceCache(scope);
+  invalidatePublicRaceCache(scope, options);
   const tags = racebookCacheTags(scope);
   if (tags.length === 0 || process.env.VERCEL !== "1") return;
 

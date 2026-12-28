@@ -1,4 +1,5 @@
 ---
+# Targeted public cache (2026-12-28): public pages reuse more cached reads and organizer saves purge the public lists only when they changed; saving ravitos purges the race, edition and event, and the lists only if they changed; the write itself is unchanged.
 title: race_aid_stations Table
 scope: database
 last_verified: 2026-12-17

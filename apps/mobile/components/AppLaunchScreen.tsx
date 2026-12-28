@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import * as Updates from 'expo-updates';
 import {
   AccessibilityInfo,
   Animated,
@@ -25,6 +26,8 @@ type AppLaunchScreenProps = {
   progress?: number;
   detail?: string | null;
   showSpinner?: boolean;
+  /** Shows how far the update download is, when the server gives its size. */
+  showUpdateProgress?: boolean;
   isCompleting?: boolean;
   isFinishing?: boolean;
   primaryAction?: LaunchAction;
@@ -36,6 +39,7 @@ export function AppLaunchScreen({
   subtitle,
   progress = 0.18,
   detail,
+  showUpdateProgress = false,
   isCompleting = false,
   isFinishing = false,
   primaryAction,
@@ -47,7 +51,8 @@ export function AppLaunchScreen({
   const logoScale = useRef(new Animated.Value(isFinishing ? 1 : 0.86)).current;
   const logoTranslateY = useRef(new Animated.Value(isFinishing ? 0 : 10)).current;
   const pulse = useRef(new Animated.Value(0)).current;
-  const showRecovery = Boolean(primaryAction || secondaryAction);
+  // An update download keeps its status text: its action is a way out, not a recovery.
+  const showRecovery = Boolean(primaryAction || secondaryAction) && !showUpdateProgress;
   const accessibilityProgress = Math.round(Math.max(0, Math.min(1, progress)) * 100);
 
   useEffect(() => {
@@ -177,6 +182,23 @@ export function AppLaunchScreen({
         )}
       </Animated.View>
 
+      {/* Always in the layout, so the logo does not move when the text appears or changes. */}
+      <View accessibilityLiveRegion="polite" style={styles.status}>
+        {showRecovery || isCompleting || isFinishing ? null : (
+          <>
+            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.subtitle}>{subtitle}</Text>
+            {showUpdateProgress ? <UpdateDownloadProgress /> : null}
+          </>
+        )}
+      </View>
+
+      {showUpdateProgress && secondaryAction ? (
+        <View style={styles.skipAction}>
+          <LaunchButton {...secondaryAction} />
+        </View>
+      ) : null}
+
       {showRecovery ? (
         <View style={styles.recoveryCard}>
           <Text style={styles.title}>{title}</Text>
@@ -189,6 +211,22 @@ export function AppLaunchScreen({
         </View>
       ) : null}
     </Animated.View>
+  );
+}
+
+/** Own component: only this line re-renders while the download advances. */
+function UpdateDownloadProgress() {
+  const { downloadProgress } = Updates.useUpdates();
+  const percent = Math.round(Math.min(1, downloadProgress ?? 0) * 100);
+  if (percent <= 0) return null;
+
+  return (
+    <View style={styles.downloadProgress}>
+      <View style={styles.downloadTrack}>
+        <View style={[styles.downloadFill, { width: `${percent}%` }]} />
+      </View>
+      <Text style={styles.detail}>{`${percent} %`}</Text>
+    </View>
   );
 }
 
@@ -250,6 +288,34 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: -1.1,
     marginTop: -8,
+  },
+  status: {
+    minHeight: 104,
+    maxWidth: 340,
+    marginTop: 20,
+    alignItems: 'center',
+  },
+  downloadProgress: {
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  downloadTrack: {
+    width: 200,
+    height: 6,
+    borderRadius: 3,
+    overflow: 'hidden',
+    backgroundColor: Colors.brandBorder,
+  },
+  downloadFill: {
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.brandPrimary,
+  },
+  skipAction: {
+    position: 'absolute',
+    left: 24,
+    right: 24,
+    bottom: 48,
   },
   recoveryCard: {
     position: 'absolute',

@@ -169,7 +169,12 @@ export const loadAdminOverview = async (
   const flyoverRepository = createFlyoverOrderRepository(supabase);
   const dayAgo = encodeURIComponent(new Date(nowMs - 24 * 3_600_000).toISOString());
 
-  const currentGrowthPromise = loadGrowth(supabase, range.start, range.end);
+  // One after the other: in parallel these three calls slow each other down up to the SQL timeout.
+  const currentGrowthPromise = settle(loadGrowth(supabase, range.start, range.end));
+  const previousGrowthPromise = currentGrowthPromise.then(() => settle(loadGrowth(supabase, range.previousStart, range.previousEnd)));
+  const activityGrowthPromise = sameAsActivity
+    ? currentGrowthPromise
+    : previousGrowthPromise.then(() => settle(loadGrowth(supabase, activityStart, today)));
   const systemHealthPromise = settle(loadSystemHealth(supabase, now));
   const adminActionsPromise = settle(loadRecentAdminActions(supabase, IMPORTANT_AUDIT_ACTIONS, MAX_FEED_ADMIN_ACTIONS));
   // The Mondays of « La course du lundi »: an unreadable list only leaves them out (no table before its migration).
@@ -192,9 +197,9 @@ export const loadAdminOverview = async (
     recentFlyovers,
     recentRenders,
   ] = await Promise.all([
-    settle(currentGrowthPromise),
-    settle(loadGrowth(supabase, range.previousStart, range.previousEnd)),
-    settle(sameAsActivity ? currentGrowthPromise : loadGrowth(supabase, activityStart, today)),
+    currentGrowthPromise,
+    previousGrowthPromise,
+    activityGrowthPromise,
     settle(loadFlyoverRevenue(supabase, range.start, range.end)),
     settle(loadFlyoverRevenue(supabase, range.previousStart, range.previousEnd)),
     settle<ReelAutomationSettings>(reelRepository.getSettings()),

@@ -16,6 +16,7 @@ import {
 import { isOrganizerEditionModuleSelected, isOrganizerRaceModuleSelected } from "../../../../../lib/organizer-module-settings";
 import { loadOrganizerPublicationRequirement } from "../../../../../lib/organizer-publication-tier";
 import { invalidateRacebookCache } from "../../../../../lib/racebook-cache";
+import { hasPublicCatalogChanged, readPublicCatalogState } from "../../../../../lib/public-catalog-state";
 import { invalidatePublicRaceCache } from "../../../../../lib/public-race-cache";
 
 const optionalPatchTextOrNull = z
@@ -196,6 +197,7 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
     }
   }
 
+  const catalogBefore = await readPublicCatalogState(auth.serviceConfig, race.event_id);
   let visibilityUpdated: z.infer<typeof raceRowSchema> | null = null;
   let publicationRequirement: Awaited<ReturnType<typeof loadOrganizerPublicationRequirement>> | null = null;
   if (parsedBody.data.racebookIsLive !== undefined) {
@@ -245,7 +247,10 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
 
   if (Object.keys(updatePayload).length === 0) {
     if (!visibilityUpdated) return jsonError("No fields to update.", 400);
-    invalidatePublicRaceCache({ raceId: race.id, editionId: race.edition_id, eventId: race.event_id });
+    invalidatePublicRaceCache(
+      { raceId: race.id, editionId: race.edition_id, eventId: race.event_id },
+      { catalog: await hasPublicCatalogChanged(auth.serviceConfig, race.event_id, catalogBefore) },
+    );
     return withSecurityHeaders(
       NextResponse.json({
         race: { ...visibilityUpdated, organizerDetails: parseOrganizerRaceDetails(visibilityUpdated.organizer_details) },
@@ -284,7 +289,10 @@ export async function PATCH(request: NextRequest, context: { params: { id?: stri
   }
 
   const updated = z.array(raceRowSchema).parse(await response.json())[0] ?? null;
-  invalidatePublicRaceCache({ raceId: race.id, editionId: race.edition_id, eventId: race.event_id });
+  invalidatePublicRaceCache(
+      { raceId: race.id, editionId: race.edition_id, eventId: race.event_id },
+      { catalog: await hasPublicCatalogChanged(auth.serviceConfig, race.event_id, catalogBefore) },
+    );
   return withSecurityHeaders(
     NextResponse.json({
       race: updated

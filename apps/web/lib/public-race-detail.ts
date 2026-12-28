@@ -29,7 +29,7 @@ import {
   type PublicRace,
 } from "./public-races";
 import { getSupabaseServiceConfig, type SupabaseServiceConfig } from "./supabase";
-import { PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
+import { publicRaceCacheTags } from "./public-race-cache";
 import { readCatalogueSchedule, readCatalogueStationCutoff } from "./public-catalogue-schedule";
 import { publicRaceGpxDownloadPath } from "./race-gpx-download";
 
@@ -218,10 +218,10 @@ const serviceHeaders = (config: SupabaseServiceConfig) => ({
   Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
 });
 
-const fetchServiceRows = async <T>(config: SupabaseServiceConfig, path: string, schema: z.ZodType<T>) => {
+const fetchServiceRows = async <T>(config: SupabaseServiceConfig, path: string, schema: z.ZodType<T>, tags: string[]) => {
   const response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
     headers: serviceHeaders(config),
-    next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+    next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags },
     signal: publicRacesFetchSignal(),
   });
   if (response.status >= 500) {
@@ -240,22 +240,26 @@ async function loadPublicOrganizerModules(
   config: SupabaseServiceConfig,
   editionId: string,
   raceId: string,
+  tags: string[],
 ): Promise<{ modules: Record<OrganizerModuleKey, boolean>; aidStationsExplicitlyDisabled: boolean }> {
   const [settingRows, entitlementRows, capabilityGrantMap] = await Promise.all([
     fetchServiceRows(
       config,
       `organizer_racebook_module_settings?edition_id=eq.${encodeURIComponent(editionId)}&select=race_id,module_key,is_enabled`,
       publicModuleSettingSchema,
+      tags,
     ),
     fetchServiceRows(
       config,
       `organizer_edition_entitlements?edition_id=eq.${encodeURIComponent(editionId)}&select=tier,status&limit=1`,
       publicEntitlementSchema,
+      tags,
     ),
     fetchServiceRows(
       config,
       `organizer_edition_capability_grants?edition_id=eq.${encodeURIComponent(editionId)}&select=capability_key,status`,
       publicCapabilityGrantSchema,
+      tags,
     ),
   ]);
   const settings = {
@@ -292,13 +296,14 @@ async function loadPublicOrganizerModules(
  * True when nobody ever managed the event in the organizer dashboard, so its stored schedule can only
  * be catalogue data. A revoked organizer counts: their unpublished draft may still be stored.
  */
-async function hasNeverHadOrganizer(config: SupabaseServiceConfig, eventId: string | null): Promise<boolean> {
+async function hasNeverHadOrganizer(config: SupabaseServiceConfig, eventId: string | null, tags: string[]): Promise<boolean> {
   if (!eventId) return true;
   try {
     const rows = await fetchServiceRows(
       config,
       `race_event_organizers?event_id=eq.${encodeURIComponent(eventId)}&select=id&limit=1`,
       eventOrganizerSchema,
+      tags,
     );
     return rows.length === 0;
   } catch (error) {
@@ -476,40 +481,60 @@ async function loadRoutePreview(config: SupabaseServiceConfig, storagePath: stri
   }
 }
 
+type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
+
+/** Starts a read alongside others and defers its failure until the result is actually needed. */
+const settleRead = <T>(promise: Promise<T>): Promise<Settled<T>> =>
+  promise.then((value) => ({ ok: true as const, value }), (error: unknown) => ({ ok: false as const, error }));
+
+const unwrapRead = <T>(result: Settled<T>): T => {
+  if (!result.ok) throw result.error;
+  return result.value;
+};
+
 export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceDetail | null> {
   const config = getSupabaseServiceConfig();
   if (!config) return emptyDetail(race);
 
   try {
+    const tags = publicRaceCacheTags({ raceId: race.id, editionId: race.editionId, eventId: race.eventId });
     const rows = await fetchServiceRows(
       config,
       `races?id=eq.${encodeURIComponent(race.id)}&web_catalog_is_live=eq.true&is_public=eq.true&select=id,event_id,edition_id,elevation_loss_m,min_alt_m,max_alt_m,gpx_storage_path,participation_mode,start_lat,start_lng,organizer_details,racebook_is_live&limit=1`,
       detailRaceSchema,
+      tags,
     );
     const sourceRace = rows[0];
     if (!sourceRace) return null;
 
-    const events = sourceRace.event_id
-      ? await fetchServiceRows(
-          config,
-          `race_events?id=eq.${encodeURIComponent(sourceRace.event_id)}&is_live=eq.true&select=id,is_live,organizer_details&limit=1`,
-          detailEventSchema,
-        )
-      : [];
+    const racebookIsLive = sourceRace.racebook_is_live === true;
+    // Everything the format id gives access to is read at once; only the aid stations wait for the modules.
+    const [events, editions, moduleRead, neverHadOrganizerRead, routePreview] = await Promise.all([
+      sourceRace.event_id
+        ? fetchServiceRows(
+            config,
+            `race_events?id=eq.${encodeURIComponent(sourceRace.event_id)}&is_live=eq.true&select=id,is_live,organizer_details&limit=1`,
+            detailEventSchema,
+            tags,
+          )
+        : [],
+      sourceRace.edition_id
+        ? fetchServiceRows(
+            config,
+            `race_event_editions?id=eq.${encodeURIComponent(sourceRace.edition_id)}&select=id,event_id,end_date,is_visible&limit=1`,
+            detailEditionSchema,
+            tags,
+          )
+        : [],
+      sourceRace.edition_id ? settleRead(loadPublicOrganizerModules(config, sourceRace.edition_id, sourceRace.id, tags)) : null,
+      racebookIsLive ? null : settleRead(hasNeverHadOrganizer(config, sourceRace.event_id, tags)),
+      loadRoutePreview(config, sourceRace.gpx_storage_path),
+    ]);
     if (sourceRace.event_id && !events[0]) return null;
-
-    const editions = sourceRace.edition_id
-      ? await fetchServiceRows(
-          config,
-          `race_event_editions?id=eq.${encodeURIComponent(sourceRace.edition_id)}&select=id,event_id,end_date,is_visible&limit=1`,
-          detailEditionSchema,
-        )
-      : [];
     if (sourceRace.edition_id && (!editions[0] || editions[0].event_id !== sourceRace.event_id)) return null;
 
-    const racebookIsLive = sourceRace.racebook_is_live === true;
-    const moduleState = sourceRace.edition_id
-      ? await loadPublicOrganizerModules(config, sourceRace.edition_id, sourceRace.id)
+    const moduleState = moduleRead
+      ? unwrapRead(moduleRead)
       : {
           modules: Object.fromEntries(ORGANIZER_MODULES.map((module) => [module.key, racebookIsLive])) as Record<OrganizerModuleKey, boolean>,
           aidStationsExplicitlyDisabled: false,
@@ -520,30 +545,31 @@ export async function getPublicRaceDetail(race: PublicRace): Promise<PublicRaceD
     const aidStationSummaryIsPublic = !moduleState.aidStationsExplicitlyDisabled;
     const aidStationDetailIsPublic = publicModules.aid_stations;
     const catalogueScheduleIsPublic =
-      !racebookIsLive && aidStationSummaryIsPublic && (await hasNeverHadOrganizer(config, sourceRace.event_id));
+      aidStationSummaryIsPublic && neverHadOrganizerRead !== null && unwrapRead(neverHadOrganizerRead);
 
     const eventDetails = parseOrganizerEventDetails(events[0]?.organizer_details);
     const raceDetails = parseOrganizerRaceDetails(sourceRace.organizer_details);
     const runner = buildRunnerOrganizerDetails(eventDetails, raceDetails);
     const eventRunner = buildRunnerOrganizerDetails(eventDetails, parseOrganizerRaceDetails(null));
-    const [stationResult, routePreview] = await Promise.all([
+    const stationResult = await (
       aidStationSummaryIsPublic ? (aidStationDetailIsPublic || catalogueScheduleIsPublic
         ? fetchServiceRows(
             config,
             `race_aid_stations?race_id=eq.${encodeURIComponent(race.id)}&select=id,name,km,water_available,solid_available,assistance_allowed,notes,order_index,organizer_details&order=order_index.asc,km.asc`,
             aidStationSchema,
+            tags,
           ).then((rows) => ({ detailed: true as const, rows }))
         : fetchServiceRows(
             config,
             `race_aid_stations?race_id=eq.${encodeURIComponent(race.id)}&select=id,name,km,water_available,solid_available&order=order_index.asc,km.asc`,
             aidStationSummarySchema,
+            tags,
           ).then((rows) => ({ detailed: false as const, rows })))
         .catch((error) => {
         console.error("Unable to load public race aid stations", error);
         return { detailed: false as const, rows: [] };
-      }) : Promise.resolve({ detailed: false as const, rows: [] }),
-      loadRoutePreview(config, sourceRace.gpx_storage_path),
-    ]);
+      }) : Promise.resolve({ detailed: false as const, rows: [] })
+    );
 
     const aidStations = stationResult.rows.map((station) => ({
       id: station.id,

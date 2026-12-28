@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-28 — Performance : purge ciblée, démarrage expliqué à l'écran, lectures admin partagées
+
+**Contexte.** L'audit du 23 décembre montre trois attentes : 58 % des visites de fiches course attendaient un recalcul, l'appli attendait la mise à jour au démarrage sans limite, et la console admin approchait le délai SQL de 8 s.
+
+**Décision.** Un enregistrement d'organisateur ne vide le cache de tout le catalogue que si les listes publiques ont changé. L'appli cherche une mise à jour pendant 2,5 s au plus. Si elle en trouve une, elle le dit, montre l'avancement puis annonce l'installation (choix de Faustin : le coureur ne doit jamais croire que l'appli a planté). Après 5 s de téléchargement, il peut ouvrir l'appli sans attendre. La console admin partage ses lectures lourdes (1 minute pour la santé, 5 minutes pour la croissance).
+
+**Conséquence.** Sur un réseau lent, ou s'il n'attend pas, un coureur peut garder l'ancienne version de l'appli une session de plus. Les chiffres de croissance de l'admin peuvent dater de 5 minutes. La durée de cache publique reste à 15 minutes, car elle seule fait apparaître les courses écrites en SQL. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#targeted-cache-purge-2026-12-28), [mobile-app.md](../01-architecture/mobile-app.md#startup-update-screen-2026-12-28), [web-app.md](../01-architecture/web-app.md).
+
 ## 2026-12-28 — Catalogue : une seule page type, pour que le visiteur garde ses repères
 
 **Contexte.** Les pages région, distance et mois n'avaient ni recherche ni carte, et gardaient des rangées de bulles. Faustin veut que le visiteur prenne des habitudes et ne soit jamais perdu d'une page à l'autre.

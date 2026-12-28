@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getPublicRaceDetail, type PublicRaceDetail } from "./public-race-detail";
 import { getPublicRaces, PUBLIC_RACES_REVALIDATE_SECONDS, type PublicRace } from "./public-races";
 import { getSupabaseServiceConfig } from "./supabase";
-import { PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
+import { publicRaceCacheTag, publicRaceCacheTags, PUBLIC_RACES_CACHE_TAG } from "./public-race-cache";
 import { getTodayInFrance } from "./race-landing-pages";
 
 const editionSchema = z.object({
@@ -34,6 +34,8 @@ const hubEventSchema = eventSchema.extend({ slug: z.string().min(1) });
 
 const aidStationSchema = z.object({ race_id: z.string().uuid() });
 
+const formatIdSchema = z.object({ id: z.string().uuid() });
+
 const racebookFlagSchema = z.object({ id: z.string().uuid(), racebook_is_live: z.boolean().nullable() });
 
 type PublicEventEditionLink = {
@@ -59,6 +61,8 @@ export type PublicRaceEventEdition = {
   updatedAt: string | null;
   formats: Array<PublicRace & { aidStationCount: number }>;
   commonPractical: PublicRaceDetail["practical"] | null;
+  /** Formats whose Livret is public, hence the only ones `/api/supporter-guide` can answer for. */
+  supporterGuideFormatIds: string[];
   nextEdition: PublicEventEditionLink | null;
 };
 
@@ -96,24 +100,28 @@ export type PublicRaceEventHub = {
 type EditionRow = z.infer<typeof editionSchema>;
 type EventRow = z.infer<typeof eventSchema>;
 
-const fetchRows = async <T>(path: string, schema: z.ZodType<T>): Promise<T[]> => {
+/** `null` when the read failed, so a caller can tell a failure from an empty answer. */
+const fetchRowsOrNull = async <T>(path: string, schema: z.ZodType<T>, tags: string[]): Promise<T[] | null> => {
   const config = getSupabaseServiceConfig();
-  if (!config) return [];
+  if (!config) return null;
   try {
     const response = await fetch(`${config.supabaseUrl}/rest/v1/${path}`, {
       headers: {
         apikey: config.supabaseServiceRoleKey,
         Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
       },
-      next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags: [PUBLIC_RACES_CACHE_TAG] },
+      next: { revalidate: PUBLIC_RACES_REVALIDATE_SECONDS, tags },
     });
-    if (!response.ok) return [];
+    if (!response.ok) return null;
     const parsed = z.array(schema).safeParse(await response.json());
-    return parsed.success ? parsed.data : [];
+    return parsed.success ? parsed.data : null;
   } catch {
-    return [];
+    return null;
   }
 };
+
+const fetchRows = async <T>(path: string, schema: z.ZodType<T>, tags: string[] = [PUBLIC_RACES_CACHE_TAG]): Promise<T[]> =>
+  (await fetchRowsOrNull(path, schema, tags)) ?? [];
 
 const loadEdition = (filter: string) => fetchRows(
   `race_event_editions?select=id,event_id,slug,edition_year,start_date,end_date,updated_at&${filter}&limit=1`,
@@ -144,13 +152,16 @@ export async function resolvePublicRaceEventEditionSlug(slug: string): Promise<P
   }
   if (!sourceEdition) return null;
 
-  const event = (await fetchRows(
-    `race_events?select=id,name,location,thumbnail_url,website_url,updated_at&id=eq.${encodeURIComponent(sourceEdition.event_id)}&is_live=eq.true&limit=1`,
-    eventSchema,
-  ))[0];
+  const [[event], allPublicRaces] = await Promise.all([
+    fetchRows(
+      `race_events?select=id,name,location,thumbnail_url,website_url,updated_at&id=eq.${encodeURIComponent(sourceEdition.event_id)}&is_live=eq.true&limit=1`,
+      eventSchema,
+    ),
+    getPublicRaces(),
+  ]);
   if (!event) return null;
 
-  const edition = await buildPublicRaceEventEdition(sourceEdition, event, await getPublicRaces());
+  const edition = await buildPublicRaceEventEdition(sourceEdition, event, allPublicRaces);
   return edition ? { shouldRedirect, edition } : null;
 }
 
@@ -166,14 +177,27 @@ async function buildPublicRaceEventEdition(
   if (!formats.length) return null;
 
   const formatIds = formats.map((race) => race.id);
-  const [stationRows, practicalDetail, eventEditions] = await Promise.all([
+  const formatIdList = formatIds.map(encodeURIComponent).join(",");
+  const formatTags = [
+    ...publicRaceCacheTags({ editionId: sourceEdition.id, eventId: event.id }),
+    ...formatIds.map(publicRaceCacheTag),
+  ];
+  const [stationRows, publicLivretRows, practicalDetail, eventEditions] = await Promise.all([
     fetchRows(
-      `race_aid_stations?select=race_id&race_id=in.(${formatIds.map(encodeURIComponent).join(",")})`,
+      `race_aid_stations?select=race_id&race_id=in.(${formatIdList})`,
       aidStationSchema,
+      formatTags,
+    ),
+    fetchRowsOrNull(
+      `races?select=id&id=in.(${formatIdList})&is_live=eq.true&racebook_is_live=eq.true&racebook_preview_is_visible=eq.true`,
+      formatIdSchema,
+      formatTags,
     ),
     getPublicRaceDetail(formats[0]),
     preloadedEventEditions ? Promise.resolve(preloadedEventEditions) : loadEventEditions(event.id),
   ]);
+  // A failed read proves nothing: keep every format as a candidate rather than hiding a published guide.
+  const publicLivretIds = publicLivretRows ? new Set(publicLivretRows.map((row) => row.id)) : null;
   const stationCounts = new Map<string, number>();
   stationRows.forEach((row) => stationCounts.set(row.race_id, (stationCounts.get(row.race_id) ?? 0) + 1));
   const publicEditionIds = new Set(
@@ -204,6 +228,7 @@ async function buildPublicRaceEventEdition(
     updatedAt,
     formats: formats.map((race) => ({ ...race, aidStationCount: stationCounts.get(race.id) ?? 0 })),
     commonPractical: practicalDetail?.commonPractical ?? null,
+    supporterGuideFormatIds: publicLivretIds ? formatIds.filter((id) => publicLivretIds.has(id)) : formatIds,
     nextEdition: nextEditionRow ? {
       slug: nextEditionRow.slug,
       editionYear: nextEditionRow.edition_year,
@@ -266,6 +291,10 @@ export async function resolvePublicRaceEventHubSlug(
     ? await fetchRows(
         `races?select=id,racebook_is_live&id=in.(${featured.formats.map((format) => encodeURIComponent(format.id)).join(",")})&racebook_is_live=eq.true`,
         racebookFlagSchema,
+        [
+          ...publicRaceCacheTags({ editionId: featuredRow.id, eventId: event.id }),
+          ...featured.formats.map((format) => publicRaceCacheTag(format.id)),
+        ],
       )
     : [];
   const eventRaceUpdates = allPublicRaces

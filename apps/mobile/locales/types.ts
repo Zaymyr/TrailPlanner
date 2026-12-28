@@ -60,6 +60,7 @@ export type MobileTranslations = {
     checkingSubtitle: string;
     downloadingTitle: string;
     downloadingSubtitle: string;
+    openNowCta: string;
     installingTitle: string;
     installingSubtitle: string;
     rollbackTitle: string;

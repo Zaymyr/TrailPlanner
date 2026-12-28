@@ -1,4 +1,5 @@
 ---
+# Startup update screen (2026-12-28): the root layout shows the update steps, limits the check to 2.5 s and lets the runner skip a long download (see mobile-app.md); no session side effect is added.
 title: Duplicate Events Pattern
 scope: auth
 last_verified: 2026-12-17
