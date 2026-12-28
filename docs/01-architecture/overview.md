@@ -1,4 +1,5 @@
 ---
+# RaceBook request short links (2026-12-28): `apps/web/next.config.mjs` gains the temporary redirects `/livret` and `/livret/:slug`; see web-app.md. No package or architecture change.
 # App Store languages (2026-12-28): `app.config.ts` declares `CFBundleLocalizations: ['fr', 'en']` so the App Store lists French as well as English, and the store marketing version moves to `1.1.4`; runtime `1.1.2` unchanged, a new iOS binary is required.
 title: Architecture Overview
 scope: architecture

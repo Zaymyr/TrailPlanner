@@ -1,7 +1,9 @@
 import { isCatalogEventPast } from './catalogVisibility';
 
 const EMAIL_PATTERN = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/;
-const ORGANIZER_PAGE_URL = 'https://pace-yourself.com/organisateurs';
+// Short on purpose: a mailto body is plain text, so the runner and the organizer both read this
+// URL. The site redirects it to /organisateurs with the campaign tags (apps/web/next.config.mjs).
+const REQUEST_LINK_URL = 'https://pace-yourself.com/livret';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -61,16 +63,15 @@ export function canRequestRacebook<TRace extends RequestableRace>(
   return upcomingRaces.length > 0 && !upcomingRaces.some(hasRacebook);
 }
 
-function buildOrganizerPageUrl(slug: string | null | undefined) {
-  const content = slug ? `&utm_content=${encodeURIComponent(slug)}` : '';
-  return `${ORGANIZER_PAGE_URL}?utm_source=app&utm_medium=email&utm_campaign=demande-livret${content}`;
+function buildRequestLink(slug: string | null | undefined) {
+  return slug ? `${REQUEST_LINK_URL}/${encodeURIComponent(slug)}` : REQUEST_LINK_URL;
 }
 
 export function buildRacebookRequestMessage(
   event: RacebookRequestEvent,
   template: { subject: string; body: string },
 ): { subject: string; body: string } {
-  const url = buildOrganizerPageUrl(event.slug);
+  const url = buildRequestLink(event.slug);
   // Replacer functions: a "$" in a race name must not be read as a pattern.
   const fill = (text: string) => text.replace(/\{event\}/g, () => event.name).replace(/\{url\}/g, () => url);
   return { subject: fill(template.subject), body: fill(template.body) };

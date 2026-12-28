@@ -1,4 +1,5 @@
 ---
+# RaceBook request short links (2026-12-28): `/livret` and `/livret/:slug` (event slug) redirect temporarily (`racebookRequestRedirects` in `apps/web/next.config.mjs`) to `/organisateurs` with `utm_source=app`, `utm_medium=email`, `utm_campaign=demande-livret` and `utm_content=<slug>`. The mobile app writes them in runners' mails, so the sources must never be removed or reused for a page.
 # Shared admin reads (2026-12-28): the admin overview, inbox and badges share their heavy SQL reads (`lib/admin-shared-read.ts`); see « Shared reads » in the admin console section.
 # Targeted public cache (2026-12-28): detail reads no longer carry `public-races`; an organizer save purges the public lists only when they changed (`lib/public-catalog-state.ts`); course and edition reads run in parallel; see public-race-discovery.md « Targeted cache purge ».
 title: Web App Architecture
