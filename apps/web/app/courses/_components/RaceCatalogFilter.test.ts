@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { PublicRace } from "../../../lib/public-races";
 import { getCatalogView, parseCatalogQuery, type CatalogSearchParams } from "../catalog-query";
 import { formatProximity, getEventDateLabel, getEventLocationLabel, getFormatsRangeLabel } from "./catalog-display";
-import { EventRaceGroup, RaceCatalogFilter, StandaloneRaceCard } from "./RaceCatalogFilter";
+import { EventRaceGroup, StandaloneRaceCard } from "./RaceCards";
+import { RaceCatalogFilter } from "./RaceCatalogFilter";
 
 const race = (overrides: Partial<PublicRace>): PublicRace => ({
   id: crypto.randomUUID(),

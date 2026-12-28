@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { getAllPostMetadata } from "../lib/blog/posts";
 import { isDemoRaceEventId } from "../lib/demo-race";
 import { getPublicRaces, PUBLIC_RACES_REVALIDATE_SECONDS, type PublicRace } from "../lib/public-races";
+import { getCatalogPageCount, groupPublicRacesByEvent } from "../lib/race-discovery";
 import { isThinRace } from "../lib/race-seo-quality";
 import {
   getIndexableDistanceLandingPages,
@@ -11,7 +12,6 @@ import {
   getLandingPagePath,
   getTodayInFrance,
   latestUpdatedAt,
-  paginateLandingRaces,
 } from "../lib/race-landing-pages";
 import { PUBLIC_TOOLS, TOOLS_HUB_PATH } from "../lib/public-tools";
 import { HOME_PATH, RACE_PLANNER_PATH, SITE_URL } from "./seo";
@@ -23,7 +23,7 @@ export const revalidate = PUBLIC_RACES_REVALIDATE_SECONDS;
 /** Every page of a paginated landing selection, each with the selection's latest update. */
 const landingEntries = (basePath: string, races: PublicRace[]): MetadataRoute.Sitemap => {
   const lastModified = latestUpdatedAt(races);
-  const { totalPages } = paginateLandingRaces(races, 1);
+  const totalPages = getCatalogPageCount(groupPublicRacesByEvent(races).length);
   return Array.from({ length: totalPages }, (_, index) => ({
     url: toAbsoluteUrl(getLandingPagePath(basePath, index + 1)),
     lastModified,

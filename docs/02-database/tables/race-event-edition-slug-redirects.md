@@ -2,6 +2,7 @@
 title: race_event_edition_slug_redirects
 scope: database
 last_verified: 2026-11-22
+# Other races block (2026-12-28): hub and edition pages end with links to the region page, the month page and a map around the town. Redirect resolution unchanged.
 # Event hubs (2026-11-22): edition pages canonicalize to the permanent event hub; edition and event slugs are kept disjoint by the triggers. Redirect resolution unchanged.
 # Livret supporter note (2026-11-16): the public name of the supporter_guide surface is now "Livret supporter" (formerly "Livret accompagnateur"); aid-station access wording ("Accompagnateurs autorisés") is unchanged; no data, contract or offer change.
 ai_priority: high

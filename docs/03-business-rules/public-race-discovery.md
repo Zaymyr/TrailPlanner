@@ -4,6 +4,7 @@ title: Public Race Discovery
 # Structured access display (2026-12-21): the RaceBook Accès sheet and the web Livret « Venir sur place » now render each structured parking (`access.parkings[]`) and shuttle line (`access.shuttleLines[]`) as its own block (address, capacity, free/paid, days, times incl. a lone start or end time, frequency, note, labelled Maps / booking buttons) instead of one flattened text line with raw Maps URLs; helpers `apps/mobile/lib/racebookAccessFormat.ts` and `apps/web/lib/livret-access-format.ts`; legacy free text unchanged; no schema, contract or analytics change.
 scope: business-rule
 last_verified: 2026-12-21
+# One catalogue template (2026-12-28): `/courses` and every distance, region and month page render the same `CatalogPage` (same search, « Liste / Carte », cards, three closed lists of links); event and course pages end with the same « Autres courses » block. No read, schema, URL or indexation change.
 # Catalogue map (2026-12-27): `/courses?vue=carte` shows the filtered events that have a position on a Leaflet map, one marker per town; the list stays the default and the only indexed view.
 # « Près de moi » catalogue search (2026-12-27): `/courses` can be searched around a town or the visitor (radius 25/50/100/200 km, nearest first, straight-line distance to the town of the event). Coordinates come from the daily position job; URLs with a location are `noindex` and excluded in `robots.ts`.
 # Collapsed catalogue formats (2026-12-27): event cards on `/courses` and the distance/region/month landing pages collapse every format behind a native `<details>` (« Voir les N formats » + distance range and highest D+); rows stay in the server HTML with their links; a single-format event keeps its row visible. The card header (date, title, place) is white on the veiled image or on the brand colour with a relief drawing, links to the event hub as a whole, and carries « S’inscrire »; the bottom « Voir l’événement » row is gone. Display only: no read, schema, RLS or visibility change.
@@ -122,20 +123,24 @@ related_files:
   - apps/web/app/courses/_components/StickyEstimateBar.tsx
   - apps/web/lib/demo-race.ts
   - apps/web/app/sitemap.ts
-  - apps/web/app/courses/_components/PublicRaceLinks.tsx
+  - apps/web/app/courses/_components/RaceCards.tsx
+  - apps/web/app/courses/_components/LandingLinkLists.tsx
+  - apps/web/app/courses/_components/CourseDiscoveryLinks.tsx
   - apps/web/app/courses/_components/PublicRaceShare.tsx
   - apps/web/app/courses/_components/PublicElevationProfile.tsx
   - apps/web/app/courses/_components/RaceHeroSummary.tsx
   - apps/web/app/courses/_components/RaceRouteExplorer.tsx
   - apps/web/app/courses/_components/RaceAidStationsTimeline.tsx
   - apps/web/app/courses/_components/RunnerAppBridge.tsx
-  - apps/web/app/courses/_components/RaceLinksCarousel.tsx
+  - apps/web/app/courses/_components/OtherRaces.tsx
   - apps/web/components/ui/accordion.tsx
   - apps/web/app/courses/PublicRaceShare.test.ts
   - apps/web/app/courses/distances/[category]/[[...page]]/page.tsx
   - apps/web/app/courses/regions/[region]/[[...page]]/page.tsx
   - apps/web/app/courses/mois/[month]/[[...page]]/page.tsx
-  - apps/web/app/courses/_components/RaceLandingPage.tsx
+  - apps/web/app/courses/_components/CatalogPage.tsx
+  - apps/web/app/courses/catalog-selection.ts
+  - apps/web/app/courses/catalog-selection.test.ts
   - apps/web/lib/race-landing-pages.ts
   - apps/web/lib/race-landing-pages.test.ts
   - apps/web/app/courses/evenements/[slug]/EventEditionSections.tsx
@@ -180,7 +185,7 @@ Account-free estimate (2026-11-16): `POST /api/race-estimate` (`catalogRaceId` +
 
 Event JSON-LD references (2026-11-16): Search Console reported nested Events missing `startDate`, `organizer`, `eventStatus`, `offers`, `endDate` and `image`. A format's `superEvent` and an edition's `subEvent` entries are now bare `{"@id": "<canonical url>#event"}` references to the complete `SportsEvent` each page publishes, so Google no longer validates partial nested Events. Every emitted `SportsEvent` has an `image` (format/event image, otherwise the absolute shared social image), and the edition `Place` adds a `PostalAddress` from the formats' normalized parent-event city/region/country when available. `performer` stays absent: no verified performer exists for a race.
 
-Catalog and event page layout (2026-11-16): `/courses` uses a compact header, horizontally scrolling distance-selection pills, a compact GET form (sticky only from `lg` on screens at least 900 px high) and a 1/2/3-column grid of event cards. Each card shows a header, then the formats. Since 2026-12-27 the header (`CardHeader`, shared with standalone races) is about 110 px high and always white on dark: on the event image under a veil dark enough for a white poster, or on the brand colour with a decorative relief when there is no image (most events). It carries the date and « S’inscrire » (official site, new tab) on the first line, then the event name and the place; the name is the only link to the event hub and its hit area covers the whole header, under the registration button. There is no bottom action row any more. Since 2026-12-27 an event with several formats shows one closed native `<details>` line (« Voir les N formats », distance range and highest D+ from `getFormatsRangeLabel`) that opens onto every format row (distance badge, label, D+, date when formats differ); an event with one format shows its row directly. The collapsed rows must stay in the server HTML (no client-side conditional render) so every format link remains crawlable. The same card is used by the distance, region and month landing pages. Inside an event context the row label drops a leading copy of the event name (`getFormatLabelWithinEvent`, display only; the link `title` keeps the full name). `/courses/evenements/[slug]` reuses `PublicHeroShell` (formats, distance range, max D+, day count), lists formats sorted by distance with a stopwatch link to the account-free estimate for each, then common information, app bridge and the factual overview.
+Catalog and event page layout (2026-11-16): `/courses` uses a compact header, a compact GET form (sticky only from `lg` on screens at least 900 px high) and a 1/2/3-column grid of event cards. Each card shows a header, then the formats. Since 2026-12-27 the header (`CardHeader`, shared with standalone races) is about 110 px high and always white on dark: on the event image under a veil dark enough for a white poster, or on the brand colour with a decorative relief when there is no image (most events). It carries the date and « S’inscrire » (official site, new tab) on the first line, then the event name and the place; the name is the only link to the event hub and its hit area covers the whole header, under the registration button. There is no bottom action row any more. Since 2026-12-27 an event with several formats shows one closed native `<details>` line (« Voir les N formats », distance range and highest D+ from `getFormatsRangeLabel`) that opens onto every format row (distance badge, label, D+, date when formats differ); an event with one format shows its row directly. The collapsed rows must stay in the server HTML (no client-side conditional render) so every format link remains crawlable. The same card (`RaceCards.tsx`) is used by the distance, region and month landing pages, and since 2026-12-28 by the similar races of a course page. Inside an event context the row label drops a leading copy of the event name (`getFormatLabelWithinEvent`, display only; the link `title` keeps the full name). `/courses/evenements/[slug]` reuses `PublicHeroShell` (formats, distance range, max D+, day count), lists formats sorted by distance with a stopwatch link to the account-free estimate for each, then common information, app bridge and the factual overview.
 
 Course page layout (2026-11-16, metric strip and sticky bar updated 2026-11-22, section order and folded blocks superseded by [Shorter course page](#shorter-course-page-2026-12-27)): (Layout of a format without a published Livret coureur since 2026-12-02; with one, see « Web Livret coureur and Livret supporter aligned on the app ».) app-style hero (the event image as a blurred, veiled backdrop carrying event/name/date/location, with the whole image shown contained on a light plate (organizer logos are often dark artwork on a transparent background) below the title on phones and beside it from `sm`, under a forest-dark veil, so posters with text never sit under the title, metric strip — distance, D+, D−, departure, cutoff, ravitos, max altitude — then the estimate CTA and the registration link), a sticky section tab bar (`RaceSectionTabs`), the reference times, route/profile, ravitos, practical information, app bridge, a compact carbohydrate-calculator link, « À propos » overview, discovery and official links. A fixed bottom estimate CTA (`StickyEstimateBar`) is used below `lg`; it stays hidden while the hero estimate button is on screen (IntersectionObserver on `HERO_ESTIMATE_CTA_ID`) and slides in once it has scrolled away. On phones the `PublicHeroShell` metric strip wraps into rows (3 + 2 for five metrics, 2 + 2 for four) instead of scrolling, so no label is cut at the screen edge; from `sm` it is a single scrollable row. `RaceMetricsDetails` is removed: its D−/altitude values live in the hero strip. On mobile the page relies on the RootChrome horizontal padding only.
 
@@ -272,12 +277,12 @@ On a phone the page of a format with cutoffs was about 6,000 px long and gave th
 - `RaceAidStationsTimeline` carries the start time, each station cutoff and the finish cutoff on the right of its row, with the cutoff note below. « Horaires et barrières » in the practical block only remains for a format without aid stations;
 - the route section and its tab exist only with a trace. The « Parcours » tab never opens an empty section;
 - the UTMB Index times are folded; on phones the « Et toi ? » estimate block is hidden, since the hero button then the fixed bar carry the same action (the `estimates_section` placement therefore only counts from `sm`);
-- sibling formats are linked once, by the hero chips. The carousel only shows similar races from other events;
+- sibling formats are linked once, by the hero chips. « Autres courses » only shows similar races from other events, then the ways back into the catalogue (see [One template for the whole catalogue](#one-template-for-the-whole-catalogue-2026-12-28));
 - the carbohydrate calculator link is the first line of « Pour préparer cette course »;
 - `CourseRaceDayWeather` renders nothing, and calls nothing, more than 14 days before the race (the forecast opens 9 days before);
 - a cutoff on a later day shows it: « J+1 · 03:30 » in the hero and timeline (`formatCutoffClock`), « 03:30 le lendemain » in sentences.
 
-The Livret tabs are unchanged; a page with a Livret gets the shared changes (folded index times and FAQ, « À propos », guides, no sibling carousel).
+The Livret tabs are unchanged; a page with a Livret gets the shared changes (folded index times and FAQ, « À propos », guides, no sibling format in « Autres courses »).
 
 ## Catalog Event Grouping
 
@@ -349,7 +354,7 @@ Under the same condition the block also states the km-effort of the course (dist
 
 ## Prefiltered Landing Pages
 
-Landing pages share one contract (`lib/race-landing-pages.ts`, `RaceLandingPage`): they list only dated upcoming formats (today included, Europe/Paris; never the Trail TST demo), exist and are indexable only with at least five such formats (`MIN_INDEXABLE_RACES`), group formats into the `/courses` event cards, paginate 12 groups per page (`/page/<n>`, self-canonical, `prev`/`next`; `/page/1` and out-of-range pages are not found), emit a page-scoped `ItemList` and a breadcrumb, keep titles ≤ 60 and descriptions ≤ 160 characters (page number included), and link to every other indexable distance, region and month page. `/courses` shows the same selections. Regions are `/courses/regions/<slug>` for the 18 French INSEE regions; months are `/courses/mois/<mois>-<année>` (`mai-2027`), so a month page disappears (404) once its formats have passed.
+Landing pages share one contract (`lib/race-landing-pages.ts`, `loadLandingPage` in `app/courses/catalog-selection.ts`): they list only dated upcoming formats (today included, Europe/Paris; never the Trail TST demo), exist and are indexable only with at least five such formats (`MIN_INDEXABLE_RACES`), group formats into the `/courses` event cards, paginate 12 groups per page like `/courses` (`CATALOG_GROUPS_PER_PAGE`; `/page/<n>`, self-canonical, `prev`/`next`; `/page/1` and out-of-range pages are not found), emit a page-scoped `ItemList` and a breadcrumb, keep titles ≤ 60 and descriptions ≤ 160 characters (page number included), and link to every indexable distance, region and month page. Regions are `/courses/regions/<slug>` for the 18 French INSEE regions; months are `/courses/mois/<mois>-<année>` (`mai-2027`), so a month page disappears (404) once its formats have passed.
 
 Distance pages use three mutually exclusive structured ranges:
 
@@ -358,6 +363,19 @@ Distance pages use three mutually exclusive structured ranges:
 - `ultra-trail`: at least 80 km.
 
 A page is generated and indexable only while at least five upcoming public races have a numeric distance in its range. Below that threshold it is omitted from navigation and the sitemap, and the route returns not found.
+
+### One template for the whole catalogue (2026-12-28)
+
+<!-- NEEDS REVIEW: 2026-12-28 — this section and the sentences it changes were checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A visitor often lands on a region, distance or month page from a search engine, then moves to `/courses`, an event and a course. Every one of these pages must look and work the same, so nobody has to learn a second layout or reaches a dead end.
+
+- **One component**: `CatalogPage` renders `/courses` and every landing page: breadcrumb, heading, search, « Liste / Carte », cards, « Explorer le calendrier », then the plan block. A landing page route only names its choice (`loadLandingPage({ region })`). Never build a second template for a catalogue page.
+- **The choice is in the search**: `/courses/regions/bretagne` opens with « Région : Bretagne » already set. Any other choice, and the map, go to `/courses?…`. « Liste » and the pagination stay on the landing page.
+- **Same heading both ways**: `getCatalogSelection` recognises a search about one distance, one region or one month only, so `/courses?region=bretagne&vue=carte` keeps the heading and breadcrumb of the Bretagne page. Two choices, a text, a place, a weekend, a past period, « Hors de France » or fewer than five formats give the ordinary `/courses` heading. These URLs stay `noindex,follow`.
+- **No rows of pills**: links to the landing pages are three closed `<details>` lists, « Par distance », « Par région » and « Par mois » (`LandingLinkLists`), on the catalogue, the home page and the blog articles. The links and their counts stay in the server HTML, and the current page is marked.
+- **No dead end**: event hubs, edition pages and course pages end with « Autres courses » (`OtherRaces`): the region page and the month page when they exist, then « À moins de 100 km, sur la carte » when the event has a position (a `nofollow` search around the town). A course page shows its similar races above, with the catalogue cards.
+- **Wording**: these pages address the visitor with « tu », like the rest of the site.
 
 ## Geographic Landing-Page Guardrail
 
@@ -395,13 +413,13 @@ The form has a « Région » and a « Dates » field, each opening a panel (`Cat
 - **One kind of date at a time**: a weekend replaces the months, and either one replaces `period`, which goes back to upcoming. The panel clears the other choices the same way.
 - **Formats, not whole events**: like the distance filter, the choice keeps the matching formats, so the card of a four-day event only shows those of the chosen weekend.
 - **Lists and counts**: only choices with an upcoming event are offered, with their number of events, whatever the other filters. The current choice always stays in the list, even at 0.
-- **Search engines**: these pages are `noindex,follow` like the other filters, and `robots.ts` excludes `region`, `mois` and `weekend`. The indexable pages remain `/courses/regions/*` and `/courses/mois/*`: « Explorer le calendrier », under the results, links them all from two closed `<details>` lists. Keep these links in the server HTML.
+- **Search engines**: these pages are `noindex,follow` like the other filters, and `robots.ts` excludes `region`, `mois` and `weekend`. The indexable pages remain `/courses/regions/*` and `/courses/mois/*`: « Explorer le calendrier », under the results, links them all, with the distance pages, from closed `<details>` lists. Keep these links in the server HTML.
 
 ### Map view (2026-12-27)
 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-« Liste / Carte » switches `/courses` between the paginated list and `vue=carte`, with the same filters. Switching keeps them, and so does a new search.
+« Liste / Carte » switches between the paginated list and `/courses?vue=carte`, with the same filters. On a distance, region or month page « Carte » opens `/courses` with that choice already set. Switching keeps them, and so does a new search.
 
 - **What it shows**: every matching event that has a position, not one page of them. Without a position an event is left out and counted, so the map and the list agree apart from that count.
 - **One marker per town**: positions are town centres, so the events of one town share a marker and its card lists them all (name, dates, distances, link to the event page). The page says that a point is not a start line, and the map does not zoom closer than level 13.
@@ -515,7 +533,7 @@ The hero shell mounts `RaceFunnelTracker`, which emits `race page viewed` and `r
 
 ## Internal links for crawl discovery (2026-11-23)
 
-A 2026-11-23 URL Inspection pass found 392 of 830 format URLs never crawled and most blog articles unknown to Google. To shorten crawl paths, format pages link to distance-matched blog guides (« Pour préparer cette course »), and the home page and every blog article link to the indexable distance, region and month landing pages. These links follow the landing-page eligibility rules (upcoming formats, `MIN_INDEXABLE_RACES`), so they never point to a 404 selection. No route, canonical or structured-data change.
+A 2026-11-23 URL Inspection pass found 392 of 830 format URLs never crawled and most blog articles unknown to Google. To shorten crawl paths, format pages link to distance-matched blog guides (« Pour préparer cette course »), and the home page and every blog article link to the indexable distance, region and month landing pages (in closed lists since 2026-12-28). These links follow the landing-page eligibility rules (upcoming formats, `MIN_INDEXABLE_RACES`), so they never point to a 404 selection. No route, canonical or structured-data change.
 
 Since 2026-12-27 these blocks always show every indexable region, sorted by name; only the months are limited (8 on the home page, 6 under an article). The former cap applied to every group in INSEE code order, which left the last regions out: Occitanie, Provence-Alpes-Côte d’Azur and Auvergne-Rhône-Alpes, the three largest of the catalogue, had no link from these pages. Never cap distances or regions again.
 

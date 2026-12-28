@@ -3,32 +3,40 @@ import type { PublicRace } from "./public-races";
 
 export const MIN_INDEXABLE_RACES = 5;
 
+/** Events per page of `/courses` and of its distance, region and month pages. */
+export const CATALOG_GROUPS_PER_PAGE = 12;
+
+export const getCatalogPageCount = (groupCount: number) => Math.max(1, Math.ceil(groupCount / CATALOG_GROUPS_PER_PAGE));
+
 export const distanceLandingPages = [
   {
     slug: "trail-court",
+    filter: "short",
     label: "Trails de moins de 30 km",
     shortLabel: "Trail court",
     title: "Trails courts de moins de 30 km",
     description:
-      "Découvrez les trails courts de moins de 30 km publiés sur Pace Yourself, avec leur date, leur lieu et leur dénivelé.",
+      "Découvre les trails courts de moins de 30 km publiés sur Pace Yourself, avec leur date, leur lieu et leur dénivelé.",
     matches: (distanceKm: number) => distanceKm < 30,
   },
   {
     slug: "trail-30-79-km",
+    filter: "trail",
     label: "Trails de 30 à 79 km",
     shortLabel: "30 à 79 km",
     title: "Courses de trail de 30 à 79 km",
     description:
-      "Comparez les courses de trail de 30 à 79 km publiées sur Pace Yourself avant de préparer votre allure et votre nutrition.",
+      "Compare les courses de trail de 30 à 79 km publiées sur Pace Yourself avant de préparer ton allure et ta nutrition.",
     matches: (distanceKm: number) => distanceKm >= 30 && distanceKm < 80,
   },
   {
     slug: "ultra-trail",
+    filter: "ultra",
     label: "Ultra-trails de 80 km et plus",
     shortLabel: "Ultra-trail",
     title: "Ultra-trails de 80 km et plus",
     description:
-      "Trouvez un ultra-trail de 80 km ou plus et consultez les informations disponibles pour préparer votre stratégie de course.",
+      "Trouve un ultra-trail de 80 km ou plus et consulte les informations disponibles pour préparer ta stratégie de course.",
     matches: (distanceKm: number) => distanceKm >= 80,
   },
 ] as const;
@@ -44,7 +52,7 @@ export type PublicRaceGroup = {
 };
 
 export type RaceTemporalStatus = "upcoming" | "past" | "undated";
-export type RaceDistanceFilter = "all" | "short" | "trail" | "ultra";
+export type RaceDistanceFilter = "all" | DistanceLandingPage["filter"];
 export type RacePeriodFilter = "upcoming" | "past" | "all";
 
 const validDateTimestamp = (value: string | null) => {
@@ -124,16 +132,12 @@ export function filterPublicRaces(
   filters: { search: string; distance: RaceDistanceFilter; period: RacePeriodFilter; todayIso: string },
 ) {
   const queryTokens = normalizeCatalogSearch(filters.search).split(" ").filter(Boolean);
+  const distancePage = distanceLandingPages.find((page) => page.filter === filters.distance);
   return races.filter((race) => {
     const searchable = normalizeCatalogSearch(
       [race.name, race.eventName, race.location, ...race.searchTerms].filter(Boolean).join(" "),
     );
-    const km = race.distanceKm;
-    const matchesDistance =
-      filters.distance === "all" ||
-      (filters.distance === "short" && km !== null && km < 30) ||
-      (filters.distance === "trail" && km !== null && km >= 30 && km < 80) ||
-      (filters.distance === "ultra" && km !== null && km >= 80);
+    const matchesDistance = !distancePage || (race.distanceKm !== null && distancePage.matches(race.distanceKm));
     const temporalStatus = getRaceTemporalStatus(race, filters.todayIso);
     const matchesPeriod =
       filters.period === "all" ||

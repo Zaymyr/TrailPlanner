@@ -1,8 +1,7 @@
 import type { Route } from "next";
 import Link from "next/link";
 
-import type { PublicRaceGroup } from "../../../lib/race-discovery";
-import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
+import { getLandingPagePath } from "../../../lib/race-landing-pages";
 import { CATALOG_RADII_KM, OWN_POSITION_LABEL } from "../catalog-location";
 import { getMonthSlug } from "../catalog-choices";
 import { getCatalogHref, parseCatalogQuery, type CatalogDisplay, type CatalogView } from "../catalog-query";
@@ -10,178 +9,13 @@ import { getInitialMapView, getMapPlaces } from "./catalog-map";
 import { CatalogDateField, CatalogRegionField } from "./CatalogChoiceFields";
 import { CatalogLocationField } from "./CatalogLocationField";
 import { CatalogMap } from "./CatalogMap";
-import { formatCatalogDate, formatProximity, getEventDateLabel, getEventHref, getEventLocationLabel, getFormatLabelWithinEvent, getFormatsRangeLabel } from "./catalog-display";
+import { EventRaceGroup, StandaloneRaceCard } from "./RaceCards";
 
-const isHttpUrl = (value: string | null) => Boolean(value && /^https?:\/\//i.test(value));
-
-const formatDistance = (race: PublicRace) => (race.distanceKm !== null ? race.distanceKm.toLocaleString("fr-FR") : "?");
-
-/** One tappable format row, like the app's format list: distance badge, name, D+. */
-function FormatRow({ race, showDate, eventName = null }: { race: PublicRace; showDate: boolean; eventName?: string | null }) {
-  const facts = [
-    race.elevationGainM !== null ? `${Math.round(race.elevationGainM).toLocaleString("fr-FR")} m D+` : "D+ à confirmer",
-    showDate ? formatCatalogDate(race.date) : null,
-  ].filter(Boolean);
-  return (
-    <li>
-      <Link
-        href={`/courses/${race.slug}` as Route}
-        className="group flex min-h-14 items-center gap-3 px-4 py-2.5 transition hover:bg-brand-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <span className="flex h-10 min-w-[3rem] shrink-0 flex-col items-center justify-center rounded-lg bg-brand-surface px-1.5 text-brand">
-          <span className="text-sm font-bold leading-none tabular-nums">{formatDistance(race)}</span>
-          <span className="text-[9px] font-semibold uppercase leading-none">km</span>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-foreground group-hover:text-brand" title={race.name}>{getFormatLabelWithinEvent(race.name, eventName)}</span>
-          <span className="block truncate text-xs text-muted-foreground">{facts.join(" · ")}</span>
-        </span>
-        <span aria-hidden="true" className="text-lg text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-brand">›</span>
-      </Link>
-    </li>
-  );
-}
-
-/**
- * Card identity, readable with or without an image: white text on the veiled
- * image, or on the brand colour. The title link covers the whole header; the
- * registration link sits above it.
- */
-function CardHeader({ headingId, title, href, dateLabel, proximityLabel = null, locationLabel, imageUrl, registrationUrl }: {
-  headingId: string;
-  title: string;
-  href: Route | null;
-  dateLabel: string;
-  /** « à 42 km », only in a « near me » search. */
-  proximityLabel?: string | null;
-  locationLabel: string;
-  imageUrl: string | null;
-  registrationUrl: string | null;
-}) {
-  return (
-    <div className="group/header relative isolate flex min-h-[6.75rem] flex-col justify-between gap-1 overflow-hidden bg-brand px-4 pb-3 pt-2.5 text-white">
-      {imageUrl ? (
-        <>
-          <img src={imageUrl} alt="" loading="lazy" className="absolute inset-0 -z-10 h-full w-full object-cover" />
-          {/* Dark enough at the top for the date to stay readable on a white poster. */}
-          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/65 to-black/60" aria-hidden="true" />
-        </>
-      ) : (
-        <svg viewBox="0 0 360 108" preserveAspectRatio="none" aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full fill-white">
-          <path opacity=".06" d="M0 108V84l46-26 34 18 58-44 40 30 36-20 54 34 40-52 52 40v44z" />
-          <path opacity=".05" d="M0 108V98l70-22 62 16 70-34 48 26 58-30 52 26v28z" />
-        </svg>
-      )}
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold leading-tight text-white/90">
-          {dateLabel}
-          {proximityLabel ? <> · <span className="whitespace-nowrap font-bold text-white">{proximityLabel}</span></> : null}
-        </p>
-        {registrationUrl ? (
-          <a
-            href={registrationUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`S’inscrire à ${title} sur le site officiel (nouvel onglet)`}
-            className="relative z-10 -mr-1 inline-flex min-h-9 shrink-0 items-center rounded-full border border-white/50 bg-black/25 px-3 text-[13px] font-semibold text-white transition before:absolute before:-inset-1.5 hover:bg-white hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            S’inscrire&nbsp;↗
-          </a>
-        ) : null}
-      </div>
-      <div className="min-w-0">
-        <h3 id={headingId} className="text-lg font-bold leading-tight">
-          {href ? (
-            <Link
-              href={href}
-              className="after:absolute after:inset-0 group-hover/header:underline group-hover/header:underline-offset-4 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-white"
-            >
-              {title}
-              <span aria-hidden="true" className="inline-block pl-1.5 font-normal text-white/80">›</span>
-            </Link>
-          ) : title}
-        </h3>
-        <p className="mt-0.5 truncate text-sm text-white/90">{locationLabel}</p>
-      </div>
-    </div>
-  );
-}
-
-/** `distanceKm`: straight line from the visitor's search centre, only set by a « near me » search. */
-export function EventRaceGroup({ group, distanceKm = null }: { group: PublicRaceGroup; distanceKm?: number | null }) {
-  const { races, eventName } = group;
-  const dateLabel = getEventDateLabel(races);
-  const locationLabel = getEventLocationLabel(races);
-  const headingId = `event-${group.key.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
-  const imageUrl = races.find((race) => isHttpUrl(race.eventThumbnailUrl))?.eventThumbnailUrl ?? null;
-  const registrationUrl = races.map(getPublicRaceRegistrationUrl).find(Boolean) ?? null;
-  const eventHref = getEventHref(races) as Route | null;
-  const showFormatDates = new Set(races.map((race) => race.date)).size > 1;
-  const formatRows = races.map((race) => <FormatRow key={race.id} race={race} showDate={showFormatDates} eventName={eventName} />);
-  const formatsRange = getFormatsRangeLabel(races);
-
-  return (
-    <article aria-labelledby={headingId} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <CardHeader
-        headingId={headingId}
-        title={eventName ?? "Événement"}
-        href={eventHref}
-        dateLabel={dateLabel}
-        proximityLabel={distanceKm !== null ? formatProximity(distanceKm) : null}
-        locationLabel={locationLabel}
-        imageUrl={imageUrl}
-        registrationUrl={registrationUrl}
-      />
-
-      {races.length > 1 ? (
-        // Native <details>: collapsed rows stay in the server HTML, so crawlers keep every format link.
-        <details className="group/formats">
-          <summary className="flex min-h-[3.75rem] cursor-pointer list-none items-center gap-3 px-4 py-2.5 transition hover:bg-brand-surface/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">
-                <span className="group-open/formats:hidden">Voir les {races.length} formats</span>
-                <span className="hidden group-open/formats:inline">Masquer les formats</span>
-                <span className="sr-only"> de {eventName}</span>
-              </span>
-              {formatsRange ? <span className="block truncate text-xs text-muted-foreground">{formatsRange}</span> : null}
-            </span>
-            <svg
-              viewBox="0 0 20 20"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-              className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/formats:rotate-180"
-            >
-              <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </summary>
-          <ul className="divide-y divide-border border-t border-border">{formatRows}</ul>
-        </details>
-      ) : (
-        <ul>{formatRows}</ul>
-      )}
-    </article>
-  );
-}
-
-export function StandaloneRaceCard({ race }: { race: PublicRace }) {
-  const headingId = `race-${race.id}`;
-  return (
-    <article aria-labelledby={headingId} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-      <CardHeader
-        headingId={headingId}
-        title={race.name}
-        href={`/courses/${race.slug}` as Route}
-        dateLabel={formatCatalogDate(race.date)}
-        locationLabel={race.location ?? "Lieu à confirmer"}
-        imageUrl={isHttpUrl(race.raceThumbnailUrl) ? race.raceThumbnailUrl : null}
-        registrationUrl={getPublicRaceRegistrationUrl(race)}
-      />
-      <ul><FormatRow race={race} showDate={false} /></ul>
-    </article>
-  );
-}
+type RaceCatalogFilterProps = {
+  view: CatalogView;
+  /** Path of a distance, region or month page: its list paginates there. Any new search goes to `/courses`. */
+  landingPath?: string;
+};
 
 const fieldClassName =
   "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal text-foreground outline-none transition focus:border-brand-border focus:ring-2 focus:ring-ring/30";
@@ -220,7 +54,7 @@ const DISPLAYS: Array<{ value: CatalogDisplay; label: string; icon: string }> = 
   { value: "map", label: "Carte", icon: "m2.5 5 5-2 5 2 5-2v12l-5 2-5-2-5 2zM7.5 3v12M12.5 5v12" },
 ];
 
-function DisplaySwitch({ view }: { view: CatalogView }) {
+function DisplaySwitch({ view, landingPath }: RaceCatalogFilterProps) {
   return (
     <nav aria-label="Affichage des courses" className="flex shrink-0 rounded-xl border border-border bg-card p-0.5">
       {DISPLAYS.map(({ value, label, icon }) => {
@@ -228,7 +62,7 @@ function DisplaySwitch({ view }: { view: CatalogView }) {
         return (
           <Link
             key={value}
-            href={getCatalogHref({ ...view, display: value }, 1) as Route}
+            href={(value === "list" && landingPath ? landingPath : getCatalogHref({ ...view, display: value }, 1)) as Route}
             aria-current={isCurrent ? "true" : undefined}
             // The map is a view of the same results: not a page to crawl, nor to load before it is asked for.
             rel={value === "map" ? "nofollow" : undefined}
@@ -261,7 +95,8 @@ function MapResults({ view }: { view: CatalogView }) {
   );
 }
 
-function ListResults({ view }: { view: CatalogView }) {
+function ListResults({ view, landingPath }: RaceCatalogFilterProps) {
+  const getPageHref = (page: number) => (landingPath ? getLandingPagePath(landingPath, page) : getCatalogHref(view, page)) as Route;
   const eventMatches = view.matches.filter(({ group }) => Boolean(group.eventId && group.eventName));
   const standaloneRaces = view.matches.filter(({ group }) => !group.eventId || !group.eventName).flatMap(({ group }) => group.races);
 
@@ -280,9 +115,9 @@ function ListResults({ view }: { view: CatalogView }) {
       ) : null}
       {view.totalPages > 1 ? (
         <nav aria-label="Pagination du catalogue" className="flex items-center justify-between gap-3 pt-1">
-          {view.page > 1 ? <Link href={getCatalogHref(view, view.page - 1) as Route} rel="prev" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">← Précédente</Link> : <span />}
+          {view.page > 1 ? <Link href={getPageHref(view.page - 1)} rel="prev" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">← Précédente</Link> : <span />}
           <span className="text-sm text-muted-foreground">Page {view.page} / {view.totalPages}</span>
-          {view.page < view.totalPages ? <Link href={getCatalogHref(view, view.page + 1) as Route} rel="next" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">Suivante →</Link> : <span />}
+          {view.page < view.totalPages ? <Link href={getPageHref(view.page + 1)} rel="next" className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-brand-surface">Suivante →</Link> : <span />}
         </nav>
       ) : null}
     </div>
@@ -306,7 +141,7 @@ function EmptyResults({ view }: { view: CatalogView }) {
   );
 }
 
-export function RaceCatalogFilter({ view }: { view: CatalogView }) {
+export function RaceCatalogFilter({ view, landingPath }: RaceCatalogFilterProps) {
   const { location } = view;
   // Page 1 without any filter is the reset link itself.
   const resetHref = getCatalogHref({ ...parseCatalogQuery(), display: view.display }, 1) as Route;
@@ -360,13 +195,13 @@ export function RaceCatalogFilter({ view }: { view: CatalogView }) {
           <h2 id="race-catalog-heading" className="text-xl font-bold text-foreground sm:text-2xl">Événements et courses</h2>
           <p className="text-xs text-muted-foreground sm:text-sm">{view.filteredRaceCount} course{view.filteredRaceCount !== 1 ? "s" : ""} · {view.eventGroupCount} événement{view.eventGroupCount !== 1 ? "s" : ""}</p>
         </div>
-        <DisplaySwitch view={view} />
+        <DisplaySwitch view={view} landingPath={landingPath} />
       </div>
 
       <LocationSummary view={view} />
 
       {view.filteredRaceCount ? (
-        view.display === "map" ? <MapResults view={view} /> : <ListResults view={view} />
+        view.display === "map" ? <MapResults view={view} /> : <ListResults view={view} landingPath={landingPath} />
       ) : (
         <EmptyResults view={view} />
       )}

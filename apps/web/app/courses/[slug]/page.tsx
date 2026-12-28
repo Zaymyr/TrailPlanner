@@ -11,10 +11,10 @@ import type { PublicRace } from "../../../lib/public-races";
 import { getPublicRaces, resolvePublicRaceSlug } from "../../../lib/public-races";
 import { isDemoRaceEventId } from "../../../lib/demo-race";
 import { getOtherEventFormats, getSimilarRaces } from "../../../lib/race-discovery";
-import { getIndexableRegionPages, getTodayInFrance } from "../../../lib/race-landing-pages";
+import { getTodayInFrance } from "../../../lib/race-landing-pages";
 import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../../seo";
 import { PublicElevationProfile } from "../_components/PublicElevationProfile";
-import { RaceLinksCarousel } from "../_components/RaceLinksCarousel";
+import { getOtherRacesLinks, OtherRaces } from "../_components/OtherRaces";
 import { RaceRelatedArticles } from "../_components/RaceRelatedArticles";
 import { CourseRaceDayWeather } from "../../../components/course-weather/CourseRaceDayWeather";
 import { CourseTerrainBlock } from "../../../components/course-terrain/CourseTerrainBlock";
@@ -210,9 +210,7 @@ export default async function RacePage({ params }: PageProps) {
   const canonicalUrl = new URL(`/courses/${race.slug}`, SITE_URL).toString();
   const otherFormats = getOtherEventFormats(race, races);
   const similarRaces = getSimilarRaces(race, races);
-  const regionPage = race.regionSlug
-    ? getIndexableRegionPages(races, getTodayInFrance()).find(({ region }) => region.slug === race.regionSlug) ?? null
-    : null;
+  const otherRacesLinks = getOtherRacesLinks(race, races, getTodayInFrance());
   // The demo carries placeholder websites: no official link, registration action or offer.
   const officialUrls = isDemo ? [] : Array.from(
     new Set(
@@ -310,7 +308,7 @@ export default async function RacePage({ params }: PageProps) {
     race.routePreview?.points.length ? { id: "route", label: "Parcours" } : null,
     race.aidStations.length ? { id: "ravitos", label: scheduleInTimeline ? "Ravitos et barrières" : "Ravitos" } : null,
     hasPractical ? { id: "infos-pratiques", label: "Infos pratiques" } : null,
-    similarRaces.length ? { id: "a-decouvrir", label: "Autres courses" } : null,
+    similarRaces.length || otherRacesLinks.length ? { id: "a-decouvrir", label: "Autres courses" } : null,
   ].filter((tab): tab is { id: string; label: string } => Boolean(tab));
 
   return (
@@ -580,27 +578,17 @@ export default async function RacePage({ params }: PageProps) {
               Toutes les éditions et formats de {race.eventName}
             </Link>
           ) : null}
-          {regionPage ? (
-            <Link href={`/courses/regions/${regionPage.region.slug}` as Route} className="inline-flex min-h-11 items-center text-sm font-semibold text-brand hover:underline">
-              Trails à venir {regionPage.region.inLabel}
-            </Link>
-          ) : null}
         </div>
       </section>
 
       <RaceRelatedArticles distanceKm={race.distanceKm} />
 
-      {similarRaces.length ? (
-        <section id="a-decouvrir" className="-mx-4 scroll-mt-16 space-y-5 bg-muted/60 px-4 py-5 sm:mx-0 sm:rounded-2xl sm:p-8" aria-labelledby="discover-more-heading">
-          <h2 id="discover-more-heading" className="text-xl font-bold text-foreground sm:text-2xl">Courses de distance similaire</h2>
-          <RaceLinksCarousel races={similarRaces} />
-        </section>
-      ) : null}
+      <OtherRaces links={otherRacesLinks} similarRaces={similarRaces} />
 
       {officialUrls.length || race.instagramUrl || race.facebookUrl ? (
         <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-6" aria-labelledby="official-links-heading">
           <h2 id="official-links-heading" className="text-xl font-bold text-foreground sm:text-2xl">Liens officiels</h2>
-          <p className="text-sm leading-6 text-muted-foreground">Vérifiez toujours les horaires, le parcours et le règlement définitifs auprès de l’organisation.</p>
+          <p className="text-sm leading-6 text-muted-foreground">Vérifie toujours les horaires, le parcours et le règlement définitifs auprès de l’organisation.</p>
           <div className="flex flex-wrap gap-2">
             {officialUrls.map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-semibold text-brand hover:bg-brand-surface">{index === 0 && race.externalSiteUrl ? "Site du format" : "Site de l’événement"}</a>)}
             {race.instagramUrl ? <a href={race.instagramUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-semibold text-brand hover:bg-brand-surface">Instagram officiel</a> : null}

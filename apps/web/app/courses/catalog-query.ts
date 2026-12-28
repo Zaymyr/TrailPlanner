@@ -1,6 +1,9 @@
 import { calculateDistanceKm } from "../../lib/geo-distance";
 import {
+  CATALOG_GROUPS_PER_PAGE,
+  distanceLandingPages,
   filterPublicRaces,
+  getCatalogPageCount,
   getRaceTemporalStatus,
   groupPublicRacesByEvent,
   type PublicRaceGroup,
@@ -17,8 +20,6 @@ import {
   type CatalogOptions,
 } from "./catalog-choices";
 import { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM, type CatalogLocation } from "./catalog-location";
-
-export const CATALOG_GROUPS_PER_PAGE = 12;
 
 type SearchParamValue = string | string[] | undefined;
 
@@ -88,7 +89,7 @@ const parseCatalogLocation = (searchParams: CatalogSearchParams): CatalogLocatio
 };
 
 export const parseCatalogQuery = (searchParams: CatalogSearchParams = {}): CatalogQuery => {
-  const distanceValue = firstValue(searchParams.distance);
+  const distancePage = distanceLandingPages.find((page) => page.filter === firstValue(searchParams.distance));
   const periodValue = firstValue(searchParams.period);
   const parsedPage = Number.parseInt(firstValue(searchParams.page) ?? "1", 10);
   const display: CatalogDisplay = firstValue(searchParams.vue) === "carte" ? "map" : "list";
@@ -102,9 +103,7 @@ export const parseCatalogQuery = (searchParams: CatalogSearchParams = {}): Catal
   return {
     ...choices,
     search: (firstValue(searchParams.q) ?? "").trim().slice(0, 100),
-    distance: (["short", "trail", "ultra"] as const).includes(distanceValue as "short" | "trail" | "ultra")
-      ? (distanceValue as RaceDistanceFilter)
-      : "all",
+    distance: distancePage?.filter ?? "all",
     // A weekend or a month is looked up to run it: it replaces the period.
     period: !hasDateChoice && (["past", "all"] as const).includes(periodValue as "past" | "all")
       ? (periodValue as RacePeriodFilter)
@@ -172,7 +171,7 @@ export const getCatalogView = (races: PublicRace[], query: CatalogQuery, todayIs
     filteredRaceCount: countRaces(allMatches),
     unlocatedCount,
     eventGroupCount: allMatches.filter(({ group }) => Boolean(group.eventId && group.eventName)).length,
-    totalPages: isMap ? 1 : Math.max(1, Math.ceil(allMatches.length / CATALOG_GROUPS_PER_PAGE)),
+    totalPages: isMap ? 1 : getCatalogPageCount(allMatches.length),
     firstRacePosition: countRaces(allMatches.slice(0, offset)) + 1,
     options: getCatalogOptions(races, query, todayIso),
   };

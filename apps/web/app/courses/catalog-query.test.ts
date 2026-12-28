@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { PublicRace } from "../../lib/public-races";
+import { CATALOG_GROUPS_PER_PAGE } from "../../lib/race-discovery";
 import {
-  CATALOG_GROUPS_PER_PAGE,
   getCatalogHref,
   getCatalogView,
   isCanonicalPaginationQuery,
