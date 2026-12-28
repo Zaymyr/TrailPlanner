@@ -20,6 +20,14 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** La liste reste la vue par défaut et la seule indexée, et la carte n'est téléchargée que si on l'ouvre. Les fonds de carte viennent des serveurs publics d'OpenStreetMap, sans garantie : prévoir un fournisseur si l'usage grandit. Les crédits OpenStreetMap et GeoNames doivent rester visibles. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#map-view-2026-12-27).
 
+## 2026-12-27 — Fiche course : une information, un seul endroit
+
+**Contexte.** Sur téléphone, Faustin trouve qu'on ne sait pas où regarder. La fiche mesurait environ 6 000 px et répétait l'heure de départ six fois, avec des blocs vides (tracé absent, météo trop tôt).
+
+**Décision.** Les horaires et barrières se lisent dans la liste des ravitos. La FAQ et les temps par indice UTMB sont repliés, les blocs vides disparaissent, le résumé en phrases passe dans « À propos ». Une barrière après minuit affiche son jour.
+
+**Conséquence.** Le texte des réponses reste dans la page envoyée aux moteurs de recherche et aux IA, avec les mêmes données structurées. Tout nouveau bloc doit apporter une information absente du reste de la fiche. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md#shorter-course-page-2026-12-27).
+
 ## 2026-12-27 — Appli : la langue est demandée en tout premier, une seule fois
 
 **Contexte.** À la première ouverture, l'appli suivait la langue du téléphone sans rien demander. Le choix n'existait que dans le profil.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAidStationTimelineEntries, getDisplayedElevationLossM, getSiblingFormatLabel } from "./catalog-display";
+import { buildAidStationTimelineEntries, formatCutoffClock, getDisplayedElevationLossM, getSiblingFormatLabel } from "./catalog-display";
 
 const station = (id: string, name: string, distanceKm: number) => ({ id, name, distanceKm, waterAvailable: true, solidAvailable: false });
 
@@ -41,5 +41,14 @@ describe("course detail display helpers", () => {
       { kind: "station", station: expect.objectContaining({ id: "a" }) },
       { kind: "finish", distanceKm: 15, station: null },
     ]);
+  });
+});
+
+describe("formatCutoffClock", () => {
+  it("names the day only when the cutoff is after the race day", () => {
+    expect(formatCutoffClock("03:30", 1)).toBe("J+1 · 03:30");
+    expect(formatCutoffClock("18:00", 0)).toBe("18:00");
+    expect(formatCutoffClock("18:00", null)).toBe("18:00");
+    expect(formatCutoffClock(null, 1)).toBeNull();
   });
 });

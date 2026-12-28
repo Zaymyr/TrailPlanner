@@ -41,6 +41,22 @@ const joinFrench = (parts: string[]) =>
   parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} et ${parts[parts.length - 1]}`;
 const ensurePeriod = (value: string) => (/[.!?…]$/.test(value.trim()) ? value.trim() : `${value.trim()}.`);
 
+/** « 03:30 le lendemain »: without its day, a cutoff past midnight reads as the race morning. */
+const formatClockWithDay = (time: string, dayOffset: number | null | undefined) =>
+  dayOffset ? `${time.trim()} ${dayOffset === 1 ? "le lendemain" : `(J+${dayOffset})`}` : time.trim();
+
+const getFinishCutoffText = (race: RaceFaqInput, racebook: RaceFaqOptions["racebook"]) => {
+  const { finishCutoffTime, finishCutoffDayOffset } = race.practical.schedule;
+  return racebook?.finishCutoff ?? (finishCutoffTime ? formatClockWithDay(finishCutoffTime, finishCutoffDayOffset) : null);
+};
+
+/** Question without the course name, for the block whose title already carries it. */
+export const getShortFaqQuestion = (question: string, raceName: string) => {
+  const prefix = `${raceName} : `;
+  const short = question.startsWith(prefix) ? question.slice(prefix.length) : question;
+  return short.charAt(0).toLocaleUpperCase("fr-FR") + short.slice(1);
+};
+
 const MAX_LISTED_AID_STATIONS = 12;
 
 /**
@@ -54,7 +70,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
   const elevationLossM = options.elevationLossM === undefined ? race.elevationLossM : options.elevationLossM;
   const schedule = race.practical.schedule;
   const startTime = racebook?.startTime ?? schedule.startTime;
-  const finishCutoff = racebook?.finishCutoff ?? schedule.finishCutoffTime;
+  const finishCutoff = getFinishCutoffText(race, racebook);
   const items: RaceFaqItem[] = [];
 
   if (race.distanceKm !== null && race.distanceKm > 0) {
@@ -75,7 +91,7 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
   const intermediateCutoffs = (race.aidStationDetails ?? [])
     .filter((station) => Boolean(station.cutoffTime?.trim()))
     .sort((left, right) => left.distanceKm - right.distanceKm)
-    .map((station) => `${station.name} (km ${formatKm(station.distanceKm).replace(" km", "")}) à ${station.cutoffTime?.trim()}`);
+    .map((station) => `${station.name} (km ${formatKm(station.distanceKm).replace(" km", "")}) à ${formatClockWithDay(station.cutoffTime ?? "", station.cutoffDayOffset)}`);
   if (finishCutoff || racebook?.maximumDuration || intermediateCutoffs.length || schedule.cutoffNote?.trim()) {
     const sentences = [
       finishCutoff
@@ -134,12 +150,12 @@ export function buildRaceFaq(race: RaceFaqInput, options: RaceFaqOptions): RaceF
 }
 
 /**
- * Short answer placed right under the hero, before any interactive block: the key
- * figures in one or two sentences, so a reader (or a crawler) gets the answer first.
+ * Short answer opening « À propos »: the key figures in one or two sentences, for a
+ * reader, a crawler or an assistant quoting the page. The hero shows them as tiles.
  */
 export function buildRaceAnswerSummary(race: RaceFaqInput, options: RaceFaqOptions): string | null {
   const { formattedDate, formattedEndDate = null, estimates, racebook = null } = options;
-  const finishCutoff = racebook?.finishCutoff ?? race.practical.schedule.finishCutoffTime;
+  const finishCutoff = getFinishCutoffText(race, racebook);
   const startTime = racebook?.startTime ?? race.practical.schedule.startTime;
   const identity = [
     race.distanceKm !== null && race.distanceKm > 0 ? formatKm(race.distanceKm) : null,

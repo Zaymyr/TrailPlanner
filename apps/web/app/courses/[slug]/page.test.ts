@@ -127,7 +127,8 @@ describe("public race legacy slug page", () => {
 
   it("keeps the factual sections when the format has no published Livret", async () => {
     resolvePublicRaceSlug.mockResolvedValue({ race: canonicalRace, shouldRedirect: false });
-    getPublicRaceDetail.mockResolvedValue(detailedRace);
+    const routePreview = { points: [{ lat: 45.9, lng: 6.1, distanceKm: 0, elevationM: 450 }], stats: { gainM: 2100, lossM: 1800 } };
+    getPublicRaceDetail.mockResolvedValue({ ...detailedRace, routePreview });
     getPublicRaces.mockResolvedValue([canonicalRace]);
 
     const page = await RacePage({ params: { slug: canonicalRace.slug } });
@@ -135,6 +136,25 @@ describe("public race legacy slug page", () => {
     expect(getPublicRacebook).toHaveBeenCalledWith(canonicalRace.id);
     expect(hasProp(page, "id", "route")).toBe(true);
     expect(hasProp(page, "racebook", null)).toBe(true);
+  });
+
+  it("leaves out the route section without a trace, and shows the schedule once, in the aid-station timeline", async () => {
+    const station = { id: "s1", name: "Alex", distanceKm: 17.3, waterAvailable: true, solidAvailable: true };
+    const schedule = { startTime: "01:25", finishCutoffTime: "03:30", finishCutoffDayOffset: 1, cutoffNote: "Temps limite 24h.", note: null };
+    const race = { ...detailedRace, practical: { ...detailedRace.practical, schedule } };
+    resolvePublicRaceSlug.mockResolvedValue({ race: canonicalRace, shouldRedirect: false });
+    getPublicRaces.mockResolvedValue([canonicalRace]);
+
+    getPublicRaceDetail.mockResolvedValue({ ...race, aidStations: [station] });
+    const withStations = await RacePage({ params: { slug: canonicalRace.slug } });
+    expect(hasProp(withStations, "id", "route")).toBe(false);
+    expect(hasProp(withStations, "finishCutoff", "J+1 · 03:30")).toBe(true);
+    expect(hasProp(withStations, "id", "infos-pratiques")).toBe(false);
+
+    getPublicRaceDetail.mockResolvedValue(race);
+    const withoutStations = await RacePage({ params: { slug: canonicalRace.slug } });
+    expect(hasProp(withoutStations, "id", "ravitos")).toBe(false);
+    expect(hasProp(withoutStations, "summary", "Départ 01:25 · Barrière J+1 · 03:30")).toBe(true);
   });
 
   it("replaces them with the published Livret coureur and links its supporter guide", async () => {
