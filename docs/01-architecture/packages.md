@@ -1,4 +1,5 @@
 ---
+# RaceBook request short links (2026-12-28): `apps/web/next.config.mjs` gains the temporary redirects `/livret` and `/livret/:slug`; see web-app.md. No package or architecture change.
 title: Packages Architecture
 # Supporter Guide structured access (2026-12-21): `SupporterGuidePayload.practical.access[]` gains optional `parkings` and `shuttleLines` (`SupporterGuideParking`, `SupporterGuideShuttleLine` in @trailplanner/shared, schemaVersion still 1, free text kept for older clients), built by `apps/web/lib/supporter-guide.ts` with the RaceBook rules (format list wins over the event list, hidden when the format switches the section off); the Livret supporter « Pratique » tab (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx` via `buildGuideAccessPresentation`) shows one block per parking and shuttle line like the RaceBook; no migration.
 scope: architecture

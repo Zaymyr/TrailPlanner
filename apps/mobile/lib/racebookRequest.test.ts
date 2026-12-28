@@ -60,9 +60,10 @@ describe('racebook request mail', () => {
     { subject: fr.catalog.racebookRequestMailSubject, body: fr.catalog.racebookRequestMailBody },
   );
 
-  it('fills in the race name and the tracked organizer page', () => {
+  it('fills in the race name and the short link, alone on its line', () => {
     expect(message.subject).toContain("Trail d'Été & $& Cie");
-    expect(message.body).toContain('utm_campaign=demande-livret&utm_content=trail-ete');
+    // Mail apps turn a bare URL into a link: nothing may touch it.
+    expect(message.body.split('\n')).toContain('https://pace-yourself.com/livret/trail-ete');
     expect(`${message.subject}${message.body}`).not.toMatch(/\{\w+\}/);
   });
 

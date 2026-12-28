@@ -89,6 +89,17 @@ export const temporaryPathRedirects = [
   ['/en', '/'],
 ];
 
+// Short links written by the mobile app in the « Demander le Livret coureur » mail
+// (apps/mobile/lib/racebookRequest.ts). Mails already sent keep these URLs forever: change the
+// destination if needed, never remove the sources. Temporary, so the destination can move.
+const racebookRequestDestination =
+  '/organisateurs?utm_source=app&utm_medium=email&utm_campaign=demande-livret';
+
+export const racebookRequestRedirects = [
+  ['/livret', racebookRequestDestination],
+  ['/livret/:slug', `${racebookRequestDestination}&utm_content=:slug`],
+];
+
 /** @type {() => Promise<import('next').NextConfig>} */
 const createConfig = async () => {
   const { mdxEnabled, withMDX } = await loadMdxPlugin();
@@ -120,6 +131,7 @@ const createConfig = async () => {
         ...staticPathRedirects.map(([source, destination]) => ({ source, destination, permanent: true })),
         ...catalogSlugRedirects.map(([source, destination]) => ({ source, destination, permanent: true })),
         ...temporaryPathRedirects.map(([source, destination]) => ({ source, destination, permanent: false })),
+        ...racebookRequestRedirects.map(([source, destination]) => ({ source, destination, permanent: false })),
       ];
     },
     async headers() {

@@ -107,3 +107,17 @@ describe("temporary path redirects", () => {
     expect(fs.existsSync(path.join(APP_DIRECTORY, "en", "page.tsx"))).toBe(false);
   });
 });
+
+describe("racebook request short links", () => {
+  it("sends the links of the mobile app mail to the organizer page with the race slug", async () => {
+    const { racebookRequestRedirects } = await import("../next.config.mjs");
+    const tags = "utm_source=app&utm_medium=email&utm_campaign=demande-livret";
+
+    expect(racebookRequestRedirects).toEqual([
+      ["/livret", `/organisateurs?${tags}`],
+      ["/livret/:slug", `/organisateurs?${tags}&utm_content=:slug`],
+    ]);
+    expect(fs.existsSync(path.join(APP_DIRECTORY, "organisateurs", "page.tsx"))).toBe(true);
+    expect(fs.existsSync(path.join(APP_DIRECTORY, "livret"))).toBe(false);
+  });
+});
