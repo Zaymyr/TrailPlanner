@@ -5,6 +5,7 @@ last_verified: 2026-12-15
 # « Près de moi » catalogue search (2026-12-27): `getPublicRaces` also reads `race_events.location_latitude` / `location_longitude` (town centre, nullable) for the distance filter of `/courses`; no schema, RLS or visibility change here.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
 # Supabase outage handling (2026-12-15): public race reads time out after 8 s (GPX 15 s); when Supabase is unreachable or answers 5xx, slug resolution and the course detail throw `PublicRacesUnavailableError` so ISR keeps the last good page instead of caching a 404 or an empty page; the catalogue list was lenient until 2026-12-24.
+# Shorter course page (2026-12-27): presentation only (section order, folded blocks, cutoff day shown, weather block and its request only within 14 days of the race); no read, schema, slug or redirect change.
 # Course FAQ (2026-12-15): the course page adds a server-rendered answer summary and a visible FAQ mirrored in FAQPage JSON-LD, built from the already loaded detail after slug resolution; no read, schema, slug, redirect or RLS change.
 # Course metadata (2026-12-15): the course page title and description now name only the sections the page shows (route, reference times, cutoffs, aid stations); no schema, slug or redirect change.
 # Readable import slugs (2026-12-15): formats created by the organizer import no longer keep `organizer-import-<uuid>`; a BEFORE INSERT trigger derives `event-format-year`, and existing ones were renamed (old slugs recorded here, 308).
@@ -132,7 +133,7 @@ Format pages (2026-11-23) gained a related-guides block; slug resolution and red
 
 ## Course weather touch (2026-11-23)
 
-The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races or when the forecast is unavailable. No data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
+The public race page mounts `CourseRaceDayWeather` (client component, fetched from `GET /api/race-weather`, so the ISR page output is unchanged) before « Informations pratiques ». It shows nothing for past races, more than 14 days before the race (since 2026-12-27), or when the forecast is unavailable. No data model change. See [Design Components](../../07-design-system/components.md) "Course weather".
 
 No schema change from the course terrain web display (2026-11-26): the planner and public race page only read `races` through `/api/race-terrain`; on the public page the band sits inside the elevation profile card, slugs and redirects are untouched.
 

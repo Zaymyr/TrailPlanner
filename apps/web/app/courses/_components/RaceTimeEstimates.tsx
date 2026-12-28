@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getKmEffort } from "../../../lib/km-effort";
 import type { PublicRaceDetail } from "../../../lib/public-race-detail";
 import { CUTOFF_CALCULATOR_PATH, KM_EFFORT_CALCULATOR_PATH } from "../../../lib/public-tools";
+import { DisclosureChevron } from "../../../components/ui/accordion";
 import { ToolCourseLink } from "../../../components/tools/ToolCourseLink";
 import { formatDurationHm, formatPaceMinPerKm } from "../../(planner)/race-planner/utils/quick-estimate";
 import type { ReferenceEstimate, UtmbIndexEstimate } from "../[slug]/race-time-estimates";
@@ -66,9 +67,12 @@ export function RaceTimeEstimates({
           ))}
         </ul>
         {indexEstimates.length ? (
-          <div className="space-y-2 border-t border-border p-3 sm:p-4">
-            <h3 className="text-sm font-semibold text-foreground">Selon ton indice UTMB</h3>
-            <ul className="grid grid-cols-4 gap-1.5 sm:grid-cols-8 sm:gap-2">
+          <details className="group border-t border-border">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 marker:content-none sm:px-4">
+              <h3 className="text-sm font-semibold text-foreground">Selon ton indice UTMB</h3>
+              <DisclosureChevron />
+            </summary>
+            <ul className="grid grid-cols-4 gap-1.5 px-3 pb-3 sm:grid-cols-8 sm:gap-2 sm:px-4 sm:pb-4">
               {indexEstimates.map((estimate) => (
                 <li key={estimate.utmbIndex} className="rounded-lg bg-muted/60 px-1 py-2 text-center">
                   <span className="block text-[11px] text-muted-foreground sm:text-xs">Indice {estimate.utmbIndex}</span>
@@ -78,9 +82,10 @@ export function RaceTimeEstimates({
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         ) : null}
-        <div className="flex flex-col gap-3 border-t border-border bg-brand-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Phones already have the hero button, then the fixed bottom bar. */}
+        <div className="hidden gap-3 border-t border-border bg-brand-surface p-4 sm:flex sm:items-center sm:justify-between">
           <p className="text-sm text-foreground">
             <span className="font-semibold">Et toi ?</span> Ton allure sur le plat ou ton indice UTMB suffit pour obtenir ton temps et tes passages aux ravitos.
           </p>
@@ -94,8 +99,7 @@ export function RaceTimeEstimates({
         </div>
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
-        Estimations Pace Yourself à partir de la distance, du dénivelé et de la fatigue, hors pauses. L’indice UTMB est
-        converti en allure, c’est une approximation.{" "}
+        Repères calculés avec la distance, le dénivelé et la fatigue, hors pauses.{" "}
         {race.distanceKm && race.elevationGainM !== null ? (
           <>
             {hasPublishedCutoffs

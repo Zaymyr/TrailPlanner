@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { PublicRaceDetail } from "../../../lib/public-race-detail";
 import { LIVRET_COPY, type PublicRacebook } from "../../../lib/public-racebook-view";
 import { getPublicRaceRegistrationUrl, type PublicRace } from "../../../lib/public-races";
-import { getDisplayedElevationLossM, getSiblingFormatLabel } from "./catalog-display";
+import { formatCutoffClock, getDisplayedElevationLossM, getSiblingFormatLabel } from "./catalog-display";
 import { DemoRaceBadge } from "./DemoRaceBadge";
 import { FacebookIcon, GlobeIcon, InstagramIcon } from "./livret/icons";
 import { LivretCountdown, LivretEmergencyAction } from "./livret/LivretLive";
@@ -62,7 +62,8 @@ export function RaceHeroSummary({
         ? "Solo et relais"
         : null;
   const startTime = racebook?.startTime ?? race.practical.schedule.startTime;
-  const finishCutoff = racebook?.finishCutoff ?? race.practical.schedule.finishCutoffTime;
+  const finishCutoff = racebook?.finishCutoff
+    ?? formatCutoffClock(race.practical.schedule.finishCutoffTime, race.practical.schedule.finishCutoffDayOffset);
   const linkLabels = { website: LIVRET_COPY.officialWebsite, instagram: "Instagram", facebook: "Facebook" } as const;
   const metrics = [
     { label: "Distance", value: race.distanceKm === null ? "À confirmer" : `${race.distanceKm.toLocaleString("fr-FR")} km` },

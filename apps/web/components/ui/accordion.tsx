@@ -4,6 +4,22 @@ export function Accordion({ children, className }: { children: ReactNode; classN
   return <div className={className}>{children}</div>;
 }
 
+/** Chevron of a `<details className="group">`: turns over when it is open. */
+export function DisclosureChevron({ className = "" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+      className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 ${className}`}
+    >
+      <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export function AccordionItem({
   title,
   icon,
@@ -30,16 +46,7 @@ export function AccordionItem({
             {summary ? <span className="mt-0.5 block text-sm font-normal text-muted-foreground group-open:hidden">{summary}</span> : null}
           </span>
         </span>
-        <svg
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden="true"
-          className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-        >
-          <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <DisclosureChevron className="mt-1" />
       </summary>
       <div className="mt-3 space-y-2 text-sm leading-6 text-muted-foreground">{children}</div>
     </details>
