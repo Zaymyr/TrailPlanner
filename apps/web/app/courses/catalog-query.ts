@@ -1,6 +1,9 @@
 import { calculateDistanceKm } from "../../lib/geo-distance";
 import {
+  CATALOG_GROUPS_PER_PAGE,
+  distanceLandingPages,
   filterPublicRaces,
+  getCatalogPageCount,
   getRaceTemporalStatus,
   groupPublicRacesByEvent,
   type PublicRaceGroup,
@@ -8,9 +11,15 @@ import {
   type RacePeriodFilter,
 } from "../../lib/race-discovery";
 import type { PublicRace } from "../../lib/public-races";
+import {
+  getCatalogOptions,
+  getMonthSlug,
+  matchesCatalogChoices,
+  parseCatalogChoices,
+  type CatalogChoices,
+  type CatalogOptions,
+} from "./catalog-choices";
 import { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM, type CatalogLocation } from "./catalog-location";
-
-export const CATALOG_GROUPS_PER_PAGE = 12;
 
 type SearchParamValue = string | string[] | undefined;
 
@@ -19,17 +28,24 @@ export type CatalogSearchParams = {
   distance?: SearchParamValue;
   period?: SearchParamValue;
   page?: SearchParamValue;
+  region?: SearchParamValue;
+  mois?: SearchParamValue;
+  weekend?: SearchParamValue;
   lat?: SearchParamValue;
   lng?: SearchParamValue;
   rayon?: SearchParamValue;
   lieu?: SearchParamValue;
+  vue?: SearchParamValue;
 };
 
-export type CatalogQuery = {
+export type CatalogDisplay = "list" | "map";
+
+export type CatalogQuery = CatalogChoices & {
   search: string;
   distance: RaceDistanceFilter;
   period: RacePeriodFilter;
   location: CatalogLocation | null;
+  display: CatalogDisplay;
   page: number;
 };
 
@@ -37,16 +53,20 @@ export type CatalogQuery = {
 export type CatalogMatch = { group: PublicRaceGroup; distanceKm: number | null };
 
 export type CatalogView = CatalogQuery & {
+  /** One page of the list, or every located event on the map. */
   matches: CatalogMatch[];
   filteredRaceCount: number;
-  /** Events left out of a location search because their position is unknown. */
+  /** Events left out of a location search or of the map because their position is unknown. */
   unlocatedCount: number;
   eventGroupCount: number;
   totalPages: number;
   firstRacePosition: number;
+  /** What the region and date lists of the form offer. */
+  options: CatalogOptions;
 };
 
 const firstValue = (value: SearchParamValue) => (Array.isArray(value) ? value[0] : value);
+const allValues = (value: SearchParamValue) => (Array.isArray(value) ? value : value ? [value] : []);
 
 const parseCoordinate = (value: SearchParamValue, limit: number) => {
   const text = firstValue(value)?.trim() ?? "";
@@ -69,20 +89,29 @@ const parseCatalogLocation = (searchParams: CatalogSearchParams): CatalogLocatio
 };
 
 export const parseCatalogQuery = (searchParams: CatalogSearchParams = {}): CatalogQuery => {
-  const distanceValue = firstValue(searchParams.distance);
+  const distancePage = distanceLandingPages.find((page) => page.filter === firstValue(searchParams.distance));
   const periodValue = firstValue(searchParams.period);
   const parsedPage = Number.parseInt(firstValue(searchParams.page) ?? "1", 10);
+  const display: CatalogDisplay = firstValue(searchParams.vue) === "carte" ? "map" : "list";
+  const choices = parseCatalogChoices({
+    regions: allValues(searchParams.region),
+    months: allValues(searchParams.mois),
+    weekend: firstValue(searchParams.weekend) ?? "",
+  });
+  const hasDateChoice = choices.weekend !== null || choices.months.length > 0;
 
   return {
+    ...choices,
     search: (firstValue(searchParams.q) ?? "").trim().slice(0, 100),
-    distance: (["short", "trail", "ultra"] as const).includes(distanceValue as "short" | "trail" | "ultra")
-      ? (distanceValue as RaceDistanceFilter)
-      : "all",
-    period: (["past", "all"] as const).includes(periodValue as "past" | "all")
+    distance: distancePage?.filter ?? "all",
+    // A weekend or a month is looked up to run it: it replaces the period.
+    period: !hasDateChoice && (["past", "all"] as const).includes(periodValue as "past" | "all")
       ? (periodValue as RacePeriodFilter)
       : "upcoming",
     location: parseCatalogLocation(searchParams),
-    page: Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1,
+    display,
+    // The map shows every event at once.
+    page: display === "list" && Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1,
   };
 };
 
@@ -102,42 +131,49 @@ const orderGroups = (groups: PublicRaceGroup[], period: RacePeriodFilter, todayI
   return [...upcoming, ...undated, ...past];
 };
 
-const getGroupPosition = (group: PublicRaceGroup) => {
+export const getGroupPosition = (group: PublicRaceGroup) => {
   const race = group.races.find((candidate) => typeof candidate.latitude === "number" && typeof candidate.longitude === "number");
   return race ? { lat: race.latitude as number, lng: race.longitude as number } : null;
 };
 
-/** Keeps the events inside the radius, nearest first. Equal distances keep the calendar order. */
-const applyLocation = (groups: PublicRaceGroup[], location: CatalogLocation) => {
-  const located = groups.flatMap((group) => {
+/** Leaves out the events without a position; a location also keeps its radius only, nearest first. */
+const locateGroups = (groups: PublicRaceGroup[], location: CatalogLocation | null) => {
+  const located = groups.flatMap((group): CatalogMatch[] => {
     const position = getGroupPosition(group);
-    return position ? [{ group, distanceKm: calculateDistanceKm(location.lat, location.lng, position.lat, position.lng) }] : [];
+    if (!position) return [];
+    return [{ group, distanceKm: location ? calculateDistanceKm(location.lat, location.lng, position.lat, position.lng) : null }];
   });
+  const distanceOf = (match: CatalogMatch) => match.distanceKm ?? 0;
   return {
-    matches: located
-      .filter((match) => match.distanceKm <= location.radiusKm)
-      .sort((left, right) => left.distanceKm - right.distanceKm),
+    // Equal distances keep the calendar order.
+    matches: location
+      ? located
+          .filter((match) => distanceOf(match) <= location.radiusKm)
+          .sort((left, right) => distanceOf(left) - distanceOf(right))
+      : located,
     unlocatedCount: groups.length - located.length,
   };
 };
 
 export const getCatalogView = (races: PublicRace[], query: CatalogQuery, todayIso: string): CatalogView => {
-  const filteredRaces = filterPublicRaces(races, { ...query, todayIso });
+  const filteredRaces = filterPublicRaces(races, { ...query, todayIso }).filter((race) => matchesCatalogChoices(race, query));
   const filteredGroups = orderGroups(groupPublicRacesByEvent(filteredRaces), query.period, todayIso);
-  const { matches: allMatches, unlocatedCount } = query.location
-    ? applyLocation(filteredGroups, query.location)
+  const isMap = query.display === "map";
+  const { matches: allMatches, unlocatedCount } = query.location || isMap
+    ? locateGroups(filteredGroups, query.location)
     : { matches: filteredGroups.map((group): CatalogMatch => ({ group, distanceKm: null })), unlocatedCount: 0 };
   const countRaces = (matches: CatalogMatch[]) => matches.reduce((count, { group }) => count + group.races.length, 0);
   const offset = (query.page - 1) * CATALOG_GROUPS_PER_PAGE;
 
   return {
     ...query,
-    matches: allMatches.slice(offset, offset + CATALOG_GROUPS_PER_PAGE),
+    matches: isMap ? allMatches : allMatches.slice(offset, offset + CATALOG_GROUPS_PER_PAGE),
     filteredRaceCount: countRaces(allMatches),
     unlocatedCount,
     eventGroupCount: allMatches.filter(({ group }) => Boolean(group.eventId && group.eventName)).length,
-    totalPages: Math.max(1, Math.ceil(allMatches.length / CATALOG_GROUPS_PER_PAGE)),
+    totalPages: isMap ? 1 : getCatalogPageCount(allMatches.length),
     firstRacePosition: countRaces(allMatches.slice(0, offset)) + 1,
+    options: getCatalogOptions(races, query, todayIso),
   };
 };
 
@@ -146,13 +182,17 @@ export const getCatalogHref = (query: CatalogQuery, page: number) => {
   if (query.search) params.set("q", query.search);
   if (query.distance !== "all") params.set("distance", query.distance);
   if (query.period !== "upcoming") params.set("period", query.period);
+  for (const region of query.regions) params.append("region", region);
+  for (const month of query.months) params.append("mois", getMonthSlug(month));
+  if (query.weekend) params.set("weekend", query.weekend);
   if (query.location) {
     if (query.location.label) params.set("lieu", query.location.label);
     params.set("lat", String(query.location.lat));
     params.set("lng", String(query.location.lng));
     if (query.location.radiusKm !== DEFAULT_CATALOG_RADIUS_KM) params.set("rayon", String(query.location.radiusKm));
   }
-  if (page > 1) params.set("page", String(page));
+  if (query.display === "map") params.set("vue", "carte");
+  else if (page > 1) params.set("page", String(page));
   const serialized = params.toString();
   return serialized ? `/courses?${serialized}` : "/courses";
 };

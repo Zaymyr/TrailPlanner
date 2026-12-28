@@ -15,7 +15,7 @@ export const buildEventEditionDescription = (edition: PublicRaceEventEdition) =>
       ? ` de ${shortest.toLocaleString("fr-FR")} km`
       : ` de ${shortest.toLocaleString("fr-FR")} à ${longest?.toLocaleString("fr-FR")} km`
     : "";
-  return `${edition.eventName} ${edition.editionYear} propose ${formatCount} format${formatCount > 1 ? "s" : ""}${distanceSummary}. Consultez les dates, parcours, dénivelés et ravitaillements publiés.`;
+  return `${edition.eventName} ${edition.editionYear} propose ${formatCount} format${formatCount > 1 ? "s" : ""}${distanceSummary}. Consulte les dates, parcours, dénivelés et ravitaillements publiés.`;
 };
 
 const isHttpUrl = (value: string | null | undefined): value is string => Boolean(value && /^https?:\/\//i.test(value));

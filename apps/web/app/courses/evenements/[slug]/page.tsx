@@ -9,8 +9,11 @@ import {
   type PublicRaceEventEdition,
   type PublicRaceEventHub,
 } from "../../../../lib/public-race-events";
+import { getPublicRaces, type PublicRace } from "../../../../lib/public-races";
+import { getTodayInFrance } from "../../../../lib/race-landing-pages";
 import { DEFAULT_SOCIAL_IMAGE, DEFAULT_SOCIAL_IMAGE_PATH, SITE_URL } from "../../../seo";
 import { buildEventEditionMetadataTitle } from "../../[slug]/race-metadata";
+import { getOtherRacesLinks, OtherRaces } from "../../_components/OtherRaces";
 import { EventEditionSections, formatEditionDate, formatEditionDateRange } from "./EventEditionSections";
 import { buildEventHubDescription, buildEventHubMetadataTitle, getEventEditionCanonicalPath, getEventHubName } from "./event-hub";
 import { buildEventEditionDescription, buildEventEditionStructuredData } from "./event-structured-data";
@@ -104,6 +107,15 @@ const breadcrumbStructuredData = (items: Array<{ name: string; url: string }>) =
   itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: item.url })),
 });
 
+/** The catalogue row of any public format carries the event's region and position. */
+async function EventOtherRaces({ edition }: { edition: PublicRaceEventEdition }) {
+  // Only feeds related links: a failed catalogue read must not take the event page down.
+  const races = await getPublicRaces().catch((): PublicRace[] => []);
+  const format = races.find((race) => race.eventId === edition.eventId);
+  if (!format) return null;
+  return <OtherRaces links={getOtherRacesLinks({ ...format, date: edition.startDate }, races, getTodayInFrance())} />;
+}
+
 async function EventEditionPage({ edition }: { edition: PublicRaceEventEdition }) {
   const editionUrl = new URL(`/courses/evenements/${edition.slug}`, SITE_URL).toString();
   const hubPath = edition.eventSlug ? `/courses/evenements/${edition.eventSlug}` : null;
@@ -161,6 +173,8 @@ async function EventEditionPage({ edition }: { edition: PublicRaceEventEdition }
           <Link href={hubPath as Route} className="font-semibold text-brand hover:underline">Toutes les éditions de {hubName}</Link>
         </p>
       ) : null}
+
+      <EventOtherRaces edition={edition} />
     </div>
   );
 }
@@ -242,6 +256,8 @@ async function EventHubPage({ hub }: { hub: PublicRaceEventHub }) {
           </>
         )}
       />
+
+      <EventOtherRaces edition={featured} />
     </div>
   );
 }

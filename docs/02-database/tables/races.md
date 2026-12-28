@@ -6,6 +6,7 @@ title: races Table
 scope: database
 
 last_verified: 2026-12-21
+# Catalogue region and date choices (2026-12-27): `PublicRace` also carries `race_events.location_country_code`, already read, as `countryCode` for the region filter of `/courses`; no schema, RLS or visibility change here.
 # « Près de moi » catalogue search (2026-12-27): `getPublicRaces` also reads `race_events.location_latitude` / `location_longitude` (town centre, nullable) for the distance filter of `/courses`; no schema, RLS or visibility change here.
 # Mobile race selector (2026-12-25): `RaceSelector` reads every public live race page by page on `id` (`apps/mobile/lib/pagedRead.ts`) instead of the first 1,000 by name; no schema or RLS change.
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.

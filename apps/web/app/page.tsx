@@ -54,7 +54,7 @@ export default async function HomePage() {
         }}
       />
       <LandingPage featuredGuides={featuredGuides} socialProofs={socialProofs} />
-      <div className="px-4 pb-8 sm:px-6">
+      <div className="pb-8">
         <CourseDiscoveryLinks />
       </div>
     </>

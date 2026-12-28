@@ -3,9 +3,7 @@ import type { PublicRace } from "./public-races";
 import {
   getIndexableDistancePages,
   getRaceTemporalStatus,
-  groupPublicRacesByEvent,
   MIN_INDEXABLE_RACES,
-  type PublicRaceGroup,
 } from "./race-discovery";
 
 /**
@@ -13,7 +11,6 @@ import {
  * routes, the sitemap and tests share one definition of the page contents.
  */
 
-export const LANDING_GROUPS_PER_PAGE = 12;
 const MAX_TITLE_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 160;
 
@@ -130,27 +127,6 @@ export const parseLandingPageSegments = (segments: string[] | undefined): number
 
 export const getLandingPagePath = (basePath: string, page: number) => (page > 1 ? `${basePath}/page/${page}` : basePath);
 
-export type LandingPageView = {
-  page: number;
-  totalPages: number;
-  groups: PublicRaceGroup[];
-  raceCount: number;
-  firstRacePosition: number;
-};
-
-export const paginateLandingRaces = (races: PublicRace[], page: number, perPage = LANDING_GROUPS_PER_PAGE): LandingPageView => {
-  const allGroups = groupPublicRacesByEvent(races);
-  const totalPages = Math.max(1, Math.ceil(allGroups.length / perPage));
-  const offset = (page - 1) * perPage;
-  return {
-    page,
-    totalPages,
-    groups: allGroups.slice(offset, offset + perPage),
-    raceCount: races.length,
-    firstRacePosition: allGroups.slice(0, offset).reduce((count, group) => count + group.races.length, 0) + 1,
-  };
-};
-
 const truncate = (value: string, maxLength: number) => {
   if (value.length <= maxLength) return value;
   const candidate = value.slice(0, maxLength - 1);
@@ -175,7 +151,7 @@ export const regionLandingCopy = (region: FrenchRegion, raceCount: number) => ({
     `Trail ${region.inLabel}`,
   ],
   heading: `Courses de trail ${region.inLabel}`,
-  description: `${raceCount} courses de trail à venir ${region.inLabel} : dates, distances, dénivelés et lieux. Choisissez votre format et estimez votre temps.`,
+  description: `${raceCount} courses de trail à venir ${region.inLabel} : dates, distances, dénivelés et lieux. Choisis ton format et estime ton temps.`,
 });
 
 export const monthLandingCopy = (month: MonthLandingPage, raceCount: number) => ({
@@ -184,20 +160,7 @@ export const monthLandingCopy = (month: MonthLandingPage, raceCount: number) => 
     `Trail en ${month.label} : calendrier`,
   ],
   heading: `Courses de trail en ${month.label}`,
-  description: `${raceCount} courses de trail en ${month.label} : dates, distances, dénivelés et lieux. Choisissez votre format et estimez votre temps.`,
-});
-
-export const buildLandingItemList = (name: string, view: LandingPageView, siteUrl: string) => ({
-  "@context": "https://schema.org",
-  "@type": "ItemList",
-  name,
-  numberOfItems: view.raceCount,
-  itemListElement: view.groups.flatMap((group) => group.races).map((race, index) => ({
-    "@type": "ListItem",
-    position: view.firstRacePosition + index,
-    name: race.name,
-    url: new URL(`/courses/${race.slug}`, siteUrl).toString(),
-  })),
+  description: `${raceCount} courses de trail en ${month.label} : dates, distances, dénivelés et lieux. Choisis ton format et estime ton temps.`,
 });
 
 export const latestUpdatedAt = (races: PublicRace[]) =>
@@ -211,9 +174,6 @@ export type LandingLinkGroup = {
   heading: string;
   links: Array<{ href: string; label: string; count: number; current?: boolean }>;
 };
-
-/** The only group that grows without limit: compact blocks show its first months only. */
-export const MONTH_GROUP_HEADING = "Par mois";
 
 /** Internal links between every indexable distance, region (by name) and month page. */
 export const buildLandingCrossLinks = (races: PublicRace[], todayIso: string, currentPath: string | null = null): LandingLinkGroup[] => [
@@ -236,7 +196,7 @@ export const buildLandingCrossLinks = (races: PublicRace[], todayIso: string, cu
     })).sort((left, right) => left.label.localeCompare(right.label, "fr")),
   },
   {
-    heading: MONTH_GROUP_HEADING,
+    heading: "Par mois",
     links: getIndexableMonthPages(races, todayIso).map(({ month, races: matching }) => ({
       href: `/courses/mois/${month.slug}`,
       label: month.label.charAt(0).toUpperCase() + month.label.slice(1),

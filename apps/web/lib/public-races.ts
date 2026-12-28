@@ -75,6 +75,8 @@ export type PublicRace = {
   locationDepartment: string | null;
   locationRegion: string | null;
   locationCountry: string | null;
+  /** ISO 3166-1 alpha-2 code of the event's country. */
+  countryCode?: string | null;
   /** French region landing-page slug, derived from the normalized INSEE region code only. */
   regionSlug?: string | null;
   /** Centre of the event's town, never the start line; null when unknown. */
@@ -285,6 +287,7 @@ const toPublicRace = (
   locationDepartment: event?.location_department ?? null,
   locationRegion: event?.location_region ?? null,
   locationCountry: event?.location_country ?? null,
+  countryCode: event?.location_country_code ?? null,
   regionSlug: event?.location_country_code === "FR" ? getFrenchRegionByCode(event.location_region_code)?.slug ?? null : null,
   latitude: event?.location_latitude ?? null,
   longitude: event?.location_longitude ?? null,
