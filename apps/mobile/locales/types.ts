@@ -960,6 +960,17 @@ export type MobileTranslations = {
     racebookSponsorDiscover: string;
     racebookUnavailableTitle: string;
     racebookUnavailableBody: string;
+    racebookRequestBody: string;
+    racebookRequestCta: string;
+    racebookRequestNoEmailTitle: string;
+    racebookRequestNoEmailBody: string;
+    racebookRequestNoEmailNoSiteBody: string;
+    racebookRequestOpenSite: string;
+    racebookRequestPrepareMail: string;
+    racebookRequestMailFailed: string;
+    racebookRequestSiteFailed: string;
+    racebookRequestMailSubject: string;
+    racebookRequestMailBody: string;
     createPlan: string;
     viewFormats: string;
     livretAvailableBadge: string;

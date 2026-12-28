@@ -1,5 +1,6 @@
 ---
 title: user_favorite_race_events Table
+# RaceBook request (2026-12-28): the mobile catalog event sheet gains a prefilled mail to the organizer; favorites are unchanged.
 scope: database
 last_verified: 2026-12-08
 # Supporter onboarding (2026-11-18): the mobile guided catalog gains a `supporter` mode over the same public event list; no read, table or RLS change here (the only schema change is `user_profiles.supporter_onboarding_status`).

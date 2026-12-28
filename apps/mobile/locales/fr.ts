@@ -991,6 +991,27 @@ export const fr: MobileTranslations = {
     racebookSponsorDiscover: 'Découvrir',
     racebookUnavailableTitle: 'Info indisponible',
     racebookUnavailableBody: "L'organisateur n'a pas encore partagé ces infos.",
+    racebookRequestBody: "Pas encore de Livret coureur pour cette course. Dis à l'organisateur que tu en aimerais un : le mail est déjà écrit.",
+    racebookRequestCta: 'Demander le Livret coureur',
+    racebookRequestNoEmailTitle: "Il manque l'adresse de l'organisateur",
+    racebookRequestNoEmailBody: "Copie-la depuis le site de la course, puis reviens ici préparer le mail. Tu n'auras plus qu'à la coller.",
+    racebookRequestNoEmailNoSiteBody: "Le mail est déjà écrit. Tu n'auras plus qu'à ajouter l'adresse de l'organisateur.",
+    racebookRequestOpenSite: 'Voir le site',
+    racebookRequestPrepareMail: 'Préparer le mail',
+    racebookRequestMailFailed: "Impossible d'ouvrir ton application mail.",
+    racebookRequestSiteFailed: "Impossible d'ouvrir le site de la course.",
+    racebookRequestMailSubject: 'Un Livret coureur pour {event} ?',
+    racebookRequestMailBody: `Bonjour,
+
+Je m'intéresse à votre course, {event}, et j'utilise l'application Pace Yourself pour préparer mes trails.
+
+Votre course y figure, mais sans Livret coureur. J'aimerais y retrouver vos informations officielles au même endroit : parcours, ravitaillements, horaires, retrait des dossards et matériel obligatoire.
+
+Seriez-vous d'accord pour en proposer un aux coureurs ? Tout est expliqué ici pour les organisateurs :
+{url}
+
+Merci d'avance, et bonne préparation !
+`,
     createPlan: 'Créer un plan',
     viewFormats: 'Voir les distances',
     livretAvailableBadge: 'Livret disponible',
