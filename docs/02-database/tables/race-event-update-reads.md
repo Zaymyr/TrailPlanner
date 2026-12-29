@@ -1,5 +1,5 @@
 ---
-# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its left edge (`CatalogDateScrubber`) and computed row heights; unread badges and read receipts unchanged.
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its right edge (`CatalogDateScrubber`) and computed row heights; unread badges and read receipts unchanged.
 title: race_event_update_reads Table
 # RaceBook request (2026-12-28): the mobile catalog event sheet gains a prefilled mail to the organizer; update receipts are unchanged.
 scope: database

@@ -5,21 +5,32 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '../../constants/colors';
 import { useReduceMotion } from '../../hooks/useReduceMotion';
 import {
+  buildFavoriteMarks,
   buildMonthTicks,
   clampFraction,
   contentYAtFraction,
+  findFavoriteNear,
   formatScrubberDay,
   formatScrubberMonth,
   getScrubberDate,
+  spaceFavoriteMarks,
   type ScrubberGeometry,
   type ScrubberLayout,
 } from '../../lib/catalogDateScrubber';
 import { selectionHaptic } from '../../lib/haptics';
 import { DataText } from '../themed/DataText';
 import { Text } from '../themed/Text';
+import { HeartMark } from '../themed/trail/HeartMark';
 
-const HANDLE_HEIGHT = 64;
-const HANDLE_WIDTH = 56;
+const HANDLE_HEIGHT = 104;
+/** Stays in the list gutter: the card hearts start 32 points from the edge. */
+const HANDLE_WIDTH = 20;
+/** Extra touch width; stops short of the card hearts. */
+const HANDLE_TOUCH_SLOP = 10;
+const FAVORITE_SIZE = 12;
+const FAVORITE_MIN_GAP = 13;
+/** The drag settles on a favorite when it passes this close. */
+const FAVORITE_SNAP = 5;
 const TICK_HEIGHT = 22;
 const TICK_MIN_GAP = 26;
 const IDLE_HIDE_MS = 1500;
@@ -37,10 +48,12 @@ type Props = {
 };
 
 /**
- * Google Photos style date lift on the left edge of the Courses list: it shows
- * while the list moves, names the month in view, and drags to any date. It covers
- * the decorative image rail, never the heart on the right. Touch only: screen
- * readers keep the month headings and the date filter.
+ * Google Photos style date lift on the right edge of the Courses list: it shows
+ * while the list moves, names the month in view, and drags to any date. Slim and
+ * written vertically so it stays in the gutter and leaves the heart of each card
+ * usable. Small hearts mark the runner's favorites on the track, and the drag
+ * settles on them. Touch only: screen readers keep the month headings and the
+ * date filter.
  */
 export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undatedLabel, onScrollTo, onScrubEnd }: Props) {
   const reduceMotion = useReduceMotion();
@@ -54,7 +67,10 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
   const dateRef = useRef<Date | null>(null);
   const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frameRef = useRef<number | null>(null);
+  const [favoriteName, setFavoriteName] = useState<string | null>(null);
   const travel = Math.max(1, geometry.trackBottom - geometry.trackTop);
+  const favorites = useMemo(() => buildFavoriteMarks(layout, geometry), [geometry, layout]);
+  const drawnFavorites = useMemo(() => spaceFavoriteMarks(favorites, travel, FAVORITE_MIN_GAP), [favorites, travel]);
 
   const scheduleHide = useCallback(() => {
     if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
@@ -98,15 +114,16 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
   }, []);
 
   // The responder is created once: a list refresh during a drag must not drop the gesture.
-  const latest = useRef({ geometry, moveTo, onScrollTo, onScrubEnd, scheduleHide, travel });
+  const latest = useRef({ favorites, geometry, moveTo, onScrollTo, onScrubEnd, scheduleHide, travel });
   useEffect(() => {
-    latest.current = { geometry, moveTo, onScrollTo, onScrubEnd, scheduleHide, travel };
+    latest.current = { favorites, geometry, moveTo, onScrollTo, onScrubEnd, scheduleHide, travel };
   });
 
   const responder = useMemo(() => {
     let startFraction = 0;
     let startDate: Date | null = null;
     let moved = false;
+    let snappedKey: string | null = null;
 
     const scrollToHandle = () => {
       frameRef.current = null;
@@ -115,6 +132,7 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
     const finish = () => {
       draggingRef.current = false;
       setDragging(false);
+      setFavoriteName(null);
       latest.current.scheduleHide();
       if (moved) latest.current.onScrubEnd(startDate, dateRef.current);
     };
@@ -128,6 +146,7 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
         startFraction = fractionRef.current;
         startDate = dateRef.current;
         moved = false;
+        snappedKey = null;
         draggingRef.current = true;
         setDragging(true);
         // Also stops a list that is still gliding.
@@ -135,8 +154,14 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
       },
       onPanResponderMove: (_event, gesture) => {
         if (gesture.dy !== 0) moved = true;
-        const monthChanged = latest.current.moveTo(clampFraction(startFraction + gesture.dy / latest.current.travel));
-        if (monthChanged) void selectionHaptic();
+        const { favorites: marks, travel: trackTravel } = latest.current;
+        const fraction = clampFraction(startFraction + gesture.dy / trackTravel);
+        const favorite = findFavoriteNear(marks, fraction, trackTravel, FAVORITE_SNAP);
+        const monthChanged = latest.current.moveTo(favorite?.fraction ?? fraction);
+        const reachedFavorite = favorite !== null && favorite.key !== snappedKey;
+        snappedKey = favorite?.key ?? null;
+        setFavoriteName(favorite?.name ?? null);
+        if (monthChanged || reachedFavorite) void selectionHaptic();
         if (frameRef.current === null) frameRef.current = requestAnimationFrame(scrollToHandle);
       },
       onPanResponderRelease: finish,
@@ -172,6 +197,16 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
           </View>
         );
       })}
+      {drawnFavorites.map((favorite) => (
+        <View
+          key={favorite.key}
+          pointerEvents="none"
+          style={[styles.favorite, { top: geometry.trackTop + favorite.fraction * travel - FAVORITE_SIZE / 2 }]}
+          testID="catalog-date-scrubber-favorite"
+        >
+          <HeartMark filled size={FAVORITE_SIZE} />
+        </View>
+      ))}
       <Animated.View
         pointerEvents="box-none"
         style={[
@@ -184,28 +219,30 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
           },
         ]}
       >
-        <View
-          {...responder.panHandlers}
-          hitSlop={{ right: 8, top: 8, bottom: 8 }}
-          style={[styles.handle, dragging && styles.handleActive]}
-          testID="catalog-date-scrubber-handle"
-        >
-          <Ionicons color={Colors.textOnBrand} name="chevron-up" size={12} />
-          <DataText maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.handleMonth} weight="bold">
-            {handleMonth?.month ?? '–'}
-          </DataText>
-          {handleMonth ? (
-            <DataText maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.handleYear}>{handleMonth.year}</DataText>
-          ) : null}
-          <Ionicons color={Colors.textOnBrand} name="chevron-down" size={12} />
-        </View>
         {dragging ? (
           <View pointerEvents="none" style={styles.bubble}>
             <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.bubbleLabel}>
               {date ? formatScrubberDay(date, locale) : undatedLabel}
             </Text>
+            {favoriteName ? (
+              <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.bubbleFavorite}>{`♥ ${favoriteName}`}</Text>
+            ) : null}
           </View>
         ) : null}
+        <View
+          {...responder.panHandlers}
+          hitSlop={{ left: HANDLE_TOUCH_SLOP, top: 8, bottom: 8 }}
+          style={[styles.handle, dragging && styles.handleActive]}
+          testID="catalog-date-scrubber-handle"
+        >
+          <Ionicons color={Colors.textOnBrand} name="chevron-up" size={12} />
+          <View pointerEvents="none" style={styles.handleLabelBox}>
+            <DataText maxFontSizeMultiplier={1.1} numberOfLines={1} style={styles.handleLabel} weight="bold">
+              {handleMonth ? `${handleMonth.month} ${handleMonth.year}` : '–'}
+            </DataText>
+          </View>
+          <Ionicons color={Colors.textOnBrand} name="chevron-down" size={12} />
+        </View>
       </Animated.View>
     </Animated.View>
   );
@@ -214,20 +251,23 @@ export function CatalogDateScrubber({ layout, geometry, locale, scrollY, undated
 const styles = StyleSheet.create({
   handleRow: {
     position: 'absolute',
-    left: 0,
+    right: 0,
+    left: 16,
+    justifyContent: 'flex-end',
     height: HANDLE_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     // Clears the finger, which hides everything right next to the handle.
-    gap: 28,
+    gap: 56,
   },
   handle: {
     width: HANDLE_WIDTH,
     height: HANDLE_HEIGHT,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderTopRightRadius: 18,
-    borderBottomRightRadius: 18,
+    justifyContent: 'space-between',
+    paddingVertical: 4,
+    borderTopLeftRadius: 10,
+    borderBottomLeftRadius: 10,
     backgroundColor: Colors.brandPrimary,
     shadowColor: '#1A1A1A',
     shadowOffset: { width: 0, height: 2 },
@@ -238,17 +278,24 @@ const styles = StyleSheet.create({
   handleActive: {
     backgroundColor: Colors._darkSurface,
   },
-  handleMonth: {
-    color: Colors.textOnBrand,
-    fontSize: 13,
-    lineHeight: 16,
+  // Laid out horizontally, then turned to read upwards along the edge.
+  handleLabelBox: {
+    position: 'absolute',
+    top: (HANDLE_HEIGHT - 20) / 2,
+    left: (HANDLE_WIDTH - 80) / 2,
+    width: 80,
+    height: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-90deg' }],
   },
-  handleYear: {
+  handleLabel: {
     color: Colors.textOnBrand,
     fontSize: 11,
-    lineHeight: 14,
+    lineHeight: 16,
   },
   bubble: {
+    flexShrink: 1,
     borderRadius: 14,
     backgroundColor: Colors._darkSurface,
     paddingHorizontal: 16,
@@ -265,9 +312,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     lineHeight: 22,
   },
+  bubbleFavorite: {
+    color: Colors.textOnBrand,
+    fontSize: 14,
+    lineHeight: 19,
+  },
+  favorite: {
+    position: 'absolute',
+    right: 2,
+    width: FAVORITE_SIZE,
+    height: FAVORITE_SIZE,
+  },
   tick: {
     position: 'absolute',
-    left: 6,
+    right: 24,
     height: TICK_HEIGHT,
     justifyContent: 'center',
     borderRadius: TICK_HEIGHT / 2,

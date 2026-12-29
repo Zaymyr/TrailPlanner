@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildFavoriteMarks,
   buildMonthTicks,
   buildScrubberLayout,
   contentYAtFraction,
   countMonths,
+  findFavoriteNear,
   findRowIndexAt,
   formatScrubberDay,
   formatScrubberMonth,
   fractionAtContentY,
   getScrubberDate,
+  spaceFavoriteMarks,
 } from './catalogDateScrubber';
 
 const january = new Date(2027, 0, 1);
@@ -68,6 +71,22 @@ describe('catalog date scrubber', () => {
       { height: 2000, date: february },
     ], 200);
     expect(buildMonthTicks(crowded, geometry, 26).map((tick) => tick.date)).toEqual([february]);
+  });
+
+  it('marks favorites, snaps to the nearest and draws no overlap', () => {
+    const favorites = buildScrubberLayout([
+      { height: 1000, date: january },
+      { height: 100, date: january, favoriteName: 'A' },
+      { height: 20, date: january, favoriteName: 'B' },
+      { height: 1200, date: february },
+      { height: 100, date: february, favoriteName: 'C' },
+    ], 200);
+    const marks = buildFavoriteMarks(favorites, geometry);
+    expect(marks.map((mark) => mark.name)).toEqual(['A', 'B', 'C']);
+    expect(findRowIndexAt(favorites, contentYAtFraction(marks[0].fraction, geometry))).toBe(1);
+    expect(spaceFavoriteMarks(marks, 500, 14).map((mark) => mark.name)).toEqual(['A', 'C']);
+    expect(findFavoriteNear(marks, marks[1].fraction, 500, 5)?.name).toBe('B');
+    expect(findFavoriteNear(marks, marks[2].fraction - 0.02, 500, 5)).toBeNull();
   });
 
   it('formats the handle and the bubble', () => {

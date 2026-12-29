@@ -1,5 +1,5 @@
 ---
-# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its left edge (`CatalogDateScrubber`) and computed row heights; new event `catalog date scrubber used`, see below.
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its right edge (`CatalogDateScrubber`) and computed row heights; new event `catalog date scrubber used`, see below.
 # Startup measure (2026-12-28): `app session started` gains `startup_ms` and `update_outcome`; no new event, no personal data.
 title: Analytics
 # Supporter Guide structured access (2026-12-21): `SupporterGuidePayload.practical.access[]` gains optional `parkings` and `shuttleLines` (`SupporterGuideParking`, `SupporterGuideShuttleLine` in @trailplanner/shared, schemaVersion still 1, free text kept for older clients), built by `apps/web/lib/supporter-guide.ts` with the RaceBook rules (format list wins over the event list, hidden when the format switches the section off); the Livret supporter « Pratique » tab (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx` via `buildGuideAccessPresentation`) shows one block per parking and shuttle line like the RaceBook; no migration.

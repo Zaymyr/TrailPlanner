@@ -6,6 +6,8 @@ export type ScrubberRow = {
   /** Date shown for the row; null for undated events and for the upcoming-race banner. */
   date: Date | null;
   isMonthHeader?: boolean;
+  /** Event name when the runner has it in favorites. */
+  favoriteName?: string;
 };
 
 export type ScrubberLayout = {
@@ -100,6 +102,41 @@ export function buildMonthTicks(layout: ScrubberLayout, geometry: ScrubberGeomet
   return kept.map(({ key, date, fraction }) => ({ key, date, fraction }));
 }
 
+export type ScrubberFavorite = { key: string; name: string; fraction: number };
+
+/** Where the handle faces the middle of each favorite's card, top to bottom. */
+export function buildFavoriteMarks(layout: ScrubberLayout, geometry: ScrubberGeometry): ScrubberFavorite[] {
+  return layout.rows.flatMap((row, index) => (row.favoriteName ? [{
+    key: `${index}`,
+    name: row.favoriteName,
+    fraction: fractionAtContentY(layout.offsets[index] + row.height / 2, geometry),
+  }] : []));
+}
+
+/** Marks to draw: those that would overlap the previous one are left out. */
+export function spaceFavoriteMarks(marks: ScrubberFavorite[], travel: number, minGap: number): ScrubberFavorite[] {
+  const drawn: ScrubberFavorite[] = [];
+  for (const mark of marks) {
+    const previous = drawn[drawn.length - 1];
+    if (!previous || (mark.fraction - previous.fraction) * travel >= minGap) drawn.push(mark);
+  }
+  return drawn;
+}
+
+/** Favorite within `reach` points of the handle, the nearest one first; the drag snaps to it. */
+export function findFavoriteNear(marks: ScrubberFavorite[], fraction: number, travel: number, reach: number) {
+  let nearest: ScrubberFavorite | null = null;
+  let nearestDistance = reach;
+  for (const mark of marks) {
+    const distance = Math.abs(mark.fraction - fraction) * travel;
+    if (distance <= nearestDistance) {
+      nearest = mark;
+      nearestDistance = distance;
+    }
+  }
+  return nearest;
+}
+
 export function countMonths(layout: ScrubberLayout) {
   return layout.rows.filter((row) => row.isMonthHeader).length;
 }
@@ -108,7 +145,7 @@ function format(date: Date, locale: 'fr' | 'en', options: Intl.DateTimeFormatOpt
   return new Intl.DateTimeFormat(locale === 'fr' ? 'fr-FR' : 'en-US', options).format(date);
 }
 
-/** Handle: "MARS" over "2027". */
+/** Handle: "MARS" and "2027". */
 export function formatScrubberMonth(date: Date, locale: 'fr' | 'en') {
   return {
     month: format(date, locale, { month: 'short' }).replace('.', '').toLocaleUpperCase(locale === 'fr' ? 'fr-FR' : 'en-US'),

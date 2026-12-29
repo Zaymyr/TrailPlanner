@@ -1,5 +1,5 @@
 ---
-# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its left edge (`CatalogDateScrubber`) and computed row heights; same reads, no schema or RLS change.
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its right edge (`CatalogDateScrubber`) and computed row heights; same reads, no schema or RLS change.
 title: Schema Overview
 # RaceBook request (2026-12-28): the mobile catalog query also reads `race_events.slug` and `website_url` (already public) to prepare the mail; no table, column or RLS change.
 scope: database

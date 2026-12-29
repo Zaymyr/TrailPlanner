@@ -158,7 +158,7 @@ const UPCOMING_ROW_ESTIMATED_HEIGHT = 140;
 /** The date scrubber only helps on a list worth several screens. */
 const SCRUBBER_MIN_SCREENS = 3;
 /** Half a handle plus a margin, so it never touches the search card or the tab bar. */
-const SCRUBBER_TRACK_INSET = 44;
+const SCRUBBER_TRACK_INSET = 60;
 
 const ORGANIZER_UPDATES_PREVIEW_LIMIT = 3;
 
@@ -1087,10 +1087,14 @@ export default function CatalogScreen() {
         hasSupportLine: getCatalogFormatName(event) !== null,
       }, viewport);
       nameLines.set(event.id, card.nameLines);
-      return { height: CATALOG_ROW_GAP + card.height, date: getCatalogEventNextStartDate(event, now) };
+      return {
+        height: CATALOG_ROW_GAP + card.height,
+        date: getCatalogEventNextStartDate(event, now),
+        favoriteName: favoriteEventIds.includes(event.id) ? event.name : undefined,
+      };
     });
     return { nameLines, scrubber: buildScrubberLayout(rows, LIST_PADDING_TOP + stickyHeaderHeight) };
-  }, [eventsWithUnreadUpdates, fontScale, listRows, stickyHeaderHeight, t.catalog.demoBadge, t.catalog.livretAvailableBadge, upcomingRowHeight, windowWidth]);
+  }, [eventsWithUnreadUpdates, favoriteEventIds, fontScale, listRows, stickyHeaderHeight, t.catalog.demoBadge, t.catalog.livretAvailableBadge, upcomingRowHeight, windowWidth]);
   const getItemLayout = useCallback((_data: ArrayLike<CatalogRow> | null | undefined, index: number) => ({
     index,
     length: listLayout.scrubber.rows[index]?.height ?? 0,
@@ -1452,6 +1456,8 @@ export default function CatalogScreen() {
         contentContainerStyle={listContentStyle}
         onScroll={quickReturn.onScroll}
         scrollEventThrottle={16}
+        // The date scrubber takes the indicator's place on the right edge.
+        showsVerticalScrollIndicator={!showDateScrubber}
         stickyHeaderIndices={[0]}
         refreshControl={
           <RefreshControl

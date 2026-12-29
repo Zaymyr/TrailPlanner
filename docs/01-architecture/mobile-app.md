@@ -1,5 +1,5 @@
 ---
-# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its left edge (`CatalogDateScrubber`) and computed row heights; see § Courses date scrubber; JS only, no native module, runtime unchanged.
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its right edge (`CatalogDateScrubber`) and computed row heights; see § Courses date scrubber; JS only, no native module, runtime unchanged.
 # Startup update screen (2026-12-28): the launch screen now shows what happens (check, new update, download, installation); the check waits at most 2.5 s and a long download can be skipped; see § Startup update screen.
 # App Store languages (2026-12-28): `app.config.ts` declares `CFBundleLocalizations: ['fr', 'en']` so the App Store lists French as well as English, and the store marketing version moves to `1.1.4`; runtime `1.1.2` unchanged, a new iOS binary is required.
 title: Mobile App Architecture
@@ -335,7 +335,7 @@ Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug
 
 ### Courses date scrubber
 
-`CatalogDateScrubber` (2026-12-29) is a Google Photos style handle on the left edge of the Courses list. It appears while the list moves, shows the month and year in view, and fades 1.5 s after the last movement. Dragging it jumps to any date, with a bubble naming the exact day and one mark per month on the track (`lib/catalogDateScrubber.ts`). It sits on the left because that side only covers the decorative image rail; the heart is on the right. It is off during guided onboarding, on lists shorter than about four screens and on a single month, and it is hidden from screen readers, which keep the month headings and the date filter.
+`CatalogDateScrubber` (2026-12-29) is a Google Photos style handle on the right edge of the Courses list. It appears while the list moves, shows the month and year in view, and fades 1.5 s after the last movement. Dragging it jumps to any date, with a bubble naming the exact day and one mark per month on the track (`lib/catalogDateScrubber.ts`). It is 20 points wide with a vertical label, so it stays in the list gutter: the heart of each card starts 32 points from the edge and must stay tappable (do not widen the handle or its touch area past 30 points). The native scroll indicator is hidden while it is available. Small hearts mark the runner's favorites on the track; a drag passing within 5 points settles on the favorite and the bubble adds its name. It is off during guided onboarding, on lists shorter than about four screens and on a single month, and it is hidden from screen readers, which keep the month headings and the date filter.
 
 Jumping to rows that were never rendered needs `getItemLayout`, so every catalog row has a height computed by `lib/catalogRowLayout.ts` and applied to the row itself (only the upcoming-race banner is measured). Gotcha: a change to the `catalog` variant of `RaceEventSummaryCard` (line heights, paddings, a new line) must be mirrored in `catalogRowLayout.ts`, otherwise the card is clipped or keeps a blank line. The space between rows is a row padding, never a list `gap`.
 
