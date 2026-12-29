@@ -171,6 +171,8 @@ related_tables:
 
 `20260930104930_remove_personal_race_creation.sql` retires runner-owned standalone race creation by restricting `races_insert` to trusted administrators. Legacy owner update/delete policies remain available for cleanup, and organizer authoring continues through service-role routes. The privileged-access rollback test now asserts that a normal authenticated user cannot insert even a private standalone race. The repository version matches the production migration-history entry; its recorded statement and the effective `races_insert` policy were verified before reconciling the filename.
 
+`20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears `races.gpx_path` / `gpx_hash` where neither a canonical path nor a stored file exists (18 formats on 2026-12-29, 9 of them public on the web), and schedules `rate-limit-entries-purge`. The Livret draft trigger is disabled during that update, in the same transaction, so that no published Livret is shown as modified.
+
 `20261228100000_add_race_results.sql` adds the owner-only real results typed after a race. It must be applied before the `push-reminders` Edge Function that reads the table is deployed.
 
 `20261229110000_keep_race_results_after_race_deletion.sql` keeps those results when a format, an edition or an event is deleted: `race_id` becomes nullable with `on delete set null`, a `before delete` trigger on `races` writes a snapshot, and `id` becomes the primary key. `(user_id, race_id)` stays unique for the upsert of installed apps. `supabase/tests/race_results_checks.sql` replays that upsert twice, deletes an event with two answered formats, then the account.

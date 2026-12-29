@@ -1587,3 +1587,9 @@ New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/legal/privacy` lists the race times typed in the app among the collected data. The web has no result screen. See [Race Results](../03-business-rules/race-results.md).
+
+## False routes and rate-limit purge (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`hasRoute` (« parcours » in the course page titles, `isThinRace`) reads `gpx_storage_path` or the legacy `gpx_path`. Nine web-public formats had a `gpx_path` without any stored file: migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears it, and the edition clone of `/api/admin/organizer-claims` no longer writes one. `SCHEDULED_TASKS` (`lib/admin-system-health.ts`) names the new daily job `rate-limit-entries-purge`.
