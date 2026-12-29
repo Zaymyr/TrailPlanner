@@ -294,3 +294,9 @@ No new screen. `POST /api/admin/products/import-images` (admin-only, `requireAdm
 ## Follow-up (2026-12-27): position of the events
 
 `/admin/system/automation` and `/admin/system/maintenance` list the daily job `event-geography` (« Position des événements », manual run included). No screen or route of the console changes. See [Geocoding](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).
+
+## Plan GPX cleanup task (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/admin/system/automation` and `/admin/system/maintenance` list the daily job `plan-gpx-cleanup` (« GPX des plans supprimés », manual run included). No screen or route of the console changes.

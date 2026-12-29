@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-29 — Le GPX d'un plan supprimé est effacé, avec un délai de 7 jours
+
+**Contexte.** Supprimer un plan ne supprimait jamais sa copie privée du GPX : 84 fichiers sur 100 ne servaient plus à aucun plan.
+
+**Décision.** Une tâche quotidienne compare le stockage aux plans et efface les copies orphelines de plus de 7 jours, 50 au plus par passage. Pas de déclencheur sur la suppression d'un plan ni de table d'attente.
+
+**Conséquence.** Un plan se supprime toujours aussi vite, même si le stockage est en panne, et un raté se rattrape le lendemain. Toute nouvelle colonne qui garde un chemin `plan-gpx` doit être ajoutée à `list_orphan_plan_gpx`. Détail : [gpx-import.md](../03-business-rules/gpx-import.md#gpx-of-deleted-plans-2026-12-29).
+
 ## 2026-12-28 — Après la course : le temps réel fait revenir le coureur
 
 **Contexte.** Au 28 décembre, 13 coureurs sur 530 ont un plan sur un deuxième événement, et aucun résultat n'était enregistré. Les rappels envoyés par le serveur échouaient chaque jour depuis fin septembre.

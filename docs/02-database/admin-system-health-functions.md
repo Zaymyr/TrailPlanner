@@ -63,3 +63,9 @@ One row: `available` (false when `net._http_response` does not exist or cannot b
 - [Ops](../context/OPS.md)
 
 Refactor (2026-11-23, lot 4): `lib/admin-system-health-server.ts` reads through the shared helpers of `lib/admin-service-rest.ts` (same requests, same `settle` behaviour); the functions and their callers are unchanged. The payments health line now links to `/admin/billing`.
+
+## New job in the catalog (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`SCHEDULED_TASKS` also names `plan-gpx-cleanup` (`7 5 * * *`, « GPX des plans supprimés », manual run included).

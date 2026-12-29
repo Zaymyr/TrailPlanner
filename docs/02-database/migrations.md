@@ -613,3 +613,9 @@ Organizer import cleanup additionally uses `organizer-import-cleanup-hourly` at 
 - [Race Slug Redirects](tables/race-slug-redirects.md)
 - [Video Render Jobs](tables/video-render-jobs.md)
 - [Social Posts](tables/social-posts.md)
+
+## Orphan plan GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`20261229130000_clean_orphan_plan_gpx.sql` adds `list_orphan_plan_gpx(p_limit)` (`SECURITY DEFINER`, empty search path, service role only) and the daily pg_cron job `plan-gpx-cleanup` (05:07 UTC, `POST /api/cron/plan-gpx-cleanup`). No table, no destructive statement. The first two runs after release remove the files already left behind (84 on 2026-12-29, about 55 MB).

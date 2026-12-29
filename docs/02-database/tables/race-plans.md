@@ -149,3 +149,9 @@ where race_id = '<race-id>';
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
 
 Plans of races without a GPX (2026-12-27): a catalogue plan can now have `elevation_profile = []`, `plan_gpx_path` null and `plan_course_stats` reduced to `distanceKm` and `elevationGainM`. No schema or RLS change. See [Plan Storage](../../03-business-rules/plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).
+
+## Deleting a plan and its GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Deleting a row, or replacing `plan_gpx_path`, leaves the old file in Storage until the daily cleanup removes it, 7 days or more after the file was created. Any new column that stores a `plan-gpx` path must be added to `list_orphan_plan_gpx`, or its files would be deleted. Rules: [GPX import](../../03-business-rules/gpx-import.md#gpx-of-deleted-plans-2026-12-29).

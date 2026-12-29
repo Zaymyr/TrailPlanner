@@ -351,3 +351,9 @@ Deploy `20260910170144_separate_racebook_preview_visibility.sql` before clients 
 - [Analytics](../05-integrations/analytics.md)
 - [RLS Policies](../02-database/rls-policies.md)
 - [Debug Supabase Auth](../06-workflows/debug-supabase-auth.md)
+
+## Plan GPX cleanup (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+pg_cron job `plan-gpx-cleanup` calls `/api/cron/plan-gpx-cleanup` through pg_net daily at 05:07 UTC with `CRON_SECRET`. See [GPX import](../03-business-rules/gpx-import.md#gpx-of-deleted-plans-2026-12-29).

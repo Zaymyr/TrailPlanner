@@ -149,6 +149,7 @@ export const CRON_RUN_KEYS = [
   "revenuecat-reconciliation",
   "tracedetrail-catalog-enrichment",
   "event-geography",
+  "plan-gpx-cleanup",
 ] as const;
 export type CronRunKey = (typeof CRON_RUN_KEYS)[number];
 
@@ -193,6 +194,14 @@ export const SCHEDULED_TASKS: Record<string, TaskInfo> = {
     docHref: `${DOCS}/05-integrations/geocoding.md`,
     remedy: "Relance-la : geo.api.gouv.fr a pu être indisponible. Les événements dont la commune n’est pas reconnue ne sont pas des erreurs, leur liste est dans la réponse et dans les logs Vercel.",
   },
+  "plan-gpx-cleanup": {
+    label: "GPX des plans supprimés",
+    description: "Efface les copies de GPX qu’aucun plan n’utilise plus depuis au moins 7 jours, 50 par passage.",
+    target: "POST /api/cron/plan-gpx-cleanup",
+    manualRun: "plan-gpx-cleanup",
+    docHref: `${DOCS}/03-business-rules/gpx-import.md`,
+    remedy: "Relance-la : le stockage Supabase a pu être indisponible. Aucun fichier n’est perdu de vue, chaque passage repart de la liste à jour.",
+  },
   "tracedetrail-catalog-enrichment": {
     label: "Enrichissement Trace de Trail",
     description: "Importe les GPX autorisés d’une liste de formats Trace de Trail.",
@@ -235,6 +244,7 @@ export const CRON_RUN_PATHS: Record<CronRunKey, string> = {
   "revenuecat-reconciliation": "/api/cron/revenuecat-reconciliation",
   "tracedetrail-catalog-enrichment": "/api/cron/tracedetrail-catalog-enrichment",
   "event-geography": "/api/cron/event-geography",
+  "plan-gpx-cleanup": "/api/cron/plan-gpx-cleanup",
 };
 
 /**

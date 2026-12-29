@@ -27,6 +27,7 @@ Vercel n’appelle jamais les crons de `vercel.json` en production (voir [DECISI
 | `revenuecat-reconciliation` | 03:17 | Réconciliation des abonnements RevenueCat |
 | `tracedetrail-catalog-enrichment` | 03:47 | Enrichissement du catalogue Trace de Trail |
 | `event-geography` | 04:27 | Position et codes INSEE des événements français qui n’en ont pas (geo.api.gouv.fr, sans clé) |
+| `plan-gpx-cleanup` | 05:07 | Efface les GPX de plans supprimés : 50 fichiers au plus par passage, jamais un fichier de moins de 7 jours |
 | `push-reminders-daily` | 09:00 | Rappels push (Edge Function) |
 | `transactional-email-log-purge` | 04:23 | Purge du journal des e-mails (> 90 j, SQL seul) |
 | `cron-job-run-details-purge` | 04:41 | Purge de l’historique pg_cron (`cron.job_run_details` > 7 j, SQL seul) |

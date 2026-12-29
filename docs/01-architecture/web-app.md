@@ -1587,3 +1587,9 @@ New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/legal/privacy` lists the race times typed in the app among the collected data. The web has no result screen. See [Race Results](../03-business-rules/race-results.md).
+
+## Plan GPX cleanup route (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`POST /api/cron/plan-gpx-cleanup` (`GET` is an alias; `CRON_SECRET`) deletes the private GPX copies no plan uses any more, through `lib/plan-gpx-cleanup.ts`. It answers `{ ok, deleted, freedBytes }`, or 502 when the list or Storage fails. `POST /api/admin/system/cron-run` accepts it as `plan-gpx-cleanup`.
