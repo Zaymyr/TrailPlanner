@@ -1009,3 +1009,4 @@ The `plans` route is named « Ma saison » / “My season” in the bottom tab a
 - `TrailRail` draws its line at the height measured by `onLayout`. In percent, `react-native-svg` kept the first length on a phone when the season grew after loading, so the trail stopped after the next race.
 - The status of a season bib is a full-height band on its right edge (`SeasonTape`, width `SEASON_BAND_WIDTH`), not a corner tape.
 - `TrailSignButton` is calm since 2026-12-29 (no bolts, grain or worn paint): see [Components](../07-design-system/components.md).
+- Band colours of a season bib: light green (Favori), yellow (À inscrire), forest (Inscrit). Never red, which reads as an error.

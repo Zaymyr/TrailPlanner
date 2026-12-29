@@ -88,3 +88,5 @@ Trail TST (`DEMO_EVENT_ID`) never enters the season, whether it has a heart, a s
 ## Status band (2026-12-29)
 
 The status of a bib (Favori, À inscrire, Inscrit) is a coloured band down its right edge, full height, with the label reading downwards (`SeasonTape`). It replaced the corner tape after the first phone test.
+
+Colours of the band (2026-12-29, after the phone test): light green for Favori (red read as a problem), yellow for À inscrire, forest for Inscrit.
