@@ -5,7 +5,7 @@ last_verified: 2026-12-29
 ai_priority: high
 related_files:
   - supabase/migrations/20261229160000_add_user_season_races.sql
-  - supabase/migrations/20261229170000_add_season_secondary_goal.sql
+  - supabase/migrations/20261229180000_add_season_secondary_goal.sql
   - supabase/tests/user_season_races_checks.sql
 related_tables:
   - user_season_races

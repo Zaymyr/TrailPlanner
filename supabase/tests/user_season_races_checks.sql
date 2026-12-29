@@ -1,5 +1,5 @@
 -- Owner-only season races: privileges, policies, own request, snapshot at race deletion.
--- Run after 20261229170000_add_season_secondary_goal.sql in a privileged test database.
+-- Run after 20261229180000_add_season_secondary_goal.sql in a privileged test database.
 
 begin;
 
