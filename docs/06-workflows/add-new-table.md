@@ -251,3 +251,9 @@ Device-only state is not a table: guest favorites (`pace.guestFavorites.v1`, 202
 A route that inserts rows referencing another table by ids taken from a client-held list (for example `PUT /api/race-favorites`) should check the ids exist first and ignore unknown ones, instead of failing the whole write on the foreign key.
 
 Schema overview note (2026-11-29): the catalog banner and guest plan wall changes of the phone review add no table, column or policy, so no new-table checklist step applies to them.
+
+## Replacing a column (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+When a column replaces another one, name the canonical one in the table doc, make a trigger keep the old one in step, and stop reading it in the same PR. Example: `gpx_path` on `races` ([races](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29)).

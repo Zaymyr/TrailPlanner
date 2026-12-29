@@ -98,8 +98,6 @@ const sourceRaceSchema = z.object({
   location_text: z.string().nullable().optional(),
   race_date: z.string().nullable().optional(),
   thumbnail_url: z.string().nullable().optional(),
-  gpx_path: z.string().nullable().optional(),
-  gpx_hash: z.string().nullable().optional(),
   gpx_storage_path: z.string().nullable().optional(),
   gpx_sha256: z.string().nullable().optional(),
   min_alt_m: z.number().nullable().optional(),
@@ -272,7 +270,7 @@ async function cloneEditionFromRequest(
 
   const [sourceRacesResponse, existingTargetYearResponse] = await Promise.all([
     fetch(
-      `${serviceConfig.supabaseUrl}/rest/v1/races?event_id=eq.${requestRow.event_id}&race_date=gte.${sourceYearStart}&race_date=lt.${sourceYearEnd}&select=id,event_id,edition_group_id,series_name,name,distance_km,elevation_gain_m,elevation_loss_m,location_text,race_date,thumbnail_url,gpx_path,gpx_hash,gpx_storage_path,gpx_sha256,min_alt_m,max_alt_m,start_lat,start_lng,bounds_min_lat,bounds_min_lng,bounds_max_lat,bounds_max_lng,organizer_details&order=race_date.asc`,
+      `${serviceConfig.supabaseUrl}/rest/v1/races?event_id=eq.${requestRow.event_id}&race_date=gte.${sourceYearStart}&race_date=lt.${sourceYearEnd}&select=id,event_id,edition_group_id,series_name,name,distance_km,elevation_gain_m,elevation_loss_m,location_text,race_date,thumbnail_url,gpx_storage_path,gpx_sha256,min_alt_m,max_alt_m,start_lat,start_lng,bounds_min_lat,bounds_min_lng,bounds_max_lat,bounds_max_lng,organizer_details&order=race_date.asc`,
       {
         headers: serviceHeaders(serviceConfig, ""),
         cache: "no-store",
@@ -344,8 +342,6 @@ async function cloneEditionFromRequest(
           race_date: nextRaceDate,
           thumbnail_url: sourceRace.thumbnail_url ?? null,
           organizer_details: sourceRace.organizer_details ?? null,
-          gpx_path: `organizer/${requestRow.event_id}/${nextRaceId}.gpx`,
-          gpx_hash: `manual:${nextRaceId}`,
           gpx_storage_path: null,
           gpx_sha256: null,
           is_live: true,
@@ -406,8 +402,6 @@ async function cloneEditionFromRequest(
           method: "PATCH",
           headers: serviceHeaders(serviceConfig),
           body: JSON.stringify({
-            gpx_path: nextStoragePath,
-            gpx_hash: sourceRace.gpx_sha256 ?? sourceRace.gpx_hash ?? `clone:${nextRaceId}`,
             gpx_storage_path: nextStoragePath,
             gpx_sha256: sourceRace.gpx_sha256 ?? null,
           }),

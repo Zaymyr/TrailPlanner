@@ -613,3 +613,9 @@ Organizer import cleanup additionally uses `organizer-import-cleanup-hourly` at 
 - [Race Slug Redirects](tables/race-slug-redirects.md)
 - [Video Render Jobs](tables/video-render-jobs.md)
 - [Social Posts](tables/social-posts.md)
+
+## Races, one source per fact (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`20261229150000_single_race_gpx_and_location_source.sql` adds the trigger `mirror_race_gpx_legacy_columns`, extends `enforce_race_catalog_completeness` (an empty `location_text` takes `location`) and fills the 70 rows concerned. No column is dropped. See [Races: one source for the GPX and the place](tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).

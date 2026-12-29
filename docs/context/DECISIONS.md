@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-29 — Une seule source pour le GPX et le lieu d'une course
+
+**Contexte.** `races` gardait deux colonnes pour le GPX et deux pour le lieu. Le code écrivait les deux, les lectures choisissaient l'une ou l'autre, et 24 lignes se contredisaient.
+
+**Décision.** `gpx_storage_path` et `location_text` font foi. Le code n'écrit plus les anciennes colonnes : la base les recopie elle-même. Un import qui ne remplit que `location` remplit aussi `location_text` s'il est vide.
+
+**Conséquence.** Aucune colonne n'est supprimée et aucune course ne change de visibilité. `is_published` reste, car les règles d'accès des courses personnelles s'en servent, mais ne doit pas être lu ailleurs. Détail : [races.md](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).
+
 ## 2026-12-28 — Après la course : le temps réel fait revenir le coureur
 
 **Contexte.** Au 28 décembre, 13 coureurs sur 530 ont un plan sur un deuxième événement, et aucun résultat n'était enregistré. Les rappels envoyés par le serveur échouaient chaque jour depuis fin septembre.

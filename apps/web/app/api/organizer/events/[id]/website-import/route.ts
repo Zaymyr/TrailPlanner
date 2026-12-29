@@ -1009,8 +1009,6 @@ const handleOrganizerImportWorkflow = async (
         const storagePath = await uploadRaceGpx(auth.serviceConfig, event.id, race.id, previewRace);
         if (storagePath) {
           uploadedGpxPaths.push(storagePath);
-          fields.gpxPath = storagePath;
-          fields.gpxHash = `website-import:${race.id}`;
           fields.gpxStoragePath = storagePath;
           fields.gpxSha256 = null;
         }
