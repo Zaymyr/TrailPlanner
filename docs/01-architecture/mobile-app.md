@@ -1008,3 +1008,4 @@ The `plans` route is named « Ma saison » / “My season” in the bottom tab a
 - The content container of `PlansList` must stay content-sized. With `flex: 1` it is squeezed to the viewport, and the season, which is the list header, cannot scroll on a phone when no plan is without a race. The web render does not show this bug.
 - `TrailRail` draws its line at the height measured by `onLayout`. In percent, `react-native-svg` kept the first length on a phone when the season grew after loading, so the trail stopped after the next race.
 - The status of a season bib is a full-height band on its right edge (`SeasonTape`, width `SEASON_BAND_WIDTH`), not a corner tape.
+- `TrailSignButton` is calm since 2026-12-29 (no bolts, grain or worn paint): see [Components](../07-design-system/components.md).

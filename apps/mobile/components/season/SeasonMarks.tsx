@@ -24,7 +24,7 @@ export function SeasonTape({ status, label }: { status: SeasonStatus; label: str
       pointerEvents="none"
       style={[styles.band, { backgroundColor: tone.background }]}
     >
-      {/* Wider than the band, then turned: the label reads from bottom to top. */}
+      {/* Wider than the band, then turned: the label reads from top to bottom. */}
       <View style={styles.bandTurn}>
         <Text maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.bandLabel, { color: tone.ink }]} weight="bold">
           {label}
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ rotate: '-90deg' }],
+    transform: [{ rotate: '90deg' }],
   },
   bandLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase' },
   stamp: {
