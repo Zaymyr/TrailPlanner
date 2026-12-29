@@ -53,7 +53,7 @@ export function groupCatalogEventsByMonth<TEvent extends GroupableEvent>(
 }
 
 export type CatalogListRow<TEvent> =
-  | { kind: 'month'; id: string; label: string }
+  | { kind: 'month'; id: string; key: string; label: string }
   | { kind: 'event'; id: string; event: TEvent };
 
 /** Flat FlatList rows: a header per labelled month, then its events. */
@@ -61,7 +61,7 @@ export function flattenCatalogGroups<TEvent extends { id: string }>(
   groups: CatalogMonthGroup<TEvent>[],
 ): CatalogListRow<TEvent>[] {
   return groups.flatMap((group, index) => [
-    ...(group.label ? [{ kind: 'month' as const, id: `month:${group.key}:${index}`, label: group.label }] : []),
+    ...(group.label ? [{ kind: 'month' as const, id: `month:${group.key}:${index}`, key: group.key, label: group.label }] : []),
     ...group.events.map((event) => ({ kind: 'event' as const, id: event.id, event })),
   ]);
 }
@@ -101,6 +101,22 @@ export function isDistanceOnlyLabel(label: string, distanceKm: number): boolean 
   const match = /^(\d+(?:[.,]\d+)?)\s*(?:km|k)?$/i.exec(label.trim());
   if (!match) return false;
   return Math.abs(Number(match[1].replace(',', '.')) - distanceKm) < 1;
+}
+
+/** Race name without the event name it repeats; the full name when almost nothing is left. */
+export function getRaceShortLabel(raceName: string, eventName: string): string {
+  const cleaned = raceName.replace(eventName, '').replace(/[\s\-\u2013\u2014\u00b7]+/g, ' ').trim();
+  return cleaned.length > 2 ? cleaned : raceName;
+}
+
+/** Name of the first format, printed under the card figures when it says more than the distance. */
+export function getCatalogFormatName(
+  event: { name: string; races: { name: string; distance_km: number }[] },
+): string | null {
+  const race = event.races[0];
+  if (!race) return null;
+  const label = getRaceShortLabel(race.name, event.name);
+  return isDistanceOnlyLabel(label, race.distance_km) ? null : label;
 }
 
 /**
