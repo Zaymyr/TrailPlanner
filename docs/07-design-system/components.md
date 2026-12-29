@@ -697,3 +697,9 @@ An unknown profile is said, never drawn. In `PlanHeroStats` the sparkline is rep
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `DetailSheet` accepts `avoidKeyboard` (off by default): the sheet rises above the keyboard. Its scroll view keeps taps on buttons while the keyboard is open. Existing sheets do not change.
+
+## Calm round buttons (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The round `IconAction` (`WatchFace`: favourites, close, help) is one disc with a thin ring. The inner push button was removed: on a phone it read as two circles, one inside the other. Older descriptions of a concentric push button in this document no longer apply.

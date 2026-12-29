@@ -1012,3 +1012,4 @@ The `plans` route is named « Ma saison » / “My season” in the bottom tab a
 - Band colours of a season bib: grey (Favori), yellow (À inscrire), forest (Inscrit). Never red, which reads as an error.
 - Tab planks (`TrailTabs`) are calm too since 2026-12-29: no grain or knot.
 - The primary `ActionButton` plate has no rivets and a faint liner since 2026-12-29.
+- The round `IconAction` is a single disc with a thin ring since 2026-12-29 (no inner push button).
