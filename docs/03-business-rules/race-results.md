@@ -1,7 +1,7 @@
 ---
 title: Race Results and Next Race
 scope: business-rules
-last_verified: 2026-12-28
+last_verified: 2026-12-29
 ai_priority: high
 related_files:
   - packages/shared/src/race-result.ts
@@ -50,6 +50,7 @@ Each time is an estimate from distance and elevation only (`estimateRaceMovingMi
 ## Gotchas
 
 - The real times are not used to calibrate the pace engine, and no organizer or other runner can read them.
+- Deleting a format, an edition or an event keeps the runner's result, with the name, date, distance and D+ of the race. The app does not show these detached results yet.
 - `race_results.planned_minutes` freezes the planned time at the answer: the plan can change later.
 - A race without a position, or without a similar race around it, shows no list.
 - The day-after push and the « Trouve ta prochaine course ! » push are described in [Supabase Edge Functions](../05-integrations/supabase-edge-functions.md).
