@@ -130,3 +130,9 @@ Plans of races without a GPX (2026-12-27): `POST /api/plans/from-catalog` keeps 
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The foreground effect of `apps/mobile/app/_layout.tsx` no longer schedules the inactivity reminder; it only clears local reminders. The auth listeners and their deduplication are unchanged.
+
+## Notification taps that start the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`useNotificationOpen` handles a notification tap once: a key made of the notification id, its date and the action is kept in memory and on the device, because a tap can be delivered again after a reload. The auth listeners and their deduplication are unchanged.

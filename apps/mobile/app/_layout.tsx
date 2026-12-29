@@ -36,6 +36,7 @@ import { EmailConsentPromptSheet } from '../components/account/EmailConsentPromp
 import { GuestAccountSheetHost } from '../components/account/GuestAccountSheet';
 import { RunnerLaunchAnnouncement } from '../components/announcements/RunnerLaunchAnnouncement';
 import { useRunnerLaunchAnnouncement } from '../hooks/useRunnerLaunchAnnouncement';
+import { useNotificationOpen } from '../hooks/useNotificationOpen';
 import { LanguageChoiceScreen } from '../components/onboarding/LanguageChoiceScreen';
 import { PlanLoadingScreen } from '../components/PlanLoadingScreen';
 import { usePremium } from '../hooks/usePremium';
@@ -55,7 +56,6 @@ import { supabase, supabaseInitError } from '../lib/supabase';
 import { clearOfflineCache, readStoredAuthSession } from '../lib/offlineCache';
 import { isNetworkFailure } from '../lib/offlineCacheFormat';
 import { resolveStartupUpdate, STARTUP_UPDATE_SKIP_DELAY_MS } from '../lib/startupUpdate';
-import { respondToAlert } from '../lib/raceLiveSession';
 import { I18nProvider, useI18n } from '../lib/i18n';
 import { shouldAskLanguage } from '../lib/languageChoice';
 import { getNotificationsModule } from '../lib/notifications';
@@ -81,7 +81,6 @@ import { consumePendingDeepLink } from '../lib/pendingDeepLink';
 import { resolveRunnerDeepLinkRoute, type RunnerDeepLinkRoute } from '../lib/runnerDeepLink';
 
 const JS_STARTED_AT = Date.now();
-const SNOOZE_OPTIONS_MINUTES = [5, 10, 15] as const;
 const appVariant = Constants.expoConfig?.android?.package === 'com.paceyourself.app.dev' ? 'development' : 'production';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -795,66 +794,16 @@ function RootLayoutContent() {
     }
   }, [askingLanguage, bootstrappingSession, mergingGuestData, session, ready, segments, shouldHoldForPremium, updateState.status, router]);
 
-  // Notification response listener
-  useEffect(() => {
-    let subscription: { remove: () => void } | null = null;
-    let cancelled = false;
-
-    void getNotificationsModule().then((Notifications) => {
-      if (!Notifications || cancelled) return;
-
-      subscription = Notifications.addNotificationResponseReceivedListener(
-        async (response) => {
-          const alertId =
-            response.notification.request.content.data?.alertId as
-              | string
-              | undefined;
-          const href = response.notification.request.content.data?.href as string | undefined;
-          const updateAction = response.notification.request.content.data?.updateAction as string | undefined;
-          let analyticsAction: 'opened' | 'confirmed' | 'skipped' | 'snoozed' = 'opened';
-          let snoozeMinutes: number | undefined;
-          if (alertId) {
-            const action = response.actionIdentifier;
-
-            if (action === 'confirm') {
-              await respondToAlert(alertId, 'confirmed');
-              analyticsAction = 'confirmed';
-            } else if (action === 'skip') {
-              await respondToAlert(alertId, 'skipped');
-              analyticsAction = 'skipped';
-            } else if (action.startsWith('snooze_')) {
-              const minutes = parseInt(action.replace('snooze_', ''), 10);
-              if (SNOOZE_OPTIONS_MINUTES.includes(minutes as 5 | 10 | 15)) {
-                await respondToAlert(alertId, 'snoozed', minutes);
-                analyticsAction = 'snoozed';
-                snoozeMinutes = minutes;
-              }
-            }
-          }
-
-          captureAnalyticsEvent('push notification opened', {
-            notification_kind: alertId ? 'race_alert' : updateAction === 'reload' ? 'app_update' : href ? 'navigation' : 'unknown',
-            action: analyticsAction,
-            snooze_minutes: snoozeMinutes,
-          });
-
-          if (updateAction === 'reload') {
-            await Updates.reloadAsync();
-            return;
-          }
-
-          if (href) {
-            router.push(href as any);
-          }
-        },
-      );
-    });
-
-    return () => {
-      cancelled = true;
-      subscription?.remove();
-    };
-  }, [router]);
+  // A tapped notification opens its screen once the app is past its launch, sign-in and onboarding screens.
+  useNotificationOpen(
+    ready &&
+      Boolean(session) &&
+      updateState.status === 'done' &&
+      !shouldHoldForPremium &&
+      !mergingGuestData &&
+      activeRouteSegments[0] === '(app)' &&
+      !activeRouteSegments[1]?.startsWith('onboarding'),
+  );
 
   const launchScreen = useMemo<LaunchScreenModel>(() => {
     if (updateState.status === 'error') {
