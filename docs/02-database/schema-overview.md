@@ -271,7 +271,7 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `race_event_organizers` | Approved event-scoped organizer memberships plus each member's dashboard-onboarding completion. |
 | `race_event_updates` | Manual organizer announcements stored as runner-visible event history. |
 | `race_event_update_reads` | Owner-scoped receipts recording which organizer announcements a runner has seen. |
-| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format. |
+| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format, kept with a snapshot when the format is deleted. |
 | `racebook_gear_checks` | Owner-scoped per-format equipment checks used by the mobile RaceBook checklist. |
 | `race_events` | Event grouping table used by code; creation migration is not visible in this repo; organizer details are a nullable JSONB extension and explicit normalized geography supports future catalog filters. |
 | `race_event_editions` | Canonical yearly start/end date ranges and mobile catalog visibility for organizer events, with one current edition per event. |

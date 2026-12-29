@@ -89,3 +89,15 @@ Refactor (2026-11-23, admin console lot 4): `lib/admin-system-health-server.ts` 
 ## Change notes
 
 - 2026-12-17: the `organizer-assignment` e-mail body now carries Google Play and App Store links (`lib/resend.ts`). Journaling is unchanged: same category, no body stored.
+
+## Task catalog (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`admin-system-health.ts` also names the daily job `plan-gpx-cleanup`; the e-mail health line is unchanged.
+
+## Rate-limit purge in the console (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`lib/admin-system-health.ts` also names the job `rate-limit-entries-purge`. The e-mail journal and its own purge are unchanged.

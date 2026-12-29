@@ -565,3 +565,9 @@ Cutoff calculator link (2026-12-27): `/courses/[slug]` links to `/calculateur-ba
 Day of a cutoff (2026-12-27): the web now reads the day of a cutoff in the existing `organizer_details` JSON of the races and aid stations (`finishCutoffDayOffset`, `cutoffDayOffset`). `PublicRaceDetail` carries both. No schema, RLS, visibility or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#published-cutoffs-in-the-cutoff-calculator-2026-12-27).
 
 Catalogue schedule without a Livret (2026-12-27): `PublicRaceDetail` exposes the stored start and cutoffs of a format when its event has no `race_event_organizers` row, active or revoked. No schema, RLS or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#catalogue-schedule-without-a-livret-2026-12-27).
+
+## Clones no longer announce a missing GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The clone of an approved edition request no longer invents a GPX path. No event column, RLS or slug change. See [Organizer Race Management](../../03-business-rules/organizer-race-management.md#clones-no-longer-announce-a-missing-gpx-2026-12-29).

@@ -154,3 +154,9 @@ Plans of races without a GPX (2026-12-27): a catalogue plan can now have `elevat
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](plan-aid-stations.md)).
+
+## Deleting a plan and its GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Deleting a row, or replacing `plan_gpx_path`, leaves the old file in Storage until the daily cleanup removes it, 7 days or more after the file was created. Any new column that stores a `plan-gpx` path must be added to `list_orphan_plan_gpx`, or its files would be deleted. Rules: [GPX import](../../03-business-rules/gpx-import.md#gpx-of-deleted-plans-2026-12-29).

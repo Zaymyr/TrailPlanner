@@ -1080,8 +1080,6 @@ The optional Organizer `Sponsors` tile is Signature-only for runner presentation
 
 `/api/racebook-data?raceId=...` resolves one immutable publication containing the race, ravitos/products, supporter and relay points, SAS, awards, services, sponsors, branding, and asset references. `/api/racebook-sponsors` can be pinned to that publication id, and `/api/racebook-gpx` resolves the GPX path from the same service-only snapshot. Its Storage read (and the one of `/api/onboarding/race-profile`) is revalidated every hour (`next: { revalidate: 3600 }`) rather than `force-cache`: publication paths are meant to be immutable, but an object replaced in place (the Trail TST demo GPX upload of 2026-11-23) otherwise stays cached indefinitely in the Next data cache. Public responses use a one-hour Vercel CDN TTL (one-day stale-while-revalidate) with race/edition/event cache tags, so tag purges rather than the TTL deliver organizer changes; the shared helper also serves `/api/onboarding/race-profile`, whose admin catalog GPX edits do not purge and are therefore visible within the hour; private organizer reads remain authenticated and `private, no-store`. Autosaves only increment the draft revision and never invalidate the public cache. Publication, restoration, visibility, and effective entitlement changes invalidate the relevant tags; the previous immutable version remains safe if invalidation is temporarily unavailable.
 
-
-
 The sponsor response exposes only active presentation DTOs (`tier`, optional `category`, exact `contextualPlacement`) and counted redirect URLs; it never exposes destinations or counters. The redirect validates edition membership, rate-limits counting with a hashed network identifier, attempts the atomic increment, and always preserves navigation to a valid active sponsor target. The separate POST impression route accepts a random view UUID and exact surface placement, deduplicates and throttles it through opaque rate-limit keys, validates the active module/configuration, and uses a service-only RPC that repeats the published race/edition gate before incrementing the aggregate counter.
 
 The same public snapshot adds `supporterPointRows` only when the independent module is effective, and filters incomplete drafts before serialization. `GET/PUT /api/organizer/races/:id/supporter-points` remains membership-gated and uncached; PUT calls the service-only atomic replacement function and invalidates the race snapshot. The organizer sidecar cache always stores the draft collection beside ravitos and relays; its first load honors the module's enabled-by-default contract even if settings have not finished loading, and a save replaces it with the saved rows.
@@ -1587,3 +1585,15 @@ New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/legal/privacy` lists the race times typed in the app among the collected data. The web has no result screen. See [Race Results](../03-business-rules/race-results.md).
+
+## Plan GPX cleanup route (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`POST /api/cron/plan-gpx-cleanup` (`GET` is an alias; `CRON_SECRET`) deletes the private GPX copies no plan uses any more, through `lib/plan-gpx-cleanup.ts`. It answers `{ ok, deleted, freedBytes }`, or 502 when the list or Storage fails. `POST /api/admin/system/cron-run` accepts it as `plan-gpx-cleanup`.
+
+## False routes and rate-limit purge (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`hasRoute` (« parcours » in the course page titles, `isThinRace`) reads `gpx_storage_path` or the legacy `gpx_path`. Nine web-public formats had a `gpx_path` without any stored file: migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears it, and the edition clone of `/api/admin/organizer-claims` no longer writes one. `SCHEDULED_TASKS` (`lib/admin-system-health.ts`) names the new daily job `rate-limit-entries-purge`.

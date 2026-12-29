@@ -50,7 +50,6 @@ related_files:
 
 **Statut : validé par le mainteneur le 2026-11-22**, mis en œuvre par lots 0 à 7 sur la branche `dev/admin-console` (une PR). **Les 8 lots sont livrés** ; la section « Avancement » ci-dessous les détaille, suivie de la table finale des routes, des écarts restants et de ce qui part au merge.
 
-
 Base : lecture du code (`apps/web/app/admin`, `apps/web/app/api/admin`, surfaces admin hors `/admin`, mobile). Maquette du dashboard : `docs/08-decisions/assets/2026-11-22-admin-dashboard-mockup.html` (valeurs fictives).
 
 ## 1. Constat en une phrase
@@ -294,3 +293,15 @@ No new screen. `POST /api/admin/products/import-images` (admin-only, `requireAdm
 ## Follow-up (2026-12-27): position of the events
 
 `/admin/system/automation` and `/admin/system/maintenance` list the daily job `event-geography` (« Position des événements », manual run included). No screen or route of the console changes. See [Geocoding](../05-integrations/geocoding.md#daily-job-missing-coordinates-2026-12-27).
+
+## Plan GPX cleanup task (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/admin/system/automation` and `/admin/system/maintenance` list the daily job `plan-gpx-cleanup` (« GPX des plans supprimés », manual run included). No screen or route of the console changes.
+
+## Follow-up: purge of the rate-limit counters (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/admin/system/automation` lists the daily SQL job `rate-limit-entries-purge` (« Purge des compteurs anti-abus », no manual run). No screen or route of the console changes.
