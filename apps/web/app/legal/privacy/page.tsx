@@ -72,6 +72,10 @@ export default function PrivacyPage() {
           Les données sont conservées pendant la durée de votre utilisation du service, puis archivées ou supprimées
           conformément aux obligations légales et aux bonnes pratiques de sécurité.
         </p>
+        <p className="leading-7 text-muted-foreground">
+          Un compte invité (sans e-mail) qui ne contient ni plan, ni favori, ni autre contenu est supprimé
+          automatiquement après 6 mois sans utilisation.
+        </p>
       </section>
 
       <section className="space-y-4">

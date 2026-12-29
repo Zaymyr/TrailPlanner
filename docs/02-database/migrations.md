@@ -638,3 +638,9 @@ Organizer import cleanup additionally uses `organizer-import-cleanup-hourly` at 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `20261229130000_clean_orphan_plan_gpx.sql` adds `list_orphan_plan_gpx(p_limit)` (`SECURITY DEFINER`, empty search path, service role only) and the daily pg_cron job `plan-gpx-cleanup` (05:07 UTC, `POST /api/cron/plan-gpx-cleanup`). No table, no destructive statement. The first two runs after release remove the files already left behind (84 on 2026-12-29, about 55 MB).
+
+## Inactive empty guests (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`20261229170000_purge_inactive_empty_guests.sql` adds `purge_inactive_empty_guests(p_limit)` (security invoker, empty search path, no API role may run it) and the daily pg_cron job `inactive-guests-purge` (04:43 UTC, SQL only). The migration deletes nothing itself, and no guest is 6 months old before 2027-02-26. See [user_profiles](tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
