@@ -344,6 +344,8 @@ color, so it survives organizer RaceBook colors:
   profile with its summit point). Geometry comes from pure, tested helpers in
   `apps/mobile/lib/trailSignature.ts` (profile resampling, smooth paths clamped
   to the frame, summit and dash length).
+- `TrailRail` measures its height before drawing (2026-12-29): never draw a
+  growing line in percent, it keeps its first length on a phone.
 - `TrailRail` is the dotted vertical trail line linking timeline steps (RaceBook
   ravitos and supporter points, onboarding steps).
 - `TopoContourPattern` draws the brand contour lines, or, when given a usable
