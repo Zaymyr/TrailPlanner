@@ -1214,6 +1214,44 @@ export type MobileTranslations = {
     noMatchTitle: string;
     noMatchSubtitle: string;
     noMatchReset: string;
+    /** Search around a town and map view of the Courses screen. */
+    explore: {
+      placeChip: string;
+      placeChipA11y: string;
+      placeClear: string;
+      placeTitle: string;
+      placeInput: string;
+      placeRadius: string;
+      placeApply: string;
+      placeEverywhere: string;
+      placeSearching: string;
+      placeNoResult: string;
+      placeSearchFailed: string;
+      placeCredit: string;
+      aroundOne: string;
+      aroundMany: string;
+      onMapOne: string;
+      onMapMany: string;
+      unlocatedOne: string;
+      unlocatedMany: string;
+      distanceAway: string;
+      distanceNearby: string;
+      distanceNearbyA11y: string;
+      noMatchAround: string;
+      viewMap: string;
+      viewList: string;
+      viewMapA11y: string;
+      viewListA11y: string;
+      mapEmpty: string;
+      mapFailedTitle: string;
+      mapFailedBody: string;
+      mapTilesFailed: string;
+      mapMarkerOne: string;
+      mapMarkerMany: string;
+      mapClosePlace: string;
+      mapZoomIn: string;
+      mapZoomOut: string;
+    };
     loadError: string;
   };
   nutrition: {

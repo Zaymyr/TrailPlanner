@@ -421,3 +421,9 @@ The Livret supporter hero uses singular labels when a figure is one (`racesMetri
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 A screen opened by a notification receives its route from `data.href`. `useNotificationOpen` pushes it, also when the tap starts the app: the screen needs no listener of its own.
+
+## Map in a screen (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A map needs no new screen and no store build: draw it with Leaflet in `react-native-webview`, compute in React Native, and send the result with `injectJavaScript`. `CatalogMapView.tsx` is the example. Phone position does need a store build (native module and permissions).

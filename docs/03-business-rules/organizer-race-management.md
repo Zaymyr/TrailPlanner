@@ -998,3 +998,9 @@ Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 A format cloned by `approveEditionRequest` (`apps/web/app/api/admin/organizer-claims/route.ts`) starts with `gpx_path`, `gpx_hash`, `gpx_storage_path` and `gpx_sha256` null. They are filled only after the source file has been copied. It used to receive an invented `organizer/<event>/<race>.gpx` path, which the public pages read as a route. Migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears the paths already stored without a file, without marking any Livret as modified.
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Display only for this domain. The mobile catalogue also reads `race_events.location_city`, `location_latitude` and `location_longitude` to search around a town and draw a map. No schema, RLS, visibility or write change. See [Mobile App](../01-architecture/mobile-app.md#courses-around-a-town-and-on-a-map-2026-12-29).

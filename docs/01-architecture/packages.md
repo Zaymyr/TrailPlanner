@@ -210,3 +210,9 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `@trailplanner/shared` gains `race-result.ts` (flat pace solver, time estimate, nearby race ranking) and `geo-distance.ts` (haversine, moved from the web). Mobile reads them by relative path through `apps/mobile/lib/raceResultShared.ts`. See [Race Results](../03-business-rules/race-results.md).
+
+## Shared catalogue map helpers (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`packages/shared/src/catalog-map.ts` holds the search radii (`CATALOG_RADII_KM`, default 100 km), the map framing (`getBoundsAround`, `getInitialMapView`) and the grouping of markers (`clusterPlaces`), generic over the event type. The web files `catalog-map.ts` and `catalog-location.ts` re-export them; the mobile Courses map imports them directly.

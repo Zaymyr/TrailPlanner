@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-29 — La carte et la recherche par ville arrivent dans l'appli, sans position du téléphone
+
+**Contexte.** Le site cherche déjà autour d'une ville et montre une carte. L'appli ne filtrait que par nom, distance et date.
+
+**Décision.** Choix de Faustin : « Ville et carte », livré en mise à jour à distance. La carte est dessinée avec Leaflet dans une WebView, comme celle du Livret. La position du téléphone est écartée, car elle demande une nouvelle version dans les stores.
+
+**Conséquence.** Le site et l'appli partagent les rayons et le regroupement des points (`packages/shared`). L'appli garde l'ordre des dates, le site montre les plus proches d'abord. La ville choisie reste sur le téléphone et n'est jamais envoyée aux statistiques. Détail : [mobile-app.md](../01-architecture/mobile-app.md#courses-around-a-town-and-on-a-map-2026-12-29).
+
 ## 2026-12-29 — Les comptes invités vides sont supprimés après 6 mois
 
 **Contexte.** L'appli ouvre un compte invité à chaque visiteur : 840 comptes sur 1 450 environ. Beaucoup ne contiennent rien et ne servent plus.

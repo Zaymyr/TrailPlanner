@@ -22,6 +22,7 @@ ai_priority: medium
 # Organizer UX pass (2026-11-14): format sections nest under the selected format in the left nav, ravito type is Ravito / Base de vie, and equipment uses a top quick-add with per-row Obligatoire switch; no stored data or contract changes.
 # Course timeline note (2026-11-14): timeline filters, point markers and cutoff chips in the aid-station editor are presentation-only; stored data and contracts are unchanged.
 related_files:
+  - apps/mobile/lib/townSearch.ts
   - supabase/migrations/20260910074418_add_normalized_race_event_geography.sql
   - supabase/migrations/20260910082051_backfill_catalog_race_event_geography.sql
   - supabase/migrations/20260910103118_enrich_catalog_through_may_2027.sql
@@ -260,3 +261,9 @@ Presentation only (text sizes, touch targets, mobile header), see [Organizer Rac
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The haversine formula of `apps/web/lib/geo-distance.ts` now lives in `packages/shared/src/geo-distance.ts`; the web file re-exports it. No geocoding call was added: the mobile app reads the stored event positions.
+
+## Town search in the mobile app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The Courses tab calls the same `kind=town` contract through `apps/mobile/lib/townSearch.ts`. The town and its coordinates stay on the device: they reach neither the account nor PostHog. A change of `label`, `subtitle`, `lat` or `lng` in the response breaks installed apps.

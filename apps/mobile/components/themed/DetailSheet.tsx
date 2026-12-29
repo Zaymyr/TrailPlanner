@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '../../constants/colors';
@@ -21,6 +21,8 @@ type DetailSheetProps = {
   footer?: ReactNode;
   /** Spoken label of the close button; defaults to the shared "Close" copy. */
   closeLabel?: string;
+  /** Set when the sheet holds text fields: it stays above the keyboard. */
+  avoidKeyboard?: boolean;
   testID?: string;
 };
 
@@ -30,14 +32,14 @@ type DetailSheetProps = {
  * sheet per screen or section, driven by a `selectedItem | null` state, and
  * never render it inside another `Modal` (iOS cannot stack two modals).
  */
-export function DetailSheet({ visible, onClose, title, subtitle, children, footer, closeLabel, testID }: DetailSheetProps) {
+export function DetailSheet({ visible, onClose, title, subtitle, children, footer, closeLabel, avoidKeyboard = false, testID }: DetailSheetProps) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
   return (
     <Modal animationType="slide" onRequestClose={onClose} transparent visible={visible}>
-      <View style={styles.wrapper}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} enabled={avoidKeyboard} style={styles.wrapper}>
         <Pressable accessible={false} importantForAccessibility="no" onPress={onClose} style={styles.overlay} />
         <View
           accessibilityViewIsModal
@@ -52,12 +54,12 @@ export function DetailSheet({ visible, onClose, title, subtitle, children, foote
             subtitle={subtitle}
             title={title}
           />
-          <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} style={styles.scroll}>
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} style={styles.scroll}>
             {children}
           </ScrollView>
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

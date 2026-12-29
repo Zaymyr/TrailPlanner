@@ -724,3 +724,18 @@ Mobile, in « Mes courses ». The time typed by the runner is never sent, only i
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `push notification opened` now also counts the taps that start the app, which were missing on iOS and Android, so its numbers before and after this version are not comparable. Two bounded properties are added: `reminder_kind` (`race-result`, `race-gear`, `race-fueling`, `next-race` or `unfinished-plan`, absent otherwise) and `started_app` (boolean). Hrefs, race ids and message texts stay excluded.
+
+## Courses around a town and map events (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Four mobile events, all sent from `catalog.tsx`:
+
+| Event | Properties |
+| --- | --- |
+| `catalog place selected` | `radius_km` |
+| `catalog map opened` | `event_count`, `has_place` |
+| `catalog map marker opened` | `event_count` |
+| `catalog map event opened` | `event_id`, `event_name` |
+
+Never add the town, its coordinates or the typed text: they say where the runner lives.

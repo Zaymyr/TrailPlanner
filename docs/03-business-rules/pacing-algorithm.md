@@ -201,3 +201,9 @@ This is onboarding guidance, not the full planner segment model.
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `solveFlatPace` runs the pace engine backwards: it searches the flat pace that gives the real moving time. The engine itself is unchanged and is not calibrated with the real times. See [Race Results](race-results.md).
+
+## Shared catalogue map helpers (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`packages/shared/src/index.ts` now also exports `catalog-map.ts`, used by the catalogue maps. No pacing formula or type changes.

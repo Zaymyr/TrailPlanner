@@ -275,3 +275,9 @@ Reverse path, first applied on 2026-12-29 to `plan_aid_stations`, `nutrition_pla
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Give a runner table a foreign key to `auth.users` or `user_profiles`: `purge_inactive_empty_guests()` reads these keys and keeps every guest who has a row in it. A table that stores an account id without a foreign key must be added to that function. See [user_profiles](../02-database/tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+No table was added. The mobile catalogue reads three existing columns of `race_events`; the workflow above is unchanged.

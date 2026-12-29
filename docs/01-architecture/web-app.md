@@ -1609,3 +1609,9 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/legal/privacy` states that an empty guest account is deleted after 6 months without use, and `lib/admin-system-health.ts` names the SQL job `inactive-guests-purge`. No route is added. See [user_profiles](../02-database/tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
+
+## Catalogue map helpers moved to the shared package (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The radii, the framing and the grouping of the `/courses` map now live in `packages/shared/src/catalog-map.ts`, used by the mobile Courses map too. `catalog-map.ts` and `catalog-location.ts` keep the same exports, so nothing changes on the page.

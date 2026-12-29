@@ -684,3 +684,11 @@ On touch devices, organizer controls are at least 44 px high (`globals.css`). A 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 An unknown profile is said, never drawn. In `PlanHeroStats` the sparkline is replaced by « Profil inconnu : la montée et la descente sont réparties sur toute la distance. », section charts of `ActionPlan` are not rendered, and every estimated D+ or D− (section lines, sub-sections, `ChronologyView` with `isElevationEstimated`) is preceded by « ≈ ». The race D+ is published, so it carries no sign; the D− is estimated, so it does.
+
+## Sheets with a text field and the floating view button (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `DetailSheet` takes `avoidKeyboard` for a sheet with text fields: it stays above the keyboard. Its body lets a tap reach a suggestion while the keyboard is open.
+- `CatalogViewToggle` is the floating « Carte » / « Liste » pill of the Courses tab, dark forest, centred above the tab bar. It is the only floating button of the screen and leaves the right edge free.
+- On the map, amber marks the selected town only, and a forest heart on a white badge marks a town with a favorite.

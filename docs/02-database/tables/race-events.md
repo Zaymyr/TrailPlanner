@@ -577,3 +577,9 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The clone of an approved edition request no longer invents a GPX path. No event column, RLS or slug change. See [Organizer Race Management](../../03-business-rules/organizer-race-management.md#clones-no-longer-announce-a-missing-gpx-2026-12-29).
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The mobile catalogue now selects `location_city`, `location_latitude` and `location_longitude` (`EVENT_CATALOG_SELECT`) with the anonymous key. The app compares them with the chosen town on the device. An event without a position is hidden while a town is chosen and never drawn on the map: the `event-geography` job fills it the next day. No schema, RLS or write change.
