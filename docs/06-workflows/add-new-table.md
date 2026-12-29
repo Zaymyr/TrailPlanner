@@ -263,3 +263,9 @@ When a column replaces another one, name the canonical one in the table doc, mak
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Reverse path, first applied on 2026-12-29 to `plan_aid_stations`, `nutrition_plans` and `affiliate_offers`: a first PR removes every read and write and marks the table as retired in its docs; the `drop` comes in a second PR, at least two weeks after that release, with the `migration-destructive-ok` label.
+
+## A row that may not name a race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`user_season_races` follows `race_results` (owner-only, four policies, copy written before the race is deleted) with two differences: `race_id` is null for a race outside the catalog, so the primary key is `id`; and the insert and update policies check that the linked `race_requests` row belongs to the same runner.

@@ -66,6 +66,7 @@ related_files:
   - supabase/migrations/20261115122801_add_plan_share_follows.sql
   - supabase/tests/plan_share_follows_checks.sql
 related_tables:
+  - user_season_races
   - race_event_edition_partner_slots
   - race_plans
   - organizer_import_sessions
@@ -355,6 +356,15 @@ Declared in `20260629123858_add_race_event_favorites_and_updates.sql`.
 - Authenticated runners can select, insert, update and delete only rows owned by their `auth.uid()`; no organizer or admin client path reads them.
 - An inserted or updated row must name a `race_id`: a client cannot create a result without a catalog race.
 - User-profile deletion cascades the row. Race deletion keeps it, detached, with a snapshot.
+
+### Season Races
+
+`user_season_races`:
+
+- `anon` has no table privileges.
+- Authenticated runners can select, insert, update and delete only rows owned by their `auth.uid()`; no organizer or admin client path reads them.
+- A linked `race_request_id` must name a request of the same runner.
+- User-profile deletion cascades the row. Race deletion keeps it, detached, with a refreshed copy.
 
 ### RaceBook Gear Checklist
 

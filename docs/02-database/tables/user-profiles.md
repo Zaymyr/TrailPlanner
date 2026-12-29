@@ -6,6 +6,7 @@ last_verified: 2026-12-17
 # Supporter onboarding (2026-11-18): adds `supporter_onboarding_status` (pending/in_progress/skipped/completed, default pending), written by its owner under the existing profile policies.
 ai_priority: high
 related_files:
+  - supabase/migrations/20261229160000_add_user_season_races.sql
   - supabase/migrations/20261217140000_add_marketing_email_consent.sql
   - supabase/migrations/20261217170000_add_marketing_email_prompt.sql
   - supabase/tests/marketing_email_consent_checks.sql
@@ -63,6 +64,7 @@ Runner profile readiness is shared across clients and requires first name, comfo
 | `birth_date` | date-like | nullable | Birth date added after age. |
 | `water_bag_liters` | `numeric` | nullable, check `>= 0` | Water carrying capacity. |
 | `utmb_index` | `numeric` | nullable, check `0..2000` | UTMB index. |
+| `itra_index` | `numeric` | nullable, check `0..2000` | ITRA index, typed in « Ma saison » (2026-12-29). |
 | `comfortable_flat_pace_min_per_km` | `numeric` | nullable, check positive | User comfort pace. |
 | `trial_started_at` | `timestamptz` | nullable, server-managed | Trial start time. |
 | `trial_ends_at` | `timestamptz` | nullable, server-managed | Trial end time. |
