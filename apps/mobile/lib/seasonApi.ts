@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 const FORMAT_COLUMNS =
   'id,name,race_date,distance_km,elevation_gain_m,elevation_loss_m,is_live,racebook_is_live,racebook_preview_is_visible,participation_mode';
 const ROW_COLUMNS =
-  `id,race_id,status,is_goal,race_name,event_name,race_date,location,distance_km,elevation_gain_m,race_request_id,races(${FORMAT_COLUMNS},event_id)`;
+  `id,race_id,event_id,status,is_goal,race_name,event_name,race_date,location,distance_km,elevation_gain_m,race_request_id,races(${FORMAT_COLUMNS},event_id)`;
 
 export type SeasonProfile = {
   comfortable_flat_pace_min_per_km: number | string | null;
@@ -67,7 +67,8 @@ export async function fetchSeasonData(userId: string | null, plans: readonly Pla
   const eventIds = new Set(favoriteEventIds);
   const raceIds = new Set<string>();
   for (const row of rows) {
-    if (row.races?.event_id) eventIds.add(row.races.event_id);
+    const eventId = row.races?.event_id ?? row.event_id;
+    if (eventId) eventIds.add(eventId);
     if (row.race_id) raceIds.add(row.race_id);
   }
   for (const plan of plans) {

@@ -263,6 +263,7 @@ Organizer portal tables added by `20260528120000_add_organizer_portal.sql` relat
 - `race_results.race_id -> races(id) on delete set null` (a snapshot is written first by a trigger)
 - `user_season_races.user_id -> user_profiles(user_id) on delete cascade`
 - `user_season_races.race_id -> races(id) on delete set null` (the copy is refreshed first by a trigger)
+- `user_season_races.event_id -> race_events(id) on delete set null`
 - `user_season_races.race_request_id -> race_requests(id) on delete set null`
 - `race_aid_station_products.race_aid_station_id -> race_aid_stations(id) on delete cascade`
 - `race_aid_station_products.product_id -> products(id) on delete cascade`

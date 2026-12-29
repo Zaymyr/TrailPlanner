@@ -43,6 +43,8 @@ export type SeasonEvent = {
 export type SeasonRow = {
   id: string;
   race_id: string | null;
+  /** Set when an admin linked the race the runner had typed to its new catalog event. */
+  event_id?: string | null;
   status: SeasonStatus;
   is_goal: boolean;
   race_name: string | null;
@@ -227,7 +229,7 @@ export function buildSeason({
     `event:${eventId}:${date ? (isCatalogEventPast(date, now) ? date.slice(0, 4) : 'next') : 'next'}`;
 
   for (const row of rows) {
-    const eventId = row.races?.event_id ?? null;
+    const eventId = row.races?.event_id ?? row.event_id ?? null;
     const key = eventId
       ? yearKey(eventId, row.races?.race_date ?? row.race_date)
       : row.race_id ? `race:${row.race_id}` : `season:${row.id}`;
@@ -253,10 +255,10 @@ export function buildSeason({
     const event = group.eventId ? eventById.get(group.eventId) ?? null : null;
     const ordered = [...groupPlans].sort(comparePlans);
     const openFormats = event ? listOpenFormats(event, now) : [];
-    const chosenRaceId = row ? row.race_id : ordered[0]?.race_id ?? null;
+    const chosenRaceId = row?.race_id ?? ordered[0]?.race_id ?? null;
     const plan = chosenRaceId ? ordered.find((candidate) => candidate.race_id === chosenRaceId) ?? null : null;
     // A heart on an event with a single format needs no question.
-    const onlyFormat = !row && !plan && openFormats.length === 1 ? openFormats[0] : null;
+    const onlyFormat = !chosenRaceId && openFormats.length === 1 ? openFormats[0] : null;
     const format = (chosenRaceId ? formatById.get(chosenRaceId) ?? row?.races ?? null : null) ?? onlyFormat;
     const raceId = chosenRaceId ?? onlyFormat?.id ?? null;
     const title = event?.name ?? plan?.races?.race_events?.name ?? row?.event_name ?? plan?.races?.name ?? plan?.name ?? '';
@@ -267,13 +269,15 @@ export function buildSeason({
       ?? (event ? getCatalogEventEndDate({ race_date: event.race_date, races: event.races }) : null);
     const isFavorite = group.eventId ? favorites.has(group.eventId) : false;
     const isPast = isCatalogEventPast(date, now);
-    const distanceKm = positive(plan?.planner_values?.raceDistanceKm) ?? positive(format?.distance_km) ?? positive(row?.distance_km);
+    const needsDistance = !raceId && !isPast && openFormats.length > 1;
+    // The distance typed before the race was in the catalog is none of its formats: it is asked again.
+    const typed = needsDistance ? null : row;
+    const distanceKm = positive(plan?.planner_values?.raceDistanceKm) ?? positive(format?.distance_km) ?? positive(typed?.distance_km);
     const elevationGainM = positive(plan?.planner_values?.elevationGain)
       ?? positive(format?.elevation_gain_m)
-      ?? positive(row?.elevation_gain_m);
+      ?? positive(typed?.elevation_gain_m);
     const elevationLossM = positive(format?.elevation_loss_m);
     const result = raceId ? resultByRace.get(raceId) ?? null : null;
-    const needsDistance = !raceId && !isPast && openFormats.length > 1;
 
     let time: SeasonTime = { kind: 'unknown' };
     if (result?.finishMinutes != null) time = { kind: 'result', minutes: result.finishMinutes };

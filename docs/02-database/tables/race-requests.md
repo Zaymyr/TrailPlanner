@@ -4,6 +4,7 @@ scope: database
 last_verified: 2026-11-11
 ai_priority: high
 related_files:
+  - apps/web/app/api/admin/race-requests/link/route.ts
   - supabase/migrations/20261229160000_add_user_season_races.sql
   - apps/mobile/lib/seasonApi.ts
   - supabase/migrations/20261105180000_add_app_feedback_review.sql
@@ -100,4 +101,4 @@ Submit and cancel actions use `ActionButton` (primary with a loading state, ghos
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-« Ajouter une course » in « Ma saison » also inserts a `pending` request, linked by `user_season_races.race_request_id`. The runner sees a normal race, never a request status. Completing the request does not link the race to its new catalog entry yet. Rules: [Runner Season](../../03-business-rules/runner-season.md).
+« Ajouter une course » in « Ma saison » also inserts a `pending` request, linked by `user_season_races.race_request_id`. The runner sees a normal race, never a request status. The admin list shows « à relier » on such a request; « Relier » links the race to its catalog event through `link_season_race_request`, then offers to complete the request. Rules: [Runner Season](../../03-business-rules/runner-season.md).

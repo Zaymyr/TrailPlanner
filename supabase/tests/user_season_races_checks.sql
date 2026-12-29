@@ -93,4 +93,67 @@ begin
 end;
 $$;
 
+-- Linking a requested race to its new catalog event.
+do $$
+declare
+  runner uuid := gen_random_uuid();
+  event_row_id uuid := gen_random_uuid();
+  hidden_event uuid := gen_random_uuid();
+  short_race uuid := gen_random_uuid();
+  long_race uuid := gen_random_uuid();
+  last_year uuid := gen_random_uuid();
+  request_id bigint;
+  loose_request bigint;
+  outcome text;
+  linked public.user_season_races;
+begin
+  if has_function_privilege('authenticated', 'public.link_season_race_request(bigint, uuid)', 'execute')
+    or has_function_privilege('anon', 'public.link_season_race_request(bigint, uuid)', 'execute') then
+    raise exception 'Only the server may link a season race.';
+  end if;
+
+  insert into auth.users (id, email) values (runner, runner::text || '@example.test');
+  insert into public.user_profiles (user_id) values (runner) on conflict (user_id) do nothing;
+  insert into public.race_events (id, name, is_live) values (event_row_id, 'Village trail', true), (hidden_event, 'Hidden', false);
+  insert into public.races (id, slug, name, event_id, race_date, distance_km, elevation_gain_m, edition_group_id, series_name, location_text, source_url, is_live)
+  values
+    (short_race, 'link-' || short_race, '12 km', event_row_id, '2027-05-08', 12, 300, short_race, 'S', 'Gap', 'https://example.test', true),
+    (long_race, 'link-' || long_race, '42 km', event_row_id, '2027-05-08', 42, 2000, long_race, 'L', 'Gap', 'https://example.test', true),
+    (last_year, 'link-' || last_year, '40 km', event_row_id, '2026-05-08', 40, 2000, last_year, 'L', 'Gap', 'https://example.test', true);
+  insert into public.race_requests (user_id, race_name, location, requested_date)
+  values (runner, 'Village', 'Gap', '2027-05-01') returning id into request_id;
+  insert into public.race_requests (user_id, race_name, location, requested_date)
+  values (runner, 'Loose', 'Gap', '2027-05-01') returning id into loose_request;
+  insert into public.user_season_races (user_id, status, is_goal, event_name, race_date, distance_km, race_request_id)
+  values (runner, 'registered', true, 'Village', '2027-05-01', 80, request_id);
+
+  begin
+    perform public.link_season_race_request(request_id, hidden_event);
+    raise exception 'A hidden event was linked.' using errcode = 'P0003';
+  exception when sqlstate 'P0002' then null;
+  end;
+  if public.link_season_race_request(loose_request, event_row_id) <> 'no_season_race' then
+    raise exception 'A request without a season race must not link.';
+  end if;
+
+  -- 80 km is none of the formats: the event is known, the runner still chooses.
+  outcome := public.link_season_race_request(request_id, event_row_id);
+  select * into linked from public.user_season_races where user_id = runner;
+  if outcome <> 'linked_without_distance' or linked.race_id is not null or linked.event_id <> event_row_id
+    or linked.status <> 'registered' or not linked.is_goal or linked.event_name <> 'Village trail' then
+    raise exception 'Unexpected link without a distance: % %.', outcome, linked;
+  end if;
+
+  -- The right edition and distance, merged with the bib the runner already made from the catalog.
+  update public.user_season_races set distance_km = 41, status = 'to_register' where user_id = runner;
+  insert into public.user_season_races (user_id, race_id, status, event_name) values (runner, long_race, 'registered', 'Village trail');
+  outcome := public.link_season_race_request(request_id, event_row_id);
+  select * into strict linked from public.user_season_races where user_id = runner;
+  if outcome <> 'linked' or linked.race_id <> long_race or linked.status <> 'registered' or not linked.is_goal
+    or linked.race_date <> date '2027-05-08' then
+    raise exception 'Unexpected link: % %.', outcome, linked;
+  end if;
+end;
+$$;
+
 rollback;

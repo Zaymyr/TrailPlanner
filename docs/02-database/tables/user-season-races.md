@@ -8,11 +8,13 @@ related_files:
   - supabase/tests/user_season_races_checks.sql
   - apps/mobile/lib/seasonApi.ts
   - apps/web/lib/guest-merge.ts
+  - apps/web/app/api/admin/race-requests/link/route.ts
 related_tables:
   - user_season_races
   - user_profiles
   - races
   - race_requests
+  - race_events
 ---
 
 # `user_season_races`
@@ -28,12 +30,23 @@ The races a runner plans, with the chosen format, the registration status and th
 | `id` | `uuid` | primary key, `gen_random_uuid()` | Row identity, the only one of an off-catalog race. |
 | `user_id` | `uuid` | references `user_profiles(user_id)` on delete cascade | Runner. |
 | `race_id` | `uuid` | nullable, unique with `user_id`, references `races(id)` on delete set null | Chosen format. Null for a race outside the catalog, or when the format was deleted. |
+| `event_id` | `uuid` | nullable, references `race_events(id)` on delete set null | Catalog event of a requested race, set when an admin links it. |
 | `status` | `text` | `interested` (default), `to_register` or `registered` | Favorite with a chosen distance, to register, registered. |
 | `is_goal` | `boolean` | default `false` | Goal of the season. Several goals are allowed by the table; the app keeps one. |
 | `event_name` | `text` | required, 1–200 characters | Copy of the name. |
 | `race_name`, `race_date`, `location`, `distance_km`, `elevation_gain_m` | `text`, `date`, `text`, `numeric`, `numeric` | nullable, bounded | Copy of the race, or what the runner typed. |
 | `race_request_id` | `bigint` | nullable, references `race_requests(id)` on delete set null | Request created with an off-catalog race. |
 | `created_at`, `updated_at` | `timestamptz` | UTC `now()` | First choice and last change (written by the client). |
+
+## Linking a requested race
+
+`link_season_race_request(p_request_id, p_event_id)` (service role only) turns the race a runner typed into the catalog one. It keeps the status and the goal, and picks the format of the same edition (45 days around the typed date): the only one, or the closest within 10 % of the typed distance (2 km for short races). It returns:
+
+- `linked`: `race_id` and `event_id` are set. If the runner already had that format, both rows become one, with the most advanced status;
+- `linked_without_distance`: only `event_id` is set, the runner must choose the distance;
+- `no_season_race`: the request does not come from a season.
+
+An event that is not live is refused. Calling it again with another event corrects a wrong link.
 
 ## RLS Policies
 

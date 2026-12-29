@@ -8,7 +8,7 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Contexte.** « Mes courses » listait des favoris et des plans, sans ordre ni prochaine étape. Un favori porte sur un événement, qui a presque toujours plusieurs distances.
 
-**Décision.** L'onglet devient une chronologie de dossards. Le cœur reste sur l'événement ; le statut (favori, à inscrire, inscrit) et l'objectif portent sur une distance, dans `user_season_races`. Une course hors catalogue est un dossard normal et envoie une demande à l'admin. Un dossard montre un seul temps : le résultat, sinon le plan, sinon une estimation tirée d'une seule réponse du coureur.
+**Décision.** L'onglet devient une chronologie de dossards. Le cœur reste sur l'événement ; le statut (favori, à inscrire, inscrit) et l'objectif portent sur une distance, dans `user_season_races`. Une course hors catalogue est un dossard normal et envoie une demande à l'admin, qui le relie en un geste à la course une fois ajoutée. Un dossard montre un seul temps : le résultat, sinon le plan, sinon une estimation tirée d'une seule réponse du coureur.
 
 **Conséquence.** Pas d'import d'activités ni de fourchette de temps. Une course supprimée du catalogue reste dans la saison. Les données d'un coureur ne sont jamais montrées aux organisateurs. Détail : [runner-season.md](../03-business-rules/runner-season.md).
 

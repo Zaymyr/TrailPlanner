@@ -64,4 +64,4 @@ The real result a runner types after a race. One row per runner and race format.
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-`fetchRaceResults` also feeds the bibs of « Ma saison ». An off-catalog season race has no `race_id`, so it cannot receive a result yet. `guest-merge.ts` gains the merge of [user_season_races](user-season-races.md); the merge of results is unchanged.
+`fetchRaceResults` also feeds the bibs of « Ma saison ». An off-catalog season race has no `race_id`, so it cannot receive a result until an admin links it to the catalog. `guest-merge.ts` gains the merge of [user_season_races](user-season-races.md); the merge of results is unchanged.

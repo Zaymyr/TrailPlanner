@@ -364,6 +364,7 @@ Declared in `20260629123858_add_race_event_favorites_and_updates.sql`.
 - `anon` has no table privileges.
 - Authenticated runners can select, insert, update and delete only rows owned by their `auth.uid()`; no organizer or admin client path reads them.
 - A linked `race_request_id` must name a request of the same runner.
+- `link_season_race_request` runs only with the service role.
 - User-profile deletion cascades the row. Race deletion keeps it, detached, with a refreshed copy.
 
 ### RaceBook Gear Checklist

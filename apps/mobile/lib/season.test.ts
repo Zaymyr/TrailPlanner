@@ -56,6 +56,17 @@ describe('buildSeason', () => {
     expect(resolveSeasonAction(item)).toBe('choose-distance');
   });
 
+  it('keeps the registration of a race an admin linked, and asks for its distance', () => {
+    const linked = row('r', null, null, { event_id: 'a', status: 'registered', is_goal: true, event_name: 'Typed', race_date: '2027-04-04', distance_km: 80 });
+    const { upcoming } = season({ events: [multi], favoriteEventIds: ['a'], rows: [linked], flatPaceMinPerKm: 6 });
+    expect(upcoming).toHaveLength(1);
+    expect(upcoming[0]).toMatchObject({
+      title: 'Event a', eventId: 'a', status: 'registered', isGoal: true, isInCatalog: true, distanceKm: null, time: { kind: 'missing-distance' },
+    });
+    const [single] = season({ events: [event('a', [long])], rows: [linked], flatPaceMinPerKm: 6 }).upcoming;
+    expect(single).toMatchObject({ raceId: 'a25', status: 'registered', distanceKm: 25, time: { kind: 'estimate' } });
+  });
+
   it('takes the only format without asking', () => {
     const [item] = season({ events: [event('b', [long])], favoriteEventIds: ['b'], flatPaceMinPerKm: 6 }).upcoming;
     expect(item).toMatchObject({ raceId: 'a25', row: null, time: { kind: 'estimate' } });

@@ -8,6 +8,9 @@ related_files:
   - apps/mobile/lib/season.test.ts
   - apps/mobile/lib/seasonApi.ts
   - apps/mobile/hooks/useSeason.ts
+  - apps/web/lib/season-request-link.ts
+  - apps/web/app/api/admin/race-requests/link/route.ts
+  - apps/web/app/admin/_components/AdminRaceRequestLinkDialog.tsx
   - apps/mobile/components/season/SeasonTimeline.tsx
   - apps/mobile/components/season/SeasonBib.tsx
   - apps/mobile/components/season/SeasonSheets.tsx
@@ -57,9 +60,12 @@ The runner gives one answer: a flat pace, a UTMB or ITRA index, or a race alread
 
 « Ajouter une course » creates a normal bib at once, visible to its runner only, and a `race_requests` row for the admin. The bib never says "requested". If the request cannot be sent, the race is still added.
 
+When the race exists in the catalog, the admin presses « Relier » on the request (Messages > Demandes de course). The dialog proposes the visible events that look like it, best match first. `link_season_race_request` then turns the bib into a catalog one: the livret and the plan become available, and the status and the goal are kept. If the typed distance is not clearly one of the formats, the bib asks « Quelle distance ? ». The admin is then offered to close the request with a message to the runner. The link is never made without that press: two races often share a name.
+
 ## Gotchas
 
-- A race outside the catalog cannot receive a real time nor a plan, and is not linked automatically when its catalog entry is created.
+- A race outside the catalog cannot receive a real time nor a plan until an admin links it.
+- Adding a race to the catalog does not link it by itself, and « Clôturer » does not either: only « Relier » does.
 - A runner with only an index and no pace sees estimates, but the plan wizard still asks for the pace.
 - Removing the heart deletes the `interested` rows of the event only. A race marked `to_register` or `registered`, or the goal, stays.
 - iOS cannot open a modal over another one: `SeasonSheets` is one sheet with several views. Do not open a second one from it.
