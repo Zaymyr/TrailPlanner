@@ -61,7 +61,7 @@ type Look = ActionButtonVariant | 'closed';
 const STUB_WIDTH: Record<ActionButtonSize, number> = { sm: 36, md: 42, lg: 44 };
 /** A stub without a glyph only carries a punched hole: kept narrow. */
 const BLANK_STUB_WIDTH = 18;
-/** Keeps primary labels clear of the corner rivets. */
+/** Keeps primary labels clear of the liner. */
 const ENAMEL_MIN_PADDING = spacing[5];
 const DESTRUCTIVE_RADIUS = 12;
 /** Same symmetric 12pt family as the destructive outline. */
@@ -74,7 +74,7 @@ const ENAMEL_TRACKING = 0.08;
 
 /**
  * Trail-object actions.
- * - primary: enamelled riveted plate, "j'agis ici". One plate per screen.
+ * - primary: enamelled plate, "j'agis ici". One plate per screen.
  * - secondary: aid-station ticket with a stub, set with a slight hand lean.
  *   The stub shows the `leading` glyph, otherwise a single punched hole
  *   (never a number or other text).

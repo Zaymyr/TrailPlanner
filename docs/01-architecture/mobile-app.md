@@ -1011,3 +1011,4 @@ The `plans` route is named « Ma saison » / “My season” in the bottom tab a
 - `TrailSignButton` is calm since 2026-12-29 (no bolts, grain or worn paint): see [Components](../07-design-system/components.md).
 - Band colours of a season bib: grey (Favori), yellow (À inscrire), forest (Inscrit). Never red, which reads as an error.
 - Tab planks (`TrailTabs`) are calm too since 2026-12-29: no grain or knot.
+- The primary `ActionButton` plate has no rivets and a faint liner since 2026-12-29.

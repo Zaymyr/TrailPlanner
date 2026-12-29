@@ -423,6 +423,7 @@ color, so it survives organizer RaceBook colors:
 Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
 `ActionButton`) means "I act here", and a screen shows at most one plate.
 
+- Since 2026-12-29 the primary plate is calm: no rivets, cream liner at 35 %.
 - `ActionButton` primary is an enamelled riveted plate (forest enamel lit from
   above, cream liner, four rivets, 3-point thickness, uppercase label tracked
   0.08em). Secondary is an aid-station ticket with a stub and dotted
