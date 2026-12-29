@@ -39,6 +39,17 @@ export type MobileTranslations = {
     errorTitle: string;
     notFoundMessage: string;
   };
+  seasonAnnouncement: {
+    badge: string;
+    title: string;
+    bodyWithRaces: string;
+    bodyEmpty: string;
+    pointTimeline: string;
+    pointTime: string;
+    pointGoal: string;
+    actionWithRaces: string;
+    actionEmpty: string;
+  };
   runnerLaunch: {
     badge: string;
     title: string;

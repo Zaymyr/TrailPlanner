@@ -38,6 +38,17 @@ export const en: MobileTranslations = {
     errorTitle: 'This plan could not be opened',
     notFoundMessage: 'Plan not found.',
   },
+  seasonAnnouncement: {
+    badge: 'NEW',
+    title: 'My races is now My season',
+    bodyWithRaces: 'Your races and plans are already there, sorted by date. Nothing is gone.',
+    bodyEmpty: 'One screen to plan your trail year, race after race.',
+    pointTimeline: 'Your races in order, from the last one run to the furthest ahead.',
+    pointTime: 'Your estimated time on every race, as soon as you give your pace.',
+    pointGoal: 'Your registration and your goal of the season, in one tap.',
+    actionWithRaces: 'See my season',
+    actionEmpty: 'Start my season',
+  },
   runnerLaunch: {
     badge: 'PACE YOURSELF 1.0 🎉',
     title: 'It’s official, we’re launching! 🚀',

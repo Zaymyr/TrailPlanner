@@ -320,3 +320,9 @@ The target of a tapped notification opens only once a session exists and the run
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/api/account/merge-guest` also moves the `user_season_races` of the guest with `mergeGuestSeasonRaces`, before the guest is deleted. When both accounts planned the same format, the row of the target account wins.
+
+## Season announcement and the session (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`useSeasonAnnouncement` in `app/_layout.tsx` reads the user id and `created_at` of the session already held by the root layout. It adds no Auth listener and no `getSession()` call. Guest sessions are accounts too and follow the same rule.

@@ -735,6 +735,8 @@ Mobile only. No race name, time, pace or index is sent.
 |---|---|---|
 | `season distance chosen` | a distance is chosen for an event | `event_id`, `race_id`, `source` (season, catalog), `changed` |
 | `season race status updated` | Favori, À inscrire or Inscrit is chosen | `event_id`, `race_id`, `status` |
+| `season announcement shown` | the one-time popup is presented | `has_races` |
+| `season announcement opened` | its button is pressed | `has_races` |
 | `season goal updated` | the goal level of a race is chosen | `event_id`, `race_id`, `is_goal` (main goal), `goal_level` (`main`, `secondary`, `training`) |
 | `season race removed` | a race is removed | `event_id`, `race_id` |
 | `season time estimated` | the runner answers once to get times | `source` (pace, utmb, itra, past_race) |

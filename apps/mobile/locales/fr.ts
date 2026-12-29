@@ -38,6 +38,17 @@ export const fr: MobileTranslations = {
     errorTitle: 'Impossible d’ouvrir ce plan',
     notFoundMessage: 'Plan introuvable.',
   },
+  seasonAnnouncement: {
+    badge: 'NOUVEAU',
+    title: 'Mes courses devient Ma saison',
+    bodyWithRaces: 'Tes courses et tes plans y sont déjà, rangés par date. Rien n’a disparu.',
+    bodyEmpty: 'Un seul écran pour prévoir ton année de trail, course après course.',
+    pointTimeline: 'Tes courses dans l’ordre, de la dernière courue à la plus lointaine.',
+    pointTime: 'Ton temps estimé sur chaque course, dès que tu indiques ton allure.',
+    pointGoal: 'Ton inscription et ton objectif de la saison, en un geste.',
+    actionWithRaces: 'Voir ma saison',
+    actionEmpty: 'Commencer ma saison',
+  },
   runnerLaunch: {
     badge: 'PACE YOURSELF 1.0 🎉',
     title: 'C’est officiel, on se lance ! 🚀',

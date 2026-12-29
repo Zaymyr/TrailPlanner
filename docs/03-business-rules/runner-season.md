@@ -90,3 +90,7 @@ Trail TST (`DEMO_EVENT_ID`) never enters the season, whether it has a heart, a s
 The status of a bib (Favori, À inscrire, Inscrit) is a coloured band down its right edge, full height, with the label reading downwards (`SeasonTape`). It replaced the corner tape after the first phone test.
 
 Colours of the band (2026-12-29, after the phone test): grey for Favori (planned, nothing done yet; red read as a problem), yellow for À inscrire, forest for Inscrit.
+
+## Presentation to returning runners (2026-12-29)
+
+A runner whose account existed before the season sees one popup at the next opening: « Mes courses devient Ma saison », three short points, and one button that opens the tab (« Voir ma saison » when a plan or a favorite exists, « Commencer ma saison » otherwise). It never comes back, whatever the way it was closed. New accounts do not see it.

@@ -138,6 +138,10 @@ related_files:
   - apps/mobile/hooks/useRunnerLaunchAnnouncement.ts
   - apps/mobile/lib/runnerLaunchAnnouncement.ts
   - apps/mobile/lib/runnerLaunchAnnouncement.test.ts
+  - apps/mobile/components/announcements/SeasonAnnouncement.tsx
+  - apps/mobile/hooks/useSeasonAnnouncement.ts
+  - apps/mobile/lib/seasonAnnouncement.ts
+  - apps/mobile/lib/seasonAnnouncement.test.ts
   - apps/mobile/app/(app)/_layout.tsx
   - apps/mobile/components/navigation/AppHeaderTitle.tsx
   - apps/mobile/components/navigation/RootCollapsibleHeader.tsx
@@ -1014,3 +1018,4 @@ The `plans` route is named « Ma saison » / “My season” in the bottom tab a
 - The primary `ActionButton` plate has no rivets and a faint liner since 2026-12-29.
 - The round `IconAction` is a single disc with a thin ring since 2026-12-29 (no inner push button).
 - Goal levels of a season race since 2026-12-29: `SeasonItem.goalLevel` (`main`, `secondary`, `training`), chosen with a second `SegmentedChoice` in `SeasonRacePanel` and written by `useSeason.setGoalLevel`; `GoalFlag secondary` is the small hollow flag. Copy: `season.goalTitle`, `goalMain`, `goalSecondary`, `goalTraining`, `secondaryGoal`.
+- `SeasonAnnouncement` (2026-12-29) presents « Ma saison » once to an account created before `SEASON_ANNOUNCEMENT_RELEASED_AT` (set it to the release day when the season ships). Same eligibility as the launch announcement in `app/_layout.tsx`, shown after it, never with the review or e-mail consent prompts. It is marked seen per account and device when presented. Two wordings: the runner already has a plan or a favorite (demo race excluded), or not.
