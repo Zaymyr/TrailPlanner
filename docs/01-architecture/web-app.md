@@ -920,7 +920,7 @@ Saved plans are handled by `apps/web/app/api/plans/route.ts`. The route:
 - enriches aid stations with nutrition when `fuelTypes` are present;
 - overlays current organizer ravito products from `race_aid_station_products` on GET for plans linked to a `race_id`, without mutating the stored `planner_values`.
 
-Catalog race plan creation is handled by `apps/web/app/api/plans/from-catalog/route.ts`. It copies GPX from `race-gpx` into `plan-gpx`, parses elevation (a race without a GPX starts from its distance, D+ and aid stations, with an empty `elevation_profile` and no `plan_gpx_path`; 409 when the distance or the D+ is unknown), creates `plan_aid_stations`, and copies source station `waterRefill`, `solidRefill`, and `assistanceAllowed` flags into `planner_values.aidStations`. The response is `{ plan, created: true }` only when a row is inserted; an already existing plan for the race is returned as `{ plan }` without the flag.
+Catalog race plan creation is handled by `apps/web/app/api/plans/from-catalog/route.ts`. It copies GPX from `race-gpx` into `plan-gpx`, parses elevation (a race without a GPX starts from its distance, D+ and aid stations, with an empty `elevation_profile` and no `plan_gpx_path`; 409 when the distance or the D+ is unknown), and copies source station `waterRefill`, `solidRefill`, and `assistanceAllowed` flags into `planner_values.aidStations`. The response is `{ plan, created: true }` only when a row is inserted; an already existing plan for the race is returned as `{ plan }` without the flag.
 
 When the source race has organizer station products, the route loads them server-side and stores `planner_values.organizerAidStationProducts` as an import-time fallback snapshot. The same mapping is reused by `/api/plans` GET so saved plans linked to a race receive the current official ravito products at read time. Suggestions are keyed by source station id when available, with a legacy `name|km` fallback, displayed in the planner, shown in the manual product picker for the matching ravito, and kept out of auto-fill by default unless the runner favorites/selects the product or enables the ravito-products auto-fill option.
 
@@ -1378,7 +1378,7 @@ Automatic carousels (2026-11-20): the « Automatisation » card gains a « Carro
 
 `apps/web/app/error.tsx` and `apps/web/app/global-error.tsx` handle uncaught runtime errors (French copy, retry via `reset()`); `global-error.tsx` renders its own `<html>`/`<body>` with inline styles because it replaces the root layout. `app/organizer/error.tsx`, `app/admin/error.tsx` and `app/(planner)/error.tsx` reuse `components/ErrorFallback.tsx` so each segment keeps its layout chrome. Errors are reported through `lib/error-reporting.ts` into the consent-gated `trackGoogleAnalyticsEvent` (event `client error`, fields `source`, `error_name`, `digest` only; never the message or stack), so nothing is sent without cookie consent.
 
-Public routes (`location-search`, `affiliate/[offerId]`, `affiliate/products/[slug]`, `stripe/price`) and the authenticated `plans/from-catalog` and `products/[productId]/image` routes use the DB-backed `checkRateLimitAsync`; the in-memory `checkRateLimit` is only its fallback and remains in use by admin and trial routes.
+Public routes (`location-search`, `stripe/price`) and the authenticated `plans/from-catalog` and `products/[productId]/image` routes use the DB-backed `checkRateLimitAsync`; the in-memory `checkRateLimit` is only its fallback and remains in use by admin and trial routes.
 
 ## Marketing pages CRO pass (2026-11-22)
 

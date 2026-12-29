@@ -72,13 +72,11 @@ related_files:
   - apps/web/app/organizer/_components/dashboard/helpers.test.ts
   - apps/web/app/organizer/_components/dashboard/event-format-editors.tsx
   - apps/web/app/api/race-catalog/route.ts
-  - apps/web/components/GpxAidStationImporter.tsx
   - supabase/migrations/20260928090816_correct_bibracte_ultra_druides_aid_stations.sql
 related_tables:
   - races
   - race_aid_stations
   - race_plans
-  - plan_aid_stations
   - race_aid_station_products
 ---
 
@@ -186,10 +184,9 @@ Catalog-derived plans remain reusable course facts, but, when runner monetisatio
 6. Parses GPX and builds elevation profile.
 7. Copies GPX to `plan-gpx`, falling back to upload when Supabase copy fails.
 8. Creates `race_plans` with `race_id`, `catalog_race_updated_at_at_import`, `plan_gpx_path`, and `plan_course_stats`.
-9. Inserts plan-specific `plan_aid_stations`.
-10. Copies source station service flags into `planner_values.aidStations` as `waterRefill`, `solidRefill`, and `assistanceAllowed`.
-11. Stores source station ids as `sourceAidStationId` when available so planner product suggestions can match by id before falling back to `name|km`.
-12. Stores organizer ravito product suggestions in `planner_values.organizerAidStationProducts` as a fallback snapshot when source station-product links exist. Saved plans linked to `race_id` later receive current source suggestions through `/api/plans` GET.
+9. Copies source station service flags into `planner_values.aidStations` as `waterRefill`, `solidRefill`, and `assistanceAllowed`.
+10. Stores source station ids as `sourceAidStationId` when available so planner product suggestions can match by id before falling back to `name|km`.
+11. Stores organizer ravito product suggestions in `planner_values.organizerAidStationProducts` as a fallback snapshot when source station-product links exist. Saved plans linked to `race_id` later receive current source suggestions through `/api/plans` GET.
 
 ## Public Course Preview
 
@@ -220,7 +217,7 @@ Public station markers on the route and profile consume only the web summary pro
 
 `DELETE` requires the same organizer access and an existing source path. It first clears the GPX path/hash, bounds, start coordinate, and altitude extrema on the race, disables both RaceBook GPX visuals, invalidates the RaceBook cache, then removes the private `race-gpx` object. It deliberately preserves distance, D+/D-, existing `race_aid_stations`, and saved-plan snapshots. A Storage cleanup failure is logged after the database reference has been removed so an orphaned private object can never keep the deleted GPX visible to runners.
 
-Existing saved plans are not rewritten after organizer GPX replacement. They keep their copied `plan-gpx` object, `elevation_profile`, `planner_values`, and `plan_aid_stations`.
+Existing saved plans are not rewritten after organizer GPX replacement. They keep their copied `plan-gpx` object, `elevation_profile` and `planner_values`.
 
 For a brand-new organizer format, the add-format dashboard also uses the shared parser client-side as soon as a GPX file is selected. That preview step pre-fills distance, elevation gain, and elevation loss before the race row exists, while the format date inherits the selected canonical edition and the effective event location is persisted unless an explicit override is enabled. The visible official-source field is independent from GPX and is required by the catalog minimum. After the format is created with its `edition_id`, the pending file is uploaded through the existing GPX route so the same stats are persisted and eligible waypoint ravitos can be created.
 
@@ -255,17 +252,6 @@ The viewer is read-only. Missing GPX is an explicit empty state and neither pars
 The animation engine derives a separate, regularly spaced camera path from cumulative GPX distance and caps it at 2,500 samples. The displayed GeoJSON still contains every original ordered point. Missing camera elevation is interpolated from valid GPX elevations, then completed from loaded Mapbox terrain when necessary; neither result is persisted or written back to the GPX.
 
 Playback, progressive route reveal, and the 9:16/16:9 switch are presentation-only. Seeking calculates the camera and runner marker directly from elapsed time and cumulative distance, while compatibility satellite and Standard Satellite reuse the same complete DTO, projected aid stations and persisted race metrics.
-
-## Review Flow Conflict
-
-`apps/web/components/GpxAidStationImporter.tsx` contains logic for updating existing race aid stations from GPX:
-
-- match by normalized name;
-- match by distance tolerance around 1.5 km;
-- delete unmatched stations when no linked plans exist;
-- mark stations as `needs_review` when linked plans exist.
-
-<!-- CONFLICT: this component references race_aid_stations.needs_review, race_aid_stations.last_gpx_import_at, and plan_aid_stations.race_aid_station_id, but visible migrations in this repo do not create those columns. -->
 
 ## Gotchas
 

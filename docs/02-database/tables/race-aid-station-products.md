@@ -164,3 +164,9 @@ No change to this table from the new-plan automatic fill (2026-11-30): it keeps 
 Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/race-catalog/[id]/course` (distance, D+, elevation profile and waypoint aid stations parsed server-side, no coordinates) instead of the raw GPX; the raw `GET /api/race-catalog/[id]/gpx` answers 404 unless `organizer_details.gpxDisplay.allowDownload` is `true`. `POST /api/plans/from-catalog` is unchanged (it now imports `mapWaypointsToAidStations` from `lib/race-gpx-course.ts`).
 
 Plans of races without a GPX (2026-12-27): organizer ravito products follow the same path when the race has no GPX. No schema or RLS change. See [Plan Storage](../../03-business-rules/plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).
+
+## Catalog plan creation (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](plan-aid-stations.md)). The product suggestions copied at creation are unchanged.

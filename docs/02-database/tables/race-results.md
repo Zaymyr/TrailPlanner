@@ -48,3 +48,9 @@ The real result a runner types after a race. One row per runner and race format.
 - [Schema Overview](../schema-overview.md)
 - [RLS Policies](../rls-policies.md)
 - [Relationships](../relationships.md)
+
+## Guest merge (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`guest-merge.ts` no longer moves `nutrition_plans`, a table that never had a row. The merge of race results is unchanged.

@@ -34,13 +34,11 @@ related_files:
   - apps/web/lib/organizer-dashboard-details.ts
   - apps/web/lib/plan-share-race-context.ts
   - apps/mobile/app/(app)/plan/followed/[id].tsx
-  - apps/web/components/GpxAidStationImporter.tsx
 related_tables:
   - race_aid_stations
   - race_aid_station_products
   - race_relay_points
   - races
-  - plan_aid_stations
 ---
 
 # `race_aid_stations`
@@ -83,8 +81,6 @@ The shared organizer-details schema adds nullable third-party bib-pickup conditi
 | `order_index` | `int` | not null, default `0` | Sort order within the race. |
 | `organizer_details` | `jsonb` | nullable, added by `20260618160000_add_organizer_dashboard_details.sql` | Organizer-managed progressive station details. |
 
-<!-- CONFLICT: apps/web/components/GpxAidStationImporter.tsx references race_aid_stations.needs_review and race_aid_stations.last_gpx_import_at, but visible migrations in this repo do not create those columns. -->
-
 ## Foreign Keys
 
 - `race_id -> public.races(id)` after the `race_catalog` to `races` rename.
@@ -115,7 +111,7 @@ Summary:
 - Admin catalog image decoding completes before any GPX upload, parent-row insert, or station insert, so an invalid raster cannot leave partial race/station data.
 - User-imported station parents are private, non-live, non-published, and detached from organizer event/edition scope at their initial insert; owner station writes cannot be used to publish the parent.
 - Authenticated race reads include the caller's private parent race alongside public/live catalog races, so its source aid stations remain reachable in planning flows without relaxing public visibility.
-- When a plan is created from catalog, water availability is copied into `plan_aid_stations`, while water, solid, and assistance flags are copied into `race_plans.planner_values.aidStations`.
+- When a plan is created from catalog, water, solid, and assistance flags are copied into `race_plans.planner_values.aidStations`.
 - If a race has no aid stations, import code may derive stations from GPX waypoints.
 - Derived or imported source aid stations do not by themselves make a race eligible for the mobile Racebook entry point.
 - Existing code attempts to avoid destructive deletion when linked plan stations exist, but the link column is not visible in migrations.

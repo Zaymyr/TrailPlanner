@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-29 — Retirer d'abord le code, supprimer les tables plus tard
+
+**Contexte.** `plan_aid_stations` était écrite à chaque plan et jamais relue. `nutrition_plans` est vide. `affiliate_offers` n'a qu'une ligne, et ses trois adresses n'étaient appelées ni par le site ni par l'appli.
+
+**Décision.** Le code qui s'en sert disparaît maintenant : l'écriture des ravitos en double, les trois adresses d'affiliation, un composant et un module jamais affichés. Les tables, elles, restent. Leur suppression fera l'objet d'une autre PR, au plus tôt deux semaines après la mise en production.
+
+**Conséquence.** Les ravitos d'un plan ne vivent que dans `race_plans.planner_values`. Revenir en arrière reste possible tant que les tables existent. Détail : [plan-aid-stations.md](../02-database/tables/plan-aid-stations.md).
+
 ## 2026-12-28 — Après la course : le temps réel fait revenir le coureur
 
 **Contexte.** Au 28 décembre, 13 coureurs sur 530 ont un plan sur un deuxième événement, et aucun résultat n'était enregistré. Les rappels envoyés par le serveur échouaient chaque jour depuis fin septembre.

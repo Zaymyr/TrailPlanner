@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const guestOwnedReferences = [
   ["race_plans", "user_id"],
-  ["nutrition_plans", "user_id"],
   ["races", "created_by"],
   ["products", "created_by"],
   ["race_requests", "user_id"],

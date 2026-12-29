@@ -10,7 +10,6 @@ related_files:
   - apps/web/app/api/plans/from-catalog/route.ts
   - apps/web/app/api/plans/from-catalog/route.test.ts
   - apps/web/lib/organizer-aid-station-products.ts
-  - apps/web/components/GpxAidStationImporter.tsx
 related_tables:
   - plan_aid_stations
   - race_plans
@@ -26,7 +25,7 @@ Aid-station needs can appear in a free preview as aggregate requirements. Editab
 
 ## Purpose
 
-`plan_aid_stations` stores the aid station snapshot attached to a saved plan. These rows let a plan preserve or edit aid station data independently from the source race catalog.
+**Retired on 2026-12-29: nothing writes or reads this table any more.** It held a copy of the aid stations of a plan, written at creation and never read back; the planner reads `race_plans.planner_values.aidStations`. The table and its old rows stay in place until a later migration drops them. Do not build anything on it.
 
 ## Key Concepts
 
@@ -48,8 +47,6 @@ Aid-station needs can appear in a free preview as aggregate requirements. Editab
 | `notes` | `text` | nullable | Free-form station notes. |
 | `order_index` | `int` | not null, default `0` | Sort order within the plan. |
 
-<!-- CONFLICT: apps/web/components/GpxAidStationImporter.tsx references plan_aid_stations.race_aid_station_id, but no visible migration in this repo adds that column. Verify live schema before relying on it. -->
-
 ## Foreign Keys
 
 - `plan_id -> public.race_plans(id) on delete cascade`
@@ -70,10 +67,9 @@ Summary:
 ## Business Invariants
 
 - `plan_id` must point to a saved plan owned by the acting user under RLS.
-- `race_aid_station_id` should be treated as uncertain until the schema conflict is resolved.
+- `race_aid_station_id` exists in production (nullable, `ON DELETE SET NULL`), with no visible creating migration.
 - Plan stations can diverge from `race_aid_stations`; they are plan-specific.
-- Catalog imports write plan stations after creating the parent plan and roll back best-effort on failure. Stations are written only when the plan is inserted (`created: true`); an existing plan returned by the route keeps its rows.
-- Catalog imports copy only `water_available` into this table; `solidRefill` and `assistanceAllowed` are planner JSON fields.
+- Catalog imports wrote these rows until 2026-12-29; they now write `planner_values` only.
 - Organizer station-product suggestions are not stored in `plan_aid_stations`; imported plans keep a fallback snapshot in `race_plans.planner_values.organizerAidStationProducts`, and `/api/plans` can overlay current source suggestions for plans with `race_id`.
 
 ## Common Queries
