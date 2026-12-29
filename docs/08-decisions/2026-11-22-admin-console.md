@@ -305,3 +305,9 @@ No new screen. `POST /api/admin/products/import-images` (admin-only, `requireAdm
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/admin/system/automation` lists the daily SQL job `rate-limit-entries-purge` (« Purge des compteurs anti-abus », no manual run). No screen or route of the console changes.
+
+## Race request link (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The audit gains the action `race-request.link`, in the `support` family. The decision is unchanged.

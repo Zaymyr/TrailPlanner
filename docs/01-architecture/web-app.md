@@ -1603,3 +1603,9 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `hasRoute` (« parcours » in the course page titles, `isThinRace`) reads `gpx_storage_path` or the legacy `gpx_path`. Nine web-public formats had a `gpx_path` without any stored file: migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears it, and the edition clone of `/api/admin/organizer-claims` no longer writes one. `SCHEDULED_TASKS` (`lib/admin-system-health.ts`) names the new daily job `rate-limit-entries-purge`.
+
+## Linking a requested race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Admin > Messages > Demandes de course shows whether a request is a bib of a runner season (`seasonLink`). « Relier » opens `AdminRaceRequestLinkDialog`: `GET /api/admin/race-requests/link` proposes visible events ranked by `lib/season-request-link.ts`, `POST` calls `link_season_race_request`. Rules: [Runner Season](../03-business-rules/runner-season.md).
