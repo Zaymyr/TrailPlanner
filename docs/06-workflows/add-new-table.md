@@ -2,7 +2,7 @@
 title: Add New Table
 # RaceBook request (2026-12-28): no table added, runner requests are not stored; this workflow is unchanged.
 scope: workflow
-last_verified: 2026-12-08
+last_verified: 2026-12-29
 # Complete list reads (2026-12-24): PostgREST cuts any response at 1,000 rows; read a table that can outgrow it with `readAllRowsById` (`apps/web/lib/supabase-paged-read.ts`).
 # Favorite analytics (2026-12-17): schema-overview notes `event_name` on mobile `race favorite updated`; no table workflow change.
 # Supporter onboarding (2026-11-18): schema-overview lists the new `user_profiles.supporter_onboarding_status` column; no new table.
@@ -157,7 +157,7 @@ The organizer entitlement/payment pair is the current service-only projection-pl
 `racebook_publications` additionally demonstrates immutable JSON history with optimistic revision checks, exact retention, restoration-as-a-new-version, and asset cleanup that is queued only after all retained references disappear.
 For visibility-gated aggregate RPCs such as sponsor impressions, select an existing row that already satisfies the production publication invariants. Do not force an arbitrary fixture live when completeness or parent-visibility triggers are designed to reject that transition.
 
-Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account.
+Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account. Since 2026-12-29 its `race_id` is `on delete set null` with a snapshot written by a trigger: do the same for anything a runner typed, so that a catalog deletion never erases it.
 
 ## Do Not
 

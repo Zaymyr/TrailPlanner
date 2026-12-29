@@ -2,7 +2,7 @@
 # Startup update screen (2026-12-28): the root layout shows the update steps, limits the check to 2.5 s and lets the runner skip a long download (see mobile-app.md); session bootstrap and listeners are unchanged.
 title: Auth Flows
 scope: auth
-last_verified: 2026-12-17
+last_verified: 2026-12-29
 # First-launch language (2026-12-27): on a first launch the root route guard waits for the language choice before creating the guest session; sign-in, conversion and callback logic are unchanged.
 # Account deletion (2026-12-24): `DELETE /api/account/delete` keeps shared catalog rows without their creator and can be retried.
 # Consent popup (2026-12-17): e-mail sign-ups always send `marketing_email_consent_shown: "true"` so no consent popup follows them; OAuth sign-ups see the popup once.
@@ -301,7 +301,7 @@ Guest account sheet (2026-11-29): the Premium price now opens the same branded s
 
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-`/api/account/merge-guest` copies the `race_results` of the guest with `mergeGuestRaceResults` before the guest Auth user, and so its rows, are deleted. When both accounts answered for the same race, the answer of the real account is kept. Test: `apps/web/lib/guest-merge.test.ts`. See [race_results](../02-database/tables/race-results.md).
+`/api/account/merge-guest` copies the `race_results` of the guest with `mergeGuestRaceResults` before the guest Auth user, and so its rows, are deleted. When both accounts answered for the same race, the answer of the real account is kept. Results whose race was deleted (`race_id` null) change owner directly. Test: `apps/web/lib/guest-merge.test.ts`. See [race_results](../02-database/tables/race-results.md).
 
 ## Notification taps that start the app (2026-12-29)
 

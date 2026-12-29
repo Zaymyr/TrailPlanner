@@ -2,7 +2,7 @@
 title: Schema Overview
 # RaceBook request (2026-12-28): the mobile catalog query also reads `race_events.slug` and `website_url` (already public) to prepare the mail; no table, column or RLS change.
 scope: database
-last_verified: 2026-12-08
+last_verified: 2026-12-29
 # Complete catalogue reads (2026-12-24): PostgREST cuts any response at 1,000 rows, so catalogue lists are read page by page on `id` (`lib/supabase-paged-read.ts`) and sorted in code; `getPublicRaces` throws `PublicRacesUnavailableError` instead of returning a partial or empty list. No schema, RLS or visibility rule changes.
 # Favorite analytics (2026-12-17): mobile `race favorite updated` now also sends the catalog `event_name`; no read, schema or RLS change.
 # Supporter onboarding (2026-11-18): `user_profiles.supporter_onboarding_status` (migration 20261118200000) joins the Plan/RaceBook statuses; the mobile guided catalog gains a `supporter` mode over the same public event list, no other table or RLS change.
@@ -271,7 +271,7 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `race_event_organizers` | Approved event-scoped organizer memberships plus each member's dashboard-onboarding completion. |
 | `race_event_updates` | Manual organizer announcements stored as runner-visible event history. |
 | `race_event_update_reads` | Owner-scoped receipts recording which organizer announcements a runner has seen. |
-| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format. |
+| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format, kept with a snapshot when the format is deleted. |
 | `racebook_gear_checks` | Owner-scoped per-format equipment checks used by the mobile RaceBook checklist. |
 | `race_events` | Event grouping table used by code; creation migration is not visible in this repo; organizer details are a nullable JSONB extension and explicit normalized geography supports future catalog filters. |
 | `race_event_editions` | Canonical yearly start/end date ranges and mobile catalog visibility for organizer events, with one current edition per event. |

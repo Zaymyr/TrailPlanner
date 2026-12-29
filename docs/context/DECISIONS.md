@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-29 — Un temps de course survit à la course
+
+**Contexte.** `race_results` s'effaçait en cascade avec le format. Un organisateur qui supprimait un format ou une édition effaçait donc les temps saisis par les coureurs. La table était encore vide.
+
+**Décision.** Un résultat n'est effacé que par le coureur ou avec son compte. Quand la course disparaît du catalogue, le résultat reste avec son nom, sa date, sa distance et son D+.
+
+**Conséquence.** L'appli installée continue d'envoyer ses résultats sans changement. Un résultat sans course du catalogue ne peut pas encore être saisi : ce choix appartient à « Ma saison ». Détail : [race-results.md](../02-database/tables/race-results.md).
+
 ## 2026-12-28 — Après la course : le temps réel fait revenir le coureur
 
 **Contexte.** Au 28 décembre, 13 coureurs sur 530 ont un plan sur un deuxième événement, et aucun résultat n'était enregistré. Les rappels envoyés par le serveur échouaient chaque jour depuis fin septembre.

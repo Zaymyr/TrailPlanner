@@ -23,17 +23,26 @@ export async function moveGuestOwnedReferences(
 
 /**
  * Race results are unique per runner and race, so they cannot be moved with a plain owner update: when both
- * accounts answered for the same race, the answer of the real account is kept.
+ * accounts answered for the same race, the answer of the real account is kept. Results whose race was deleted
+ * have no `race_id` left to conflict on: their rows change owner, snapshot included.
  */
 export async function mergeGuestRaceResults(
   adminClient: SupabaseClient,
   sourceUserId: string,
   targetUserId: string
 ) {
+  const { error: detachedError } = await adminClient
+    .from("race_results")
+    .update({ user_id: targetUserId })
+    .eq("user_id", sourceUserId)
+    .is("race_id", null);
+  if (detachedError) throw detachedError;
+
   const { data, error } = await adminClient
     .from("race_results")
     .select("race_id, status, finish_minutes, stop_minutes, planned_minutes, created_at, updated_at")
-    .eq("user_id", sourceUserId);
+    .eq("user_id", sourceUserId)
+    .not("race_id", "is", null);
   if (error) throw error;
   if (!data?.length) return;
 
