@@ -1,5 +1,5 @@
 -- Owner-only season races: privileges, policies, own request, snapshot at race deletion.
--- Run after 20261229160000_add_user_season_races.sql in a privileged test database.
+-- Run after 20261229170000_add_season_secondary_goal.sql in a privileged test database.
 
 begin;
 
@@ -147,12 +147,20 @@ begin
   -- The right edition and distance, merged with the bib the runner already made from the catalog.
   update public.user_season_races set distance_km = 41, status = 'to_register' where user_id = runner;
   insert into public.user_season_races (user_id, race_id, status, event_name) values (runner, long_race, 'registered', 'Village trail');
+  -- A main goal wins over a secondary one when two bibs become one.
+  update public.user_season_races set is_secondary_goal = true where user_id = runner and race_id = long_race;
   outcome := public.link_season_race_request(request_id, event_row_id);
   select * into strict linked from public.user_season_races where user_id = runner;
   if outcome <> 'linked' or linked.race_id <> long_race or linked.status <> 'registered' or not linked.is_goal
-    or linked.race_date <> date '2027-05-08' then
+    or linked.is_secondary_goal or linked.race_date <> date '2027-05-08' then
     raise exception 'Unexpected link: % %.', outcome, linked;
   end if;
+
+  begin
+    update public.user_season_races set is_secondary_goal = true where user_id = runner;
+    raise exception 'A race was both the main and a secondary goal.' using errcode = 'P0003';
+  exception when check_violation then null;
+  end;
 end;
 $$;
 
