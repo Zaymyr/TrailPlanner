@@ -230,7 +230,7 @@ The narrowing write sets `edition_year` together with `start_date` and `end_date
 
 - `rate_limit_entries`
 - `check_and_increment_rate_limit`
-- `purge_expired_rate_limit_entries`
+- `purge_expired_rate_limit_entries`, called daily at 04:33 UTC by the pg_cron job `rate-limit-entries-purge` since `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` (nothing called it before)
 
 `apps/web/lib/http.ts` uses `checkRateLimitAsync` for DB-backed rate limiting when service config is available and falls back to in-memory rate limiting in local or failure scenarios.
 

@@ -288,3 +288,9 @@ Presentation only (checklist, grouped Actions menu), see [Organizer Race Managem
 <!-- NEEDS REVIEW: 2026-12-26 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Presentation only (text sizes, touch targets, mobile header), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#organizer-mobile-header-and-touch-targets-2026-12-26). No change to this document's subject.
+
+## Clones no longer announce a missing GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The clone of an approved edition request no longer invents a GPX path. No change to claims. See [Organizer Race Management](../../03-business-rules/organizer-race-management.md#clones-no-longer-announce-a-missing-gpx-2026-12-29).

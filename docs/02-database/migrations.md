@@ -170,6 +170,8 @@ related_tables:
 
 `20260930104930_remove_personal_race_creation.sql` retires runner-owned standalone race creation by restricting `races_insert` to trusted administrators. Legacy owner update/delete policies remain available for cleanup, and organizer authoring continues through service-role routes. The privileged-access rollback test now asserts that a normal authenticated user cannot insert even a private standalone race. The repository version matches the production migration-history entry; its recorded statement and the effective `races_insert` policy were verified before reconciling the filename.
 
+`20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears `races.gpx_path` / `gpx_hash` where neither a canonical path nor a stored file exists (18 formats on 2026-12-29, 9 of them public on the web), and schedules `rate-limit-entries-purge`. The Livret draft trigger is disabled during that update, in the same transaction, so that no published Livret is shown as modified.
+
 `20261228100000_add_race_results.sql` adds the owner-only real results typed after a race. It must be applied before the `push-reminders` Edge Function that reads the table is deployed.
 
 `20260924140119_add_racebook_gear_checks.sql` adds the owner-scoped, per-format RaceBook equipment checklist. Authenticated clients receive only select/insert/delete grants under matching `auth.uid()` policies; `anon` receives none, and the composite key makes repeated checks idempotent. `supabase/tests/racebook_gear_checks.sql` verifies RLS, privileges, policies, and both cascading parents.

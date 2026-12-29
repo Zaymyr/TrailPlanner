@@ -29,6 +29,7 @@ Vercel n’appelle jamais les crons de `vercel.json` en production (voir [DECISI
 | `event-geography` | 04:27 | Position et codes INSEE des événements français qui n’en ont pas (geo.api.gouv.fr, sans clé) |
 | `push-reminders-daily` | 09:00 | Rappels push (Edge Function) |
 | `transactional-email-log-purge` | 04:23 | Purge du journal des e-mails (> 90 j, SQL seul) |
+| `rate-limit-entries-purge` | 04:33 | Purge des compteurs anti-abus expirés (`rate_limit_entries`, SQL seul) |
 | `cron-job-run-details-purge` | 04:41 | Purge de l’historique pg_cron (`cron.job_run_details` > 7 j, SQL seul) |
 
 Suivi : `/admin/system/automation` (dernier passage, durée, statut, échecs 24 h, message, et « Que faire ? » pour chaque tâche en échec ou en retard) ; une tâche inconnue de la console a été créée à la main dans Supabase → Database → Cron Jobs : la supprimer ou la versionner dans une migration ; relance manuelle d’une tâche pg_net : `/admin/system/maintenance`. Détail : [Admin system health functions](../02-database/admin-system-health-functions.md).

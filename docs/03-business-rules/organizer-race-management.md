@@ -980,3 +980,9 @@ Plans of races without a GPX (2026-12-27): a format whose organizer gave a dista
 <!-- NEEDS REVIEW: 2026-12-28 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView. Nothing changes for the organizer.
+
+## Clones no longer announce a missing GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A format cloned by `approveEditionRequest` (`apps/web/app/api/admin/organizer-claims/route.ts`) starts with `gpx_path`, `gpx_hash`, `gpx_storage_path` and `gpx_sha256` null. They are filled only after the source file has been copied. It used to receive an invented `organizer/<event>/<race>.gpx` path, which the public pages read as a route. Migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears the paths already stored without a file, without marking any Livret as modified.
