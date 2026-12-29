@@ -9,8 +9,8 @@ import { Text } from '../themed/Text';
 const TAPE: Record<SeasonStatus, { background: string; ink: string }> = {
   registered: { background: colors.brand.forest, ink: colors.text.inverse },
   to_register: { background: colors.trail.tapeBannerBorder, ink: colors.text.primary },
-  // Not red: a heart is a wish, and red read as a problem.
-  interested: { background: colors.brand.border, ink: colors.brand.forest },
+  // Grey: planned, nothing done yet. Never red, which read as a problem.
+  interested: { background: colors.border.strong, ink: colors.text.primary },
 };
 
 export const SEASON_BAND_WIDTH = 24;
