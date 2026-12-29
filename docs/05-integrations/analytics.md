@@ -746,3 +746,18 @@ Mobile only. No race name, time, pace or index is sent.
 | `season race added` | a race missing from the catalog is added | `source` (manual), `status`, `has_course` |
 
 Reading: `season time estimated` -> `plan created`. Rules: [Runner Season](../03-business-rules/runner-season.md).
+
+## Courses around a town and map events (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Four mobile events, all sent from `catalog.tsx`:
+
+| Event | Properties |
+| --- | --- |
+| `catalog place selected` | `radius_km` |
+| `catalog map opened` | `event_count`, `has_place` |
+| `catalog map marker opened` | `event_count` |
+| `catalog map event opened` | `event_id`, `event_name` |
+
+Never add the town, its coordinates or the typed text: they say where the runner lives.

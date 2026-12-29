@@ -1,5 +1,7 @@
-export const CATALOG_RADII_KM = [25, 50, 100, 200] as const;
-export const DEFAULT_CATALOG_RADIUS_KM = 100;
+import type { CatalogRadiusKm } from "@trailplanner/shared";
+
+export { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM } from "@trailplanner/shared";
+
 /** `lieu` of a search around the visitor instead of a town. */
 export const OWN_POSITION_LABEL = "Ma position";
 
@@ -7,6 +9,6 @@ export const OWN_POSITION_LABEL = "Ma position";
 export type CatalogLocation = {
   lat: number;
   lng: number;
-  radiusKm: (typeof CATALOG_RADII_KM)[number];
+  radiusKm: CatalogRadiusKm;
   label: string | null;
 };

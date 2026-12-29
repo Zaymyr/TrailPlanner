@@ -138,3 +138,9 @@ Catalog banner and plan wall return (2026-11-29): the upcoming-race banner of `c
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `catalog.tsx` opens « Quelle distance ? » after a favorite. The organizer updates, their reads and their display are unchanged.
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Display only for this domain. The mobile catalogue also reads `race_events.location_city`, `location_latitude` and `location_longitude` to search around a town and draw a map. No schema, RLS, visibility or write change. See [Mobile App](../../01-architecture/mobile-app.md#courses-around-a-town-and-on-a-map-2026-12-29).

@@ -71,6 +71,10 @@ type RaceEventSummaryCardProps<T extends RaceEventSummaryRace> = {
   variant?: 'default' | 'catalog';
   /** `catalog` only: title lines counted by `getCatalogCardLayout`, which also sets the row height. */
   nameLines?: 1 | 2;
+  /** `catalog` only: distance to the town searched around, on the figures line so the height never changes. */
+  proximityLabel?: string | null;
+  /** Spoken form of `proximityLabel`. */
+  proximityAccessibilityLabel?: string | null;
   onToggleFavorite?: () => void;
   onOpenFormats: () => void;
 };
@@ -132,6 +136,8 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
   demoBadgeLabel = null,
   variant = 'default',
   nameLines = 2,
+  proximityLabel = null,
+  proximityAccessibilityLabel = null,
   onToggleFavorite,
   onOpenFormats,
 }: RaceEventSummaryCardProps<T>) {
@@ -201,7 +207,7 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
 
   return (
     <Pressable
-      accessibilityLabel={`${event.name}. ${viewFormatsLabel}`}
+      accessibilityLabel={[event.name, proximityAccessibilityLabel ?? proximityLabel, viewFormatsLabel].filter(Boolean).join('. ')}
       accessibilityRole="button"
       onPress={onOpenFormats}
       style={({ pressed }) => [styles.card, isCatalogVariant && styles.fill, pressed && styles.cardPressed]}
@@ -283,10 +289,13 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
         // The whole card opens the formats: one compact mono line with a chevron replaces the sign.
         <View>
           <View style={styles.compactRow}>
-            <DataText numberOfLines={1} size="sm" style={styles.compactLine} tone="brand" weight="semibold">
+            <DataText adjustsFontSizeToFit={Boolean(proximityLabel)} minimumFontScale={0.8} numberOfLines={1} size="sm" style={styles.compactLine} tone="brand" weight="semibold">
               {catalogFiguresLine}
             </DataText>
-            <Ionicons color={Colors.brandPrimary} name="chevron-forward" size={16} />
+            {/* The distance takes the chevron's place: both would cut the figures on a narrow phone. */}
+            {proximityLabel
+              ? <Text numberOfLines={1} style={[styles.meta, styles.proximity]} weight="semibold">{proximityLabel}</Text>
+              : <Ionicons color={Colors.brandPrimary} name="chevron-forward" size={16} />}
           </View>
           {catalogSingleName ? (
             <Text style={styles.supportText} numberOfLines={1}>{catalogSingleName}</Text>
@@ -403,6 +412,10 @@ const styles = StyleSheet.create({
   compactLine: {
     flexShrink: 1,
     lineHeight: CATALOG_FIGURES_LINE_HEIGHT,
+  },
+  proximity: {
+    flexShrink: 0,
+    marginLeft: 'auto',
   },
   meta: {
     fontSize: 13,

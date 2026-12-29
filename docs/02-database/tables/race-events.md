@@ -584,3 +584,9 @@ The clone of an approved edition request no longer invents a GPX path. No event 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 « Ma saison » and the « Quelle distance ? » sheet of the catalog read the event and its formats under the existing policies. Nothing is written. Rules: [Runner Season](../../03-business-rules/runner-season.md).
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The mobile catalogue now selects `location_city`, `location_latitude` and `location_longitude` (`EVENT_CATALOG_SELECT`) with the anonymous key. The app compares them with the chosen town on the device. An event without a position is hidden while a town is chosen and never drawn on the map: the `event-geography` job fills it the next day. No schema, RLS or write change.

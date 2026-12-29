@@ -606,3 +606,9 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29). `hasRoute` is true only when `gpx_storage_path` is set.
+
+## Same search around a town in the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The mobile Courses tab applies the rules of `/courses`: same radii, straight-line distance to the town of the event, town rounded to two decimals, events without a position left out and counted. One difference is deliberate: the app keeps the date order, the web lists the nearest first. The rules are shared in `packages/shared/src/catalog-map.ts` and `geo-distance.ts`.
