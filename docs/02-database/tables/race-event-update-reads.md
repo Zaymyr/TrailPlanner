@@ -131,3 +131,9 @@ Catalog list grouping (2026-11-29, app UX audit lot C): the Courses list regroup
 The catalog's synthetic « Autres courses » group (`__orphans__`) is not a `race_events` row: it shows no favorite heart, so it can never be followed and has no update targets or read receipts.
 
 Catalog banner and plan wall return (2026-11-29): the upcoming-race banner of `catalog.tsx` is built from favorite events only, and the guest plan wall opened from an event sheet returns to the catalog with that sheet reopened (`eventId` and `sheet` route params); no query, table or write changes.
+
+## Catalog change without effect here (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`catalog.tsx` opens « Quelle distance ? » after a favorite. The organizer updates, their reads and their display are unchanged.

@@ -1,0 +1,78 @@
+import { colors, radius } from '@pace-yourself/design-system';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Path, Rect } from 'react-native-svg';
+
+import type { SeasonStatus } from '../../lib/season';
+import { DataText } from '../themed/DataText';
+import { Text } from '../themed/Text';
+
+const TAPE: Record<SeasonStatus, { background: string; ink: string }> = {
+  registered: { background: colors.brand.forest, ink: colors.text.inverse },
+  to_register: { background: colors.trail.tapeBannerBorder, ink: colors.text.primary },
+  interested: { background: colors.trail.tapeRed, ink: colors.text.inverse },
+};
+
+/** Course tape across the top-right corner of a bib: the registration status. The bib speaks it. */
+export function SeasonTape({ status, label }: { status: SeasonStatus; label: string }) {
+  const tone = TAPE[status];
+  return (
+    <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.tapeCorner}>
+      <View style={[styles.tape, { backgroundColor: tone.background }]}>
+        <Text maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.tapeLabel, { color: tone.ink }]} weight="bold">
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+/** Flag planted on the trail at the date of the objective. */
+export function GoalFlag() {
+  return (
+    <Svg height={30} width={24}>
+      <Rect fill={colors.trail.signPost} height={29} rx={1} width={2.5} x={1} y={1} />
+      <Path d="M4 2 L22 8 L4 14 Z" fill={colors.accent.amber} />
+    </Svg>
+  );
+}
+
+/** Real time stamped on the bib of a race already run. */
+export function TimeStamp({ children }: { children: string }) {
+  return (
+    <View style={styles.stamp}>
+      <DataText maxFontSizeMultiplier={1.2} style={styles.stampTime} weight="bold">{children}</DataText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tapeCorner: {
+    position: 'absolute',
+    top: -1,
+    right: -1,
+    width: 84,
+    height: 84,
+    overflow: 'hidden',
+    borderTopRightRadius: radius.xl,
+  },
+  tape: {
+    position: 'absolute',
+    top: 20,
+    right: -42,
+    width: 140,
+    height: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '45deg' }],
+  },
+  tapeLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.3 },
+  stamp: {
+    borderWidth: 2,
+    borderColor: colors.brand.forest,
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    transform: [{ rotate: '-4deg' }],
+  },
+  stampTime: { fontSize: 16, lineHeight: 20, color: colors.brand.forest },
+});

@@ -314,3 +314,9 @@ The target of a tapped notification opens only once a session exists and the run
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `nutrition_plans` left the list of tables moved from a guest to an account (0 rows ever, to be dropped later).
+
+## Guest season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/api/account/merge-guest` also moves the `user_season_races` of the guest with `mergeGuestSeasonRaces`, before the guest is deleted. When both accounts planned the same format, the row of the target account wins.

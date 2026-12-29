@@ -110,6 +110,7 @@ related_files:
   - apps/mobile/app/(app)/catalog.tsx
   - apps/mobile/components/race/RaceEventSummaryCard.tsx
 related_tables:
+  - user_season_races
   - race_course_terrain
   - race_plans
   - plan_share_links
@@ -272,6 +273,7 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `race_event_updates` | Manual organizer announcements stored as runner-visible event history. |
 | `race_event_update_reads` | Owner-scoped receipts recording which organizer announcements a runner has seen. |
 | `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format, kept with a snapshot when the format is deleted. |
+| `user_season_races` | Owner-only planned races of a runner: chosen format or off-catalog race, registration status, goal. |
 | `racebook_gear_checks` | Owner-scoped per-format equipment checks used by the mobile RaceBook checklist. |
 | `race_events` | Event grouping table used by code; creation migration is not visible in this repo; organizer details are a nullable JSONB extension and explicit normalized geography supports future catalog filters. |
 | `race_event_editions` | Canonical yearly start/end date ranges and mobile catalog visibility for organizer events, with one current edition per event. |
@@ -400,6 +402,7 @@ erDiagram
 - [race_event_update_reads](tables/race-event-update-reads.md)
 - [racebook_gear_checks](tables/racebook-gear-checks.md)
 - [race_results](tables/race-results.md)
+- [user_season_races](tables/user-season-races.md)
 - [products](tables/products.md)
 - [user_favorite_race_events](tables/user-favorite-race-events.md)
 - [user_profiles](tables/user-profiles.md)
@@ -514,3 +517,9 @@ Catalog scroll performance (2026-11-09): the Courses list renders memoized `Cata
 Catalog end date (2026-11-14): mobile Courses and `Mes courses` treat an event as past only after its last format day — the latest of `race_events.race_date` and its `races.race_date` (`getCatalogEventEndDate`). No schema change.
 
 Catalog banner and plan wall return (2026-11-29): the upcoming-race banner of `catalog.tsx` is built from favorite events only, and the guest plan wall opened from an event sheet returns to the catalog with that sheet reopened (`eventId` and `sheet` route params); no query, table or write changes.
+
+## Runner season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+[user_season_races](tables/user-season-races.md) holds the planned races. `user_profiles` gains `itra_index`, beside `utmb_index`.

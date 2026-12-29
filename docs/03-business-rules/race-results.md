@@ -62,3 +62,9 @@ Each time is an estimate from distance and elevation only (`estimateRaceMovingMi
 - [Pacing Algorithm](pacing-algorithm.md)
 - [Analytics](../05-integrations/analytics.md#race-results-2026-12-28)
 - [Mobile App](../01-architecture/mobile-app.md)
+
+## Season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The real time is also shown on the bib of the race in « Ma saison », as soon as it is saved (`RaceResultSection` gains `onSaved` and `onClosed`); the question is still asked by its own card above the timeline. `flatPaceFromRating` joins the shared module; the solver and the estimate are unchanged. Rules: [Runner Season](runner-season.md).

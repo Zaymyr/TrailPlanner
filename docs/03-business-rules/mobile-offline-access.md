@@ -13,6 +13,8 @@ last_verified: 2026-12-21
 # Livret supporter private preview (2026-11-18): the 404 that deletes the Supporter Guide copy is evaluated after the authenticated organizer retry.
 ai_priority: high
 related_files:
+  - apps/mobile/hooks/useSeason.ts
+  - apps/mobile/lib/seasonApi.ts
   - apps/mobile/lib/offlineCache.ts
   - apps/mobile/lib/offlineCacheFormat.ts
   - apps/mobile/lib/offlineCacheFormat.test.ts
@@ -131,3 +133,9 @@ The Livret supporter hero uses singular labels when a figure is one (`racesMetri
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The target of a tapped notification is kept on the device for five minutes at most (`pace.notificationOpen.v1`), offline included. It holds a route of the app, no race content. Offline copies are unchanged.
+
+## Season copy (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`offlineCacheFormat.ts` gains the kind `season`: the last season loaded (favorite events, planned races, results, pace) is kept per account and read when the network fails, like the plans list. The changes (distance, status, goal, estimate, added race) need the network and show an error without it. Recently viewed races are now inside « Ajouter une course ». Rules: [Runner Season](runner-season.md).

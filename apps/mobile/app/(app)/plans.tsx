@@ -3,11 +3,13 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FollowedRacesSection } from '../../components/plans/FollowedRacesSection';
-import { RecentRacesSection } from '../../components/plans/RecentRacesSection';
 import { RaceResultSection } from '../../components/plans/RaceResultSection';
 import { PlansList } from '../../components/plans/PlansList';
 import { FollowedPlansList } from '../../components/plans/FollowedPlansList';
+import { PastRaceBib } from '../../components/season/SeasonBib';
+import { SeasonSheets, type SeasonSheetView } from '../../components/season/SeasonSheets';
+import { SeasonTimeline } from '../../components/season/SeasonTimeline';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { Colors } from '../../constants/colors';
 import {
   ROOT_HEADER_COMPACT_BODY_HEIGHT,
@@ -15,6 +17,8 @@ import {
   RootCollapsibleHeader,
 } from '../../components/navigation/RootCollapsibleHeader';
 import { RootScreenActionMenu } from '../../components/navigation/RootScreenActionMenu';
+import { AccordionHeader } from '../../components/themed/AccordionHeader';
+import { ActionButton } from '../../components/themed/ActionButton';
 import { Button } from '../../components/themed/Button';
 import { Card } from '../../components/themed/Card';
 import { ErrorState } from '../../components/themed/ErrorState';
@@ -24,18 +28,19 @@ import { Text } from '../../components/themed/Text';
 import { TrailTabs } from '../../components/themed/TrailTabs';
 import { TapeAlertBanner } from '../../components/racebook/TapeAlertBanner';
 import { formatOfflineSavedAt } from '../../lib/offlineCacheFormat';
-import { useFollowedRaces } from '../../hooks/useFollowedRaces';
 import { usePlansScreen } from '../../hooks/usePlansScreen';
+import { useSeason } from '../../hooks/useSeason';
+import { resolvePlanPrimaryAction } from '../../lib/plansListPresentation';
+import type { SeasonAction, SeasonItem } from '../../lib/season';
 import { listRecentRaces, type RecentRace } from '../../lib/recentRaces';
 
 /**
- * "Mes courses": upcoming followed races first (RaceBook-led), then the
- * optional personal plans grouped by event. The route stays `plans`.
+ * "Mes courses": the season of the runner as one dated trail (hearts, registrations, plans and results),
+ * then the plans without a race. The route stays `plans`.
  */
 export default function PlansScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const followedEvents = useFollowedRaces();
   const [recentRaces, setRecentRaces] = useState<RecentRace[]>([]);
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -63,14 +68,13 @@ export default function PlansScreen() {
     plans,
     userId,
     sections,
-    collapsedSections,
     activePlanId,
     sharingPlanId,
     isAnonymous,
     handleRetry,
     handleRefresh,
     handleDelete,
-    toggleSection,
+    handleSessionCreated,
     handleBrowseRaces,
     handleOpenGuestAccountUpgrade,
     handleOpenEditPlan,
@@ -79,20 +83,57 @@ export default function PlansScreen() {
     handleOpenPlanSummary,
     handleSharePlan,
   } = usePlansScreen();
-  // Events that already carry a plan are listed in their plan section instead.
-  const { followedEventsWithoutPlan, pastFollowedEventsWithoutPlan } = useMemo(() => {
-    const plannedEventIds = new Set(
-      sections.flatMap((section) => section.data.map((plan) => plan.races?.race_events?.id).filter(Boolean)),
-    );
-    return {
-      followedEventsWithoutPlan: followedEvents.upcoming.filter((event) => !plannedEventIds.has(event.id)),
-      pastFollowedEventsWithoutPlan: followedEvents.past.filter((event) => !plannedEventIds.has(event.id)),
-    };
-  }, [followedEvents, sections]);
-  const hasFollowedRaces = followedEventsWithoutPlan.length > 0;
-  const handleOpenFollowedEvent = useCallback((eventId: string) => {
+  const season = useSeason({
+    plans,
+    userId,
+    offline: offlineSavedAt !== null,
+    ready: !loading && !error,
+    onSessionCreated: handleSessionCreated,
+  });
+  const { upcoming, lastPast, olderPast } = season.season;
+  const isSeasonEmpty = upcoming.length === 0 && !lastPast;
+  const [sheetView, setSheetView] = useState<SeasonSheetView | null>(null);
+  const [pastExpanded, setPastExpanded] = useState(false);
+  // Without any race, the plans are the only content: they stay open.
+  const [orphansExpanded, setOrphansExpanded] = useState<boolean | null>(null);
+  const collapsedSections = useMemo(
+    () => new Set((orphansExpanded ?? isSeasonEmpty) ? [] : sections.map((section) => section.sectionKey)),
+    [isSeasonEmpty, orphansExpanded, sections],
+  );
+  const hasShownTime = sections.length > 0
+    || [...upcoming, ...(lastPast ? [lastPast] : [])].some((item) => 'minutes' in item.time);
+  const departureCountdownCopy = useMemo(() => ({
+    notSet: t.plans.departureNotSet,
+    passed: t.plans.departurePassed,
+    inDays: (days: number) => t.plans.departureInDays.replace('{days}', String(days)),
+    inHoursAndMinutes: (hours: number, minutes: number) => t.plans.departureInHoursAndMinutes
+      .replace('{hours}', String(hours))
+      .replace('{minutes}', String(minutes).padStart(2, '0')),
+    inMinutesAndSeconds: (minutes: number, seconds: number) => t.plans.departureInMinutesAndSeconds
+      .replace('{minutes}', String(minutes).padStart(2, '0'))
+      .replace('{seconds}', String(seconds).padStart(2, '0')),
+  }), [t]);
+  const handleOpenEvent = useCallback((eventId: string) => {
     router.push({ pathname: '/(app)/catalog', params: { eventId } });
   }, [router]);
+  const handlePrepareSeasonRace = useCallback((raceId: string) => {
+    router.push({ pathname: '/(app)/plan/new', params: { catalogRaceId: raceId } });
+  }, [router]);
+  const handleOpenBib = useCallback((item: SeasonItem) => {
+    setSheetView(item.time.kind === 'missing-distance' ? { kind: 'distance', key: item.key } : { kind: 'race', key: item.key });
+  }, []);
+  const handleSeasonAction = useCallback((item: SeasonItem, action: Exclude<SeasonAction, null>) => {
+    if (action === 'choose-distance') setSheetView({ kind: 'distance', key: item.key });
+    else if (action === 'estimate') setSheetView({ kind: 'estimate' });
+    else if (action === 'prepare') {
+      if (item.raceId) handlePrepareSeasonRace(item.raceId);
+    } else if (item.plan) {
+      const planAction = resolvePlanPrimaryAction(item.plan, Date.now(), activePlanId);
+      if (planAction === 'start') handleOpenRacePlan(item.plan.id);
+      else if (planAction === 'recap') handleOpenPlanSummary(item.plan.id);
+      else handleOpenEditPlan(item.plan.id);
+    }
+  }, [activePlanId, handleOpenEditPlan, handleOpenPlanSummary, handleOpenRacePlan, handlePrepareSeasonRace]);
   const handleOpenRacebook = useCallback((raceId: string) => {
     router.push({ pathname: '/(app)/race/[id]/racebook', params: { id: raceId, returnTo: 'plans' } });
   }, [router]);
@@ -138,7 +179,7 @@ export default function PlansScreen() {
         onChange={(value) => { setActiveList(value); scrollY.setValue(0); }}
         stretch
         tabs={[
-          { key: 'owned' as const, label: t.planFollow.myPlansTab },
+          { key: 'owned' as const, label: t.season.tab },
           { key: 'following' as const, label: t.planFollow.supportingTab },
         ]}
       />
@@ -196,20 +237,11 @@ export default function PlansScreen() {
         activePlanId={activePlanId}
         collapsedSections={collapsedSections}
         browseRacesLabel={t.plans.browseRaces}
-        departureCountdownCopy={{
-          notSet: t.plans.departureNotSet,
-          passed: t.plans.departurePassed,
-          inDays: (days) => t.plans.departureInDays.replace('{days}', String(days)),
-          inHoursAndMinutes: (hours, minutes) => t.plans.departureInHoursAndMinutes
-            .replace('{hours}', String(hours))
-            .replace('{minutes}', String(minutes).padStart(2, '0')),
-          inMinutesAndSeconds: (minutes, seconds) => t.plans.departureInMinutesAndSeconds
-            .replace('{minutes}', String(minutes).padStart(2, '0'))
-            .replace('{seconds}', String(seconds).padStart(2, '0')),
-        }}
+        departureCountdownCopy={departureCountdownCopy}
         departureLabel={t.plans.departureLabel}
-        emptySubtitle={hasFollowedRaces ? t.plans.emptyPlansOptionalSubtitle : t.plans.emptyFavoritesSubtitle}
-        emptyTitle={hasFollowedRaces ? t.plans.emptyPlansOptionalTitle : t.plans.empty}
+        emptySubtitle={t.plans.emptyFavoritesSubtitle}
+        emptyTitle={t.plans.empty}
+        showEmptyState={isSeasonEmpty && !season.loading}
         inProgressLabel={t.plans.inProgress}
         liveLabel={t.plans.live}
         locale={locale}
@@ -229,12 +261,10 @@ export default function PlansScreen() {
         onOpenSummary={handleOpenPlanSummary}
         onSharePlan={handleSharePlan}
         onRefresh={handleRefresh}
-        onToggleSection={toggleSection}
+        onToggleSection={() => setOrphansExpanded((current) => !(current ?? isSeasonEmpty))}
         refreshing={refreshing}
         sharingPlanId={sharingPlanId}
         sections={sections}
-        onOpenRacebook={handleOpenRacebook}
-        racebookButtonLabel={t.catalog.racebookCta}
         listHeaderComponent={
           <>
             {offlineSavedAt ? (
@@ -250,31 +280,46 @@ export default function PlansScreen() {
               <RaceResultSection
                 locale={locale}
                 onBrowseRaces={handleBrowseRaces}
+                onClosed={season.reload}
                 onPrepareRace={handlePrepareRace}
+                onSaved={season.applyResult}
                 plans={plans}
                 t={t}
                 userId={userId}
               />
             )}
 
-            <FollowedRacesSection
-              events={followedEventsWithoutPlan}
-              locale={locale}
-              title={t.plans.followedTitle}
-              subtitle={t.plans.followedSubtitle}
-              racebookLabel={t.catalog.racebookCta}
-              noRacebookLabel={t.catalog.viewFormats}
-              onOpenEvent={handleOpenFollowedEvent}
-            />
+            {season.failed ? (
+              <View style={styles.notice}>
+                <Text accessibilityLiveRegion="polite" size="sm" style={styles.noticeCopy} tone="secondary">{t.season.loadFailed}</Text>
+                <ActionButton onPress={() => void season.reload()} size="sm" variant="outline">{t.common.retry}</ActionButton>
+              </View>
+            ) : null}
+            {isSeasonEmpty ? null : (
+              <SeasonTimeline
+                activePlanId={activePlanId}
+                locale={locale}
+                onAction={handleSeasonAction}
+                onAddRace={() => setSheetView({ kind: 'add' })}
+                onOpen={handleOpenBib}
+                onOpenRacebook={handleOpenRacebook}
+                season={season.season}
+                t={t}
+              />
+            )}
+            {offlineSavedAt || (isSeasonEmpty && season.loading) ? null : (
+              <ActionButton
+                fullWidth
+                leading={<Ionicons color={Colors.brandPrimary} name="add" size={18} />}
+                onPress={() => setSheetView({ kind: 'add' })}
+                testID="season-add"
+                variant="outline"
+              >
+                {t.season.addRace}
+              </ActionButton>
+            )}
 
-            <RecentRacesSection
-              locale={locale}
-              onOpenRace={handleOpenRacebook}
-              races={recentRaces}
-              title={t.plans.recentRacesTitle}
-            />
-
-            {isAnonymous ? (
+            {isAnonymous && hasShownTime ? (
               <Card surface="cream" style={styles.guestBanner}>
                 <View style={styles.guestBannerCopy}>
                   <Text tone="brand" size="base" weight="bold">
@@ -289,19 +334,22 @@ export default function PlansScreen() {
                 </Button>
               </Card>
             ) : null}
+
+            {olderPast.length > 0 ? (
+              <View style={styles.past}>
+                <AccordionHeader
+                  count={olderPast.length}
+                  expanded={pastExpanded}
+                  onToggle={() => setPastExpanded((current) => !current)}
+                  title={t.plans.pastRaces}
+                />
+                {pastExpanded ? olderPast.map((item) => (
+                  <PastRaceBib item={item} key={item.key} locale={locale} onOpen={handleOpenBib} showDate t={t} />
+                )) : null}
+              </View>
+            ) : null}
           </>
         }
-        listFooterComponent={pastFollowedEventsWithoutPlan.length > 0 ? (
-          <FollowedRacesSection
-            events={pastFollowedEventsWithoutPlan}
-            locale={locale}
-            title={t.plans.pastRaces}
-            subtitle={t.plans.followedPastSubtitle}
-            racebookLabel={t.catalog.racebookCta}
-            noRacebookLabel={t.catalog.viewFormats}
-            onOpenEvent={handleOpenFollowedEvent}
-          />
-        ) : undefined}
         startButtonLabel={t.plans.startButton}
         editButtonLabel={t.plans.editButton}
         recapButtonLabel={t.planSummary.openRecap}
@@ -319,6 +367,27 @@ export default function PlansScreen() {
         topInset={insets.top}
       />
       {listSelector}
+      <SeasonSheets
+        activePlanId={activePlanId}
+        countdownCopy={departureCountdownCopy}
+        locale={locale}
+        onBrowse={handleBrowseRaces}
+        onChangeView={setSheetView}
+        onDeletePlan={handleDelete}
+        onOpenPlan={handleOpenEditPlan}
+        onOpenRacebook={handleOpenRacebook}
+        onOpenRecap={handleOpenPlanSummary}
+        onPrepare={handlePrepareSeasonRace}
+        onRenamePlan={handleRenamePlan}
+        onSharePlan={handleSharePlan}
+        onStartPlan={handleOpenRacePlan}
+        onViewRace={handleOpenEvent}
+        readOnly={offlineSavedAt !== null}
+        recentRaces={recentRaces}
+        season={season}
+        t={t}
+        view={sheetView}
+      />
 
     </Screen>
   );
@@ -330,6 +399,17 @@ const SELECTOR_HEADER_OVERLAP = 22;
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  noticeCopy: {
+    flex: 1,
+  },
+  past: {
+    gap: 10,
   },
   guestBanner: {
     gap: 14,

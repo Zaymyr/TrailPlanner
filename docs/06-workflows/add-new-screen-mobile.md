@@ -421,3 +421,9 @@ The Livret supporter hero uses singular labels when a figure is one (`racesMetri
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 A screen opened by a notification receives its route from `data.href`. `useNotificationOpen` pushes it, also when the tap starts the app: the screen needs no listener of its own.
+
+## Ma saison (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`plans.tsx` keeps its route and its `PlansList`; the season is a new block above it, with its own hook and components, not a new screen. The copy is in the `season` section of `locales/` (type, French and English together). Unused `plans` and catalog keys were removed. Rules: [Runner Season](../03-business-rules/runner-season.md).

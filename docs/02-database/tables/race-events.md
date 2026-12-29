@@ -571,3 +571,9 @@ Catalogue schedule without a Livret (2026-12-27): `PublicRaceDetail` exposes the
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The clone of an approved edition request no longer invents a GPX path. No event column, RLS or slug change. See [Organizer Race Management](../../03-business-rules/organizer-race-management.md#clones-no-longer-announce-a-missing-gpx-2026-12-29).
+
+## Season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+« Ma saison » and the « Quelle distance ? » sheet of the catalog read the event and its formats under the existing policies. Nothing is written. Rules: [Runner Season](../../03-business-rules/runner-season.md).

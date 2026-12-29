@@ -108,6 +108,23 @@ related_files:
   - apps/mobile/components/AppLaunchScreen.tsx
   - apps/mobile/lib/startupUpdate.test.ts
   - apps/mobile/app/(app)/plans.tsx
+  - apps/mobile/components/season/FavoriteDistanceSheet.tsx
+  - apps/mobile/components/season/SeasonAddPanels.tsx
+  - apps/mobile/components/season/SeasonBib.tsx
+  - apps/mobile/components/season/SeasonDistancePanel.tsx
+  - apps/mobile/components/season/SeasonEstimatePanel.tsx
+  - apps/mobile/components/season/SeasonMarks.tsx
+  - apps/mobile/components/season/SeasonRacePanel.tsx
+  - apps/mobile/components/season/SeasonSheets.tsx
+  - apps/mobile/components/season/SeasonTimeline.tsx
+  - apps/mobile/components/season/SegmentedChoice.tsx
+  - apps/mobile/components/season/SheetRow.tsx
+  - apps/mobile/components/season/seasonCopy.ts
+  - apps/mobile/components/plans/PlanFacts.tsx
+  - apps/mobile/hooks/usePlanProductMap.ts
+  - apps/mobile/hooks/useSeason.ts
+  - apps/mobile/lib/season.ts
+  - apps/mobile/lib/seasonApi.ts
   - apps/mobile/app/share/plan/[token].tsx
   - apps/mobile/app/(app)/plan/followed/[id].tsx
   - apps/mobile/components/plans/FollowedPlansList.tsx
@@ -235,8 +252,6 @@ related_files:
   - apps/mobile/hooks/useProfileScreen.ts
   - apps/mobile/hooks/useGuestAccountPrompt.ts
   - apps/mobile/hooks/usePlansScreen.ts
-  - apps/mobile/components/plans/FollowedRacesSection.tsx
-  - apps/mobile/hooks/useFollowedRaces.ts
   - apps/mobile/lib/raceFavorites.ts
   - apps/mobile/lib/raceFavorites.test.ts
   - apps/mobile/components/profile/ProfilePlanToolsSection.tsx
@@ -358,7 +373,7 @@ RaceBook ravito cards deliberately keep nutrition product lists and pause detail
 
 <!-- NEEDS REVIEW: 2026-11-30 — Mes courses calmer cards lot: only the plan-card actions / manage-sheet paragraph, the readiness wording (intro notes) and the Mes courses mentions of the visual consistency contract were re-checked; the rest of this doc was not re-read. -->
 
-The mobile `Mes courses`/`My races` screen (formerly saved plans) uses that label in both the bottom tab and the collapsible root header; its internal route remains `plans`. Upcoming followed events without a plan are listed first; below them it groups saved plans by `races.race_events.id` and displays the event name as the section heading. Future event sections are ordered by their nearest departure; dated future plans precede undated plans inside a section. Sections containing only past departures move into a final localized, initially collapsed past-races group, while the orphan section remains last. A dated race stays active for its full local calendar day even after departure and becomes past only at the start of the following day. Plans for different formats of the same event therefore remain together; legacy plans whose source race has disappeared fall back to their stored race name or the orphan group. Runner-owned race editing is no longer exposed. Within an event section, default plan names matching the race format omit the repeated event name whether it precedes or follows the format; an exact duplicate becomes the neutral localized label “Plan de course” / “Race plan”, while runner-defined names remain unchanged. Event headings use stronger typography and plan cards are slightly indented to make the parent-child hierarchy explicit. Ravito counters exclude the editor-only start and finish stations, including for legacy rows that persisted them. The screen has no floating overflow menu: new plans start from a selected catalog course, while its empty-state action opens Courses first. Departure countdowns use day-only copy from 48 hours, hours/minutes below 48 hours, and seconds only in the final hour; their refresh interval follows that same precision.
+The mobile `Mes courses`/`My races` screen (formerly saved plans) uses that label in both the bottom tab and the collapsible root header; its internal route remains `plans`. Since 2026-12-29 races are shown by the season timeline (see « Ma saison » at the end) and the grouping below only applies to plans without a race; before, it grouped saved plans by `races.race_events.id` and displays the event name as the section heading. Future event sections are ordered by their nearest departure; dated future plans precede undated plans inside a section. Sections containing only past departures move into a final localized, initially collapsed past-races group, while the orphan section remains last. A dated race stays active for its full local calendar day even after departure and becomes past only at the start of the following day. Plans for different formats of the same event therefore remain together; legacy plans whose source race has disappeared fall back to their stored race name or the orphan group. Runner-owned race editing is no longer exposed. Within an event section, default plan names matching the race format omit the repeated event name whether it precedes or follows the format; an exact duplicate becomes the neutral localized label “Plan de course” / “Race plan”, while runner-defined names remain unchanged. Event headings use stronger typography and plan cards are slightly indented to make the parent-child hierarchy explicit. Ravito counters exclude the editor-only start and finish stations, including for legacy rows that persisted them. The screen has no floating overflow menu: new plans start from a selected catalog course, while its empty-state action opens Courses first. Departure countdowns use day-only copy from 48 hours, hours/minutes below 48 hours, and seconds only in the final hour; their refresh interval follows that same precision.
 
 Plan card actions (calmer layout, 2026-11-30, `components/plans/PlansList.tsx`): a card shows its name with a flat « ⋯ » (`plan-card-more`), the wristband / cotes / mini profile row, the data strip at full width, then the « Livret coureur » sign (`plan-card-racebook`, plan linked to an event with a Livret) followed by the plan's primary action as an `outline` button, or that action alone as a full-width sign (`plan-card-primary` in both cases). The primary action keeps its resolution (`resolvePlanPrimaryAction`: Démarrer / En cours for the active plan, Mon plan before race day, Récap afterwards). The former watch-button column (delete, recap or edit, share) moved to the manage sheet, opened by « ⋯ » or a long press: Récap (`plan-manage-recap`) — or Mon plan (`plan-manage-edit`) when the card's own action is already the recap (`resolvePlanSecondaryAction`) —, Partager (`plan-manage-share`), Renommer (`plan-manage-rename`, reveals the name field, focused only then), then, apart, Supprimer (`plan-manage-delete`, `destructive-outline`, same confirmation alert). Sheet actions close the sheet, then call the same handlers as before with the same guards (`isAccessible ? action : onLockedPress`, active-plan routing, analytics in `usePlansScreen`); accessibility labels stay `« <action> — <plan name> »`. The « Sans course » group subtitle agrees with its count (`plans.noRaceWarning` / `plans.noRaceWarningPlural`, `resolveNoRaceWarning`).
 
@@ -887,7 +902,7 @@ Mobile plan-unlock analytics now distinguishes annual Premium checkouts from per
 
 RaceBook polish (2026-11-09): the runner hero keeps the format/event thumbnail but renders it blurred (`blurRadius` 24) under a 90% organizer-primary veil, so no artwork text is readable behind the identity, omits the default `Solo` participation label, appends a `J-N`/`Aujourd'hui` countdown to the date line (hidden after race day), and moves its expanded block up with the collapse so titles never overlap and metrics are never clipped. Runner wording was simplified (`Où encourager`, `Barrière horaire`, `Sac d'allègement`, `Nourriture`, `Relais {n}`, weather-alert and partial-route sentences). Access transport notes turn pasted URLs into labelled buttons (`Réserver ma navette` / `Ouvrir le lien`) and bib pickup addresses without an organizer maps link fall back to a Google Maps search (`lib/racebookTextLinks.ts`). Profile cumulative tiles show `—` until the runner touches the curve.
 
-Livret-first navigation (2026-11-09): the visible bottom tabs are Courses, Mes courses/My races and Profile. `Mes courses` keeps the `plans` route and lists upcoming followed (favorite) events without a plan first, and past followed events without a plan in a `Courses passées` group below the plans (list footer, most recent first) (`FollowedRacesSection`, data from `lib/raceFavorites.ts`); each card opens the event sheet in Courses, where the RaceBook is the primary format action. Plan cards of catalog formats lead with a filled `Livret coureur` action (RaceBook route with `returnTo=plans`) and demote the plan action to an outlined `Mon plan`. Nutrition is no longer a tab: the route stays registered with `href: null`, is reached from Profil > Mon plan > Mes produits and from the plan editor, and shows a back action instead of the help menu (plan onboarding keeps the help menu; skipping it now lands on Mes courses). Free training moved from the plans list to Profil > Mon plan. Onboarding opens on a livret-first choice: the RaceBook tour is the highlighted default and the plan tour is introduced below as optional (`Envie d'aller plus loin ?`); the notifications step promises organizer messages, last-minute and weather information first, and plan reminders only for runners who create a plan. Profil renames its Performance tab `Mon plan`, introduces it with the optional `Pour mon plan` tools card (products, free training), and states that birth date, weight and height only refine plan estimates.
+Livret-first navigation (2026-11-09): the visible bottom tabs are Courses, Mes courses/My races and Profile. `Mes courses` keeps the `plans` route; its followed-event cards were replaced by the season timeline on 2026-12-29 (« Ma saison » at the end). Plan cards of catalog formats lead with a filled `Livret coureur` action (RaceBook route with `returnTo=plans`) and demote the plan action to an outlined `Mon plan`. Nutrition is no longer a tab: the route stays registered with `href: null`, is reached from Profil > Mon plan > Mes produits and from the plan editor, and shows a back action instead of the help menu (plan onboarding keeps the help menu; skipping it now lands on Mes courses). Free training moved from the plans list to Profil > Mon plan. Onboarding opens on a livret-first choice: the RaceBook tour is the highlighted default and the plan tour is introduced below as optional (`Envie d'aller plus loin ?`); the notifications step promises organizer messages, last-minute and weather information first, and plan reminders only for runners who create a plan. Profil renames its Performance tab `Mon plan`, introduces it with the optional `Pour mon plan` tools card (products, free training), and states that birth date, weight and height only refine plan estimates.
 
 ## RaceBook partner slots (2026-11-09)
 
@@ -976,3 +991,15 @@ The Livret supporter hero uses singular labels when a figure is one (`racesMetri
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 A tap on a notification that starts the app never reaches `addNotificationResponseReceivedListener`: it is only available through `getLastNotificationResponse`. Before this change such a tap opened the catalog instead of its target and was not counted. `hooks/useNotificationOpen.ts` now handles both cases. `lib/notificationOpen.ts` keeps the target in AsyncStorage (`pace.notificationOpen.v1`) for five minutes at most, because a startup OTA update reloads the app before the target opens. The target opens once the session is ready, the update check is done and the onboarding is over; the same tap is never handled twice. Not covered: the first tap made on a version older than this one.
+
+## Ma saison (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The `plans` route shows two tabs, « Ma saison » and « J'accompagne ». The first one is a dated trail of bibs (`SeasonTimeline`, `SeasonBib`): rules in [Runner Season](../03-business-rules/runner-season.md). It replaces the followed-event cards and the plan groups by event. Plans without a race keep their section and cards below it. The offline banner, the help, pull to refresh, the « Tu as mis combien ? » card, « Démarrer » on race day and the guest banner are kept.
+
+- `useSeason` loads the season after the plans of `usePlansScreen` and writes the changes. The pure rules are in `lib/season.ts`, the Supabase calls in `lib/seasonApi.ts`.
+- Pressing a bib opens `SeasonSheets`: one `DetailSheet` whose content changes (race, distance, estimate, add), because iOS cannot stack modals. `DetailSheet` accepts `avoidKeyboard` for its forms.
+- The actions of a plan (recap, share, rename, delete) are in the opened bib. `PlanFacts` holds the figures shared with `PlanCard`.
+- In Courses, the heart of an event with several open distances is followed by « Quelle distance ? » (`FavoriteDistanceSheet`), except when a distance is already chosen.
+- « Consultées récemment » moved into « Ajouter une course ».

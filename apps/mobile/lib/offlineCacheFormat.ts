@@ -13,6 +13,7 @@ export type OfflineCacheKind =
   | 'plan'
   | 'plan-race-start'
   | 'plans-list'
+  | 'season'
   | 'followed-plan'
   | 'followed-plans'
   | 'course-weather'

@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useRaceResult } from '../../hooks/useRaceResult';
 import { maybePromptForAppReview } from '../../lib/appReview';
 import { formatDuration } from '../../lib/planSummary';
-import { getRaceResultName } from '../../lib/raceResult';
+import { getRaceResultName, type RaceResult } from '../../lib/raceResult';
 import type { MobileTranslations } from '../../locales/types';
 import { Button } from '../themed/Button';
 import { Card } from '../themed/Card';
@@ -23,13 +23,16 @@ type Props = {
   t: MobileTranslations;
   onPrepareRace: (raceId: string, flatPaceMinPerKm: number) => void;
   onBrowseRaces: () => void;
+  onSaved: (result: RaceResult) => void;
+  /** The result sheet can change the pace of the profile. */
+  onClosed: () => void;
 };
 
 /**
  * After the race: "Tu as mis combien ?", then what the answer changes. One race at a time, the latest one,
  * at the top of "Mes courses" so it is found without any notification.
  */
-export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onBrowseRaces }: Props) {
+export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onBrowseRaces, onSaved, onClosed }: Props) {
   const { current, save } = useRaceResult(plans, userId);
   const [editingRaceId, setEditingRaceId] = useState<string | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
@@ -47,6 +50,7 @@ export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onB
         onCancel={result ? () => setEditingRaceId(null) : undefined}
         onSave={async (answer) => {
           await save(plan, answer);
+          if (plan.race_id) onSaved({ ...answer, raceId: plan.race_id });
           setEditingRaceId(null);
           reviewDueRef.current = answer.status === 'finished';
           if (answer.status !== 'dns') setSheetVisible(true);
@@ -83,6 +87,7 @@ export function RaceResultSection({ plans, userId, locale, t, onPrepareRace, onB
         }}
         onClose={() => {
           setSheetVisible(false);
+          onClosed();
           if (!reviewDueRef.current) return;
           reviewDueRef.current = false;
           // Once the result is read and its sheet is gone; the policy keeps its own limits.

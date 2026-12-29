@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { mergeGuestRaceResults } from "./guest-merge";
+import { mergeGuestRaceResults, mergeGuestSeasonRaces } from "./guest-merge";
 
 const buildClient = (rows: Record<string, unknown>[]) => {
   const upsert = vi.fn().mockResolvedValue({ error: null });
@@ -39,5 +39,32 @@ describe("mergeGuestRaceResults", () => {
     const { client, upsert } = buildClient([]);
     await mergeGuestRaceResults(client, "guest", "account");
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("mergeGuestSeasonRaces", () => {
+  const buildSeasonClient = (keptRaceIds: string[]) => {
+    const not = vi.fn().mockResolvedValue({ data: keptRaceIds.map((race_id) => ({ race_id })), error: null });
+    const inRaces = vi.fn().mockResolvedValue({ error: null });
+    const remove = vi.fn(() => ({ eq: () => ({ in: inRaces }) }));
+    const moveEq = vi.fn().mockResolvedValue({ error: null });
+    const update = vi.fn(() => ({ eq: moveEq }));
+    const from = vi.fn(() => ({ select: () => ({ eq: () => ({ not }) }), delete: remove, update }));
+    return { client: { from } as never, inRaces, moveEq, remove, update };
+  };
+
+  it("keeps the account row of a race planned twice, then moves the rest", async () => {
+    const { client, inRaces, moveEq, update } = buildSeasonClient(["race-1"]);
+    await mergeGuestSeasonRaces(client, "guest", "account");
+    expect(inRaces).toHaveBeenCalledWith("race_id", ["race-1"]);
+    expect(update).toHaveBeenCalledWith({ user_id: "account" });
+    expect(moveEq).toHaveBeenCalledWith("user_id", "guest");
+  });
+
+  it("deletes nothing when the account has no season", async () => {
+    const { client, remove, update } = buildSeasonClient([]);
+    await mergeGuestSeasonRaces(client, "guest", "account");
+    expect(remove).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledOnce();
   });
 });

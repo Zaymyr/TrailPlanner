@@ -22,7 +22,6 @@ import { hasRecentRace } from '../lib/raceResult';
 import { syncPushDeviceRegistration } from '../lib/pushRegistration';
 import { getSession } from '../lib/raceLiveSession';
 import { clearUnfinishedPlanReminder, syncLatestUnfinishedPlanReminder } from '../lib/reminderNotifications';
-import { sortPlanSections } from '../lib/plansListPresentation';
 import { supabase } from '../lib/supabase';
 
 export function usePlansScreen() {
@@ -38,7 +37,6 @@ export function usePlansScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [offlineSavedAt, setOfflineSavedAt] = useState<string | null>(null);
-  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => new Set(['__past__']));
   const [activePlanId, setActivePlanId] = useState<string | null>(null);
   const [sharingPlanId, setSharingPlanId] = useState<string | null>(null);
   const pushRegistrationPromptedUserIdRef = useRef<string | null>(null);
@@ -164,62 +162,23 @@ export function usePlansScreen() {
     ],
   );
 
-  const toggleSection = useCallback((key: string) => {
-    setCollapsedSections((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
+  // Plans of a race live on its bib in the season; the ones without a race have no date to stand on.
   const sections = useMemo<RaceSection[]>(() => {
-    const grouped: Record<string, PlanRow[]> = {};
-    for (const plan of plans) {
-      const eventId = plan.races?.race_events?.id;
-      const key = eventId
-        ? `event:${eventId}`
-        : plan.race_id
-          ? `race:${plan.race_id}`
-          : '__orphan__';
-      if (!grouped[key]) grouped[key] = [];
-      grouped[key].push(plan);
-    }
+    const orphanPlans = plans.filter((plan) => !plan.race_id);
+    if (orphanPlans.length === 0) return [];
+    return [{
+      sectionKey: '__orphan__',
+      raceId: null,
+      eventName: t.plans.noRace,
+      isOwned: false,
+      data: [...orphanPlans].sort((left, right) => left.name.localeCompare(right.name)),
+    }];
+  }, [plans, t.plans.noRace]);
 
-    const result: RaceSection[] = [];
-
-    for (const [key, planList] of Object.entries(grouped)) {
-      if (key === '__orphan__') continue;
-
-      const eventName =
-        planList[0]?.races?.race_events?.name ??
-        planList[0]?.races?.name ??
-        t.plans.noCatalogRace;
-      const raceIds = [...new Set(planList.map((plan) => plan.race_id).filter(Boolean))] as string[];
-      const editableRaceId = raceIds.length === 1 ? raceIds[0] : null;
-      result.push({
-        sectionKey: key,
-        raceId: editableRaceId,
-        eventName,
-        isOwned: false,
-        data: planList,
-      });
-    }
-
-    const orphanPlans = grouped.__orphan__ ?? [];
-    if (orphanPlans.length > 0) {
-      result.push({
-        sectionKey: '__orphan__',
-        raceId: null,
-        eventName: t.plans.noRace,
-        isOwned: false,
-        data: orphanPlans,
-      });
-    }
-
-    return sortPlanSections(result, Date.now(), t.plans.pastRaces);
-  }, [plans, t.plans.noCatalogRace, t.plans.noRace, t.plans.pastRaces]);
-
+  /** A guest's first season change opened a session: everything is read again as that user. */
+  const handleSessionCreated = useCallback(() => {
+    void fetchData({ showLoading: false });
+  }, [fetchData]);
 
   const handleRetry = useCallback(() => {
     setError(null);
@@ -390,14 +349,13 @@ export function usePlansScreen() {
     plans,
     userId,
     sections,
-    collapsedSections,
     activePlanId,
     sharingPlanId,
     isAnonymous,
     handleRetry,
     handleRefresh,
     handleDelete,
-    toggleSection,
+    handleSessionCreated,
     handleBrowseRaces,
     handleStartFreeTraining,
     handleOpenGuestAccountUpgrade,

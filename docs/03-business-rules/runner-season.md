@@ -1,0 +1,72 @@
+---
+title: Runner Season
+scope: business-rules
+last_verified: 2026-12-29
+ai_priority: high
+related_files:
+  - apps/mobile/lib/season.ts
+  - apps/mobile/lib/season.test.ts
+  - apps/mobile/lib/seasonApi.ts
+  - apps/mobile/hooks/useSeason.ts
+  - apps/mobile/components/season/SeasonTimeline.tsx
+  - apps/mobile/components/season/SeasonBib.tsx
+  - apps/mobile/components/season/SeasonSheets.tsx
+  - apps/mobile/components/season/SeasonRacePanel.tsx
+  - apps/mobile/components/season/SeasonDistancePanel.tsx
+  - apps/mobile/components/season/SeasonEstimatePanel.tsx
+  - apps/mobile/components/season/SeasonAddPanels.tsx
+  - apps/mobile/components/season/FavoriteDistanceSheet.tsx
+related_tables:
+  - user_season_races
+  - user_favorite_race_events
+  - race_plans
+  - race_results
+  - race_requests
+  - user_profiles
+---
+
+# Runner Season
+
+## Purpose
+
+The « Ma saison » tab of the mobile `Mes courses` screen shows the races of a runner as bibs along a dated trail, and always proposes the next step: choose a distance, estimate a time, prepare the race. It plans a season; it is not an activity log. Mobile only.
+
+## What is in the season
+
+`buildSeason` merges three sources, one bib per race: the favorite events, the rows of [`user_season_races`](../02-database/tables/user-season-races.md), and the plans linked to a catalog race.
+
+- The heart stays on the event. A favorite event with one open format takes that format; with several, its bib asks for the distance. « Je ne sais pas encore » is a valid answer.
+- The status and the goal concern a distance: `interested` (Favori), `to_register` (À inscrire), `registered` (Inscrit). The app keeps one goal at a time.
+- The distance can change until a plan exists for it.
+- Plans without a race stay below the timeline, in their own section.
+
+Order: the latest race run, « Aujourd'hui », then the upcoming races from the nearest to the furthest. The next race is large. Older races are in « Courses passées ».
+
+## The time on a bib
+
+One time, never a range, in this order:
+
+1. the real result ([Race Results](race-results.md));
+2. the time of the plan. It does not move when the pace of the profile changes;
+3. an estimate from the flat pace of the runner, rounded to 5 minutes and without stops;
+4. otherwise the bib asks for what is missing. A relay, or a race without distance or elevation, shows no time.
+
+The runner gives one answer: a flat pace, a UTMB or ITRA index, or a race already run. Every answer ends as `user_profiles.comfortable_flat_pace_min_per_km`, so the last one wins and nothing is averaged. An index is also kept in its own column (`utmb_index`, `itra_index`). `flatPaceFromRating` (3200 / index) is the web formula, now shared. A past race is solved by `solveFlatPace`.
+
+## A race missing from the catalog
+
+« Ajouter une course » creates a normal bib at once, visible to its runner only, and a `race_requests` row for the admin. The bib never says "requested". If the request cannot be sent, the race is still added.
+
+## Gotchas
+
+- A race outside the catalog cannot receive a real time nor a plan, and is not linked automatically when its catalog entry is created.
+- A runner with only an index and no pace sees estimates, but the plan wizard still asks for the pace.
+- Removing the heart deletes the `interested` rows of the event only. A race marked `to_register` or `registered`, or the goal, stays.
+- iOS cannot open a modal over another one: `SeasonSheets` is one sheet with several views. Do not open a second one from it.
+- The season has an offline copy ([Mobile Offline Access](mobile-offline-access.md)); every change needs the network.
+- Rows are personal data: organizers may only ever receive anonymous totals, after the privacy page says so.
+
+## Related Docs
+
+- [user_season_races](../02-database/tables/user-season-races.md)
+- [Analytics](../05-integrations/analytics.md#runner-season-2026-12-29)
