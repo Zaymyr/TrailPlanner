@@ -981,6 +981,12 @@ Plans of races without a GPX (2026-12-27): a format whose organizer gave a dista
 
 Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView. Nothing changes for the organizer.
 
+## Aid stations copied into a plan (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](../02-database/tables/plan-aid-stations.md)). Nothing changes for organizers.
+
 ## Clones no longer announce a missing GPX (2026-12-29)
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->

@@ -56,7 +56,6 @@ related_files:
 related_tables:
   - race_plans
   - plan_share_links
-  - plan_aid_stations
   - race_aid_station_products
 ---
 
@@ -324,3 +323,9 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 <!-- NEEDS REVIEW: 2026-12-28 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `formatCheckpointTime` (`apps/mobile/lib/planSummary.ts`) rounds a passage to the nearest minute before writing its clock, as the elapsed time and `formatPersonalPassageClock` of the Livret already do. The same passage therefore has the same clock in the plan and in the Livret coureur (it could differ by one minute). Stored plan values are unchanged.
+
+## One copy of the plan's aid stations (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](../02-database/tables/plan-aid-stations.md)).

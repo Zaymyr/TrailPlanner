@@ -70,7 +70,7 @@ The admin route reads both rows ordered by `partner_key` and upserts both rows t
 
 ## Gotchas
 
-- `affiliate_offers` remains the product-specific merchant-offer table. Do not use it for global Booking or Decathlon CTA configuration.
+- `affiliate_offers`, the product-specific merchant-offer table, is no longer used (2026-12-29). Do not use it for global Booking or Decathlon CTA configuration.
 - Do not let mobile or browser clients query this table directly; affiliate destinations and rollout state remain server-mediated.
 - Do not label a standard URL as affiliated while `affiliate_enabled` is false.
 - Mobile failures must degrade to no partner CTA; they must never trigger a direct client query against this service-role-only table.

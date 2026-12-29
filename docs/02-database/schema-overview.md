@@ -238,15 +238,15 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | Table | Purpose |
 | --- | --- |
 | `app_feedback` | Bug reports and feedback from app surfaces, with an admin review status (`pending`/`completed`/`rejected`). See [app_feedback](tables/app-feedback.md). |
-| `affiliate_offers` | Merchant offer links attached to `products`. |
+| `affiliate_offers` | Merchant offer links attached to `products`. Unused since 2026-12-29, to be dropped later. |
 | `partner_link_settings` | Service-managed normal and affiliate destinations for global Booking and Decathlon CTAs. |
 | `racebook_publication_states` | Per-format draft revision and current immutable publication pointer. |
 | `racebook_publications` | Ten-version service-only history of canonical RaceBook snapshots. |
 | `racebook_publication_assets` | GPX/image/logo references pinned by retained publications. |
 | `racebook_publication_asset_cleanup_queue` | Retryable orphaned private-Storage deletion work. |
 | `app_changelog` | Published mobile app changelog entries. |
-| `nutrition_plans` | User-owned nutrition planning snapshots. |
-| `plan_aid_stations` | Aid station rows attached to a saved race plan. |
+| `nutrition_plans` | User-owned nutrition planning snapshots. Never used in production (0 rows), to be dropped later. |
+| `plan_aid_stations` | Aid station rows attached to a saved race plan. Unused since 2026-12-29, to be dropped later. |
 | `plan_share_links` | Public crew recap snapshots and limited crew tracking state for saved plans, looked up by hashed share token. |
 | `plan_share_follows` | Authenticated memberships in a shared-plan link, including local availability/archive state without granting plan ownership. |
 | `premium_grants` | Manual premium overrides with optional end dates. |

@@ -308,3 +308,9 @@ Guest account sheet (2026-11-29): the Premium price now opens the same branded s
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The target of a tapped notification opens only once a session exists and the runner is past sign-in and onboarding. Sign-in flows are unchanged.
+
+## Tables moved by the guest merge (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`nutrition_plans` left the list of tables moved from a guest to an account (0 rows ever, to be dropped later).

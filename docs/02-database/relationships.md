@@ -306,7 +306,7 @@ Organizer access should be checked through an active `race_event_organizers` row
 - Deleting a race should preserve saved plans. Use `race_id = null`, not cascade deletion.
 - Deleting an edition intentionally cascades through its `races` rows; the subsequent race deletion still preserves saved plans by nulling their source link. Do not change the edition FK back to `set null`.
 - The legacy coach/coachee relationship schema was removed by `20260618145940_remove_coach_features.sql`; do not build new relationships on the historical `coach_*` tables.
-- `plan_aid_stations.race_aid_station_id` is referenced by `GpxAidStationImporter`, but no visible migration creates it.
+- `plan_aid_stations.race_aid_station_id` exists in production, but no visible migration creates it. Nothing writes or reads the table since 2026-12-29.
 - Do not cascade-delete public races when revoking organizer access; set `race_event_organizers.revoked_at`.
 - Organizer update history is event-child data; deleting an event cascades favorites, updates, and their read receipts. Deleting only a format keeps the update as event history and sets its optional `race_id` to null.
 - Organizer station products are source-race suggestions and are not copied into `plan_aid_stations`.

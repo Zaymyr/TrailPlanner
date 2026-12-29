@@ -119,7 +119,7 @@ Standard links are not described as affiliate links. Each mobile surface disclos
 - The RaceBook plan CTA is independent from the partner-link contract. Opening or refining a runner plan never changes a Booking or Decathlon destination.
 - Affiliate-network URLs may use a tracking-network host rather than the merchant host, so validation requires HTTPS but does not hard-code Booking or Decathlon hostnames.
 - Do not display cached prices or stock from these configuration rows; they store destinations only.
-- The older `affiliate_offers` table is scoped to product catalog offers and is not a replacement for these global partner destinations.
+- The older `affiliate_offers` table (product catalog offers) has had no route since 2026-12-29 and is not a replacement for these global partner destinations.
 - Admin changes can take up to five minutes to leave the public CDN cache; pull-to-refresh then reloads the mobile partner contract.
 - The Services tab remains visible even if the partner request temporarily fails. That failure shows its ordinary empty state and does not re-enable organizer-authored services whose module is inactive.
 - Adding another Admin tab must not merge its persistence with the partner-link atomic upsert. Social proofs and partner destinations remain separate service-only contracts.
