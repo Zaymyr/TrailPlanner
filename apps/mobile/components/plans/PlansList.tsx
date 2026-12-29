@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode, type Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -58,6 +58,7 @@ const PLAN_LIST_ACCESSIBLE = true;
 
 type PlansListProps = {
   contentTopInset?: number;
+  listRef?: Ref<SectionList<PlanRow, RaceSection>>;
   listHeaderComponent?: ReactNode;
   listFooterComponent?: ReactNode;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -110,6 +111,7 @@ type PlansListProps = {
 
 export const PlansList = memo(function PlansList({
   contentTopInset = 0,
+  listRef,
   listHeaderComponent,
   listFooterComponent,
   onScroll,
@@ -223,11 +225,8 @@ export const PlansList = memo(function PlansList({
   return (
     <View style={styles.screen}>
       <SectionList
-        contentContainerStyle={[
-          styles.list,
-          { paddingTop: contentTopInset + spacing[2] },
-          sections.length === 0 && styles.listEmpty,
-        ]}
+        contentContainerStyle={[styles.list, { paddingTop: contentTopInset + spacing[2] }]}
+        ref={listRef}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeaderComponent ? <View style={styles.listHeader}>{listHeaderComponent}</View> : null}
         ListFooterComponent={listFooterComponent ? <View style={styles.listFooter}>{listFooterComponent}</View> : null}
@@ -661,9 +660,6 @@ const styles = StyleSheet.create({
   },
   listFooter: {
     marginTop: spacing[4],
-  },
-  listEmpty: {
-    flex: 1,
   },
   sectionHeader: {
     marginTop: spacing[2],

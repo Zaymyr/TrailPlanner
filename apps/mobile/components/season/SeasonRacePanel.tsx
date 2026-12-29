@@ -45,6 +45,7 @@ type Props = SeasonPlanHandlers & Pick<SeasonBibHandlers, 'onAction' | 'onOpenRa
   onChangeEstimate: () => void;
   onSelectPlan: (planId: string) => void;
   onManagePlan: (planId: string) => void;
+  onOpenResult: () => void;
   onViewRace: (eventId: string) => void;
   onRemove: () => void;
 };
@@ -53,7 +54,7 @@ type Props = SeasonPlanHandlers & Pick<SeasonBibHandlers, 'onAction' | 'onOpenRa
 export function SeasonRacePanel({
   item, plan, activePlanId, productMap, countdownCopy, readOnly, busy, locale, t,
   onAction, onOpenRacebook, onOpenPlan, onStartPlan, onOpenRecap, onSharePlan,
-  onSetStatus, onToggleGoal, onChangeDistance, onChangeEstimate, onSelectPlan, onManagePlan, onViewRace, onRemove,
+  onSetStatus, onToggleGoal, onChangeDistance, onChangeEstimate, onSelectPlan, onManagePlan, onOpenResult, onViewRace, onRemove,
 }: Props) {
   const copy = t.season;
   const nowMs = Date.now();
@@ -70,6 +71,10 @@ export function SeasonRacePanel({
   const canDeclare = !readOnly && !item.isPast && (item.raceId !== null || item.row !== null);
 
   const rows = [
+    // The comparison with the plan, the corrected pace and the races nearby.
+    !readOnly && item.plan && item.result && item.result.status !== 'dns'
+      ? { icon: 'stats-chart-outline' as const, label: copy.openResult, onPress: onOpenResult, id: 'result' }
+      : null,
     canDeclare ? {
       icon: item.isGoal ? 'flag' as const : 'flag-outline' as const,
       label: item.isGoal ? copy.removeGoal : copy.makeGoal,

@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import type { PlanRow, RaceSection } from '../components/plans/types';
 import type { PlanProduct } from '../components/plan-form/contracts';
 import { maybePromptForAppReview } from '../lib/appReview';
+import { isDemoRaceEventId } from '../lib/demoRace';
 import { useI18n } from '../lib/i18n';
 import { clearPlanEditDraft } from '../lib/planEditSession';
 import {
@@ -162,18 +163,21 @@ export function usePlansScreen() {
     ],
   );
 
-  // Plans of a race live on its bib in the season; the ones without a race have no date to stand on.
+  // Plans of a race live on its bib in the season. The ones without a race have no date to stand on, and
+  // the demo race is not a race of the runner: both stay below, as cards.
   const sections = useMemo<RaceSection[]>(() => {
-    const orphanPlans = plans.filter((plan) => !plan.race_id);
-    if (orphanPlans.length === 0) return [];
-    return [{
-      sectionKey: '__orphan__',
+    const toSection = (sectionKey: string, eventName: string, data: PlanRow[]): RaceSection[] => (data.length === 0 ? [] : [{
+      sectionKey,
       raceId: null,
-      eventName: t.plans.noRace,
+      eventName,
       isOwned: false,
-      data: [...orphanPlans].sort((left, right) => left.name.localeCompare(right.name)),
-    }];
-  }, [plans, t.plans.noRace]);
+      data: [...data].sort((left, right) => left.name.localeCompare(right.name)),
+    }]);
+    return [
+      ...toSection('__orphan__', t.plans.noRace, plans.filter((plan) => !plan.race_id)),
+      ...toSection('__demo__', t.plans.demoRace, plans.filter((plan) => plan.race_id && isDemoRaceEventId(plan.races?.race_events?.id))),
+    ];
+  }, [plans, t.plans.demoRace, t.plans.noRace]);
 
   /** A guest's first season change opened a session: everything is read again as that user. */
   const handleSessionCreated = useCallback(() => {

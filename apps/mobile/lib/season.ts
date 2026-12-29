@@ -1,6 +1,7 @@
 import type { PlanRow } from '../components/plans/types';
 import { getRacePickerLabel } from '../components/plans/plansHelpers';
 import { getCatalogEventEndDate, isCatalogEventPast, parseCatalogDate } from './catalogVisibility';
+import { isDemoRaceEventId } from './demoRace';
 import { parseLocalizedDecimal } from './displayFormat';
 import { computePlanTimes, type RaceResult } from './raceResult';
 import {
@@ -204,6 +205,7 @@ type Group = { eventId: string | null; rows: SeasonRow[]; plans: PlanRow[] };
 /**
  * Everything the runner has on this phone or account, as one dated list: hearts, planned races, plans and
  * results. One entry per event and year, or one per format when the runner planned several of them.
+ * The demo race is left out: its date moves to today every day, so it would always be the next race.
  */
 export function buildSeason({
   plans,
@@ -230,6 +232,7 @@ export function buildSeason({
 
   for (const row of rows) {
     const eventId = row.races?.event_id ?? row.event_id ?? null;
+    if (isDemoRaceEventId(eventId)) continue;
     const key = eventId
       ? yearKey(eventId, row.races?.race_date ?? row.race_date)
       : row.race_id ? `race:${row.race_id}` : `season:${row.id}`;
@@ -238,11 +241,12 @@ export function buildSeason({
   for (const plan of plans) {
     if (!plan.race_id) continue;
     const eventId = plan.races?.race_events?.id ?? null;
+    if (isDemoRaceEventId(eventId)) continue;
     addTo(eventId ? yearKey(eventId, planDate(plan)) : `race:${plan.race_id}`, eventId, (group) => group.plans.push(plan));
   }
   for (const eventId of favorites) {
     const event = eventById.get(eventId);
-    if (!event) continue;
+    if (!event || isDemoRaceEventId(eventId)) continue;
     const isPast = isCatalogEventPast(getCatalogEventEndDate({ race_date: event.race_date, races: event.races }), now);
     const alreadyListed = isPast
       ? [...groups.values()].some((group) => group.eventId === eventId)

@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View, type SectionList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { RaceResultSection } from '../../components/plans/RaceResultSection';
+import { RaceResultSection, type RaceResultView } from '../../components/plans/RaceResultSection';
 import { PlansList } from '../../components/plans/PlansList';
 import { FollowedPlansList } from '../../components/plans/FollowedPlansList';
 import { PastRaceBib } from '../../components/season/SeasonBib';
@@ -31,11 +31,12 @@ import { formatOfflineSavedAt } from '../../lib/offlineCacheFormat';
 import { usePlansScreen } from '../../hooks/usePlansScreen';
 import { useSeason } from '../../hooks/useSeason';
 import { resolvePlanPrimaryAction } from '../../lib/plansListPresentation';
+import type { PlanRow, RaceSection } from '../../components/plans/types';
 import type { SeasonAction, SeasonItem } from '../../lib/season';
 import { listRecentRaces, type RecentRace } from '../../lib/recentRaces';
 
 /**
- * "Mes courses": the season of the runner as one dated trail (hearts, registrations, plans and results),
+ * "Ma saison": the season of the runner as one dated trail (hearts, registrations, plans and results),
  * then the plans without a race. The route stays `plans`.
  */
 export default function PlansScreen() {
@@ -93,12 +94,18 @@ export default function PlansScreen() {
   const { upcoming, lastPast, olderPast } = season.season;
   const isSeasonEmpty = upcoming.length === 0 && !lastPast;
   const [sheetView, setSheetView] = useState<SeasonSheetView | null>(null);
+  const listRef = useRef<SectionList<PlanRow, RaceSection>>(null);
+  const [openedResult, setOpenedResult] = useState<RaceResultView | null>(null);
+  // iOS cannot open a sheet while the bib is still closing.
+  const handleOpenResult = useCallback((view: RaceResultView) => {
+    setTimeout(() => setOpenedResult({ ...view }), SHEET_CLOSE_DELAY_MS);
+  }, []);
   const [pastExpanded, setPastExpanded] = useState(false);
   // Without any race, the plans are the only content: they stay open.
-  const [orphansExpanded, setOrphansExpanded] = useState<boolean | null>(null);
+  const [toggledSections, setToggledSections] = useState<Record<string, boolean>>({});
   const collapsedSections = useMemo(
-    () => new Set((orphansExpanded ?? isSeasonEmpty) ? [] : sections.map((section) => section.sectionKey)),
-    [isSeasonEmpty, orphansExpanded, sections],
+    () => new Set(sections.map((section) => section.sectionKey).filter((key) => !(toggledSections[key] ?? isSeasonEmpty))),
+    [isSeasonEmpty, sections, toggledSections],
   );
   const hasShownTime = sections.length > 0
     || [...upcoming, ...(lastPast ? [lastPast] : [])].some((item) => 'minutes' in item.time);
@@ -234,6 +241,7 @@ export default function PlansScreen() {
         />
       ) : <PlansList
         contentTopInset={listTopInset}
+        listRef={listRef}
         activePlanId={activePlanId}
         collapsedSections={collapsedSections}
         browseRacesLabel={t.plans.browseRaces}
@@ -257,11 +265,13 @@ export default function PlansScreen() {
         onDeletePlan={handleDelete}
         onRenamePlan={handleRenamePlan}
         onOpenEditPlan={handleOpenEditPlan}
+        onOpenRacebook={handleOpenRacebook}
+        racebookButtonLabel={t.catalog.racebookCta}
         onOpenRacePlan={handleOpenRacePlan}
         onOpenSummary={handleOpenPlanSummary}
         onSharePlan={handleSharePlan}
         onRefresh={handleRefresh}
-        onToggleSection={() => setOrphansExpanded((current) => !(current ?? isSeasonEmpty))}
+        onToggleSection={(key) => setToggledSections((current) => ({ ...current, [key]: !(current[key] ?? isSeasonEmpty) }))}
         refreshing={refreshing}
         sharingPlanId={sharingPlanId}
         sections={sections}
@@ -281,8 +291,10 @@ export default function PlansScreen() {
                 locale={locale}
                 onBrowseRaces={handleBrowseRaces}
                 onClosed={season.reload}
+                onEdit={() => listRef.current?.getScrollResponder()?.scrollTo({ y: 0, animated: true })}
                 onPrepareRace={handlePrepareRace}
                 onSaved={season.applyResult}
+                opened={openedResult}
                 plans={plans}
                 t={t}
                 userId={userId}
@@ -377,6 +389,7 @@ export default function PlansScreen() {
         onOpenPlan={handleOpenEditPlan}
         onOpenRacebook={handleOpenRacebook}
         onOpenRecap={handleOpenPlanSummary}
+        onOpenResult={handleOpenResult}
         onPrepare={handlePrepareSeasonRace}
         onRenamePlan={handleRenamePlan}
         onSharePlan={handleSharePlan}
@@ -393,6 +406,7 @@ export default function PlansScreen() {
   );
 }
 
+const SHEET_CLOSE_DELAY_MS = 350;
 /** Matches the root header's 22 pt lower radius: the selector background fills behind the corners. */
 const SELECTOR_HEADER_OVERLAP = 22;
 

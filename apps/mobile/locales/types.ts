@@ -86,6 +86,7 @@ export type MobileTranslations = {
     empty: string;
     browseRaces: string;
     noRace: string;
+    demoRace: string;
     noRaceWarning: string;
     noRaceWarningPlural: string;
     readinessDraft: string;
@@ -153,10 +154,6 @@ export type MobileTranslations = {
     errorStops: string;
     errorTooFast: string;
     saveFailed: string;
-    cardTitle: string;
-    cardDnfTitle: string;
-    cardBody: string;
-    cardCta: string;
     planned: string;
     real: string;
     gapSlower: string;
@@ -182,6 +179,7 @@ export type MobileTranslations = {
     edit: string;
   };
   season: {
+    openResult: string;
     tab: string;
     today: string;
     tomorrow: string;

@@ -427,3 +427,9 @@ A screen opened by a notification receives its route from `data.href`. `useNotif
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `plans.tsx` keeps its route and its `PlansList`; the season is a new block above it, with its own hook and components, not a new screen. The copy is in the `season` section of `locales/` (type, French and English together). Unused `plans` and catalog keys were removed. Rules: [Runner Season](../03-business-rules/runner-season.md).
+
+## Lists whose content is the header (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Never put `flex: 1` in the `contentContainerStyle` of a list that has a `ListHeaderComponent`: on a phone the content is squeezed to the viewport and does not scroll. « Ma saison » (formerly « Mes courses ») had this bug when no plan was without a race; the web render still scrolled. Use a content-sized container, or `flexGrow: 1`.

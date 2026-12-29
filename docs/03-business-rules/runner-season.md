@@ -32,7 +32,7 @@ related_tables:
 
 ## Purpose
 
-The « Ma saison » tab of the mobile `Mes courses` screen shows the races of a runner as bibs along a dated trail, and always proposes the next step: choose a distance, estimate a time, prepare the race. It plans a season; it is not an activity log. Mobile only.
+The mobile « Ma saison » screen (tab « Je cours ») shows the races of a runner as bibs along a dated trail, and always proposes the next step: choose a distance, estimate a time, prepare the race. It plans a season; it is not an activity log. Mobile only.
 
 ## What is in the season
 
@@ -76,3 +76,11 @@ When the race exists in the catalog, the admin presses « Relier » on the reque
 
 - [user_season_races](../02-database/tables/user-season-races.md)
 - [Analytics](../05-integrations/analytics.md#runner-season-2026-12-29)
+
+## Opened past bib (2026-12-29)
+
+A past bib with a plan and a finished or abandoned result has a first row « Voir mon résultat en détail »: see [Race Results](race-results.md). It is hidden offline.
+
+## Demo race (2026-12-29)
+
+Trail TST (`DEMO_EVENT_ID`) never enters the season, whether it has a heart, a season row or a plan. Its date moves to today every day, so it would always be the next race. `buildSeason` skips it. Its plans stay available below the season, in the folded « Course de démonstration » section, with the Livret and « Démarrer ».

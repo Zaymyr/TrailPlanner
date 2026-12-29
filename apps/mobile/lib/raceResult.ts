@@ -6,7 +6,7 @@ import { normalizeStoredPlanValues } from './raceLivePlan';
 import { solveFlatPace, type FlatPaceSolution, type RaceResultStatus } from './raceResultShared';
 import { buildPlanSectionSummary } from '../../../packages/shared/src/plan-timeline/section-summary';
 
-/** The question stays in "Mes courses" for three months after the race. */
+/** The question stays in "Ma saison" for three months after the race. */
 export const RACE_RESULT_WINDOW_DAYS = 90;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_FINISH_MINUTES = 14 * 24 * 60;

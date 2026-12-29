@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { PlanRow } from '../components/plans/types';
+import { DEMO_EVENT_ID } from './demoRace';
 import {
   buildSeason,
   countDaysUntil,
@@ -65,6 +66,15 @@ describe('buildSeason', () => {
     });
     const [single] = season({ events: [event('a', [long])], rows: [linked], flatPaceMinPerKm: 6 }).upcoming;
     expect(single).toMatchObject({ raceId: 'a25', status: 'registered', distanceKm: 25, time: { kind: 'estimate' } });
+  });
+
+  it('leaves the demo race out, whose date is always today', () => {
+    const today = format('demo', 21, '2026-12-29');
+    const built = season({
+      events: [event(DEMO_EVENT_ID, [today])], favoriteEventIds: [DEMO_EVENT_ID],
+      rows: [row('r', today, DEMO_EVENT_ID)], plans: [plan('p', today, DEMO_EVENT_ID)],
+    });
+    expect(built).toEqual({ upcoming: [], lastPast: null, olderPast: [] });
   });
 
   it('takes the only format without asking', () => {

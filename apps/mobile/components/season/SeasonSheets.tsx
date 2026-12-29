@@ -8,6 +8,7 @@ import type { DepartureCountdownCopy } from '../../lib/plansListPresentation';
 import type { RecentRace } from '../../lib/recentRaces';
 import type { SeasonAction, SeasonItem } from '../../lib/season';
 import type { MobileTranslations } from '../../locales/types';
+import type { RaceResultView } from '../plans/RaceResultSection';
 import type { PlanRow } from '../plans/types';
 import { ActionButton } from '../themed/ActionButton';
 import { Button } from '../themed/Button';
@@ -42,6 +43,7 @@ type Props = SeasonPlanHandlers & {
   onOpenRacebook: (raceId: string) => void;
   onPrepare: (raceId: string) => void;
   onViewRace: (eventId: string) => void;
+  onOpenResult: (view: RaceResultView) => void;
   onRenamePlan: (planId: string, name: string) => Promise<boolean>;
   onDeletePlan: (planId: string) => void;
 };
@@ -55,7 +57,7 @@ function toNumber(value: number | string | null | undefined) {
 
 export function SeasonSheets({
   view, onChangeView, season: controller, activePlanId, countdownCopy, readOnly, recentRaces, locale, t,
-  onBrowse, onOpenRacebook, onPrepare, onViewRace, onRenamePlan, onDeletePlan, ...planHandlers
+  onBrowse, onOpenRacebook, onPrepare, onViewRace, onOpenResult, onRenamePlan, onDeletePlan, ...planHandlers
 }: Props) {
   const { season } = controller;
   const [busy, setBusy] = useState(false);
@@ -135,6 +137,9 @@ export function SeasonSheets({
         onManagePlan={(id) => onChangeView({ kind: 'manage-plan', key: item.key, planId: id })}
         onOpenPlan={leave(planHandlers.onOpenPlan)}
         onOpenRacebook={leave(onOpenRacebook)}
+        onOpenResult={() => {
+          if (item.plan && item.result) leave(onOpenResult)({ plan: item.plan, result: item.result });
+        }}
         onOpenRecap={leave(planHandlers.onOpenRecap)}
         onRemove={() => void run(() => controller.removeRace(item), null)}
         onSelectPlan={(id) => onChangeView({ kind: 'race', key: item.key, planId: id })}
