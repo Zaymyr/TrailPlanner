@@ -19,7 +19,7 @@ import {
   getStatusLabel,
   getTimeCaption,
 } from './seasonCopy';
-import { SeasonTape, TimeStamp } from './SeasonMarks';
+import { SEASON_BAND_WIDTH, SeasonTape, TimeStamp } from './SeasonMarks';
 
 export type SeasonBibHandlers = {
   onOpen: (item: SeasonItem) => void;
@@ -66,10 +66,10 @@ export function SeasonBib({ item, locale, t, onOpen, onAction }: BibProps) {
           else onOpen(item);
         }}
         onPress={() => onOpen(item)}
-        style={({ pressed }) => [styles.small, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.small, item.status ? styles.smallBesideBand : null, pressed && styles.pressed]}
         testID="season-bib"
       >
-        <Text numberOfLines={2} size="base" style={item.status ? styles.besideTape : undefined} weight="bold">{item.title}</Text>
+        <Text numberOfLines={2} size="base" weight="bold">{item.title}</Text>
         <View style={styles.line}>
           {time ? <DataText style={styles.smallTime} weight="bold">{time}</DataText> : null}
           {question ? (
@@ -96,7 +96,7 @@ export function NextRaceBib({
   const racebookRaceId = item.hasRacebook ? item.raceId : null;
 
   return (
-    <TopoCard contours={false} padded={false} style={styles.next}>
+    <TopoCard contours={false} padded={false} style={[styles.next, item.status ? styles.nextBesideBand : null]}>
       <Pressable
         accessibilityLabel={`${formatDaysUntil(item.date, t)}, ${describeSeasonItem(item, locale, t)}`}
         accessibilityRole="button"
@@ -105,7 +105,7 @@ export function NextRaceBib({
         testID="season-next-bib"
       >
         <View style={styles.nextCopy}>
-          <Text size="sm" style={styles.besideTape} tone="brand" weight="bold">{formatDaysUntil(item.date, t)}</Text>
+          <Text size="sm" tone="brand" weight="bold">{formatDaysUntil(item.date, t)}</Text>
           <Heading numberOfLines={3} style={styles.nextTitle} variant="h2">{item.title}</Heading>
           {facts ? <Text size="sm" tone="secondary">{facts}</Text> : null}
         </View>
@@ -235,19 +235,20 @@ export function PastRaceBib({ item, locale, t, onOpen, showDate = false }: Pick<
 const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   small: { gap: 5, minHeight: 44, paddingHorizontal: 14, paddingVertical: 13 },
-  besideTape: { paddingRight: 52 },
-  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4, paddingRight: 8 },
+  smallBesideBand: { paddingRight: 14 + SEASON_BAND_WIDTH },
+  nextBesideBand: { paddingRight: 10 + SEASON_BAND_WIDTH },
+  line: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, rowGap: 4 },
   smallTime: { fontSize: 18, lineHeight: 22, color: colors.brand.forest },
   next: { gap: spacing[3], paddingBottom: spacing[4], paddingHorizontal: 10, paddingTop: 14 },
   nextContent: { gap: spacing[3], paddingHorizontal: 6 },
   nextCopy: { gap: 3 },
-  nextTitle: { fontSize: 20, lineHeight: 25, paddingRight: 44 },
+  nextTitle: { fontSize: 20, lineHeight: 25 },
   nextTime: { fontSize: 34, lineHeight: 40, color: colors.brand.forest },
   nextTimeMissing: { color: colors.text.tertiary },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing[2] },
   stackedActions: { gap: spacing[2] },
   racebook: { flexShrink: 0 },
-  secondary: { flexGrow: 1, flexBasis: 96, minWidth: 96, paddingHorizontal: 6 },
+  secondary: { flexGrow: 1, flexBasis: 88, minWidth: 88, paddingHorizontal: 6 },
   past: {
     flexDirection: 'row',
     alignItems: 'center',

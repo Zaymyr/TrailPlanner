@@ -84,3 +84,7 @@ A past bib with a plan and a finished or abandoned result has a first row « Voi
 ## Demo race (2026-12-29)
 
 Trail TST (`DEMO_EVENT_ID`) never enters the season, whether it has a heart, a season row or a plan. Its date moves to today every day, so it would always be the next race. `buildSeason` skips it. Its plans stay available below the season, in the folded « Course de démonstration » section, with the Livret and « Démarrer ».
+
+## Status band (2026-12-29)
+
+The status of a bib (Favori, À inscrire, Inscrit) is a coloured band down its right edge, full height, with the label reading upwards (`SeasonTape`). It replaced the corner tape after the first phone test.

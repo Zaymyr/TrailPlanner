@@ -12,13 +12,21 @@ const TAPE: Record<SeasonStatus, { background: string; ink: string }> = {
   interested: { background: colors.trail.tapeRed, ink: colors.text.inverse },
 };
 
-/** Course tape across the top-right corner of a bib: the registration status. The bib speaks it. */
+export const SEASON_BAND_WIDTH = 24;
+
+/** Coloured edge down the right side of a bib: the registration status. The bib speaks it. */
 export function SeasonTape({ status, label }: { status: SeasonStatus; label: string }) {
   const tone = TAPE[status];
   return (
-    <View accessible={false} importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.tapeCorner}>
-      <View style={[styles.tape, { backgroundColor: tone.background }]}>
-        <Text maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.tapeLabel, { color: tone.ink }]} weight="bold">
+    <View
+      accessible={false}
+      importantForAccessibility="no-hide-descendants"
+      pointerEvents="none"
+      style={[styles.band, { backgroundColor: tone.background }]}
+    >
+      {/* Wider than the band, then turned: the label reads from bottom to top. */}
+      <View style={styles.bandTurn}>
+        <Text maxFontSizeMultiplier={1} numberOfLines={1} style={[styles.bandLabel, { color: tone.ink }]} weight="bold">
           {label}
         </Text>
       </View>
@@ -46,26 +54,27 @@ export function TimeStamp({ children }: { children: string }) {
 }
 
 const styles = StyleSheet.create({
-  tapeCorner: {
+  band: {
     position: 'absolute',
     top: -1,
     right: -1,
-    width: 84,
-    height: 84,
-    overflow: 'hidden',
-    borderTopRightRadius: radius.xl,
-  },
-  tape: {
-    position: 'absolute',
-    top: 20,
-    right: -42,
-    width: 140,
-    height: 21,
+    bottom: -1,
+    width: SEASON_BAND_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
-    transform: [{ rotate: '45deg' }],
+    overflow: 'hidden',
+    borderTopRightRadius: radius.xl,
+    borderBottomRightRadius: radius.xl,
   },
-  tapeLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.3 },
+  bandTurn: {
+    width: 160,
+    height: SEASON_BAND_WIDTH,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-90deg' }],
+  },
+  bandLabel: { fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase' },
   stamp: {
     borderWidth: 2,
     borderColor: colors.brand.forest,
