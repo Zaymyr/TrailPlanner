@@ -157,7 +157,7 @@ The organizer entitlement/payment pair is the current service-only projection-pl
 `racebook_publications` additionally demonstrates immutable JSON history with optimistic revision checks, exact retention, restoration-as-a-new-version, and asset cleanup that is queued only after all retained references disappear.
 For visibility-gated aggregate RPCs such as sponsor impressions, select an existing row that already satisfies the production publication invariants. Do not force an arbitrary fixture live when completeness or parent-visibility triggers are designed to reject that transition.
 
-Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account.
+Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account. Since 2026-12-29 its `race_id` is `on delete set null` with a snapshot written by a trigger: do the same for anything a runner typed, so that a catalog deletion never erases it.
 
 ## Do Not
 

@@ -155,7 +155,7 @@ The table originates as `race_catalog`; later migrations rename and extend it. I
 | `event_id`, `edition_id`, `edition_group_id`, `series_name`, `race_date` | ids/text/date-like | Event, yearly edition, cross-year format series, and format date. |
 | `distance_km`, `elevation_gain_m`, `elevation_loss_m` | `numeric` | Course metrics; distance is required for a complete catalog row, while D+ is nullable when the official source has not published it. |
 | `location_text`, `external_site_url`, `thumbnail_url` | nullable text | Format location and official presentation sources. |
-| `gpx_path`, `gpx_hash` | nullable text | Legacy GPX compatibility fields; null is valid when no verified trace is available. |
+| `gpx_path`, `gpx_hash` | nullable text | Legacy GPX compatibility fields; null when no file is stored. Never write a path before the file exists: the public pages read it as a route (cleaned by `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql`). |
 | `gpx_storage_path`, `gpx_sha256` | nullable text | Actual private Storage object and digest; null means no imported GPX. |
 | altitude/start/bounds columns | nullable numeric | GPX-derived geographic summary. |
 | `organizer_details` | nullable `jsonb` | Progressive format schedule, logistics, equipment override, notes, and `gpxDisplay` route/profile presentation preferences. |

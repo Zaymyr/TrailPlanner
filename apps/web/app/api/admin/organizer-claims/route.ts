@@ -344,8 +344,9 @@ async function cloneEditionFromRequest(
           race_date: nextRaceDate,
           thumbnail_url: sourceRace.thumbnail_url ?? null,
           organizer_details: sourceRace.organizer_details ?? null,
-          gpx_path: `organizer/${requestRow.event_id}/${nextRaceId}.gpx`,
-          gpx_hash: `manual:${nextRaceId}`,
+          // Filled below once the source file is really copied: a path without a file announces a false route.
+          gpx_path: null,
+          gpx_hash: null,
           gpx_storage_path: null,
           gpx_sha256: null,
           is_live: true,
