@@ -305,3 +305,9 @@ No new screen. `POST /api/admin/products/import-images` (admin-only, `requireAdm
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/admin/system/automation` lists the daily SQL job `rate-limit-entries-purge` (« Purge des compteurs anti-abus », no manual run). No screen or route of the console changes.
+
+## Guest purge job (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/admin/system/automation` lists the daily SQL job `inactive-guests-purge` (« Comptes invités vides », no manual run). No screen or route of the console changes.

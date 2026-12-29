@@ -1603,3 +1603,9 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `hasRoute` (« parcours » in the course page titles, `isThinRace`) reads `gpx_storage_path` or the legacy `gpx_path`. Nine web-public formats had a `gpx_path` without any stored file: migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears it, and the edition clone of `/api/admin/organizer-claims` no longer writes one. `SCHEDULED_TASKS` (`lib/admin-system-health.ts`) names the new daily job `rate-limit-entries-purge`.
+
+## Inactive guests (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/legal/privacy` states that an empty guest account is deleted after 6 months without use, and `lib/admin-system-health.ts` names the SQL job `inactive-guests-purge`. No route is added. See [user_profiles](../02-database/tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
