@@ -425,3 +425,11 @@ A stored GPX is no longer required to open a catalogue race in the planner. With
 `PublicRaceDetail` now carries the day of each cutoff (2026-12-27), see [Public Race Discovery](public-race-discovery.md#published-cutoffs-in-the-cutoff-calculator-2026-12-27). No change to this document's subject.
 
 `PublicRaceDetail` also carries the start and cutoffs of a catalogue race without organizer (2026-12-27), see [Public Race Discovery](public-race-discovery.md#catalogue-schedule-without-a-livret-2026-12-27). No change to this document's subject.
+
+## GPX of deleted plans (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Runners delete a plan straight in the database, so its private copy stayed in the `plan-gpx` bucket. Every day `lib/plan-gpx-cleanup.ts` asks `list_orphan_plan_gpx` for at most 50 files that are older than 7 days and referenced by no `race_plans.plan_gpx_path`, then deletes them through the Storage API. The function names nothing when no plan has a GPX (plans unreadable or being restored). The 7-day delay also covers a copy uploaded just before its plan is saved. The source bucket `race-gpx` is never touched. The database keeps no queue: a failed run is simply done again the next day.
+
+`20261229130000_clean_orphan_plan_gpx.sql` adds `list_orphan_plan_gpx(p_limit)` (`SECURITY DEFINER`, empty search path, service role only) and the daily pg_cron job `plan-gpx-cleanup` (05:07 UTC, `POST /api/cron/plan-gpx-cleanup`). Control script: `supabase/tests/orphan_plan_gpx_checks.sql`.
