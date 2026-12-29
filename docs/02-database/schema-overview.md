@@ -514,3 +514,9 @@ Catalog scroll performance (2026-11-09): the Courses list renders memoized `Cata
 Catalog end date (2026-11-14): mobile Courses and `Mes courses` treat an event as past only after its last format day — the latest of `race_events.race_date` and its `races.race_date` (`getCatalogEventEndDate`). No schema change.
 
 Catalog banner and plan wall return (2026-11-29): the upcoming-race banner of `catalog.tsx` is built from favorite events only, and the guest plan wall opened from an event sheet returns to the catalog with that sheet reopened (`eventId` and `sheet` route params); no query, table or write changes.
+
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).

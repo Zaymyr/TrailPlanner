@@ -1586,6 +1586,12 @@ New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/
 
 `/legal/privacy` lists the race times typed in the app among the collected data. The web has no result screen. See [Race Results](../03-business-rules/race-results.md).
 
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29). This covers the catalog, Trace de Trail, UTMB, Betrail, organizer and website-import routes, the edition clone and the public loaders. No response shape changes.
+
 ## Plan GPX cleanup route (2026-12-29)
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->

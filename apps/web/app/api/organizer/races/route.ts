@@ -70,8 +70,6 @@ const cloneSourceRaceSchema = z.object({
   location_text: z.string().nullable().optional(),
   race_date: z.string().nullable().optional(),
   thumbnail_url: z.string().nullable().optional(),
-  gpx_path: z.string().nullable().optional(),
-  gpx_hash: z.string().nullable().optional(),
   gpx_storage_path: z.string().nullable().optional(),
   gpx_sha256: z.string().nullable().optional(),
   min_alt_m: z.number().nullable().optional(),
@@ -181,7 +179,7 @@ export async function POST(request: NextRequest) {
     }
 
     const sourceResponse = await fetch(
-      `${auth.serviceConfig.supabaseUrl}/rest/v1/races?id=eq.${parsed.data.cloneFromRaceId}&select=id,event_id,edition_group_id,series_name,name,slug,distance_km,elevation_gain_m,elevation_loss_m,location_text,race_date,thumbnail_url,gpx_path,gpx_hash,gpx_storage_path,gpx_sha256,min_alt_m,max_alt_m,start_lat,start_lng,bounds_min_lat,bounds_min_lng,bounds_max_lat,bounds_max_lng,organizer_details,participation_mode&limit=1`,
+      `${auth.serviceConfig.supabaseUrl}/rest/v1/races?id=eq.${parsed.data.cloneFromRaceId}&select=id,event_id,edition_group_id,series_name,name,slug,distance_km,elevation_gain_m,elevation_loss_m,location_text,race_date,thumbnail_url,gpx_storage_path,gpx_sha256,min_alt_m,max_alt_m,start_lat,start_lng,bounds_min_lat,bounds_min_lng,bounds_max_lat,bounds_max_lng,organizer_details,participation_mode&limit=1`,
       {
         headers: serviceHeaders(auth.serviceConfig, ""),
         cache: "no-store",
@@ -217,8 +215,6 @@ export async function POST(request: NextRequest) {
     thumbnail_url: parsed.data.thumbnailUrl,
     organizer_details: parsed.data.organizerDetails ?? null,
     participation_mode: parsed.data.participationMode,
-    gpx_path: null,
-    gpx_hash: null,
     gpx_storage_path: null,
     gpx_sha256: null,
     is_live: false,
@@ -305,8 +301,6 @@ export async function POST(request: NextRequest) {
             method: "PATCH",
             headers: serviceHeaders(auth.serviceConfig),
             body: JSON.stringify({
-              gpx_path: nextStoragePath,
-              gpx_hash: sourceRace.gpx_sha256 ?? sourceRace.gpx_hash ?? `clone:${raceId}`,
               gpx_storage_path: nextStoragePath,
               gpx_sha256: sourceRace.gpx_sha256 ?? null,
             }),

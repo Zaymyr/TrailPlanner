@@ -130,8 +130,6 @@ describe("/api/organizer/races POST", () => {
       racebook_is_live: false,
       is_public: true,
       elevation_gain_m: null,
-      gpx_path: null,
-      gpx_hash: null,
     });
   });
 

@@ -412,6 +412,12 @@ A stored GPX is no longer required to open a catalogue race in the planner. With
 
 `PublicRaceDetail` also carries the start and cutoffs of a catalogue race without organizer (2026-12-27), see [Public Race Discovery](public-race-discovery.md#catalogue-schedule-without-a-livret-2026-12-27). No change to this document's subject.
 
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29). Every GPX writer (upload, clone, enrichment, removal) sends the canonical pair only.
+
 ## GPX of deleted plans (2026-12-29)
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->

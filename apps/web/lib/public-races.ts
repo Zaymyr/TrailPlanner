@@ -20,7 +20,6 @@ const raceSchema = z.object({
   elevation_gain_m: z.number().nullable(),
   has_aid_stations: z.boolean().nullable().optional(),
   gpx_storage_path: z.string().nullable().optional(),
-  gpx_path: z.string().nullable().optional(),
   thumbnail_url: z.string().nullable(),
   external_site_url: z.string().nullable(),
   updated_at: z.string().nullable().optional(),
@@ -87,7 +86,7 @@ export type PublicRace = {
   elevationGainM: number | null;
   /** Catalogue flag `races.has_aid_stations`; undefined when the row was not read. */
   hasAidStations?: boolean;
-  /** True when a GPX trace is stored (`gpx_storage_path` or `gpx_path`); undefined when not read. */
+  /** True when a GPX trace is stored (`gpx_storage_path`); undefined when not read. */
   hasRoute?: boolean;
   raceThumbnailUrl: string | null;
   eventThumbnailUrl: string | null;
@@ -117,7 +116,6 @@ const raceSelect = [
   "elevation_gain_m",
   "has_aid_stations",
   "gpx_storage_path",
-  "gpx_path",
   "thumbnail_url",
   "external_site_url",
   "updated_at",
@@ -282,7 +280,7 @@ const toPublicRace = (
   name: race.name,
   eventName: event?.name ?? null,
   date: race.race_date ?? event?.race_date ?? null,
-  location: race.location_text ?? race.location ?? event?.location ?? null,
+  location: race.location_text ?? event?.location ?? null,
   locationCity: event?.location_city ?? null,
   locationDepartment: event?.location_department ?? null,
   locationRegion: event?.location_region ?? null,
@@ -307,7 +305,7 @@ const toPublicRace = (
   distanceKm: race.distance_km,
   elevationGainM: race.elevation_gain_m,
   hasAidStations: race.has_aid_stations === true,
-  hasRoute: Boolean(race.gpx_storage_path || race.gpx_path),
+  hasRoute: Boolean(race.gpx_storage_path),
   raceThumbnailUrl: race.thumbnail_url,
   eventThumbnailUrl: event?.thumbnail_url ?? null,
   thumbnailUrl: race.thumbnail_url ?? event?.thumbnail_url ?? null,

@@ -155,7 +155,7 @@ The table originates as `race_catalog`; later migrations rename and extend it. I
 | `event_id`, `edition_id`, `edition_group_id`, `series_name`, `race_date` | ids/text/date-like | Event, yearly edition, cross-year format series, and format date. |
 | `distance_km`, `elevation_gain_m`, `elevation_loss_m` | `numeric` | Course metrics; distance is required for a complete catalog row, while D+ is nullable when the official source has not published it. |
 | `location_text`, `external_site_url`, `thumbnail_url` | nullable text | Format location and official presentation sources. |
-| `gpx_path`, `gpx_hash` | nullable text | Legacy GPX compatibility fields; null when no file is stored. Never write a path before the file exists: the public pages read it as a route (cleaned by `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql`). |
+| `gpx_path`, `gpx_hash` | nullable text | Legacy copy of `gpx_storage_path` / `gpx_sha256`, written by a trigger only. Do not read or write. |
 | `gpx_storage_path`, `gpx_sha256` | nullable text | Actual private Storage object and digest; null means no imported GPX. |
 | altitude/start/bounds columns | nullable numeric | GPX-derived geographic summary. |
 | `organizer_details` | nullable `jsonb` | Progressive format schedule, logistics, equipment override, notes, and `gpxDisplay` route/profile presentation preferences. |
@@ -379,3 +379,17 @@ The organizer format editor shows « comme l’édition » only when `race_date`
 Public tools race search (2026-12-27): `GET /api/race-estimate/races` returns the formats of the web catalogue that have a distance and a D+. `PublicRace` carries no stored-GPX flag: the planner opens a race without a GPX from these two values. No schema, RLS, visibility or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#race-search-of-the-public-tools-2026-12-27).
 
 Day of a cutoff (2026-12-27): the web now reads the day of a cutoff in the existing `organizer_details` JSON: `schedule.finishCutoffDayOffset` of the race, then a maximum time written in `schedule.cutoffNote`. No schema, RLS, visibility or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#published-cutoffs-in-the-cutoff-calculator-2026-12-27).
+
+## One source for the GPX and the place (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+| Fact | Read and write | Legacy column | Who fills the legacy column |
+| --- | --- | --- | --- |
+| Stored GPX | `gpx_storage_path`, `gpx_sha256` | `gpx_path`, `gpx_hash` | Trigger `mirror_race_gpx_legacy_columns`, on insert and when the canonical pair changes |
+| Displayed place | `location_text` | `location` | SQL imports (daily catalogue task). `enforce_race_catalog_completeness` copies it to `location_text` when that one is empty, never over a filled value |
+
+- `location` stays in the public search terms, because it often holds the town while `location_text` describes the start. It is never displayed.
+- Migration `20261229150000_single_race_gpx_and_location_source.sql` copied the place of the 70 rows that only had `location`, without marking their Livret as modified. Six rows still have a `gpx_path` different from `gpx_storage_path` (both files exist): the canonical one is used, the other is left as is until the GPX changes.
+- `is_published` is **not** a visibility flag of the site or the app. Only the owner write policies of `races` and `race_aid_stations` read it, where `false` is required. Do not remove it without rewriting these policies, and do not add a reader.
+- No column is dropped. Control script: `supabase/tests/race_single_source_columns_checks.sql`.

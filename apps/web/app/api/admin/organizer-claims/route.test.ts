@@ -392,7 +392,7 @@ describe("PATCH /api/admin/organizer-claims", () => {
     expect(createdRaces).toHaveLength(2);
     // The sources have no GPX: the clones must not announce one.
     for (const [, init] of createdRaces) {
-      expect(JSON.parse(init?.body as string)).toMatchObject({ gpx_path: null, gpx_hash: null, gpx_storage_path: null });
+      expect(JSON.parse(init?.body as string)).toMatchObject({ gpx_storage_path: null, gpx_sha256: null });
     }
     const patchCall = mockFetch.mock.calls.find(
       ([url, init]) => String(url).includes("/rest/v1/race_event_edition_requests") && init?.method === "PATCH"
