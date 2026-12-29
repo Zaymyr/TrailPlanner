@@ -224,3 +224,9 @@ Admin console (2026-11-23, lot 5): `GET /api/admin/user-notifications` lists the
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `apps/mobile/app/_layout.tsx` no longer schedules the inactivity reminder and delays the store review prompt after a race. No e-mail, template or deep link changes.
+
+## Notification taps that start the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`apps/mobile/app/_layout.tsx` delegates notification taps to `useNotificationOpen`. No e-mail, template or e-mail link changes.

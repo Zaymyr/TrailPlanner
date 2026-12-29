@@ -110,3 +110,9 @@ An Expo development client may intentionally skip OTA update checks based on its
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `apps/mobile/app/_layout.tsx` no longer schedules the inactivity reminder and reads the race dates of the plans before the store review prompt. The session bootstrap and the auth debugging steps are unchanged.
+
+## Notification taps that start the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`apps/mobile/app/_layout.tsx` waits for the session before it opens the target of a notification. The session bootstrap and the auth debugging steps are unchanged.

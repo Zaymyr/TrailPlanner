@@ -415,3 +415,9 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView. A new screen that shows OpenStreetMap tiles must keep it.
 
 The Livret supporter hero uses singular labels when a figure is one (`racesMetricOne`, `distancesMetricOne`, `daysMetricOne`): « 1 Jour », not « 1 Jours ».
+
+## Notification taps that start the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A screen opened by a notification receives its route from `data.href`. `useNotificationOpen` pushes it, also when the tap starts the app: the screen needs no listener of its own.
