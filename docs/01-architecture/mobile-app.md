@@ -1,4 +1,5 @@
 ---
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its left edge (`CatalogDateScrubber`) and computed row heights; see § Courses date scrubber; JS only, no native module, runtime unchanged.
 # Startup update screen (2026-12-28): the launch screen now shows what happens (check, new update, download, installation); the check waits at most 2.5 s and a long download can be skipped; see § Startup update screen.
 # App Store languages (2026-12-28): `app.config.ts` declares `CFBundleLocalizations: ['fr', 'en']` so the App Store lists French as well as English, and the store marketing version moves to `1.1.4`; runtime `1.1.2` unchanged, a new iOS binary is required.
 title: Mobile App Architecture
@@ -141,6 +142,9 @@ related_files:
   - apps/mobile/lib/racebookRequest.ts
   - apps/mobile/lib/racebookRequest.test.ts
   - apps/mobile/components/catalog/CatalogPresentation.tsx
+  - apps/mobile/components/catalog/CatalogDateScrubber.tsx
+  - apps/mobile/lib/catalogDateScrubber.ts
+  - apps/mobile/lib/catalogRowLayout.ts
   - apps/web/lib/mobile-racebook-onboarding.test.ts
   - supabase/migrations/20260911114106_expose_private_formats_in_visible_catalog.sql
   - supabase/migrations/20260923070437_separate_web_and_mobile_race_visibility.sql
@@ -328,6 +332,12 @@ The Supporter Guide timeline adds `arrival_estimate` entries (official start + e
 Livret supporter programme (2026-11-15): type tabs (Tout, Départs, Arrivées, Podiums) instead of race tabs; a « Je suis » race selection (small checkboxes, remembered per edition) filters the Programme only (Suivre and Pratique keep their own race tabs); fully past days are dimmed and collapsed by default; on the event day the current day is live — past entries dimmed and checked, a « maintenant » line, the next entry with a countdown, auto-scroll to now — and Suivre marks a place « Fermé » once its last-runner cutoff has passed. Times are compared with the device clock, assuming the supporter is on the event timezone. Mobile reminders (`apps/mobile/lib/supporterGuideReminders.ts`): local `expo-notifications` DATE triggers 30 minutes before a programme entry, toggled per row (bell) or for every upcoming entry of every race (« Me prévenir pour toutes les courses »); the « Je suis » selection uses small checkboxes; permission is requested on first tap only; reminders are stored per edition, re-timed after a republication and dropped when the entry disappears or is past; tapping one opens the guide through the existing `data.href` handler. No server or account involved. Suivre renders server-grouped places through `RacebookSupporterPointsSection` (`stops` prop), with a one-row-per-stop fallback for older payloads.
 
 Catalog query fix (2026-11-15): the mobile `EVENT_CATALOG_SELECT` requests `slug` on the embedded `races` rows (used to open `/courses/<slug>` deep links), not on `race_event_updates`, which has no such column. The misplaced column made PostgREST reject the whole catalog request (42703), so the development build showed no races.
+
+### Courses date scrubber
+
+`CatalogDateScrubber` (2026-12-29) is a Google Photos style handle on the left edge of the Courses list. It appears while the list moves, shows the month and year in view, and fades 1.5 s after the last movement. Dragging it jumps to any date, with a bubble naming the exact day and one mark per month on the track (`lib/catalogDateScrubber.ts`). It sits on the left because that side only covers the decorative image rail; the heart is on the right. It is off during guided onboarding, on lists shorter than about four screens and on a single month, and it is hidden from screen readers, which keep the month headings and the date filter.
+
+Jumping to rows that were never rendered needs `getItemLayout`, so every catalog row has a height computed by `lib/catalogRowLayout.ts` and applied to the row itself (only the upcoming-race banner is measured). Gotcha: a change to the `catalog` variant of `RaceEventSummaryCard` (line heights, paddings, a new line) must be mirrored in `catalogRowLayout.ts`, otherwise the card is clipped or keeps a blank line. The space between rows is a row padding, never a list `gap`.
 
 Catalog event cards (`RaceEventSummaryCard`, 2026-11-15) stack the format count and the distance range on the left in `Cote` size `xs`, rounded to whole kilometres (13–185 km; exact distances stay in the format sheet), so the fixed-width (172 pt) « Voir les distances » sign always fits on the right. Mes courses (2026-11-15) uses `TrailTabs` (stretch) for « Mes plans / Je suis assistant » instead of a custom segmented control; the list inset follows the measured tab height, removing the extra gap above the first plan. The plan readiness wristband `inProgress` keeps the `warning` (amber) tone; it read « En construction » / « Under construction » until 2026-11-30 and now reads « À compléter » / « To complete » (`plans.readinessInProgress`, default in `resolvePlanReadinessLabels`, `lib/plansListPresentation.ts`). `Cote` gains an `xs` size (mono `xs` figure and unit) for dense rows such as catalog cards.
 

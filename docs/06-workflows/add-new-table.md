@@ -1,4 +1,5 @@
 ---
+# Courses date scrubber (2026-12-29): mobile list navigation only; no table added, workflow unchanged.
 title: Add New Table
 # RaceBook request (2026-12-28): no table added, runner requests are not stored; this workflow is unchanged.
 scope: workflow

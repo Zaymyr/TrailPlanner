@@ -12,6 +12,7 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View
 } from 'react-native';
 import { Text } from '../../components/themed/Text';
@@ -34,6 +35,7 @@ import {
   CatalogFiltersModal,
   CatalogRaceRow,
 } from '../../components/catalog/CatalogPresentation';
+import { CatalogDateScrubber } from '../../components/catalog/CatalogDateScrubber';
 import { RacebookRequestCard } from '../../components/catalog/RacebookRequestCard';
 import { EmptyState } from '../../components/themed/EmptyState';
 import { ErrorState } from '../../components/themed/ErrorState';
@@ -86,10 +88,20 @@ import {
   flattenCatalogGroups,
   formatCatalogEventDateRange,
   formatCatalogLocation,
+  getCatalogFormatName,
   getEventDistanceBounds,
+  getRaceShortLabel,
   groupCatalogEventsByMonth,
   type CatalogListRow,
 } from '../../lib/catalogGrouping';
+import { buildScrubberLayout, countMonths, type ScrubberRow } from '../../lib/catalogDateScrubber';
+import {
+  CATALOG_MONTH_LINE_HEIGHT,
+  CATALOG_MONTH_MARGIN_TOP,
+  CATALOG_ROW_GAP,
+  getCatalogCardLayout,
+  getCatalogMonthHeaderHeight,
+} from '../../lib/catalogRowLayout';
 import { isDemoRaceEventId } from '../../lib/demoRace';
 import { findUpcomingRace, type UpcomingRaceCandidate } from '../../lib/upcomingRace';
 import { markRacebookTourShownThisSession } from '../../lib/racebookPlanOfferStorage';
@@ -138,6 +150,16 @@ type CatalogRow = CatalogListRow<EventGroup> | { kind: 'upcoming'; id: string };
 
 type RaceEventUpdateRef = Pick<RaceEventUpdate, 'id' | 'event_id'>;
 
+const LIST_PADDING_TOP = ROOT_HEADER_EXPANDED_BODY_HEIGHT - ROOT_HEADER_COMPACT_BODY_HEIGHT + 16;
+const LIST_PADDING_BOTTOM = 120;
+const LIST_FOOTER_HEIGHT = 8;
+/** Before the upcoming-race banner reports its real height. */
+const UPCOMING_ROW_ESTIMATED_HEIGHT = 140;
+/** The date scrubber only helps on a list worth several screens. */
+const SCRUBBER_MIN_SCREENS = 3;
+/** Half a handle plus a margin, so it never touches the search card or the tab bar. */
+const SCRUBBER_TRACK_INSET = 44;
+
 const ORGANIZER_UPDATES_PREVIEW_LIMIT = 3;
 
 const EVENT_CATALOG_SELECT = `
@@ -184,11 +206,6 @@ function formatEventDate(isoDate: string | null, locale: 'fr' | 'en'): string | 
     month: 'long',
     year: 'numeric',
   });
-}
-
-function getRaceShortLabel(raceName: string, eventName: string): string {
-  const cleaned = raceName.replace(eventName, '').replace(/[\s\-–—·]+/g, ' ').trim();
-  return cleaned.length > 2 ? cleaned : raceName;
 }
 
 function getEventImageUrl(event: Pick<EventGroup, 'thumbnail_url' | 'races'>): string | null {
@@ -457,6 +474,9 @@ export default function CatalogScreen() {
     enabled: !onboardingMode,
   });
   const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0);
+  const { width: windowWidth, fontScale } = useWindowDimensions();
+  const [listViewportHeight, setListViewportHeight] = useState(0);
+  const [upcomingRowHeight, setUpcomingRowHeight] = useState(UPCOMING_ROW_ESTIMATED_HEIGHT);
   const stickyHeaderTranslateY = quickReturn.hideProgress.interpolate({
     inputRange: [0, 1],
     // Slides the whole card under the status bar strip.
@@ -1036,6 +1056,66 @@ export default function CatalogScreen() {
     [eventUpdateRefs, readUpdateIds],
   );
 
+  // Every row has a computed height, so the list can jump to dates it never rendered.
+  const listLayout = useMemo(() => {
+    const viewport = { width: windowWidth, fontScale };
+    const now = new Date();
+    const nameLines = new Map<string, 1 | 2>();
+    let monthDate: Date | null = null;
+    const rows = listRows.map((row): ScrubberRow => {
+      if (row.kind === 'upcoming') return { height: upcomingRowHeight, date: null };
+      if (row.kind === 'month') {
+        const [year, month] = row.key.split('-').map(Number);
+        monthDate = new Date(year, month - 1, 1);
+        return {
+          height: CATALOG_ROW_GAP + getCatalogMonthHeaderHeight(fontScale),
+          date: monthDate,
+          isMonthHeader: true,
+        };
+      }
+      const { event } = row;
+      const card = getCatalogCardLayout({
+        name: event.name,
+        badges: [
+          event.races.some((race) => isRaceRacebookAvailable(event, race)) ? t.catalog.livretAvailableBadge : null,
+          isDemoRaceEventId(event.id) ? t.catalog.demoBadge : null,
+        ].filter((label): label is string => label !== null),
+        hasNewBadge: eventsWithUnreadUpdates.has(event.id),
+        hasMeta: Boolean(
+          formatCatalogLocation(event.location) || event.race_date || event.races.some((race) => race.race_date),
+        ),
+        hasSupportLine: getCatalogFormatName(event) !== null,
+      }, viewport);
+      nameLines.set(event.id, card.nameLines);
+      return { height: CATALOG_ROW_GAP + card.height, date: getCatalogEventNextStartDate(event, now) };
+    });
+    return { nameLines, scrubber: buildScrubberLayout(rows, LIST_PADDING_TOP + stickyHeaderHeight) };
+  }, [eventsWithUnreadUpdates, fontScale, listRows, stickyHeaderHeight, t.catalog.demoBadge, t.catalog.livretAvailableBadge, upcomingRowHeight, windowWidth]);
+  const getItemLayout = useCallback((_data: ArrayLike<CatalogRow> | null | undefined, index: number) => ({
+    index,
+    length: listLayout.scrubber.rows[index]?.height ?? 0,
+    offset: listLayout.scrubber.offsets[index] ?? listLayout.scrubber.end,
+  }), [listLayout]);
+  const scrubberGeometry = useMemo(() => ({
+    maxOffset: listLayout.scrubber.end + CATALOG_ROW_GAP + LIST_FOOTER_HEIGHT + LIST_PADDING_BOTTOM - listViewportHeight,
+    trackTop: stickyHeaderHeight + SCRUBBER_TRACK_INSET,
+    trackBottom: listViewportHeight - SCRUBBER_TRACK_INSET,
+  }), [listLayout, listViewportHeight, stickyHeaderHeight]);
+  const showDateScrubber = !onboardingMode
+    && listViewportHeight > 0
+    && scrubberGeometry.trackBottom - scrubberGeometry.trackTop > 160
+    && scrubberGeometry.maxOffset > listViewportHeight * SCRUBBER_MIN_SCREENS
+    && countMonths(listLayout.scrubber) > 1;
+  const handleScrubTo = useCallback((offset: number) => {
+    listRef.current?.scrollToOffset({ offset, animated: false });
+  }, []);
+  const handleScrubEnd = useCallback((from: Date | null, to: Date | null) => {
+    const toMonth = (date: Date | null) => (
+      date ? `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}` : undefined
+    );
+    captureAnalyticsEvent('catalog date scrubber used', { from_month: toMonth(from), to_month: toMonth(to) });
+  }, []);
+
   const advancedFiltersCount = useMemo(
     () =>
       [distanceMinFilter, distanceMaxFilter, dateMinFilter, dateMaxFilter].filter(
@@ -1048,8 +1128,8 @@ export default function CatalogScreen() {
     () => [
       styles.list,
       {
-        paddingBottom: 120,
-        paddingTop: ROOT_HEADER_EXPANDED_BODY_HEIGHT - ROOT_HEADER_COMPACT_BODY_HEIGHT + 16,
+        paddingBottom: LIST_PADDING_BOTTOM,
+        paddingTop: LIST_PADDING_TOP,
       },
       listRows.length === 0 && styles.listEmpty,
     ],
@@ -1367,6 +1447,8 @@ export default function CatalogScreen() {
         style={styles.listSurface}
         data={listRows}
         keyExtractor={(item) => item.id}
+        getItemLayout={getItemLayout}
+        onLayout={(event) => setListViewportHeight(event.nativeEvent.layout.height)}
         contentContainerStyle={listContentStyle}
         onScroll={quickReturn.onScroll}
         scrollEventThrottle={16}
@@ -1498,7 +1580,8 @@ export default function CatalogScreen() {
         windowSize={9}
         // Clipping hides the children of the lone empty-state box on Android: keep it for real lists only.
         removeClippedSubviews={Platform.OS === 'android' && listRows.length > 0}
-        renderItem={({ item: row }) => {
+        renderItem={({ item: row, index }) => {
+          const rowStyle = [styles.row, { height: listLayout.scrubber.rows[index]?.height }];
           if (row.kind === 'upcoming') {
             if (!upcomingRace) return null;
             const { daysUntil, candidate } = upcomingRace;
@@ -1508,25 +1591,34 @@ export default function CatalogScreen() {
                 ? t.catalog.upcomingRaceTomorrow
                 : t.catalog.upcomingRaceInDays.replace('{days}', String(daysUntil));
             return (
-              <TopoCard surface="cream" style={styles.upcomingCard} testID="catalog-upcoming-race">
-                <View style={styles.upcomingCopy}>
-                  <Text style={styles.upcomingTitle}>{title}</Text>
-                  <Text numberOfLines={2} style={styles.upcomingName}>{candidate.name}</Text>
-                </View>
-                <Button onPress={handleOpenUpcomingRace}>{t.catalog.openRacebook}</Button>
-              </TopoCard>
+              <View
+                onLayout={(event) => setUpcomingRowHeight(event.nativeEvent.layout.height)}
+                style={styles.row}
+              >
+                <TopoCard surface="cream" style={styles.upcomingCard} testID="catalog-upcoming-race">
+                  <View style={styles.upcomingCopy}>
+                    <Text style={styles.upcomingTitle}>{title}</Text>
+                    <Text numberOfLines={2} style={styles.upcomingName}>{candidate.name}</Text>
+                  </View>
+                  <Button onPress={handleOpenUpcomingRace}>{t.catalog.openRacebook}</Button>
+                </TopoCard>
+              </View>
             );
           }
           if (row.kind === 'month') {
             return (
-              <Text accessibilityRole="header" style={styles.monthHeader}>{row.label}</Text>
+              <View style={rowStyle}>
+                <Text accessibilityRole="header" numberOfLines={1} style={styles.monthHeader}>{row.label}</Text>
+              </View>
             );
           }
           const event = row.event;
           return (
+          <View style={rowStyle}>
           <CatalogEventRow
             event={event}
             variant="catalog"
+            nameLines={listLayout.nameLines.get(event.id)}
             demoBadgeLabel={isDemoRaceEventId(event.id) ? t.catalog.demoBadge : null}
             locale={locale}
             viewFormatsLabel={t.catalog.viewFormats}
@@ -1547,10 +1639,23 @@ export default function CatalogScreen() {
             onToggleFavoriteEvent={handleRowToggleFavorite}
             onOpenEvent={handleRowOpenFormats}
           />
+          </View>
           );
         }}
         ListFooterComponent={<View style={styles.listFooterSpacing} />}
       />
+
+      {showDateScrubber ? (
+        <CatalogDateScrubber
+          geometry={scrubberGeometry}
+          layout={listLayout.scrubber}
+          locale={locale}
+          onScrollTo={handleScrubTo}
+          onScrubEnd={handleScrubEnd}
+          scrollY={scrollY}
+          undatedLabel={locale === 'fr' ? 'Sans date' : 'No date'}
+        />
+      ) : null}
 
       <RootCollapsibleHeader
         helpAction={rootHelpAction}
@@ -1879,8 +1984,11 @@ const styles = StyleSheet.create({
   },
   list: {
     padding: 16,
-    gap: 16,
     backgroundColor: Colors.background,
+  },
+  // The gap lives in the row, not in the list: `getItemLayout` must account for it.
+  row: {
+    paddingTop: CATALOG_ROW_GAP,
   },
   listHeader: {
     gap: 16,
@@ -1900,7 +2008,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "700",
     letterSpacing: 0.4,
-    marginTop: 4,
+    lineHeight: CATALOG_MONTH_LINE_HEIGHT,
+    marginTop: CATALOG_MONTH_MARGIN_TOP,
     textTransform: "uppercase",
   },
   upcomingCard: {
@@ -1919,7 +2028,8 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   listFooterSpacing: {
-    height: 8,
+    height: LIST_FOOTER_HEIGHT,
+    marginTop: CATALOG_ROW_GAP,
   },
   filtersCard: {
     backgroundColor: Colors.background,
@@ -1965,7 +2075,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
   },
   emptyState: {
-    marginTop: 8,
+    marginTop: 8 + CATALOG_ROW_GAP,
   },
   eventSummaryRow: {
     flexDirection: 'row',
