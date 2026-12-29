@@ -145,3 +145,5 @@ The target of a tapped notification is kept on the device for five minutes at mo
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 « Mes courses » is now « Ma saison » in the app. What stays readable offline is unchanged; the result details of a past race need the network, so their row is hidden offline.
+
+A season cached before the goal levels existed has no `is_secondary_goal`: it reads as a training race, or the main goal when `is_goal` is set.

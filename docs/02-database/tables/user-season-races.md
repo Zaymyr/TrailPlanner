@@ -34,7 +34,7 @@ The races a runner plans, with the chosen format, the registration status and th
 | `event_id` | `uuid` | nullable, references `race_events(id)` on delete set null | Catalog event of a requested race, set when an admin links it. |
 | `status` | `text` | `interested` (default), `to_register` or `registered` | Favorite with a chosen distance, to register, registered. |
 | `is_goal` | `boolean` | default `false` | Main goal of the season. Several are allowed by the table; the app keeps one. |
-| `is_secondary_goal` | `boolean` | default `false`, never true with `is_goal` | Secondary goal; a runner may have several. Neither flag means a training race. |
+| `is_secondary_goal` | `boolean` | default `false`, never true with `is_goal` | Secondary goal; a runner may have several. Neither flag means a training race. The app writes both flags together when the runner chooses a level. |
 | `event_name` | `text` | required, 1–200 characters | Copy of the name. |
 | `race_name`, `race_date`, `location`, `distance_km`, `elevation_gain_m` | `text`, `date`, `text`, `numeric`, `numeric` | nullable, bounded | Copy of the race, or what the runner typed. |
 | `race_request_id` | `bigint` | nullable, references `race_requests(id)` on delete set null | Request created with an off-catalog race. |

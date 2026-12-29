@@ -48,7 +48,7 @@ export function SeasonTimeline({ season, activePlanId, locale, t, onAddRace, ...
           <View style={styles.todayLine} />
         </View>
         {next ? (
-          <TrailRow item={next} locale={locale} marker={next.isGoal ? 'goal' : 'dot'} showYear={showsYear(next, undefined)} t={t}>
+          <TrailRow item={next} locale={locale} marker={GOAL_MARKER[next.goalLevel]} showYear={showsYear(next, undefined)} t={t}>
             <NextRaceBib
               item={next}
               locale={locale}
@@ -75,7 +75,7 @@ export function SeasonTimeline({ season, activePlanId, locale, t, onAddRace, ...
             item={item}
             key={item.key}
             locale={locale}
-            marker={item.isGoal ? 'goal' : 'dot'}
+            marker={GOAL_MARKER[item.goalLevel]}
             showYear={showsYear(item, index === 0 ? next : later[index - 1])}
             t={t}
           >
@@ -87,9 +87,11 @@ export function SeasonTimeline({ season, activePlanId, locale, t, onAddRace, ...
   );
 }
 
+const GOAL_MARKER = { main: 'goal', secondary: 'secondary', training: 'dot' } as const;
+
 function TrailRow({ item, marker, locale, t, showYear, children }: {
   item: SeasonItem;
-  marker: 'dot' | 'goal' | 'done';
+  marker: 'dot' | 'goal' | 'secondary' | 'done';
   locale: 'fr' | 'en';
   t: MobileTranslations;
   showYear: boolean;
@@ -118,6 +120,7 @@ function TrailRow({ item, marker, locale, t, showYear, children }: {
         {marker === 'done' ? <StampMark checked variationKey={item.key} /> : null}
         {marker === 'dot' ? <View style={styles.dot} /> : null}
         {marker === 'goal' ? <View style={styles.flag}><GoalFlag /></View> : null}
+        {marker === 'secondary' ? <View style={styles.smallFlag}><GoalFlag secondary /></View> : null}
       </View>
       <View style={styles.bib}>{children}</View>
     </View>
@@ -144,6 +147,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brand.forest,
   },
   flag: { paddingVertical: 3, backgroundColor: colors.surface.sand },
+  smallFlag: { paddingVertical: 3, backgroundColor: colors.surface.sand },
   bib: { flex: 1, minWidth: 0 },
   today: { flexDirection: 'row', alignItems: 'center', gap: spacing[2], marginLeft: DATE_WIDTH },
   todayMarker: { width: MARKER_WIDTH, alignItems: 'center' },

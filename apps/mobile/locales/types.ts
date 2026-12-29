@@ -189,6 +189,11 @@ export type MobileTranslations = {
     statusToRegister: string;
     statusRegistered: string;
     goal: string;
+    secondaryGoal: string;
+    goalTitle: string;
+    goalMain: string;
+    goalSecondary: string;
+    goalTraining: string;
     timePlan: string;
     timeEstimate: string;
     timeMissing: string;
@@ -204,8 +209,6 @@ export type MobileTranslations = {
     loadFailed: string;
     saveFailed: string;
     registrationTitle: string;
-    makeGoal: string;
-    removeGoal: string;
     viewRace: string;
     otherPlan: string;
     managePlan: string;

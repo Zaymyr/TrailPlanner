@@ -39,7 +39,7 @@ The mobile « Ma saison » screen (tab « Je cours ») shows the races of a runn
 `buildSeason` merges three sources, one bib per race: the favorite events, the rows of [`user_season_races`](../02-database/tables/user-season-races.md), and the plans linked to a catalog race.
 
 - The heart stays on the event. A favorite event with one open format takes that format; with several, its bib asks for the distance. « Je ne sais pas encore » is a valid answer.
-- The status and the goal concern a distance: `interested` (Favori), `to_register` (À inscrire), `registered` (Inscrit). The app keeps one goal at a time.
+- The status and the goal concern a distance: `interested` (Favori), `to_register` (À inscrire), `registered` (Inscrit). Each race has a goal level, chosen in the opened bib under « Dans ma saison »: the main goal (« Objectif », one per runner: choosing another makes the previous one a training race), a secondary goal (« Secondaire », as many as wanted) or a training race (« Entraînement », the default). The trail shows the full flag on the main goal, a small hollow flag on a secondary one and a dot otherwise.
 - The distance can change until a plan exists for it.
 - Plans without a race stay below the timeline, in their own section.
 
@@ -67,7 +67,7 @@ When the race exists in the catalog, the admin presses « Relier » on the reque
 - A race outside the catalog cannot receive a real time nor a plan until an admin links it.
 - Adding a race to the catalog does not link it by itself, and « Clôturer » does not either: only « Relier » does.
 - A runner with only an index and no pace sees estimates, but the plan wizard still asks for the pace.
-- Removing the heart deletes the `interested` rows of the event only. A race marked `to_register` or `registered`, or the goal, stays.
+- Removing the heart deletes the `interested` rows of the event only. A race marked `to_register` or `registered`, or a goal (main or secondary), stays.
 - iOS cannot open a modal over another one: `SeasonSheets` is one sheet with several views. Do not open a second one from it.
 - The season has an offline copy ([Mobile Offline Access](mobile-offline-access.md)); every change needs the network.
 - Rows are personal data: organizers may only ever receive anonymous totals, after the privacy page says so.

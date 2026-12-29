@@ -10,7 +10,7 @@ import { supabase } from './supabase';
 const FORMAT_COLUMNS =
   'id,name,race_date,distance_km,elevation_gain_m,elevation_loss_m,is_live,racebook_is_live,racebook_preview_is_visible,participation_mode';
 const ROW_COLUMNS =
-  `id,race_id,event_id,status,is_goal,race_name,event_name,race_date,location,distance_km,elevation_gain_m,race_request_id,races(${FORMAT_COLUMNS},event_id)`;
+  `id,race_id,event_id,status,is_goal,is_secondary_goal,race_name,event_name,race_date,location,distance_km,elevation_gain_m,race_request_id,races(${FORMAT_COLUMNS},event_id)`;
 
 export type SeasonProfile = {
   comfortable_flat_pace_min_per_km: number | string | null;
@@ -112,9 +112,9 @@ function raceColumns({ event, format }: SeasonRaceInput) {
   };
 }
 
-export type SeasonRowPatch = { status?: SeasonStatus; is_goal?: boolean };
+export type SeasonRowPatch = { status?: SeasonStatus; is_goal?: boolean; is_secondary_goal?: boolean };
 
-/** One objective at a time: the previous one steps down first. */
+/** One main goal at a time: the previous one steps down to a training race first. */
 export async function clearSeasonGoal(userId: string): Promise<void> {
   const { error } = await supabase
     .from('user_season_races')
@@ -149,7 +149,7 @@ export async function deleteSeasonRow(userId: string, rowId: string): Promise<vo
   if (error) throw error;
 }
 
-/** A removed heart forgets the chosen distance; a declared registration or an objective stays. */
+/** A removed heart forgets the chosen distance; a declared registration or a goal, main or secondary, stays. */
 export async function deleteInterestedRows(userId: string, raceIds: readonly string[]): Promise<void> {
   if (raceIds.length === 0) return;
   const { error } = await supabase
@@ -158,6 +158,7 @@ export async function deleteInterestedRows(userId: string, raceIds: readonly str
     .eq('user_id', userId)
     .eq('status', 'interested')
     .eq('is_goal', false)
+    .eq('is_secondary_goal', false)
     .in('race_id', [...raceIds]);
   if (error) throw error;
 }

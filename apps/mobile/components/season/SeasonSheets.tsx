@@ -146,7 +146,7 @@ export function SeasonSheets({
         onSetStatus={(status) => void run(() => controller.setStatus(item, status))}
         onSharePlan={leave(planHandlers.onSharePlan)}
         onStartPlan={leave(planHandlers.onStartPlan)}
-        onToggleGoal={() => void run(() => controller.setGoal(item, !item.isGoal))}
+        onSetGoalLevel={(level) => void run(() => controller.setGoalLevel(item, level))}
         onViewRace={leave(onViewRace)}
         plan={plans.find((plan) => plan.id === planId) ?? item.plan ?? item.otherPlans[0] ?? null}
         productMap={productMap}

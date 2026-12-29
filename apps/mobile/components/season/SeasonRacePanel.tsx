@@ -9,14 +9,16 @@ import {
   resolvePlanReadinessLabels,
   type DepartureCountdownCopy,
 } from '../../lib/plansListPresentation';
-import { resolveSeasonAction, SEASON_STATUSES, type SeasonItem, type SeasonStatus } from '../../lib/season';
+import {
+  resolveSeasonAction, SEASON_GOAL_LEVELS, SEASON_STATUSES, type SeasonGoalLevel, type SeasonItem, type SeasonStatus,
+} from '../../lib/season';
 import type { MobileTranslations } from '../../locales/types';
 import { PlanFacts } from '../plans/PlanFacts';
 import type { PlanRow } from '../plans/types';
 import { DataText } from '../themed/DataText';
 import { Text } from '../themed/Text';
 import { SeasonActions, type SeasonBibHandlers } from './SeasonBib';
-import { formatSeasonFacts, formatSeasonTime, getStatusLabel, getTimeCaption } from './seasonCopy';
+import { formatSeasonFacts, formatSeasonTime, getGoalLevelLabel, getStatusLabel, getTimeCaption } from './seasonCopy';
 import { SegmentedChoice } from './SegmentedChoice';
 import { SheetRow } from './SheetRow';
 
@@ -40,7 +42,7 @@ type Props = SeasonPlanHandlers & Pick<SeasonBibHandlers, 'onAction' | 'onOpenRa
   locale: 'fr' | 'en';
   t: MobileTranslations;
   onSetStatus: (status: SeasonStatus) => void;
-  onToggleGoal: () => void;
+  onSetGoalLevel: (level: SeasonGoalLevel) => void;
   onChangeDistance: () => void;
   onChangeEstimate: () => void;
   onSelectPlan: (planId: string) => void;
@@ -54,7 +56,7 @@ type Props = SeasonPlanHandlers & Pick<SeasonBibHandlers, 'onAction' | 'onOpenRa
 export function SeasonRacePanel({
   item, plan, activePlanId, productMap, countdownCopy, readOnly, busy, locale, t,
   onAction, onOpenRacebook, onOpenPlan, onStartPlan, onOpenRecap, onSharePlan,
-  onSetStatus, onToggleGoal, onChangeDistance, onChangeEstimate, onSelectPlan, onManagePlan, onOpenResult, onViewRace, onRemove,
+  onSetStatus, onSetGoalLevel, onChangeDistance, onChangeEstimate, onSelectPlan, onManagePlan, onOpenResult, onViewRace, onRemove,
 }: Props) {
   const copy = t.season;
   const nowMs = Date.now();
@@ -75,11 +77,6 @@ export function SeasonRacePanel({
     !readOnly && item.plan && item.result && item.result.status !== 'dns'
       ? { icon: 'stats-chart-outline' as const, label: copy.openResult, onPress: onOpenResult, id: 'result' }
       : null,
-    canDeclare ? {
-      icon: item.isGoal ? 'flag' as const : 'flag-outline' as const,
-      label: item.isGoal ? copy.removeGoal : copy.makeGoal,
-      onPress: onToggleGoal, id: 'goal',
-    } : null,
     !readOnly && plans.length === 0 && item.raceId && item.formats.length > 1
       ? { icon: 'swap-horizontal-outline' as const, label: copy.changeDistance, onPress: onChangeDistance, id: 'distance' }
       : null,
@@ -166,6 +163,15 @@ export function SeasonRacePanel({
             testID="season-status"
             value={item.status}
           />
+          <Text size="sm" style={styles.goalTitle} weight="bold">{copy.goalTitle}</Text>
+          <SegmentedChoice
+            accessibilityLabel={copy.goalTitle}
+            disabled={busy}
+            onChange={onSetGoalLevel}
+            options={SEASON_GOAL_LEVELS.map((level) => ({ key: level, label: getGoalLevelLabel(level, t) }))}
+            testID="season-goal"
+            value={item.goalLevel}
+          />
         </View>
       ) : null}
       <View>
@@ -190,4 +196,5 @@ const styles = StyleSheet.create({
   facts: { gap: spacing[2] },
   time: { fontSize: 28, lineHeight: 34, color: colors.brand.forest },
   registration: { gap: spacing[2], marginTop: spacing[1] },
+  goalTitle: { marginTop: spacing[2] },
 });

@@ -5,7 +5,9 @@ import { ensureAppSession } from '../lib/appSession';
 import { captureAnalyticsEvent } from '../lib/posthog';
 import { setRaceEventFavorite } from '../lib/raceFavorites';
 import type { RaceResult } from '../lib/raceResult';
-import { buildSeason, resolveSeasonFlatPace, type SeasonFormat, type SeasonItem, type SeasonStatus } from '../lib/season';
+import {
+  buildSeason, resolveSeasonFlatPace, type SeasonFormat, type SeasonGoalLevel, type SeasonItem, type SeasonStatus,
+} from '../lib/season';
 import {
   addManualSeasonRace,
   clearSeasonGoal,
@@ -14,6 +16,7 @@ import {
   fetchSeasonData,
   readOfflineSeasonData,
   saveSeasonAnswer,
+  type SeasonRowPatch,
   updateSeasonRow,
   upsertSeasonRace,
   type ManualSeasonRace,
@@ -104,7 +107,7 @@ export function useSeason({ plans, userId, offline, ready, onSessionCreated }: {
 
   const writeRow = useCallback(async (
     item: SeasonItem,
-    patch: { status?: SeasonStatus; is_goal?: boolean },
+    patch: SeasonRowPatch,
     format: SeasonFormat | null = null,
   ) => {
     const ownerId = await requireUserId();
@@ -135,11 +138,13 @@ export function useSeason({ plans, userId, offline, ready, onSessionCreated }: {
     await refresh(ownerId);
   }, [refresh, writeRow]);
 
-  const setGoal = useCallback(async (item: SeasonItem, isGoal: boolean) => {
+  const setGoalLevel = useCallback(async (item: SeasonItem, level: SeasonGoalLevel) => {
     const ownerId = await requireUserId();
-    if (isGoal) await clearSeasonGoal(ownerId);
-    await writeRow(item, { is_goal: isGoal });
-    captureAnalyticsEvent('season goal updated', { event_id: item.eventId, race_id: item.raceId, is_goal: isGoal });
+    if (level === 'main') await clearSeasonGoal(ownerId);
+    await writeRow(item, { is_goal: level === 'main', is_secondary_goal: level === 'secondary' });
+    captureAnalyticsEvent('season goal updated', {
+      event_id: item.eventId, race_id: item.raceId, is_goal: level === 'main', goal_level: level,
+    });
     await refresh(ownerId);
   }, [refresh, writeRow]);
 
@@ -185,7 +190,7 @@ export function useSeason({ plans, userId, offline, ready, onSessionCreated }: {
     reload: load,
     chooseDistance,
     setStatus,
-    setGoal,
+    setGoalLevel,
     removeRace,
     saveAnswer,
     addManualRace,

@@ -1,9 +1,14 @@
 import { formatDistance, formatElevation } from '../../lib/displayFormat';
 import { formatDuration } from '../../lib/planSummary';
-import { countDaysUntil, type SeasonItem, type SeasonStatus } from '../../lib/season';
+import { countDaysUntil, type SeasonGoalLevel, type SeasonItem, type SeasonStatus } from '../../lib/season';
 import type { MobileTranslations } from '../../locales/types';
 
 type Locale = 'fr' | 'en';
+
+export function getGoalLevelLabel(level: SeasonGoalLevel, t: MobileTranslations): string {
+  if (level === 'main') return t.season.goalMain;
+  return level === 'secondary' ? t.season.goalSecondary : t.season.goalTraining;
+}
 
 export function getStatusLabel(status: SeasonStatus, t: MobileTranslations): string {
   return {
@@ -56,6 +61,6 @@ export function describeSeasonItem(item: SeasonItem, locale: Locale, t: MobileTr
     formatSeasonFacts(item, locale),
     formatSeasonTime(item),
     item.status ? getStatusLabel(item.status, t) : null,
-    item.isGoal ? t.season.goal : null,
+    item.goalLevel === 'main' ? t.season.goal : item.goalLevel === 'secondary' ? t.season.secondaryGoal : null,
   ].filter(Boolean).join(', ');
 }

@@ -41,6 +41,10 @@ export type SeasonEvent = {
 };
 
 /** A row of `user_season_races`; `races` is null when the race left the catalog or is hidden. */
+/** One main goal, several secondary ones, the rest are training races. */
+export type SeasonGoalLevel = 'main' | 'secondary' | 'training';
+export const SEASON_GOAL_LEVELS: readonly SeasonGoalLevel[] = ['main', 'secondary', 'training'];
+
 export type SeasonRow = {
   id: string;
   race_id: string | null;
@@ -48,6 +52,8 @@ export type SeasonRow = {
   event_id?: string | null;
   status: SeasonStatus;
   is_goal: boolean;
+  /** Missing in a list cached before the levels existed. */
+  is_secondary_goal?: boolean;
   race_name: string | null;
   event_name: string;
   race_date: string | null;
@@ -85,6 +91,7 @@ export type SeasonItem = {
   status: SeasonStatus | null;
   isFavorite: boolean;
   isGoal: boolean;
+  goalLevel: SeasonGoalLevel;
   isPast: boolean;
   isInCatalog: boolean;
   hasRacebook: boolean;
@@ -196,6 +203,7 @@ const STATUS_RANK: Record<SeasonStatus, number> = { registered: 0, to_register: 
 
 function compareRows(left: SeasonRow, right: SeasonRow) {
   return Number(right.is_goal) - Number(left.is_goal)
+    || Number(right.is_secondary_goal ?? false) - Number(left.is_secondary_goal ?? false)
     || STATUS_RANK[left.status] - STATUS_RANK[right.status]
     || left.id.localeCompare(right.id);
 }
@@ -313,6 +321,7 @@ export function buildSeason({
         : isFavorite ? 'interested' : null,
       isFavorite,
       isGoal: row?.is_goal ?? false,
+      goalLevel: row?.is_goal ? 'main' : row?.is_secondary_goal ? 'secondary' : 'training',
       isPast,
       isInCatalog: Boolean(raceId && (format || plan?.races)) || Boolean(event),
       // A plan always led to the livret of its race: it still does.

@@ -35,8 +35,16 @@ export function SeasonTape({ status, label }: { status: SeasonStatus; label: str
   );
 }
 
-/** Flag planted on the trail at the date of the objective. */
-export function GoalFlag() {
+/** Flag planted on the trail at the date of a goal: full for the main one, small and hollow for a secondary one. */
+export function GoalFlag({ secondary = false }: { secondary?: boolean }) {
+  if (secondary) {
+    return (
+      <Svg height={22} width={18}>
+        <Rect fill={colors.trail.signPost} height={21} rx={1} width={2} x={1} y={1} />
+        <Path d="M3.5 2.5 L15 6.5 L3.5 10.5 Z" fill={colors.surface.sand} stroke={colors.accent.amber} strokeLinejoin="round" strokeWidth={1.5} />
+      </Svg>
+    );
+  }
   return (
     <Svg height={30} width={24}>
       <Rect fill={colors.trail.signPost} height={29} rx={1} width={2.5} x={1} y={1} />

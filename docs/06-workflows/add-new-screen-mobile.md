@@ -433,3 +433,5 @@ A screen opened by a notification receives its route from `data.href`. `useNotif
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Never put `flex: 1` in the `contentContainerStyle` of a list that has a `ListHeaderComponent`: on a phone the content is squeezed to the viewport and does not scroll. « Ma saison » (formerly « Mes courses ») had this bug when no plan was without a race; the web render still scrolled. Use a content-sized container, or `flexGrow: 1`.
+
+A column added to a table the app caches (here `is_secondary_goal`) must be optional in the row type, and its migration must reach production before the update that selects it.

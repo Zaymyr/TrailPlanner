@@ -62,7 +62,7 @@ describe('buildSeason', () => {
     const { upcoming } = season({ events: [multi], favoriteEventIds: ['a'], rows: [linked], flatPaceMinPerKm: 6 });
     expect(upcoming).toHaveLength(1);
     expect(upcoming[0]).toMatchObject({
-      title: 'Event a', eventId: 'a', status: 'registered', isGoal: true, isInCatalog: true, distanceKm: null, time: { kind: 'missing-distance' },
+      title: 'Event a', eventId: 'a', status: 'registered', isGoal: true, goalLevel: 'main', isInCatalog: true, distanceKm: null, time: { kind: 'missing-distance' },
     });
     const [single] = season({ events: [event('a', [long])], rows: [linked], flatPaceMinPerKm: 6 }).upcoming;
     expect(single).toMatchObject({ raceId: 'a25', status: 'registered', distanceKm: 25, time: { kind: 'estimate' } });
@@ -212,5 +212,18 @@ describe('planned races and hearts', () => {
     }).upcoming;
     expect(item.time).toEqual({ kind: 'unknown' });
     expect(resolveSeasonAction(item)).toBe('prepare');
+  });
+
+  it('reads the three goal levels, and a list cached before they existed', () => {
+    const first = format('s', 12, '2027-05-01');
+    const second = format('l', 42, '2027-06-01');
+    const third = format('o', 20, '2027-07-01');
+    const cached = row('r3', third, 'c');
+    delete cached.is_secondary_goal;
+    const result = season({
+      events: [event('a', [first]), event('b', [second]), event('c', [third])],
+      rows: [row('r1', first, 'a', { is_secondary_goal: true }), row('r2', second, 'b', { is_goal: true }), cached],
+    });
+    expect(result.upcoming.map((item) => item.goalLevel)).toEqual(['secondary', 'main', 'training']);
   });
 });

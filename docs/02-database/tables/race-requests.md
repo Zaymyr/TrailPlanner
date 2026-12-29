@@ -102,3 +102,5 @@ Submit and cancel actions use `ActionButton` (primary with a loading state, ghos
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 « Ajouter une course » in « Ma saison » also inserts a `pending` request, linked by `user_season_races.race_request_id`. The runner sees a normal race, never a request status. The admin list shows « à relier » on such a request; « Relier » links the race to its catalog event through `link_season_race_request`, then offers to complete the request. Rules: [Runner Season](../../03-business-rules/runner-season.md).
+
+The linked season race keeps its goal level (main or secondary) when the admin links the request.
