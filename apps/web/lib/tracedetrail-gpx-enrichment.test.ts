@@ -49,8 +49,6 @@ const race = {
   source_url: "https://tracedetrail.fr/fr/trace/325355",
   external_site_url: null,
   thumbnail_url: null,
-  gpx_path: null,
-  gpx_hash: null,
   gpx_storage_path: null,
   gpx_sha256: null,
   min_alt_m: null,
@@ -162,8 +160,6 @@ describe("Trace de Trail existing-race GPX enrichment", () => {
   it("keeps an unchanged GPX only after verifying the existing Storage object", async () => {
     const existing = {
       ...race,
-      gpx_path: `catalog/${raceId}/existing.gpx`,
-      gpx_hash: gpxSha,
       gpx_storage_path: `catalog/${raceId}/existing.gpx`,
       gpx_sha256: gpxSha,
     };

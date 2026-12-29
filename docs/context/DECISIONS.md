@@ -12,6 +12,14 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** Pas d'import d'activités ni de fourchette de temps. Une course supprimée du catalogue reste dans la saison. Les données d'un coureur ne sont jamais montrées aux organisateurs. Détail : [runner-season.md](../03-business-rules/runner-season.md).
 
+## 2026-12-29 — Une seule source pour le GPX et le lieu d'une course
+
+**Contexte.** `races` gardait deux colonnes pour le GPX et deux pour le lieu. Le code écrivait les deux, les lectures choisissaient l'une ou l'autre, et 24 lignes se contredisaient.
+
+**Décision.** `gpx_storage_path` et `location_text` font foi. Le code n'écrit plus les anciennes colonnes : la base les recopie elle-même. Un import qui ne remplit que `location` remplit aussi `location_text` s'il est vide.
+
+**Conséquence.** Aucune colonne n'est supprimée et aucune course ne change de visibilité. `is_published` reste, car les règles d'accès des courses personnelles s'en servent, mais ne doit pas être lu ailleurs. Détail : [races.md](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).
+
 ## 2026-12-29 — Retirer d'abord le code, supprimer les tables plus tard
 
 **Contexte.** `plan_aid_stations` était écrite à chaque plan et jamais relue. `nutrition_plans` est vide. `affiliate_offers` n'a qu'une ligne, et ses trois adresses n'étaient appelées ni par le site ni par l'appli.

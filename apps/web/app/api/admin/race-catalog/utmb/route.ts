@@ -340,8 +340,6 @@ async function postRoute(request: NextRequest) {
         trace_provider: "utmb",
         source_url: utmbRace.normalizedUrl,
         external_site_url: utmbRace.normalizedUrl,
-        gpx_path: storagePath,
-        gpx_hash: gpxSha,
         gpx_storage_path: storagePath,
         gpx_sha256: gpxSha,
         distance_km: utmbRace.distanceKm,

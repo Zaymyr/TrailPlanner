@@ -44,6 +44,7 @@ Suivi : `/admin/system/automation` (dernier passage, durée, statut, échecs 24 
 - Enrichit le catalogue de courses dans Supabase pour un mois cible tournant.
 - Importe au plus 2 GPX Trace de Trail par exécution, via une Edge Function à usage unique et vérifiée.
 - **Publie directement** (règle du 2026-12-04) tout format qui a un nom, une date, une distance, un lieu et une URL source : `race_events.is_live` et `race_event_editions.is_visible` à `true` dans une première requête, puis sur `races` `is_live`, `is_published`, `is_public`, `web_catalog_is_live` à `true` et `data_status = 'complete'`. Ne pas attendre le D+, le GPX ou les ravitos ; ne laisser en brouillon caché que les fiches annulées, en doublon ou marquées « ne pas publier ». Voir [DECISIONS](DECISIONS.md).
+- `races.is_published` n’affiche rien sur le site ni dans l’appli, et le lieu à remplir est `location_text` (la base le complète depuis `location` s’il est vide). Voir [races.md](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).
 - Lecture seule sur ce repo.
 
 ### « Pace Yourself Follow-ups »

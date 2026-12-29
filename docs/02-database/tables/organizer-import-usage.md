@@ -101,3 +101,9 @@ group by status;
 ## Manual checks
 
 `supabase/tests/organizer_import_usage_checks.sql` (rollback-only, run by hand after the migration) covers RLS and privileges, the three-then-refused sequence, the exempt claim, and which rows count: completed and running ones do, failed, unassisted, stale and older-than-24-hours ones do not.
+
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](races.md#one-source-for-the-gpx-and-the-place-2026-12-29). Nothing changes in this table.

@@ -308,8 +308,6 @@ async function postRoute(request: NextRequest) {
         ...(format.research ? {organizer_details:buildResearchDetails(format.research)} : {}),
         external_site_url: officialWebsite,
         source_url: body.raceUrl,
-        gpx_path: null,
-        gpx_hash: null,
         is_live: false,
         is_public: false,
         is_published: false,

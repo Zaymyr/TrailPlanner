@@ -176,8 +176,6 @@ export async function DELETE(request: NextRequest, context: { params: { id?: str
         Prefer: "return=representation",
       },
       body: JSON.stringify({
-        gpx_path: null,
-        gpx_hash: null,
         gpx_storage_path: null,
         gpx_sha256: null,
         min_alt_m: null,
@@ -293,8 +291,6 @@ export async function PUT(request: NextRequest, context: { params: { id?: string
         Prefer: "return=representation",
       },
       body: JSON.stringify({
-        gpx_path: storagePath,
-        gpx_hash: gpxSha,
         gpx_storage_path: storagePath,
         gpx_sha256: gpxSha,
         distance_km: parsedGpx.stats.distanceKm,

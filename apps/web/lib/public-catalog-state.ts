@@ -8,7 +8,7 @@ import type { SupabaseServiceConfig } from "./supabase";
  */
 const RACE_COLUMNS = [
   "id", "event_id", "edition_id", "slug", "name", "race_date", "location_text", "location", "distance_km",
-  "elevation_gain_m", "has_aid_stations", "gpx_storage_path", "gpx_path", "thumbnail_url", "external_site_url",
+  "elevation_gain_m", "has_aid_stations", "gpx_storage_path", "thumbnail_url", "external_site_url",
 ].join(",");
 const EVENT_COLUMNS = [
   "id", "slug", "is_live", "name", "location", "location_city", "location_department", "location_region",
