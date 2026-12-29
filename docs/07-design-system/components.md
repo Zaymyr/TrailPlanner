@@ -302,8 +302,8 @@ color, so it survives organizer RaceBook colors:
   and selected state.
 - Since 2026-12-29 (owner's request: « moins lourd à l'œil ») a sign is calm:
   no bolts, no grain, no knot, no worn paint, a routed border at 30 %, a
-  thinner edge and half the cast shadow. The texture details described below
-  now apply to tab planks only (grain, knot), never to `TrailSignButton`.
+  thinner edge and half the cast shadow. Tab planks (`TrailTabs`) follow the
+  same rule: the texture details described below are no longer drawn.
 - `TrailSignButton` is the "go somewhere" action drawn as a trail direction
   sign by `SignPlate`: a 44-point plank with a soft cast shadow, a 2-point
   visible thickness, a face lit from above (gradient from a lighter tone to the

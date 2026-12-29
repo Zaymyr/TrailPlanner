@@ -16,18 +16,16 @@ const { height: HEIGHT, tipWidth: TIP, depth: DEPTH, radius: RADIUS, inset: INSE
 const LABEL_INSET = 11;
 
 /**
- * Finish of the plate. Signs are calm since 2026-12-29: a plain painted face, a faint routed
- * border, a thinner edge and half the shadow. Grain and knot remain on tab planks only.
+ * Finish of the plate. Calm since 2026-12-29, signs and tab planks alike: a plain painted face,
+ * a faint routed border, a thinner edge and half the shadow. No grain, knot, bolts or worn paint.
  */
 const WOOD = {
   variation: 0.8,
-  grain: 0.13,
-  /** Chipped shoulders of the outline; no worn paint is drawn. */
+  /** Chipped shoulders of a sign's outline. */
   wear: 0.15,
-  routed: 0.8,
-  /** Routed groove of a sign, and of a flat (unselected) tab plank. */
-  calmRouted: 0.3,
-  plankRouted: 0.35,
+  routed: 0.3,
+  /** Routed groove of a flat (unselected) tab plank. */
+  flatRouted: 0.2,
 } as const;
 /** Canvas room right of / below the plate for the cast shadow. */
 const SHADOW_ROOM = SHADOW + 3;
@@ -43,7 +41,6 @@ type WoodPalette = {
   bottom: string;
   edge: string;
   ink: string;
-  grainInk: string;
   bevel: number;
 };
 
@@ -54,7 +51,6 @@ const palette: Record<TrailSignVariant, WoodPalette> = {
     bottom: colors.brand.forest,
     edge: colors.brand.forestDark,
     ink: colors.text.inverse,
-    grainInk: shadeHex(colors.brand.forestDark, -0.35),
     bevel: 0.18,
   },
   soft: {
@@ -62,7 +58,6 @@ const palette: Record<TrailSignVariant, WoodPalette> = {
     bottom: colors.brand.surface,
     edge: colors.brand.border,
     ink: colors.brand.forest,
-    grainInk: shadeHex(colors.brand.forestLight, 0.3),
     bevel: 0.7,
   },
   muted: {
@@ -70,7 +65,6 @@ const palette: Record<TrailSignVariant, WoodPalette> = {
     bottom: colors.surface.muted,
     edge: colors.border.strong,
     ink: colors.text.tertiary,
-    grainInk: colors.text.tertiary,
     bevel: 0.6,
   },
 };
@@ -80,9 +74,9 @@ type PlateProps = {
   height?: number;
   shape?: SignPlateShape;
   variant?: TrailSignVariant;
-  /** Stable key for the wood's grain, knot, wear, tip and tone. */
+  /** Stable key for the sign's tip and tone. */
   variationKey?: string;
-  /** Disabled signs: regular outline, no tone shift (grain stays). */
+  /** Disabled signs: regular outline, no tone shift. */
   neutral?: boolean;
   /**
    * Planks only. `true` (default): a painted plank set proud of the trail,
@@ -97,10 +91,9 @@ type PlateProps = {
 /**
  * The painted plank behind a trail sign or an active tab: blurred cast
  * shadow, visible thickness, a face lit from above, a top bevel and a routed
- * border. Signs stay plain; no bolts, grain or worn paint.
- * Tab planks (`shape="plank"`) keep a regular outline, grain, a small knot,
- * the bevel and the routed groove, without bolts or worn paint; `raised`
- * sets them proud (active tab) or flat (unselected). Decorative only.
+ * border, with no bolts, grain or worn paint. Tab planks (`shape="plank"`)
+ * keep a regular outline; `raised` sets them proud (active tab) or flat
+ * (unselected). Decorative only.
  */
 export function SignPlate({
   width,
@@ -118,8 +111,6 @@ export function SignPlate({
   const random = useTrailRandom(variationKey ?? `plate|${shape}|${variant}`, { neutral });
   const plank = shape === 'plank';
   const flat = plank && !raised;
-  // A sign carries a label to read: no texture on it.
-  const calm = !plank;
   const finish = palette[variant];
   // Session-stable tone: each sign's paint is a touch lighter or darker.
   const tone = random.jitter('wood:tone', mobileComponents.trailVariation.sign.tone * WOOD.variation);
@@ -137,10 +128,10 @@ export function SignPlate({
   }), [shape, width, height, random]);
   if (width <= 0) return null;
 
-  const { edge, ink, grainInk, bevel } = finish;
+  const { edge, ink, bevel } = finish;
   const face = wood.outline(0);
-  const thickness = wood.outline(flat ? DEPTH / 2 : calm ? DEPTH * 0.6 : DEPTH);
-  const shadowScale = flat ? 0 : calm ? 0.5 : 1;
+  const thickness = wood.outline(flat ? DEPTH / 2 : DEPTH * 0.6);
+  const shadowScale = flat ? 0 : 0.5;
 
   return (
     <Svg
@@ -172,13 +163,6 @@ export function SignPlate({
       <Path d={thickness} fill={edge} />
       <Path d={face} fill={`url(#${gradientId})`} />
       <G clipPath={`url(#${clipId})`}>
-        {wood.grainDark && !calm ? (
-          <Path d={wood.grainDark} fill="none" stroke={grainInk} strokeOpacity={flat ? WOOD.grain * 0.8 : WOOD.grain} strokeWidth={1} />
-        ) : null}
-        {wood.grainLight && !calm ? (
-          <Path d={wood.grainLight} fill="none" stroke={colors.surface.white} strokeOpacity={WOOD.grain * 0.8} strokeWidth={0.8} />
-        ) : null}
-        {wood.knot && !calm ? <Path d={wood.knot} fill="none" stroke={grainInk} strokeOpacity={WOOD.grain * 1.1} strokeWidth={0.8} /> : null}
         <Path d={wood.topLight} fill="none" stroke={colors.surface.white} strokeOpacity={bevel} strokeWidth={1.5} />
       </G>
       <Path
@@ -186,7 +170,7 @@ export function SignPlate({
         fill="none"
         stroke={ink}
         strokeLinejoin="round"
-        strokeOpacity={calm ? WOOD.calmRouted : flat ? WOOD.plankRouted : WOOD.routed}
+        strokeOpacity={flat ? WOOD.flatRouted : WOOD.routed}
         strokeWidth={1}
       />
     </Svg>
