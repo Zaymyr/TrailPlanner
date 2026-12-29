@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM, type CatalogRadiusKm } from '@trailplanner/shared';
+import { CATALOG_RADII_KM, DEFAULT_CATALOG_RADIUS_KM, type CatalogRadiusKm } from '../../lib/catalogMapShared';
 import { colors, radius, spacing } from '@pace-yourself/design-system';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, View } from 'react-native';

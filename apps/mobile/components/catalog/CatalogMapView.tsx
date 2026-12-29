@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { colors, radius, shadows, spacing } from '@pace-yourself/design-system';
-import type { EventPlace } from '@trailplanner/shared';
+import type { EventPlace } from '../../lib/catalogMapShared';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Linking, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';

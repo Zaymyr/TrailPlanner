@@ -142,4 +142,4 @@ Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) sho
 - Tiles use `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, without the old `{s}` subdomains, and the WebView sends its own `userAgent` (`PaceYourself-App/…` with the site address). The [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks a native app for a distinct User-Agent and no `Referer`. `RacebookLeafletMap.tsx` still sends the default WebView identity: align it if its tiles are ever refused.
 - The credits « © OpenStreetMap · geo.api.gouv.fr · GeoNames (CC BY 4.0) » sit at the top right, away from the cards and the « Liste » button. They open in the browser; every other navigation is refused.
 - Texts reach the page as escaped JSON (`toScriptJson`) and are written with `textContent` or `aria-label`.
-- Grouping and framing come from `packages/shared/src/catalog-map.ts`, shared with `CatalogMapClient.tsx`.
+- Grouping and framing come from `packages/shared/src/catalog-map.ts`, shared with `CatalogMapClient.tsx` and imported in the app through `apps/mobile/lib/catalogMapShared.ts`.

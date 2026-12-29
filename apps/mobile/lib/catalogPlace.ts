@@ -4,7 +4,7 @@ import {
   type CatalogRadiusKm,
   type EventPlace,
   type LatLng,
-} from '@trailplanner/shared';
+} from './catalogMapShared';
 
 /** Town the Courses screen is searched around. */
 export type CatalogPlace = LatLng & { label: string; radiusKm: CatalogRadiusKm };

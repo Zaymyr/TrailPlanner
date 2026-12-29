@@ -6,7 +6,7 @@ import {
   type LatLng,
   type MapBounds,
   type MapCluster,
-} from '@trailplanner/shared';
+} from './catalogMapShared';
 
 import type { CatalogPlace } from './catalogPlace';
 
