@@ -55,6 +55,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [race_awards](02-database/tables/race-awards.md)
 - [racebook_gear_checks](02-database/tables/racebook-gear-checks.md)
 - [race_results](02-database/tables/race-results.md)
+- [user_season_races](02-database/tables/user-season-races.md)
 - [race_edition_services](02-database/tables/race-edition-services.md)
 - [race_aid_station_products](02-database/tables/race-aid-station-products.md)
 - [races](02-database/tables/races.md)

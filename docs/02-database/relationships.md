@@ -49,6 +49,7 @@ related_files:
   - supabase/migrations/20261116200000_add_feedback_survey_single_user_audience.sql
   - supabase/tests/feedback_survey_checks.sql
 related_tables:
+  - user_season_races
   - race_event_edition_partner_slots
   - race_plans
   - plan_share_links
@@ -145,6 +146,7 @@ User-owned tables include:
 - `race_event_update_reads.user_id`
 - `racebook_gear_checks.user_id`
 - `race_results.user_id`
+- `user_season_races.user_id`
 - `organizer_import_sessions.created_by`
 - `organizer_import_usage.user_id`
 
@@ -259,6 +261,10 @@ Organizer portal tables added by `20260528120000_add_organizer_portal.sql` relat
 - `racebook_gear_checks.race_id -> races(id) on delete cascade`
 - `race_results.user_id -> user_profiles(user_id) on delete cascade`
 - `race_results.race_id -> races(id) on delete set null` (a snapshot is written first by a trigger)
+- `user_season_races.user_id -> user_profiles(user_id) on delete cascade`
+- `user_season_races.race_id -> races(id) on delete set null` (the copy is refreshed first by a trigger)
+- `user_season_races.event_id -> race_events(id) on delete set null`
+- `user_season_races.race_request_id -> race_requests(id) on delete set null`
 - `race_aid_station_products.race_aid_station_id -> race_aid_stations(id) on delete cascade`
 - `race_aid_station_products.product_id -> products(id) on delete cascade`
 - `organizer_import_sessions.event_id -> race_events(id) on delete cascade`

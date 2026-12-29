@@ -51,6 +51,11 @@ No generated Supabase types file (`Database` type) exists in the repo; code uses
 - Key columns: `id` (PK), `user_id`, `race_id` (unique together; `on delete set null` since `20261229110000`, with a snapshot `race_name`, `event_name`, `race_date`, `distance_km`, `elevation_gain_m`), `status` finished/dnf/dns, `finish_minutes`, `stop_minutes`, `planned_minutes`.
 - RLS: owner only (incl. anonymous users).
 
+### user_season_races — [doc](../02-database/tables/user-season-races.md)
+- Purpose: the races a runner plans (« Ma saison »), in the catalog or not.
+- Key columns: `id` (PK), `user_id`, `race_id` (unique together; null outside the catalog or while the distance is unknown; `on delete set null` with a copy of the race), `status` interested/to_register/registered, `is_goal`, `race_request_id`, `event_id` (event linked to a requested race).
+- RLS: owner only (incl. anonymous users).
+
 Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
 
 ## Products — [doc](../02-database/tables/products.md)

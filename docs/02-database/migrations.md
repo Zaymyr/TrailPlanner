@@ -72,6 +72,8 @@ related_files:
   - supabase/migrations/20261228100000_add_race_results.sql
   - supabase/migrations/20261229110000_keep_race_results_after_race_deletion.sql
   - supabase/tests/race_results_checks.sql
+  - supabase/migrations/20261229160000_add_user_season_races.sql
+  - supabase/tests/user_season_races_checks.sql
   - supabase/migrations/20260829204032_seed_trail_tst_sponsors.sql
   - supabase/migrations/20260804143259_add_onboarding_completion_to_user_profiles.sql
   - supabase/migrations/20260830154837_add_mobile_onboarding_statuses.sql
@@ -110,6 +112,7 @@ related_files:
   - supabase/migrations/20261029090122_link_racebook_plans.sql
   - supabase/tests/race_plan_race_uniqueness_checks.sql
 related_tables:
+  - user_season_races
   - race_plans
   - plan_share_links
   - races
@@ -176,6 +179,8 @@ related_tables:
 `20261228100000_add_race_results.sql` adds the owner-only real results typed after a race. It must be applied before the `push-reminders` Edge Function that reads the table is deployed.
 
 `20261229110000_keep_race_results_after_race_deletion.sql` keeps those results when a format, an edition or an event is deleted: `race_id` becomes nullable with `on delete set null`, a `before delete` trigger on `races` writes a snapshot, and `id` becomes the primary key. `(user_id, race_id)` stays unique for the upsert of installed apps. `supabase/tests/race_results_checks.sql` replays that upsert twice, deletes an event with two answered formats, then the account.
+
+`20261229160000_add_user_season_races.sql` adds the owner-only planned races and `user_profiles.itra_index`. It is additive and must be applied before the mobile update that reads the table. A `before delete` trigger on `races` refreshes the copy kept in the row, and never blocks the deletion on an out-of-range figure. `link_season_race_request` (service role only) links a requested race to its new catalog event. `supabase/tests/user_season_races_checks.sql` verifies the policies, the request owner check, the deletions and the constraints.
 
 `20260924140119_add_racebook_gear_checks.sql` adds the owner-scoped, per-format RaceBook equipment checklist. Authenticated clients receive only select/insert/delete grants under matching `auth.uid()` policies; `anon` receives none, and the composite key makes repeated checks idempotent. `supabase/tests/racebook_gear_checks.sql` verifies RLS, privileges, policies, and both cascading parents.
 
