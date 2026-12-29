@@ -301,10 +301,16 @@ Guest account sheet (2026-11-29): the Premium price now opens the same branded s
 
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-`/api/account/merge-guest` copies the `race_results` of the guest with `mergeGuestRaceResults` before the guest Auth user, and so its rows, are deleted. When both accounts answered for the same race, the answer of the real account is kept. Test: `apps/web/lib/guest-merge.test.ts`. See [race_results](../02-database/tables/race-results.md).
+`/api/account/merge-guest` copies the `race_results` of the guest with `mergeGuestRaceResults` before the guest Auth user, and so its rows, are deleted. When both accounts answered for the same race, the answer of the real account is kept. Results whose race was deleted (`race_id` null) change owner directly. Test: `apps/web/lib/guest-merge.test.ts`. See [race_results](../02-database/tables/race-results.md).
 
 ## Notification taps that start the app (2026-12-29)
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The target of a tapped notification opens only once a session exists and the runner is past sign-in and onboarding. Sign-in flows are unchanged.
+
+## Tables moved by the guest merge (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`nutrition_plans` left the list of tables moved from a guest to an account (0 rows ever, to be dropped later).

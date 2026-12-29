@@ -405,39 +405,6 @@ export async function POST(request: NextRequest) {
 
   const planRow = planRowSchema.parse((await planResponse.json())?.[0]);
 
-  if (plannerAidStations.length > 0) {
-    const insertResponse = await fetch(`${supabaseAnon.supabaseUrl}/rest/v1/plan_aid_stations`, {
-      method: "POST",
-      headers: {
-        ...buildAuthHeaders(supabaseAnon.supabaseAnonKey, token),
-        Prefer: "return=minimal",
-      },
-      body: JSON.stringify(
-        plannerAidStations.map((station, index) => ({
-          plan_id: planId,
-          name: station.name,
-          km: station.distanceKm,
-          water_available: station.waterRefill ?? true,
-          notes: null,
-          order_index: index,
-        }))
-      ),
-      cache: "no-store",
-    });
-
-    if (!insertResponse.ok) {
-      console.error("Unable to create plan aid stations", await insertResponse.text());
-      await fetch(`${supabaseAnon.supabaseUrl}/rest/v1/race_plans?id=eq.${planId}`, {
-        method: "DELETE",
-        headers: buildAuthHeaders(supabaseAnon.supabaseAnonKey, token),
-        cache: "no-store",
-      });
-      await deletePlanGpx(supabaseService, planCourse.planGpxPath);
-
-      return withSecurityHeaders(NextResponse.json({ message: "Unable to create plan." }, { status: 502 }));
-    }
-  }
-
   // `created` tells the planner this is a new row (an existing plan for the race is returned without it above):
   // only a new plan opens result first with products pre-filled.
   return withSecurityHeaders(NextResponse.json({ plan: planRow, created: true }));

@@ -238,15 +238,15 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | Table | Purpose |
 | --- | --- |
 | `app_feedback` | Bug reports and feedback from app surfaces, with an admin review status (`pending`/`completed`/`rejected`). See [app_feedback](tables/app-feedback.md). |
-| `affiliate_offers` | Merchant offer links attached to `products`. |
+| `affiliate_offers` | Merchant offer links attached to `products`. Unused since 2026-12-29, to be dropped later. |
 | `partner_link_settings` | Service-managed normal and affiliate destinations for global Booking and Decathlon CTAs. |
 | `racebook_publication_states` | Per-format draft revision and current immutable publication pointer. |
 | `racebook_publications` | Ten-version service-only history of canonical RaceBook snapshots. |
 | `racebook_publication_assets` | GPX/image/logo references pinned by retained publications. |
 | `racebook_publication_asset_cleanup_queue` | Retryable orphaned private-Storage deletion work. |
 | `app_changelog` | Published mobile app changelog entries. |
-| `nutrition_plans` | User-owned nutrition planning snapshots. |
-| `plan_aid_stations` | Aid station rows attached to a saved race plan. |
+| `nutrition_plans` | User-owned nutrition planning snapshots. Never used in production (0 rows), to be dropped later. |
+| `plan_aid_stations` | Aid station rows attached to a saved race plan. Unused since 2026-12-29, to be dropped later. |
 | `plan_share_links` | Public crew recap snapshots and limited crew tracking state for saved plans, looked up by hashed share token. |
 | `plan_share_follows` | Authenticated memberships in a shared-plan link, including local availability/archive state without granting plan ownership. |
 | `premium_grants` | Manual premium overrides with optional end dates. |
@@ -271,7 +271,7 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `race_event_organizers` | Approved event-scoped organizer memberships plus each member's dashboard-onboarding completion. |
 | `race_event_updates` | Manual organizer announcements stored as runner-visible event history. |
 | `race_event_update_reads` | Owner-scoped receipts recording which organizer announcements a runner has seen. |
-| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format. |
+| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format, kept with a snapshot when the format is deleted. |
 | `racebook_gear_checks` | Owner-scoped per-format equipment checks used by the mobile RaceBook checklist. |
 | `race_events` | Event grouping table used by code; creation migration is not visible in this repo; organizer details are a nullable JSONB extension and explicit normalized geography supports future catalog filters. |
 | `race_event_editions` | Canonical yearly start/end date ranges and mobile catalog visibility for organizer events, with one current edition per event. |

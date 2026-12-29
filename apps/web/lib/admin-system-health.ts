@@ -149,6 +149,7 @@ export const CRON_RUN_KEYS = [
   "revenuecat-reconciliation",
   "tracedetrail-catalog-enrichment",
   "event-geography",
+  "plan-gpx-cleanup",
 ] as const;
 export type CronRunKey = (typeof CRON_RUN_KEYS)[number];
 
@@ -177,6 +178,7 @@ export const SCHEDULED_TASKS: Record<string, TaskInfo> = {
   "push-reminders-daily": { label: "Rappels push", description: "Envoie les rappels push du jour (Edge Function Supabase).", target: "Edge Function push-reminders", manualRun: null, docHref: null },
   "transactional-email-log-purge": { label: "Purge du journal des e-mails", description: "Supprime les lignes du journal des e-mails de plus de 90 jours.", target: "SQL : purge_transactional_email_log()", manualRun: null, docHref: `${DOCS}/02-database/tables/transactional-email-log.md` },
   "cron-job-run-details-purge": { label: "Purge de l’historique des tâches", description: "Supprime l’historique des passages pg_cron de plus de 7 jours (lu par la santé des systèmes).", target: "SQL : purge_cron_job_run_details()", manualRun: null, docHref: `${DOCS}/02-database/admin-system-health-functions.md` },
+  "rate-limit-entries-purge": { label: "Purge des compteurs anti-abus", description: "Supprime les compteurs de limitation d’appels expirés.", target: "SQL : purge_expired_rate_limit_entries()", manualRun: null, docHref: `${DOCS}/01-architecture/infrastructure.md` },
   "revenuecat-reconciliation": {
     label: "Réconciliation RevenueCat",
     description: "Rattrape les achats mobiles (Apple, Google) que le webhook RevenueCat n’a pas transmis.",
@@ -192,6 +194,14 @@ export const SCHEDULED_TASKS: Record<string, TaskInfo> = {
     manualRun: "event-geography",
     docHref: `${DOCS}/05-integrations/geocoding.md`,
     remedy: "Relance-la : geo.api.gouv.fr a pu être indisponible. Les événements dont la commune n’est pas reconnue ne sont pas des erreurs, leur liste est dans la réponse et dans les logs Vercel.",
+  },
+  "plan-gpx-cleanup": {
+    label: "GPX des plans supprimés",
+    description: "Efface les copies de GPX qu’aucun plan n’utilise plus depuis au moins 7 jours, 50 par passage.",
+    target: "POST /api/cron/plan-gpx-cleanup",
+    manualRun: "plan-gpx-cleanup",
+    docHref: `${DOCS}/03-business-rules/gpx-import.md`,
+    remedy: "Relance-la : le stockage Supabase a pu être indisponible. Aucun fichier n’est perdu de vue, chaque passage repart de la liste à jour.",
   },
   "tracedetrail-catalog-enrichment": {
     label: "Enrichissement Trace de Trail",
@@ -235,6 +245,7 @@ export const CRON_RUN_PATHS: Record<CronRunKey, string> = {
   "revenuecat-reconciliation": "/api/cron/revenuecat-reconciliation",
   "tracedetrail-catalog-enrichment": "/api/cron/tracedetrail-catalog-enrichment",
   "event-geography": "/api/cron/event-geography",
+  "plan-gpx-cleanup": "/api/cron/plan-gpx-cleanup",
 };
 
 /**

@@ -986,3 +986,15 @@ Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) sho
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29). Nothing changes on the organizer screens.
+
+## Aid stations copied into a plan (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](../02-database/tables/plan-aid-stations.md)). Nothing changes for organizers.
+
+## Clones no longer announce a missing GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A format cloned by `approveEditionRequest` (`apps/web/app/api/admin/organizer-claims/route.ts`) starts with `gpx_path`, `gpx_hash`, `gpx_storage_path` and `gpx_sha256` null. They are filled only after the source file has been copied. It used to receive an invented `organizer/<event>/<race>.gpx` path, which the public pages read as a route. Migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears the paths already stored without a file, without marking any Livret as modified.

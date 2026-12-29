@@ -920,7 +920,7 @@ Saved plans are handled by `apps/web/app/api/plans/route.ts`. The route:
 - enriches aid stations with nutrition when `fuelTypes` are present;
 - overlays current organizer ravito products from `race_aid_station_products` on GET for plans linked to a `race_id`, without mutating the stored `planner_values`.
 
-Catalog race plan creation is handled by `apps/web/app/api/plans/from-catalog/route.ts`. It copies GPX from `race-gpx` into `plan-gpx`, parses elevation (a race without a GPX starts from its distance, D+ and aid stations, with an empty `elevation_profile` and no `plan_gpx_path`; 409 when the distance or the D+ is unknown), creates `plan_aid_stations`, and copies source station `waterRefill`, `solidRefill`, and `assistanceAllowed` flags into `planner_values.aidStations`. The response is `{ plan, created: true }` only when a row is inserted; an already existing plan for the race is returned as `{ plan }` without the flag.
+Catalog race plan creation is handled by `apps/web/app/api/plans/from-catalog/route.ts`. It copies GPX from `race-gpx` into `plan-gpx`, parses elevation (a race without a GPX starts from its distance, D+ and aid stations, with an empty `elevation_profile` and no `plan_gpx_path`; 409 when the distance or the D+ is unknown), and copies source station `waterRefill`, `solidRefill`, and `assistanceAllowed` flags into `planner_values.aidStations`. The response is `{ plan, created: true }` only when a row is inserted; an already existing plan for the race is returned as `{ plan }` without the flag.
 
 When the source race has organizer station products, the route loads them server-side and stores `planner_values.organizerAidStationProducts` as an import-time fallback snapshot. The same mapping is reused by `/api/plans` GET so saved plans linked to a race receive the current official ravito products at read time. Suggestions are keyed by source station id when available, with a legacy `name|km` fallback, displayed in the planner, shown in the manual product picker for the matching ravito, and kept out of auto-fill by default unless the runner favorites/selects the product or enables the ravito-products auto-fill option.
 
@@ -1079,8 +1079,6 @@ The equipment editor layout should keep each item on one compact flexible row so
 The optional Organizer `Sponsors` tile is Signature-only for runner presentation. Opening the selected private draft lazily reads the edition list; metadata includes the partnership level, optional category, loading/hero flags, and one exact contextual placement. Organizer routes repeat active-membership and selected-module checks for writes. Ordering submits the complete list to one service-only transaction; partial lists, foreign ids and duplicate positions are rejected. The same tile reports active rows plus aggregate raw clicks and impressions. All database and `race-images/organizer-sponsors/{editionId}/` writes remain server-side; route validation repeats the ten-row/two-loading database limits and removes superseded objects.
 
 `/api/racebook-data?raceId=...` resolves one immutable publication containing the race, ravitos/products, supporter and relay points, SAS, awards, services, sponsors, branding, and asset references. `/api/racebook-sponsors` can be pinned to that publication id, and `/api/racebook-gpx` resolves the GPX path from the same service-only snapshot. Its Storage read (and the one of `/api/onboarding/race-profile`) is revalidated every hour (`next: { revalidate: 3600 }`) rather than `force-cache`: publication paths are meant to be immutable, but an object replaced in place (the Trail TST demo GPX upload of 2026-11-23) otherwise stays cached indefinitely in the Next data cache. Public responses use a one-hour Vercel CDN TTL (one-day stale-while-revalidate) with race/edition/event cache tags, so tag purges rather than the TTL deliver organizer changes; the shared helper also serves `/api/onboarding/race-profile`, whose admin catalog GPX edits do not purge and are therefore visible within the hour; private organizer reads remain authenticated and `private, no-store`. Autosaves only increment the draft revision and never invalidate the public cache. Publication, restoration, visibility, and effective entitlement changes invalidate the relevant tags; the previous immutable version remains safe if invalidation is temporarily unavailable.
-
-
 
 The sponsor response exposes only active presentation DTOs (`tier`, optional `category`, exact `contextualPlacement`) and counted redirect URLs; it never exposes destinations or counters. The redirect validates edition membership, rate-limits counting with a hashed network identifier, attempts the atomic increment, and always preserves navigation to a valid active sponsor target. The separate POST impression route accepts a random view UUID and exact surface placement, deduplicates and throttles it through opaque rate-limit keys, validates the active module/configuration, and uses a service-only RPC that repeats the published race/edition gate before incrementing the aggregate counter.
 
@@ -1378,7 +1376,7 @@ Automatic carousels (2026-11-20): the « Automatisation » card gains a « Carro
 
 `apps/web/app/error.tsx` and `apps/web/app/global-error.tsx` handle uncaught runtime errors (French copy, retry via `reset()`); `global-error.tsx` renders its own `<html>`/`<body>` with inline styles because it replaces the root layout. `app/organizer/error.tsx`, `app/admin/error.tsx` and `app/(planner)/error.tsx` reuse `components/ErrorFallback.tsx` so each segment keeps its layout chrome. Errors are reported through `lib/error-reporting.ts` into the consent-gated `trackGoogleAnalyticsEvent` (event `client error`, fields `source`, `error_name`, `digest` only; never the message or stack), so nothing is sent without cookie consent.
 
-Public routes (`location-search`, `affiliate/[offerId]`, `affiliate/products/[slug]`, `stripe/price`) and the authenticated `plans/from-catalog` and `products/[productId]/image` routes use the DB-backed `checkRateLimitAsync`; the in-memory `checkRateLimit` is only its fallback and remains in use by admin and trial routes.
+Public routes (`location-search`, `stripe/price`) and the authenticated `plans/from-catalog` and `products/[productId]/image` routes use the DB-backed `checkRateLimitAsync`; the in-memory `checkRateLimit` is only its fallback and remains in use by admin and trial routes.
 
 ## Marketing pages CRO pass (2026-11-22)
 
@@ -1593,3 +1591,15 @@ New public page `/calculateur-barrieres-horaires` and route `/api/race-estimate/
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29). This covers the catalog, Trace de Trail, UTMB, Betrail, organizer and website-import routes, the edition clone and the public loaders. No response shape changes.
+
+## Plan GPX cleanup route (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`POST /api/cron/plan-gpx-cleanup` (`GET` is an alias; `CRON_SECRET`) deletes the private GPX copies no plan uses any more, through `lib/plan-gpx-cleanup.ts`. It answers `{ ok, deleted, freedBytes }`, or 502 when the list or Storage fails. `POST /api/admin/system/cron-run` accepts it as `plan-gpx-cleanup`.
+
+## False routes and rate-limit purge (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`hasRoute` (« parcours » in the course page titles, `isThinRace`) reads `gpx_storage_path` or the legacy `gpx_path`. Nine web-public formats had a `gpx_path` without any stored file: migration `20261229120000_clear_missing_gpx_paths_and_purge_rate_limits.sql` clears it, and the edition clone of `/api/admin/organizer-claims` no longer writes one. `SCHEDULED_TASKS` (`lib/admin-system-health.ts`) names the new daily job `rate-limit-entries-purge`.

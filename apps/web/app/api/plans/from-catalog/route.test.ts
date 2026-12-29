@@ -84,12 +84,13 @@ describe("/api/plans/from-catalog", () => {
           ],
           { status: 201 }
         )
-      )
-      .mockResolvedValueOnce(buildJsonResponse([]));
+      );
 
     const response = await POST(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ created: true });
+    // The stations live in planner_values only: nothing follows the plan insert.
+    expect(String(mockFetch.mock.calls.at(-1)?.[0])).toMatch(/\/rest\/v1\/race_plans$/);
 
     const planInsertCall = mockFetch.mock.calls.find(
       ([url, init]) => String(url).endsWith("/rest/v1/race_plans") && init?.method === "POST"
@@ -150,12 +151,13 @@ describe("/api/plans/from-catalog", () => {
           ],
           { status: 201 }
         )
-      )
-      .mockResolvedValueOnce(buildJsonResponse([]));
+      );
 
     const response = await POST(request());
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ created: true });
+    // The stations live in planner_values only: nothing follows the plan insert.
+    expect(String(mockFetch.mock.calls.at(-1)?.[0])).toMatch(/\/rest\/v1\/race_plans$/);
 
     const planInsertCall = mockFetch.mock.calls.find(
       ([url, init]) => String(url).endsWith("/rest/v1/race_plans") && init?.method === "POST"

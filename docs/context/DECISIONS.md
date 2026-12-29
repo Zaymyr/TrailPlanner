@@ -12,6 +12,30 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 
 **Conséquence.** Aucune colonne n'est supprimée et aucune course ne change de visibilité. `is_published` reste, car les règles d'accès des courses personnelles s'en servent, mais ne doit pas être lu ailleurs. Détail : [races.md](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).
 
+## 2026-12-29 — Retirer d'abord le code, supprimer les tables plus tard
+
+**Contexte.** `plan_aid_stations` était écrite à chaque plan et jamais relue. `nutrition_plans` est vide. `affiliate_offers` n'a qu'une ligne, et ses trois adresses n'étaient appelées ni par le site ni par l'appli.
+
+**Décision.** Le code qui s'en sert disparaît maintenant : l'écriture des ravitos en double, les trois adresses d'affiliation, un composant et un module jamais affichés. Les tables, elles, restent. Leur suppression fera l'objet d'une autre PR, au plus tôt deux semaines après la mise en production.
+
+**Conséquence.** Les ravitos d'un plan ne vivent que dans `race_plans.planner_values`. Revenir en arrière reste possible tant que les tables existent. Détail : [plan-aid-stations.md](../02-database/tables/plan-aid-stations.md).
+
+## 2026-12-29 — Le GPX d'un plan supprimé est effacé, avec un délai de 7 jours
+
+**Contexte.** Supprimer un plan ne supprimait jamais sa copie privée du GPX : 84 fichiers sur 100 ne servaient plus à aucun plan.
+
+**Décision.** Une tâche quotidienne compare le stockage aux plans et efface les copies orphelines de plus de 7 jours, 50 au plus par passage. Pas de déclencheur sur la suppression d'un plan ni de table d'attente.
+
+**Conséquence.** Un plan se supprime toujours aussi vite, même si le stockage est en panne, et un raté se rattrape le lendemain. Toute nouvelle colonne qui garde un chemin `plan-gpx` doit être ajoutée à `list_orphan_plan_gpx`. Détail : [gpx-import.md](../03-business-rules/gpx-import.md#gpx-of-deleted-plans-2026-12-29).
+
+## 2026-12-29 — Un temps de course survit à la course
+
+**Contexte.** `race_results` s'effaçait en cascade avec le format. Un organisateur qui supprimait un format ou une édition effaçait donc les temps saisis par les coureurs. La table était encore vide.
+
+**Décision.** Un résultat n'est effacé que par le coureur ou avec son compte. Quand la course disparaît du catalogue, le résultat reste avec son nom, sa date, sa distance et son D+.
+
+**Conséquence.** L'appli installée continue d'envoyer ses résultats sans changement. Un résultat sans course du catalogue ne peut pas encore être saisi : ce choix appartient à « Ma saison ». Détail : [race-results.md](../02-database/tables/race-results.md).
+
 ## 2026-12-28 — Après la course : le temps réel fait revenir le coureur
 
 **Contexte.** Au 28 décembre, 13 coureurs sur 530 ont un plan sur un deuxième événement, et aucun résultat n'était enregistré. Les rappels envoyés par le serveur échouaient chaque jour depuis fin septembre.
@@ -381,7 +405,6 @@ Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Tit
 **Décision.** Terrain calculé côté serveur depuis OSM (Overpass) pour chaque GPX et stocké dans `race_course_terrain` : classes route / piste / sentier / technique / hors chemin ; `technique` = `sac_scale` ≥ T3, surface rocheuse (rock, scree…), `trail_visibility` mauvaise ou choix organisateur, jamais la pente GPX ; hors chemin = aucune voie cartographiée à moins de 30 m, jamais deviné. Les corrections de l’organisateur gagnent sur OSM. Calcul par une tâche pg_cron toutes les 10 min, reprenable morceau par morceau (bbox de 3,5 km, 240 s par passage). Attribution « © OpenStreetMap contributors » (ODbL). Affichage seul : aucun effet sur allure ni nutrition tant que ce n’est pas calibré sur plusieurs courses.
 
 **Conséquence.** Migration `20261126090000_course_terrain.sql` au merge (table, déclencheur sur le GPX, rattrapage de toutes les courses avec GPX, tâche `course-terrain`). Routes `/api/race-terrain` (public) et `/api/organizer/races/[id]/terrain` (corrections : même droit que l’import GPX du format, pas lié à la section Ravitos). File d’attente : courses visibles des coureurs d’abord, puis les plus proches à venir, puis passées ou sans date, brouillons en dernier. Voir `docs/03-business-rules/course-terrain.md`.
-
 
 ## 2026-11-25 — Météo intégrée aux ravitos, à l'heure de passage
 
