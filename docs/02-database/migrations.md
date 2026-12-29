@@ -2,7 +2,7 @@
 title: Migrations
 scope: database
 
-last_verified: 2026-12-29
+last_verified: 2026-11-26
 
 ai_priority: high
 related_files:

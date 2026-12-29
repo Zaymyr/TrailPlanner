@@ -1,7 +1,7 @@
 ---
 title: RLS Policies
 scope: database
-last_verified: 2026-12-29
+last_verified: 2026-11-20
 ai_priority: high
 related_files:
   - supabase/migrations

@@ -2,7 +2,7 @@
 # Startup update screen (2026-12-28): the root layout shows the update steps, limits the check to 2.5 s and lets the runner skip a long download (see mobile-app.md); session bootstrap and listeners are unchanged.
 title: Auth Flows
 scope: auth
-last_verified: 2026-12-29
+last_verified: 2026-12-17
 # First-launch language (2026-12-27): on a first launch the root route guard waits for the language choice before creating the guest session; sign-in, conversion and callback logic are unchanged.
 # Account deletion (2026-12-24): `DELETE /api/account/delete` keeps shared catalog rows without their creator and can be retried.
 # Consent popup (2026-12-17): e-mail sign-ups always send `marketing_email_consent_shown: "true"` so no consent popup follows them; OAuth sign-ups see the popup once.
