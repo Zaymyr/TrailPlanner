@@ -547,3 +547,7 @@ using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'admin')
 ## Instagram social publishing
 
 `social_posts` (2026-11-19): RLS enabled, no client policy, every privilege revoked from `public`, `anon` and `authenticated`, `service_role` only, like `video_render_jobs`. Admin routes authorize through `authorizeVideoAdmin` (trusted `app_metadata`) before the service role; the cron route requires `CRON_SECRET`. No Instagram credential is stored in the database (System User token in server env vars). `configure_social_publishing_cron()` is `SECURITY DEFINER` (it schedules pg_cron jobs), revoked from client roles and executable by `service_role`. See [social_posts](tables/social-posts.md).
+
+## Guest purge (2026-12-29)
+
+`purge_inactive_empty_guests(integer)` deletes accounts, so `execute` is revoked from `public`, `anon`, `authenticated` and `service_role`: only the scheduled job, run by the database owner, may call it. No policy changes.

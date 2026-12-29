@@ -1609,3 +1609,8 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Admin > Messages > Demandes de course shows whether a request is a bib of a runner season (`seasonLink`). « Relier » opens `AdminRaceRequestLinkDialog`: `GET /api/admin/race-requests/link` proposes visible events ranked by `lib/season-request-link.ts`, `POST` calls `link_season_race_request`. Rules: [Runner Season](../03-business-rules/runner-season.md).
+## Inactive guests (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`/legal/privacy` states that an empty guest account is deleted after 6 months without use, and `lib/admin-system-health.ts` names the SQL job `inactive-guests-purge`. No route is added. See [user_profiles](../02-database/tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).

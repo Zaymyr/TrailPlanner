@@ -271,3 +271,9 @@ Reverse path, first applied on 2026-12-29 to `plan_aid_stations`, `nutrition_pla
 `user_season_races` follows `race_results` (owner-only, four policies, copy written before the race is deleted) with two differences: `race_id` is null for a race outside the catalog, so the primary key is `id`; and the insert and update policies check that the linked `race_requests` row belongs to the same runner.
 
 `user_season_races` (2026-12-29) needs no filter in SQL for the demo race: `buildSeason` in the app leaves the rows of Trail TST out ([Runner Season](../03-business-rules/runner-season.md)).
+
+## Tables linked to a runner (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Give a runner table a foreign key to `auth.users` or `user_profiles`: `purge_inactive_empty_guests()` reads these keys and keeps every guest who has a row in it. A table that stores an account id without a foreign key must be added to that function. See [user_profiles](../02-database/tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).

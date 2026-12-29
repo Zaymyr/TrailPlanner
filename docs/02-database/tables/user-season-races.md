@@ -5,6 +5,7 @@ last_verified: 2026-12-29
 ai_priority: high
 related_files:
   - supabase/migrations/20261229160000_add_user_season_races.sql
+  - supabase/migrations/20261229180000_add_season_secondary_goal.sql
   - supabase/tests/user_season_races_checks.sql
   - apps/mobile/lib/seasonApi.ts
   - apps/web/lib/guest-merge.ts
@@ -32,7 +33,8 @@ The races a runner plans, with the chosen format, the registration status and th
 | `race_id` | `uuid` | nullable, unique with `user_id`, references `races(id)` on delete set null | Chosen format. Null for a race outside the catalog, or when the format was deleted. |
 | `event_id` | `uuid` | nullable, references `race_events(id)` on delete set null | Catalog event of a requested race, set when an admin links it. |
 | `status` | `text` | `interested` (default), `to_register` or `registered` | Favorite with a chosen distance, to register, registered. |
-| `is_goal` | `boolean` | default `false` | Goal of the season. Several goals are allowed by the table; the app keeps one. |
+| `is_goal` | `boolean` | default `false` | Main goal of the season. Several are allowed by the table; the app keeps one. |
+| `is_secondary_goal` | `boolean` | default `false`, never true with `is_goal` | Secondary goal; a runner may have several. Neither flag means a training race. |
 | `event_name` | `text` | required, 1–200 characters | Copy of the name. |
 | `race_name`, `race_date`, `location`, `distance_km`, `elevation_gain_m` | `text`, `date`, `text`, `numeric`, `numeric` | nullable, bounded | Copy of the race, or what the runner typed. |
 | `race_request_id` | `bigint` | nullable, references `race_requests(id)` on delete set null | Request created with an off-catalog race. |
@@ -40,7 +42,7 @@ The races a runner plans, with the chosen format, the registration status and th
 
 ## Linking a requested race
 
-`link_season_race_request(p_request_id, p_event_id)` (service role only) turns the race a runner typed into the catalog one. It keeps the status and the goal, and picks the format of the same edition (45 days around the typed date): the only one, or the closest within 10 % of the typed distance (2 km for short races). It returns:
+`link_season_race_request(p_request_id, p_event_id)` (service role only) turns the race a runner typed into the catalog one. It keeps the status and the goal (the main one wins over a secondary one when two rows merge), and picks the format of the same edition (45 days around the typed date): the only one, or the closest within 10 % of the typed distance (2 km for short races). It returns:
 
 - `linked`: `race_id` and `event_id` are set. If the runner already had that format, both rows become one, with the most advanced status;
 - `linked_without_distance`: only `event_id` is set, the runner must choose the distance;

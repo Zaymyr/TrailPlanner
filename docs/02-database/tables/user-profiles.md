@@ -158,3 +158,14 @@ where user_id = '<user-id>';
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 « Ma saison » writes `comfortable_flat_pace_min_per_km`, and the index when the runner answers with one, under the existing owner policy. Rules: [Runner Season](../../03-business-rules/runner-season.md).
+## Inactive empty guests are deleted (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The app opens a guest account for every visitor. Every day at 04:43 UTC the pg_cron job `inactive-guests-purge` calls `purge_inactive_empty_guests()` (`20261229170000_purge_inactive_empty_guests.sql`), which deletes at most 200 accounts from `auth.users`; the profile follows by cascade. An account is deleted only when all of this is true:
+
+- it is anonymous and has no e-mail;
+- it was not created, signed in or refreshed (`auth.sessions`) in the last 6 months;
+- no row of any public table is linked to it, except `user_profiles`, `race_event_update_reads` and `runner_launch_cohorts`. A guest who has or had a plan (`race_plans`, `runner_plan_history`), a favorite, a gear check, a season race, a result or a request is always kept. Settings typed in the profile alone do not keep the account.
+
+The tables are read from the foreign keys at run time, so a new runner table protects its accounts by itself. **A new table that stores an account id without a foreign key must be added to the function**, like `race_requests`. A returning runner whose guest was deleted simply gets a new guest account. Checks: `supabase/tests/purge_inactive_empty_guests_checks.sql`.

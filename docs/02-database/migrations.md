@@ -73,6 +73,7 @@ related_files:
   - supabase/migrations/20261229110000_keep_race_results_after_race_deletion.sql
   - supabase/tests/race_results_checks.sql
   - supabase/migrations/20261229160000_add_user_season_races.sql
+  - supabase/migrations/20261229180000_add_season_secondary_goal.sql
   - supabase/tests/user_season_races_checks.sql
   - supabase/migrations/20260829204032_seed_trail_tst_sponsors.sql
   - supabase/migrations/20260804143259_add_onboarding_completion_to_user_profiles.sql
@@ -181,6 +182,8 @@ related_tables:
 `20261229110000_keep_race_results_after_race_deletion.sql` keeps those results when a format, an edition or an event is deleted: `race_id` becomes nullable with `on delete set null`, a `before delete` trigger on `races` writes a snapshot, and `id` becomes the primary key. `(user_id, race_id)` stays unique for the upsert of installed apps. `supabase/tests/race_results_checks.sql` replays that upsert twice, deletes an event with two answered formats, then the account.
 
 `20261229160000_add_user_season_races.sql` adds the owner-only planned races and `user_profiles.itra_index`. It is additive and must be applied before the mobile update that reads the table. A `before delete` trigger on `races` refreshes the copy kept in the row, and never blocks the deletion on an out-of-range figure. `link_season_race_request` (service role only) links a requested race to its new catalog event. `supabase/tests/user_season_races_checks.sql` verifies the policies, the request owner check, the deletions and the constraints.
+
+`20261229180000_add_season_secondary_goal.sql` adds `user_season_races.is_secondary_goal` (never true with `is_goal`) and makes `link_season_race_request` keep it. It is additive and must be applied before the mobile update that writes the column. Check with `supabase/tests/user_season_races_checks.sql`.
 
 `20260924140119_add_racebook_gear_checks.sql` adds the owner-scoped, per-format RaceBook equipment checklist. Authenticated clients receive only select/insert/delete grants under matching `auth.uid()` policies; `anon` receives none, and the composite key makes repeated checks idempotent. `supabase/tests/racebook_gear_checks.sql` verifies RLS, privileges, policies, and both cascading parents.
 
@@ -635,3 +638,9 @@ Organizer import cleanup additionally uses `organizer-import-cleanup-hourly` at 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `20261229130000_clean_orphan_plan_gpx.sql` adds `list_orphan_plan_gpx(p_limit)` (`SECURITY DEFINER`, empty search path, service role only) and the daily pg_cron job `plan-gpx-cleanup` (05:07 UTC, `POST /api/cron/plan-gpx-cleanup`). No table, no destructive statement. The first two runs after release remove the files already left behind (84 on 2026-12-29, about 55 MB).
+
+## Inactive empty guests (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`20261229170000_purge_inactive_empty_guests.sql` adds `purge_inactive_empty_guests(p_limit)` (security invoker, empty search path, no API role may run it) and the daily pg_cron job `inactive-guests-purge` (04:43 UTC, SQL only). The migration deletes nothing itself, and no guest is 6 months old before 2027-02-26. See [user_profiles](tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
