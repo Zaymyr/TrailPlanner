@@ -109,3 +109,9 @@ where status = 'error' and created_at > now() - interval '7 days' order by creat
 ## Product image import (2026-12-13)
 
 `app/api/admin/products/import-images/route.ts` writes `product.image-import` (family `product`, important) for an applied run only (`dryRun: false`); the dry run, the default, is skipped. Target `product:catalogue`; `after` stores the batch `limit`, the number of explicit `productIds`, and the `importedCount` / `failedCount` / `remaining` of the response, never the image URLs. See [products](./products.md).
+
+## Race request link (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`race-request.link` records that a requested race was linked to a catalog event (`eventId` in `after`).

@@ -51,3 +51,36 @@ export async function mergeGuestRaceResults(
   );
   if (upsertError) throw upsertError;
 }
+
+/**
+ * Planned races are unique per runner and race. A race planned on both accounts keeps the row of the real
+ * account; the rest of the guest season changes owner. Runs after `race_requests`, which rows may point to.
+ */
+export async function mergeGuestSeasonRaces(
+  adminClient: SupabaseClient,
+  sourceUserId: string,
+  targetUserId: string
+) {
+  const { data: kept, error: keptError } = await adminClient
+    .from("user_season_races")
+    .select("race_id")
+    .eq("user_id", targetUserId)
+    .not("race_id", "is", null);
+  if (keptError) throw keptError;
+
+  const keptRaceIds = (kept ?? []).map((row) => row.race_id as string);
+  if (keptRaceIds.length > 0) {
+    const { error: duplicateError } = await adminClient
+      .from("user_season_races")
+      .delete()
+      .eq("user_id", sourceUserId)
+      .in("race_id", keptRaceIds);
+    if (duplicateError) throw duplicateError;
+  }
+
+  const { error } = await adminClient
+    .from("user_season_races")
+    .update({ user_id: targetUserId })
+    .eq("user_id", sourceUserId);
+  if (error) throw error;
+}

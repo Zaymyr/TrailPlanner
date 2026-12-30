@@ -13,6 +13,8 @@ last_verified: 2026-12-21
 # Livret supporter private preview (2026-11-18): the 404 that deletes the Supporter Guide copy is evaluated after the authenticated organizer retry.
 ai_priority: high
 related_files:
+  - apps/mobile/hooks/useSeason.ts
+  - apps/mobile/lib/seasonApi.ts
   - apps/mobile/lib/offlineCache.ts
   - apps/mobile/lib/offlineCacheFormat.ts
   - apps/mobile/lib/offlineCacheFormat.test.ts
@@ -131,3 +133,23 @@ The Livret supporter hero uses singular labels when a figure is one (`racesMetri
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The target of a tapped notification is kept on the device for five minutes at most (`pace.notificationOpen.v1`), offline included. It holds a route of the app, no race content. Offline copies are unchanged.
+
+## Season copy (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`offlineCacheFormat.ts` gains the kind `season`: the last season loaded (favorite events, planned races, results, pace) is kept per account and read when the network fails, like the plans list. The changes (distance, status, goal, estimate, added race) need the network and show an error without it. Recently viewed races are now inside « Ajouter une course ». Rules: [Runner Season](runner-season.md).
+
+## Ma saison screen name (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+« Mes courses » is now « Ma saison » in the app. What stays readable offline is unchanged; the result details of a past race need the network, so their row is hidden offline.
+
+A season cached before the goal levels existed has no `is_secondary_goal`: it reads as a training race, or the main goal when `is_goal` is set.
+
+## Season announcement offline (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The one-time « Ma saison » popup reads its seen mark from the device. Offline, the check for existing plans and favorites fails and the generic wording (« Commencer ma saison ») is shown.

@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { withSecurityHeaders } from "../../../../lib/http";
-import { mergeGuestRaceResults, moveGuestOwnedReferences } from "../../../../lib/guest-merge";
+import { mergeGuestRaceResults, mergeGuestSeasonRaces, moveGuestOwnedReferences } from "../../../../lib/guest-merge";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -29,6 +29,7 @@ type UserProfileRow = {
   height_cm: number | null;
   water_bag_liters: number | null;
   utmb_index: number | null;
+  itra_index: number | null;
   comfortable_flat_pace_min_per_km: number | null;
   default_carbs_g_per_hour: number | null;
   default_water_ml_per_hour: number | null;
@@ -43,7 +44,7 @@ const mergeGuestSchema = z.object({
 });
 
 const profileSelect =
-  "user_id, full_name, birth_date, age, weight_kg, height_cm, water_bag_liters, utmb_index, comfortable_flat_pace_min_per_km, default_carbs_g_per_hour, default_water_ml_per_hour, default_sodium_mg_per_hour, trial_started_at, trial_ends_at";
+  "user_id, full_name, birth_date, age, weight_kg, height_cm, water_bag_liters, utmb_index, itra_index, comfortable_flat_pace_min_per_km, default_carbs_g_per_hour, default_water_ml_per_hour, default_sodium_mg_per_hour, trial_started_at, trial_ends_at";
 
 const createAdminClient = () => {
   const supabaseService = getSupabaseServiceConfig();
@@ -188,6 +189,7 @@ function buildMergedProfile(
     height_cm: targetProfile?.height_cm ?? sourceProfile?.height_cm ?? null,
     water_bag_liters: targetProfile?.water_bag_liters ?? sourceProfile?.water_bag_liters ?? null,
     utmb_index: targetProfile?.utmb_index ?? sourceProfile?.utmb_index ?? null,
+    itra_index: targetProfile?.itra_index ?? sourceProfile?.itra_index ?? null,
     comfortable_flat_pace_min_per_km:
       targetProfile?.comfortable_flat_pace_min_per_km ??
       sourceProfile?.comfortable_flat_pace_min_per_km ??
@@ -293,6 +295,7 @@ export async function POST(request: NextRequest) {
     await mergeGuestRaceResults(adminClient, sourceUser.id, targetUser.id);
 
     await moveGuestOwnedReferences(adminClient, sourceUser.id, targetUser.id);
+    await mergeGuestSeasonRaces(adminClient, sourceUser.id, targetUser.id);
 
     const { error: deleteProfileError } = await adminClient
       .from("user_profiles")

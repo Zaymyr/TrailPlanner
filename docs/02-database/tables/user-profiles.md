@@ -153,6 +153,11 @@ where user_id = '<user-id>';
 - [Auth Flows](../../04-auth-and-security/auth-flows.md)
 - [RLS Policies](../rls-policies.md)
 
+## Season estimate (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+« Ma saison » writes `comfortable_flat_pace_min_per_km`, and the index when the runner answers with one, under the existing owner policy. Rules: [Runner Season](../../03-business-rules/runner-season.md).
 ## Inactive empty guests are deleted (2026-12-29)
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->

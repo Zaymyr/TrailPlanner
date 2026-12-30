@@ -10,6 +10,7 @@ import { Label } from "../../../components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../../components/ui/table";
 import { adminMessageBody, adminMessageTitle, handledRowClassName } from "./admin-message-template";
 import { AdminNotificationDialog, type AdminNotificationFormValue } from "./AdminNotificationDialog";
+import { AdminRaceRequestLinkDialog, type LinkOutcome } from "./AdminRaceRequestLinkDialog";
 import { AdminReplyStatus, adminReplySchema } from "./AdminReplyStatus";
 
 const statusSchema = z.enum(["pending", "completed", "rejected"]);
@@ -27,6 +28,8 @@ const requestSchema = z.object({
   status: statusSchema,
   reviewedAt: z.string().nullable(),
   reply: adminReplySchema,
+  /** Set when the race is a bib of the runner's season. */
+  seasonLink: z.enum(["to_link", "linked"]).nullable().default(null),
 });
 const responseSchema = z.object({
   requests: z.array(requestSchema),
@@ -70,6 +73,7 @@ export function AdminRaceRequestsTab({ accessToken, onChanged }: { accessToken: 
   const [status, setStatus] = useState<"all" | RequestStatus>("all");
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<{ request: RaceRequest; status: RequestStatus } | null>(null);
+  const [linking, setLinking] = useState<RaceRequest | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -117,6 +121,17 @@ export function AdminRaceRequestsTab({ accessToken, onChanged }: { accessToken: 
     setDialog(null);
     await query.refetch();
     onChanged?.();
+  };
+
+  // Linked: the next step is to close the request, telling the runner.
+  const handleLinked = async (request: RaceRequest, outcome: LinkOutcome) => {
+    setLinking(null);
+    setError(null);
+    setMessage(outcome === "linked"
+      ? `Dossard relié : ${request.raceName}.`
+      : `Dossard relié : ${request.raceName}. Le coureur choisira sa distance dans l’appli.`);
+    if (request.status === "pending") setDialog({ request, status: "completed" });
+    await query.refetch();
   };
 
   // "Clôturer": completed in one click, no message to the runner.
@@ -181,16 +196,31 @@ export function AdminRaceRequestsTab({ accessToken, onChanged }: { accessToken: 
                 <TableBody>
                   {rows.map((request) => (
                     <TableRow key={request.id} className={handledRowClassName(request.status)}>
-                      <TableCell><div className="font-semibold">{request.raceName}</div><div className="text-xs text-muted-foreground">{request.location}</div><AdminReplyStatus reply={request.reply} /></TableCell>
+                      <TableCell><div className="font-semibold">{request.raceName}</div><div className="text-xs text-muted-foreground">{request.location}</div>{request.seasonLink ? (
+                          <div className="text-xs text-muted-foreground">
+                            {request.seasonLink === "linked" ? "Dossard relié au catalogue" : "Dans la saison du coureur, à relier"}
+                          </div>
+                        ) : null}<AdminReplyStatus reply={request.reply} /></TableCell>
                       <TableCell><div>{request.userName || "—"}</div><div className="text-xs text-muted-foreground">{request.userEmail || request.userId}</div></TableCell>
                       <TableCell>{new Intl.DateTimeFormat("fr-FR").format(new Date(`${request.requestedDate}T12:00:00`))}</TableCell>
                       <TableCell>{statusLabels[request.status]}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
+                          {request.seasonLink ? (
+                            <Button
+                              type="button"
+                              variant={request.seasonLink === "to_link" ? "default" : "outline"}
+                              className="h-8 px-2 text-xs"
+                              title="Relie le dossard du coureur à la course du catalogue"
+                              onClick={() => setLinking(request)}
+                            >
+                              {request.seasonLink === "to_link" ? "Relier" : "Changer le lien"}
+                            </Button>
+                          ) : null}
                           {request.status === "pending" ? (
                             <Button
                               type="button"
-                              variant="default"
+                              variant={request.seasonLink === "to_link" ? "outline" : "default"}
                               className="h-8 px-2 text-xs"
                               title="Passe en terminée sans envoyer de message"
                               onClick={() => void closeSilently(request)}
@@ -219,6 +249,15 @@ export function AdminRaceRequestsTab({ accessToken, onChanged }: { accessToken: 
             </div>
           ) : null}
       </div>
+      {linking ? (
+        <AdminRaceRequestLinkDialog
+          key={linking.id}
+          accessToken={accessToken}
+          request={linking}
+          onClose={() => setLinking(null)}
+          onLinked={(outcome) => void handleLinked(linking, outcome)}
+        />
+      ) : null}
       <AdminNotificationDialog
         open={Boolean(dialog)}
         recipient={dialog?.request.userEmail ?? dialog?.request.userId ?? ""}

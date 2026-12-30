@@ -49,6 +49,9 @@ import { Cote } from '../../components/themed/Cote';
 import { Field } from '../../components/themed/Field';
 import { IconAction } from '../../components/themed/IconAction';
 import { SheetHeader } from '../../components/themed/SheetHeader';
+import { FavoriteDistanceSheet, type FavoriteDistanceEvent } from '../../components/season/FavoriteDistanceSheet';
+import { listOpenFormats } from '../../lib/season';
+import { deleteInterestedRows, hasChosenFormat } from '../../lib/seasonApi';
 import { StatusPill } from '../../components/themed/StatusPill';
 import { Colors } from '../../constants/colors';
 import { filterEventsAround, formatOfTown, isNearby, type CatalogPlace } from '../../lib/catalogPlace';
@@ -148,6 +151,7 @@ type CatalogRow = CatalogListRow<EventGroup> | { kind: 'upcoming'; id: string };
 type RaceEventUpdateRef = Pick<RaceEventUpdate, 'id' | 'event_id'>;
 
 const ORGANIZER_UPDATES_PREVIEW_LIMIT = 3;
+const SHEET_CLOSE_DELAY_MS = 450;
 
 const EVENT_CATALOG_SELECT = `
   id,
@@ -518,6 +522,8 @@ export default function CatalogScreen() {
   const [showLoadingSkeleton, setShowLoadingSkeleton] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [distanceEvent, setDistanceEvent] = useState<FavoriteDistanceEvent | null>(null);
+  const [distanceSheetVisible, setDistanceSheetVisible] = useState(false);
   const [toast, setToast] = useState<{ message: string; retryEventId?: string; tone?: 'success' | 'error' } | null>(null);
   const openingEventFromParamRef = useRef<string | null>(null);
   const lastTrackedRacebookSearchRef = useRef<string | null>(null);
@@ -1213,6 +1219,35 @@ export default function CatalogScreen() {
     };
   });
 
+  /** The heart is on the event; the season needs a format, so it is asked once, right after. */
+  async function syncSeasonAfterFavorite(eventId: string, isFavorite: boolean, fromEventSheet: boolean) {
+    const event = eventGroups.find((group) => group.id === eventId)
+      ?? (selectedEvent?.id === eventId ? selectedEvent : null);
+    if (!event || isDemoRaceEventId(eventId)) return;
+    try {
+      const raceIds = event.races.map((race) => race.id);
+      if (!isFavorite) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await deleteInterestedRows(data.session.user.id, raceIds);
+        return;
+      }
+      const seasonEvent: FavoriteDistanceEvent = {
+        id: event.id,
+        name: event.name,
+        location: event.location,
+        race_date: event.race_date,
+        races: event.races.map((race) => ({ ...race, race_date: race.race_date ?? event.race_date, elevation_loss_m: null })),
+      };
+      if (listOpenFormats(seasonEvent).length < 2 || (await hasChosenFormat(raceIds))) return;
+      // iOS cannot open a modal while the event sheet is still closing.
+      if (fromEventSheet) await new Promise((resolve) => setTimeout(resolve, SHEET_CLOSE_DELAY_MS));
+      setDistanceEvent(seasonEvent);
+      setDistanceSheetVisible(true);
+    } catch (error) {
+      console.warn('Unable to update the season after a favorite.', error);
+    }
+  }
+
   async function handleToggleFavorite(eventId: string) {
     const previousFavoriteIds = favoriteEventIds;
     const wasFavorite = favoriteEventIds.includes(eventId);
@@ -1256,6 +1291,7 @@ export default function CatalogScreen() {
       if (!wasFavorite && isNowFavorite) {
         setSelectedEvent((current) => (current?.id === eventId ? null : current));
       }
+      void syncSeasonAfterFavorite(eventId, isNowFavorite, selectedEvent?.id === eventId);
     } catch {
       setFavoriteEventIds(previousFavoriteIds);
       setToast({
@@ -2006,6 +2042,13 @@ export default function CatalogScreen() {
           </SafeAreaView>
         </View>
       </Modal>
+      <FavoriteDistanceSheet
+        event={distanceEvent}
+        locale={locale}
+        onClose={() => setDistanceSheetVisible(false)}
+        t={t}
+        visible={distanceSheetVisible}
+      />
       {toast ? (
         <BriefToast
           actionLabel={toast.retryEventId ? t.common.retry : undefined}

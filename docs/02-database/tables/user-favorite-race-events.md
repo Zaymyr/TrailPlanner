@@ -201,6 +201,12 @@ The upcoming-race banner of the mobile catalog (2026-11-29) reads only these fav
 
 The dashboard and its event-detail read were reorganized (same requests, permissions and fields), see [Organizer Race Management](../../03-business-rules/organizer-race-management.md#data-safety-of-the-dashboard-saves-2026-12-24). No change to this document's subject.
 
+## The heart and the season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The heart still concerns the event, and existing favorites are kept. The chosen distance lives in [user_season_races](user-season-races.md). Removing the heart deletes the `interested` rows of the event, not a registered race. The followed-event cards of `Mes courses` are replaced by the season timeline, which reads these favorites. Rules: [Runner Season](../../03-business-rules/runner-season.md).
+
 ## Mobile Courses around a town and map (2026-12-29)
 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->

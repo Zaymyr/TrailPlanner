@@ -116,3 +116,9 @@ An Expo development client may intentionally skip OTA update checks based on its
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `apps/mobile/app/_layout.tsx` waits for the session before it opens the target of a notification. The session bootstrap and the auth debugging steps are unchanged.
+
+## Season announcement (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+If the « Ma saison » popup does not appear while debugging a session: it needs `session.user.created_at` before `SEASON_ANNOUNCEMENT_RELEASED_AT` and no `paceyourself.season-announcement.v1:<user id>` key in AsyncStorage.
