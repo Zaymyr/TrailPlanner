@@ -1,4 +1,5 @@
 ---
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its right edge (`CatalogDateScrubber`) and computed row heights; visibility, order and Livret badge rules unchanged.
 # Targeted public cache (2026-12-28): organizer saves always purge the race, edition and event caches, and the public lists only when what they show changed; see public-race-discovery.md « Targeted cache purge ».
 title: Organizer Race Management
 # RaceBook request (2026-12-28): when no upcoming format has a published RaceBook, a runner can open a prefilled mail to the organizer from the mobile event sheet (see mobile-app.md); publication rules are unchanged.

@@ -13,9 +13,19 @@ import {
   buildEventSeedProfile,
   formatCatalogEventDateRange,
   formatCatalogLocation,
+  getCatalogFormatName,
   getEventDistanceBounds,
-  isDistanceOnlyLabel,
+  getRaceShortLabel,
 } from '../../lib/catalogGrouping';
+import {
+  CATALOG_FIGURES_LINE_HEIGHT,
+  CATALOG_FIGURES_MIN_HEIGHT,
+  CATALOG_META_LINE_HEIGHT,
+  CATALOG_NAME_FONT_SIZE,
+  CATALOG_NAME_LINE_HEIGHT,
+  CATALOG_SUPPORT_LINE_HEIGHT,
+  CATALOG_SUPPORT_MARGIN_TOP,
+} from '../../lib/catalogRowLayout';
 import { formatDistance, formatDistanceRange } from '../../lib/displayFormat';
 
 export type RaceEventSummaryRace = {
@@ -59,6 +69,8 @@ type RaceEventSummaryCardProps<T extends RaceEventSummaryRace> = {
    * instead of the format sign, no repeated format name). Default is unchanged.
    */
   variant?: 'default' | 'catalog';
+  /** `catalog` only: title lines counted by `getCatalogCardLayout`, which also sets the row height. */
+  nameLines?: 1 | 2;
   /** `catalog` only: distance to the town searched around, on the figures line so the height never changes. */
   proximityLabel?: string | null;
   /** Spoken form of `proximityLabel`. */
@@ -75,11 +87,6 @@ function formatEventDate(isoDate: string | null, locale: 'fr' | 'en'): string | 
     month: 'long',
     year: 'numeric',
   }).replace(/ /g, '\u00a0');
-}
-
-function getRaceShortLabel(raceName: string, eventName: string): string {
-  const cleaned = raceName.replace(eventName, '').replace(/[\s\-\u2013\u2014\u00b7]+/g, ' ').trim();
-  return cleaned.length > 2 ? cleaned : raceName;
 }
 
 function getEventImageUrl(event: Pick<RaceEventSummaryEvent, 'thumbnail_url' | 'races'>): string | null {
@@ -128,6 +135,7 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
   racebookAvailableLabel = null,
   demoBadgeLabel = null,
   variant = 'default',
+  nameLines = 2,
   proximityLabel = null,
   proximityAccessibilityLabel = null,
   onToggleFavorite,
@@ -156,11 +164,7 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
   );
   // Catalog list: a single format shows "30 km · D+ 1270 m" on the figures line and only
   // keeps its name below when the name says more than the distance.
-  const singleRaceName = primaryRace ? getRaceShortLabel(primaryRace.name, event.name) : null;
-  const catalogSingleName = isCatalogVariant && primaryRace && singleRaceName
-    && !isDistanceOnlyLabel(singleRaceName, primaryRace.distance_km)
-    ? singleRaceName
-    : null;
+  const catalogSingleName = isCatalogVariant ? getCatalogFormatName(event) : null;
   const catalogFiguresLine = isCatalogVariant
     ? (event.races.length === 1 && primaryRace
       ? [
@@ -206,9 +210,9 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
       accessibilityLabel={[event.name, proximityAccessibilityLabel ?? proximityLabel, viewFormatsLabel].filter(Boolean).join('. ')}
       accessibilityRole="button"
       onPress={onOpenFormats}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, isCatalogVariant && styles.fill, pressed && styles.cardPressed]}
     >
-      <View style={styles.cardBody}>
+      <View style={[styles.cardBody, isCatalogVariant && styles.fill]}>
       {visibleEventImageUrl ? <View style={styles.imageRail}>
           {/* Posters and logos stay whole (contain) over a blurred, veiled copy, so photos still fill the rail. */}
           <Image accessible={false} blurRadius={14} source={{ uri: visibleEventImageUrl }} style={styles.railImage} resizeMode="cover" resizeMethod="resize" />
@@ -232,7 +236,7 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
         <View style={styles.header}>
           <View style={styles.headerText}>
           <View style={styles.nameRow}>
-            <Text numberOfLines={2} style={styles.name}>
+            <Text numberOfLines={nameLines} style={[styles.name, isCatalogVariant && styles.catalogName]}>
               {event.name}
             </Text>
             {hasNewUpdate ? (
@@ -273,9 +277,9 @@ function RaceEventSummaryCardBase<T extends RaceEventSummaryRace>({
           ) : null}
           {locationLabel || dateStr ? (
             <View style={styles.metaRow}>
-              {locationLabel ? <Text numberOfLines={1} style={[styles.meta, styles.location]}>{locationLabel}</Text> : null}
-              {locationLabel && dateStr ? <Text style={styles.meta}>•</Text> : null}
-              {dateStr ? <Text numberOfLines={1} style={[styles.meta, styles.date]}>{dateStr}</Text> : null}
+              {locationLabel ? <Text numberOfLines={1} style={[styles.meta, isCatalogVariant && styles.catalogMeta, styles.location]}>{locationLabel}</Text> : null}
+              {locationLabel && dateStr ? <Text style={[styles.meta, isCatalogVariant && styles.catalogMeta]}>•</Text> : null}
+              {dateStr ? <Text numberOfLines={1} style={[styles.meta, isCatalogVariant && styles.catalogMeta, styles.date]}>{dateStr}</Text> : null}
             </View>
           ) : null}
           </View>
@@ -345,6 +349,16 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     backgroundColor: Colors.surface,
   },
+  // Catalog list: the row height is computed (`lib/catalogRowLayout.ts`), the card fills it.
+  fill: {
+    flex: 1,
+  },
+  catalogName: {
+    lineHeight: CATALOG_NAME_LINE_HEIGHT,
+  },
+  catalogMeta: {
+    lineHeight: CATALOG_META_LINE_HEIGHT,
+  },
   cardBody: {
     flexDirection: 'row',
     alignItems: 'stretch',
@@ -368,7 +382,7 @@ const styles = StyleSheet.create({
   },
   name: {
     flexShrink: 1,
-    fontSize: 16,
+    fontSize: CATALOG_NAME_FONT_SIZE,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
@@ -393,10 +407,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     flexDirection: 'row',
     gap: 4,
-    minHeight: 24,
+    minHeight: CATALOG_FIGURES_MIN_HEIGHT,
   },
   compactLine: {
     flexShrink: 1,
+    lineHeight: CATALOG_FIGURES_LINE_HEIGHT,
   },
   proximity: {
     flexShrink: 0,
@@ -468,8 +483,8 @@ const styles = StyleSheet.create({
   supportText: {
     color: Colors.textSecondary,
     fontSize: 13,
-    lineHeight: 18,
-    marginTop: 8,
+    lineHeight: CATALOG_SUPPORT_LINE_HEIGHT,
+    marginTop: CATALOG_SUPPORT_MARGIN_TOP,
   },
   // Fixed-size sign: same footprint on every card whatever the figures beside it.
   primaryAction: {

@@ -1,4 +1,5 @@
 ---
+# Courses date scrubber (2026-12-29): the mobile catalog list gains a date handle on its right edge (`CatalogDateScrubber`) and computed row heights; new event `catalog date scrubber used`, see below.
 # Startup measure (2026-12-28): `app session started` gains `startup_ms` and `update_outcome`; no new event, no personal data.
 title: Analytics
 # Supporter Guide structured access (2026-12-21): `SupporterGuidePayload.practical.access[]` gains optional `parkings` and `shuttleLines` (`SupporterGuideParking`, `SupporterGuideShuttleLine` in @trailplanner/shared, schemaVersion still 1, free text kept for older clients), built by `apps/web/lib/supporter-guide.ts` with the RaceBook rules (format list wins over the event list, hidden when the format switches the section off); the Livret supporter « Pratique » tab (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx` via `buildGuideAccessPresentation`) shows one block per parking and shuttle line like the RaceBook; no migration.
@@ -287,6 +288,8 @@ The linked mobile race workspace emits `race workspace switched` only after the 
 
 Courses root loading, retry, empty-result presentation, and pull-to-refresh emit no additional analytics event. A reload may update the ordinary catalog snapshot, but it must not be interpreted as a race selection, favorite mutation, or plan-creation click.
 Pinned search/quick-filter presentation, native date-filter entry, and the revised format action layout also emit no new event. The shared root `?` menu reuses the existing help, feedback, and race-request handlers so their established analytics boundaries remain unchanged.
+
+Releasing the Courses date scrubber after a drag emits `catalog date scrubber used` once with `from_month` and `to_month` (`YYYY-MM`, omitted when the row has no date). Ordinary scrolling, showing the handle and a tap without movement emit nothing; no race id or name is sent.
 
 Pressing an enabled `Créer un plan` action in Courses emits `catalog create plan clicked` before navigation. The event uses the bounded `create_plan` action and `event_formats|personal_races` catalog section, includes the selected race id/name, and includes the public parent event id/name only when the format belongs to a catalog event. `onboarding_kind` distinguishes guided Plan selection from ordinary use. This is a click-intent metric; keep `plan created` as the separate persisted-outcome metric.
 
