@@ -90,6 +90,7 @@ Shared implementation:
 | `race-gear` « Il te reste 4 objets à cocher » | plan or ticked item on the race, mandatory items of the published Livret still unticked | 3 to 2 days before | Matériel tab |
 | `race-fueling` « Il te manque tes ravitos » | plan without any product, unlocked for the runner (`runner_plan_is_unlocked`), untouched for a day | 21 to 8 days before | the plan |
 | `next-race` « Trouve ta prochaine course ! » | plan, ticked item or favorite on a past event, and no plan on a race to come | 30 to 75 days after | the event in Courses |
+| `season-ready` « Ta saison de trail est prête » | plan on a catalog race or favorite event, demo aside | once, from 2027-01-02 to 2027-01-16 | Ma saison |
 | `unfinished-plan` | latest plan without products and without a dated race, unlocked | 1 to 7 days after its last change | the plan |
 
 `next-race` names one race: the best match of `pickNextRace`, same rules as the list shown after a result ([Race Results](../03-business-rules/race-results.md)). A favorite event without any known format uses its format of middle effort.

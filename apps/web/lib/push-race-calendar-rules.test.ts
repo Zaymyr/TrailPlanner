@@ -6,6 +6,10 @@ import {
   buildFuelingReminderCopy,
   buildGearReminderCopy,
   buildNextRaceReminderCopy,
+  buildSeasonReadyReminderCopy,
+  DEMO_EVENT_ID,
+  isSeasonReadyDue,
+  selectSeasonReadyUsers,
   getRequiredGearItemKey,
   type NextRaceCandidate,
   pickMiddleFormat,
@@ -112,5 +116,28 @@ describe("race calendar reminders", () => {
         "Tiken Trail",
       ).body,
     ).toBe("Goat Trail, 42 km, le 6 juin. C’est à 35 km de Tiken Trail.");
+  });
+});
+
+describe("season ready message", () => {
+  it("leaves three days after the release, for two weeks", () => {
+    expect(isSeasonReadyDue("2027-01-01")).toBe(false);
+    expect(isSeasonReadyDue("2027-01-02")).toBe(true);
+    expect(isSeasonReadyDue("2027-01-16")).toBe(true);
+    expect(isSeasonReadyDue("2027-01-17")).toBe(false);
+  });
+  it("goes once to each runner with a real race, never for the demo alone", () => {
+    expect(
+      selectSeasonReadyUsers([
+        { userId: "a", eventId: "e1" },
+        { userId: "a", eventId: "e2" },
+        { userId: "b", eventId: DEMO_EVENT_ID },
+        { userId: "c", eventId: null },
+      ]),
+    ).toEqual(["a"]);
+  });
+  it("speaks both languages", () => {
+    expect(buildSeasonReadyReminderCopy("fr").title).toBe("Ta saison de trail est prête");
+    expect(buildSeasonReadyReminderCopy("en").title).toBe("Your trail season is ready");
   });
 });
