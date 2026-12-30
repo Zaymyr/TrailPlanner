@@ -39,10 +39,10 @@ function RaceCatalogRow({ race, t, liveTogglePending, deleting, onEdit, onToggle
         </div>
       </TableCell>
       <TableCell className="align-middle text-slate-700 dark:text-slate-200">
-        {race.location_text ?? race.location ?? "-"}
+        {race.location_text ?? "-"}
       </TableCell>
       <TableCell className="hidden text-slate-700 dark:text-slate-200">
-        {race.race_events?.location ?? race.location_text ?? race.location ?? "-"}
+        {race.race_events?.location ?? race.location_text ?? "-"}
       </TableCell>
       <TableCell className="align-middle text-slate-700 dark:text-slate-200">
         <div className="space-y-1">

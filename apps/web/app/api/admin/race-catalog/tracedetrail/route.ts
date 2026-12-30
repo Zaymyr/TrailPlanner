@@ -429,8 +429,6 @@ async function postRoute(request: NextRequest) {
         source_url: traceRace.normalizedUrl,
         external_site_url: traceRace.officialSiteUrl ?? traceRace.normalizedUrl,
         thumbnail_url: traceRace.thumbnailUrl,
-        gpx_path: storagePath,
-        gpx_hash: gpxSha,
         gpx_storage_path: storagePath,
         gpx_sha256: gpxSha,
         distance_km: traceRace.distanceKm,

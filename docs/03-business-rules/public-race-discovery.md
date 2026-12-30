@@ -341,13 +341,13 @@ Course detail display rules:
 
 Publication rule (decided 2026-12-04): a catalogue format goes on the web as soon as it has a name, a date and a distance. The base already requires a location and a source URL (`enforce_race_catalog_completeness` forces `data_status = 'draft'` and `is_live = false` otherwise). D+, GPX, aid stations and practical information enrich the page but never block publication. The goal is catalogue coverage on the web; on 2026-12-04, 451 hidden upcoming formats were published under this rule.
 
-A format is **thin** when it has no D+ (`elevation_gain_m` null or 0), no stored GPX (`gpx_storage_path` and `gpx_path` null) and no aid station (`has_aid_stations = false`) — `isThinRace` in `apps/web/lib/race-seo-quality.ts`. A thin format:
+A format is **thin** when it has no D+ (`elevation_gain_m` null or 0), no stored GPX (`gpx_storage_path` null) and no aid station (`has_aid_stations = false`) — `isThinRace` in `apps/web/lib/race-seo-quality.ts`. A thin format:
 
 - stays listed in `/courses`, on its event hub and on the landing pages (it still counts toward their five-format threshold);
 - has a `noindex,follow` course page (`generateMetadata`) and is left out of the sitemap course URLs; its event hub stays in the sitemap;
 - becomes indexable on its own as soon as one of the three facts is filled in (15-minute public revalidation window).
 
-`getPublicRaces` therefore reads `has_aid_stations`, `gpx_storage_path` and `gpx_path` and exposes only two booleans, `hasAidStations` and `hasRoute` (the Storage path never leaves the server loader).
+`getPublicRaces` therefore reads `has_aid_stations` and `gpx_storage_path` and exposes only two booleans, `hasAidStations` and `hasRoute` (the Storage path never leaves the server loader).
 
 Meta description: with reference times it keeps « Temps estimé de … », followed (since 2026-12-15) only by the sections the page shows — « parcours », « barrières horaires » (a finish cutoff in the schedule or an aid-station cutoff, passed as `hasCutoffs` by `generateMetadata`) and « ravitos » — then « infos pratiques »; the former fixed « Parcours, ravitos, infos pratiques » is gone. Without them (no D+) it only mentions what the page shows: « Parcours » when a GPX exists, « Ravitos » when aid stations exist, otherwise « Infos pratiques et liens officiels de l’organisateur. » (`buildFactualHooks` in `race-metadata.ts`). Before 2026-12-04 every page without estimates promised « Parcours, ravitos et temps estimé ».
 
@@ -600,3 +600,15 @@ GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (d
 <!-- NEEDS REVIEW: 2026-12-28 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `apps/web/lib/geo-distance.ts` re-exports `calculateDistanceKm` from `@trailplanner/shared`, so the mobile « courses proches » use the same formula. The results of « près de moi » are unchanged.
+
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29). `hasRoute` is true only when `gpx_storage_path` is set.
+
+## Same search around a town in the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The mobile Courses tab applies the rules of `/courses`: same radii, straight-line distance to the town of the event, town rounded to two decimals, events without a position left out and counted. One difference is deliberate: the app keeps the date order, the web lists the nearest first. The rules are shared in `packages/shared/src/catalog-map.ts` and `geo-distance.ts`.

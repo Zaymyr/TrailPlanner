@@ -208,4 +208,5 @@ export * from './plan-timeline';
 export * from './course-weather';
 export * from './course-terrain';
 export * from './geo-distance';
+export * from './catalog-map';
 export * from './race-result';

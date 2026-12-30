@@ -566,3 +566,27 @@ Cutoff calculator link (2026-12-27): `/courses/[slug]` links to `/calculateur-ba
 Day of a cutoff (2026-12-27): the web now reads the day of a cutoff in the existing `organizer_details` JSON of the races and aid stations (`finishCutoffDayOffset`, `cutoffDayOffset`). `PublicRaceDetail` carries both. No schema, RLS, visibility or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#published-cutoffs-in-the-cutoff-calculator-2026-12-27).
 
 Catalogue schedule without a Livret (2026-12-27): `PublicRaceDetail` exposes the stored start and cutoffs of a format when its event has no `race_event_organizers` row, active or revoked. No schema, RLS or slug change. See [Public Race Discovery](../../03-business-rules/public-race-discovery.md#catalogue-schedule-without-a-livret-2026-12-27).
+
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](races.md#one-source-for-the-gpx-and-the-place-2026-12-29). Nothing changes in this table.
+
+## Clones no longer announce a missing GPX (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The clone of an approved edition request no longer invents a GPX path. No event column, RLS or slug change. See [Organizer Race Management](../../03-business-rules/organizer-race-management.md#clones-no-longer-announce-a-missing-gpx-2026-12-29).
+
+## Season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+« Ma saison » and the « Quelle distance ? » sheet of the catalog read the event and its formats under the existing policies. Nothing is written. Rules: [Runner Season](../../03-business-rules/runner-season.md).
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The mobile catalogue now selects `location_city`, `location_latitude` and `location_longitude` (`EVENT_CATALOG_SELECT`) with the anonymous key. The app compares them with the chosen town on the device. An event without a position is hidden while a town is chosen and never drawn on the map: the `event-geography` job fills it the next day. No schema, RLS or write change.

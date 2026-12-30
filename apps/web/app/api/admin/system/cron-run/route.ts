@@ -10,6 +10,7 @@ import { GET as runEventGeography } from "../../../cron/event-geography/route";
 import { GET as runFlyoverOrders } from "../../../cron/flyover-orders/route";
 import { GET as runLundiReelAutomation } from "../../../cron/lundi-reel-automation/route";
 import { GET as runOrganizerImportCleanup } from "../../../cron/organizer-import-cleanup/route";
+import { GET as runPlanGpxCleanup } from "../../../cron/plan-gpx-cleanup/route";
 import { GET as runReelAutomation } from "../../../cron/reel-automation/route";
 import { GET as runRevenueCatReconciliation } from "../../../cron/revenuecat-reconciliation/route";
 import { GET as runSocialPostsPublish } from "../../../cron/social-posts-publish/route";
@@ -30,6 +31,7 @@ const HANDLERS: Record<CronRunKey, (request: Request) => Promise<Response>> = {
   "revenuecat-reconciliation": runRevenueCatReconciliation,
   "tracedetrail-catalog-enrichment": runTraceDeTrailEnrichment,
   "event-geography": runEventGeography,
+  "plan-gpx-cleanup": runPlanGpxCleanup,
 };
 
 const bodySchema = z.object({ job: z.enum(CRON_RUN_KEYS) });

@@ -34,13 +34,11 @@ related_files:
   - apps/web/lib/organizer-dashboard-details.ts
   - apps/web/lib/plan-share-race-context.ts
   - apps/mobile/app/(app)/plan/followed/[id].tsx
-  - apps/web/components/GpxAidStationImporter.tsx
 related_tables:
   - race_aid_stations
   - race_aid_station_products
   - race_relay_points
   - races
-  - plan_aid_stations
 ---
 
 # `race_aid_stations`
@@ -83,8 +81,6 @@ The shared organizer-details schema adds nullable third-party bib-pickup conditi
 | `order_index` | `int` | not null, default `0` | Sort order within the race. |
 | `organizer_details` | `jsonb` | nullable, added by `20260618160000_add_organizer_dashboard_details.sql` | Organizer-managed progressive station details. |
 
-<!-- CONFLICT: apps/web/components/GpxAidStationImporter.tsx references race_aid_stations.needs_review and race_aid_stations.last_gpx_import_at, but visible migrations in this repo do not create those columns. -->
-
 ## Foreign Keys
 
 - `race_id -> public.races(id)` after the `race_catalog` to `races` rename.
@@ -115,7 +111,7 @@ Summary:
 - Admin catalog image decoding completes before any GPX upload, parent-row insert, or station insert, so an invalid raster cannot leave partial race/station data.
 - User-imported station parents are private, non-live, non-published, and detached from organizer event/edition scope at their initial insert; owner station writes cannot be used to publish the parent.
 - Authenticated race reads include the caller's private parent race alongside public/live catalog races, so its source aid stations remain reachable in planning flows without relaxing public visibility.
-- When a plan is created from catalog, water availability is copied into `plan_aid_stations`, while water, solid, and assistance flags are copied into `race_plans.planner_values.aidStations`.
+- When a plan is created from catalog, water, solid, and assistance flags are copied into `race_plans.planner_values.aidStations`.
 - If a race has no aid stations, import code may derive stations from GPX waypoints.
 - Derived or imported source aid stations do not by themselves make a race eligible for the mobile Racebook entry point.
 - Existing code attempts to avoid destructive deletion when linked plan stations exist, but the link column is not visible in migrations.
@@ -208,3 +204,9 @@ An aid-station list accepted in the organizer assisted import still replaces the
 Event `organizer_details.programme[].type` gains `podium` (animation/concert/kids_race/briefing/village/podium/other), accepted by the organizer schema, the programme editor (« Podium »), the assisted import and the supporter-guide payload (`animationType`). In the Livret supporter timeline (web `SupporterGuideView.tsx`, mobile `courses/supporter-guide/[raceId].tsx`), a programme entry is labelled by its own type (Concert, Course enfants, Briefing, Village, Podium, « Programme » for other) instead of a generic « Animation », reminders reuse that label, concerts use a mic icon, and `podium` items use the trophy and sit under the Podiums filter (`guideTimelineKindOf` in `apps/mobile/lib/supporterGuide.ts`). Unknown types fall back to a generic icon and label for older clients. No migration: the type lives in JSON.
 
 GPX download (2026-12-21): `races.organizer_details.gpxDisplay.allowDownload` (default `false`, organizer switch beside the route/profile switches) only adds or removes the public GPX download icon of `/courses/[slug]` and the web Livret (`PublicRaceDetail.gpxDownloadUrl`, `GET /api/race-catalog/[id]/gpx/download`, 404 when not allowed). No schema, RLS, visibility or publication change for this table or flow.
+
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](races.md#one-source-for-the-gpx-and-the-place-2026-12-29). Nothing changes in this table.

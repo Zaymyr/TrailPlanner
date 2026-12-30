@@ -158,7 +158,7 @@ The organizer entitlement/payment pair is the current service-only projection-pl
 `racebook_publications` additionally demonstrates immutable JSON history with optimistic revision checks, exact retention, restoration-as-a-new-version, and asset cleanup that is queued only after all retained references disappear.
 For visibility-gated aggregate RPCs such as sponsor impressions, select an existing row that already satisfies the production publication invariants. Do not force an arbitrary fixture live when completeness or parent-visibility triggers are designed to reject that transition.
 
-Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account.
+Recent example (2026-12-28): `race_results` is an owner-only table whose rows can be corrected, so it has four policies (select, insert, update, delete) and a check that ties the times to the status. A table owned by a runner must also be handled in the guest merge (`apps/web/lib/guest-merge.ts`), otherwise the rows disappear with the guest account. Since 2026-12-29 its `race_id` is `on delete set null` with a snapshot written by a trigger: do the same for anything a runner typed, so that a catalog deletion never erases it.
 
 ## Do Not
 
@@ -252,3 +252,35 @@ Device-only state is not a table: guest favorites (`pace.guestFavorites.v1`, 202
 A route that inserts rows referencing another table by ids taken from a client-held list (for example `PUT /api/race-favorites`) should check the ids exist first and ignore unknown ones, instead of failing the whole write on the foreign key.
 
 Schema overview note (2026-11-29): the catalog banner and guest plan wall changes of the phone review add no table, column or policy, so no new-table checklist step applies to them.
+
+## Replacing a column (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+When a column replaces another one, name the canonical one in the table doc, make a trigger keep the old one in step, and stop reading it in the same PR. Example: `gpx_path` on `races` ([races](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29)).
+
+## Retiring a table (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Reverse path, first applied on 2026-12-29 to `plan_aid_stations`, `nutrition_plans` and `affiliate_offers`: a first PR removes every read and write and marks the table as retired in its docs; the `drop` comes in a second PR, at least two weeks after that release, with the `migration-destructive-ok` label.
+
+## A row that may not name a race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`user_season_races` follows `race_results` (owner-only, four policies, copy written before the race is deleted) with two differences: `race_id` is null for a race outside the catalog, so the primary key is `id`; and the insert and update policies check that the linked `race_requests` row belongs to the same runner.
+
+`user_season_races` (2026-12-29) needs no filter in SQL for the demo race: `buildSeason` in the app leaves the rows of Trail TST out ([Runner Season](../03-business-rules/runner-season.md)).
+
+## Tables linked to a runner (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Give a runner table a foreign key to `auth.users` or `user_profiles`: `purge_inactive_empty_guests()` reads these keys and keeps every guest who has a row in it. A table that stores an account id without a foreign key must be added to that function. See [user_profiles](../02-database/tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+No table was added. The mobile catalogue reads three existing columns of `race_events`; the workflow above is unchanged.

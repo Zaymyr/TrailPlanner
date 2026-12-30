@@ -1,7 +1,7 @@
 import { colors, mobileComponents, spacing } from '@pace-yourself/design-system';
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { ClipPath, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { capLeanForWidth } from '../../lib/trailSignature';
 import { Text } from './Text';
@@ -12,21 +12,20 @@ export type TrailSignVariant = 'solid' | 'soft' | 'muted';
 export type SignPlateShape = 'arrow' | 'plank';
 
 const { height: HEIGHT, tipWidth: TIP, depth: DEPTH, radius: RADIUS, inset: INSET, shadow: SHADOW } = mobileComponents.trailSign;
-const BOLT_X = 11;
-const BOLT_OFFSET = 9;
+/** Room left of the label, equal to the pointed end on the right. */
+const LABEL_INSET = 11;
 
 /**
- * Wood finish retained from the sign mockup (maxTilt 2.9, variation 0.8,
- * shadow 1.6, grain 0.13, wear 0.15, routed 0.8, bolts on).
+ * Finish of the plate. Calm since 2026-12-29, signs and tab planks alike: a plain painted face,
+ * a faint routed border, a thinner edge and half the shadow. No grain, knot, bolts or worn paint.
  */
 const WOOD = {
   variation: 0.8,
-  grain: 0.13,
+  /** Chipped shoulders of a sign's outline. */
   wear: 0.15,
-  routed: 0.8,
+  routed: 0.3,
   /** Routed groove of a flat (unselected) tab plank. */
-  plankRouted: 0.35,
-  bolts: 0.6,
+  flatRouted: 0.2,
 } as const;
 /** Canvas room right of / below the plate for the cast shadow. */
 const SHADOW_ROOM = SHADOW + 3;
@@ -42,9 +41,6 @@ type WoodPalette = {
   bottom: string;
   edge: string;
   ink: string;
-  grainInk: string;
-  wearInk: string;
-  boltRing: string;
   bevel: number;
 };
 
@@ -55,9 +51,6 @@ const palette: Record<TrailSignVariant, WoodPalette> = {
     bottom: colors.brand.forest,
     edge: colors.brand.forestDark,
     ink: colors.text.inverse,
-    grainInk: shadeHex(colors.brand.forestDark, -0.35),
-    wearInk: shadeHex(colors.brand.border, 0.15),
-    boltRing: colors.brand.forestDark,
     bevel: 0.18,
   },
   soft: {
@@ -65,9 +58,6 @@ const palette: Record<TrailSignVariant, WoodPalette> = {
     bottom: colors.brand.surface,
     edge: colors.brand.border,
     ink: colors.brand.forest,
-    grainInk: shadeHex(colors.brand.forestLight, 0.3),
-    wearInk: colors.surface.white,
-    boltRing: colors.brand.border,
     bevel: 0.7,
   },
   muted: {
@@ -75,9 +65,6 @@ const palette: Record<TrailSignVariant, WoodPalette> = {
     bottom: colors.surface.muted,
     edge: colors.border.strong,
     ink: colors.text.tertiary,
-    grainInk: colors.text.tertiary,
-    wearInk: colors.surface.white,
-    boltRing: colors.trail.rivet,
     bevel: 0.6,
   },
 };
@@ -87,11 +74,9 @@ type PlateProps = {
   height?: number;
   shape?: SignPlateShape;
   variant?: TrailSignVariant;
-  /** Fixing bolts on the post side (signs); planks behind tab labels omit them. */
-  bolts?: boolean;
-  /** Stable key for the wood's grain, knot, wear, tip and tone. */
+  /** Stable key for the sign's tip and tone. */
   variationKey?: string;
-  /** Disabled signs: regular outline, no tone shift (grain stays). */
+  /** Disabled signs: regular outline, no tone shift. */
   neutral?: boolean;
   /**
    * Planks only. `true` (default): a painted plank set proud of the trail,
@@ -105,18 +90,16 @@ type PlateProps = {
 
 /**
  * The painted plank behind a trail sign or an active tab: blurred cast
- * shadow, visible thickness, a face lit from above with wood grain, a knot,
- * worn paint and chipped shoulders, a top bevel, a routed border and bolts.
- * Tab planks (`shape="plank"`) keep a regular outline, grain, a small knot,
- * the bevel and the routed groove, without bolts or worn paint; `raised`
- * sets them proud (active tab) or flat (unselected). Decorative only.
+ * shadow, visible thickness, a face lit from above, a top bevel and a routed
+ * border, with no bolts, grain or worn paint. Tab planks (`shape="plank"`)
+ * keep a regular outline; `raised` sets them proud (active tab) or flat
+ * (unselected). Decorative only.
  */
 export function SignPlate({
   width,
   height = HEIGHT,
   shape = 'arrow',
   variant = 'soft',
-  bolts = shape === 'arrow',
   variationKey,
   neutral = false,
   raised = true,
@@ -145,10 +128,10 @@ export function SignPlate({
   }), [shape, width, height, random]);
   if (width <= 0) return null;
 
-  const { edge, ink, grainInk, wearInk, boltRing, bevel } = finish;
+  const { edge, ink, bevel } = finish;
   const face = wood.outline(0);
-  const thickness = wood.outline(flat ? DEPTH / 2 : DEPTH);
-  const shadowScale = flat ? 0 : 1;
+  const thickness = wood.outline(flat ? DEPTH / 2 : DEPTH * 0.6);
+  const shadowScale = flat ? 0 : 0.5;
 
   return (
     <Svg
@@ -180,16 +163,6 @@ export function SignPlate({
       <Path d={thickness} fill={edge} />
       <Path d={face} fill={`url(#${gradientId})`} />
       <G clipPath={`url(#${clipId})`}>
-        {wood.grainDark ? (
-          <Path d={wood.grainDark} fill="none" stroke={grainInk} strokeOpacity={flat ? WOOD.grain * 0.8 : WOOD.grain} strokeWidth={1} />
-        ) : null}
-        {wood.grainLight ? (
-          <Path d={wood.grainLight} fill="none" stroke={colors.surface.white} strokeOpacity={WOOD.grain * 0.8} strokeWidth={0.8} />
-        ) : null}
-        {wood.knot ? <Path d={wood.knot} fill="none" stroke={grainInk} strokeOpacity={WOOD.grain * 1.1} strokeWidth={0.8} /> : null}
-        {wood.wear ? (
-          <Path d={wood.wear} fill={wearInk} fillOpacity={WOOD.wear * (variant === 'solid' ? 0.22 : 0.5)} />
-        ) : null}
         <Path d={wood.topLight} fill="none" stroke={colors.surface.white} strokeOpacity={bevel} strokeWidth={1.5} />
       </G>
       <Path
@@ -197,15 +170,9 @@ export function SignPlate({
         fill="none"
         stroke={ink}
         strokeLinejoin="round"
-        strokeOpacity={flat ? WOOD.plankRouted : WOOD.routed}
+        strokeOpacity={flat ? WOOD.flatRouted : WOOD.routed}
         strokeWidth={1}
       />
-      {bolts ? [height / 2 - BOLT_OFFSET, height / 2 + BOLT_OFFSET].map((cy) => (
-        <G key={cy}>
-          <Circle cx={BOLT_X} cy={cy} fill={boltRing} fillOpacity={WOOD.bolts} r={2} />
-          <Circle cx={BOLT_X} cy={cy} fill={ink} fillOpacity={WOOD.bolts} r={1.2} />
-        </G>
-      )) : null}
     </Svg>
   );
 }
@@ -231,7 +198,7 @@ type Props = Omit<PressableProps, 'children' | 'style'> & {
 
 /**
  * Action drawn as a trail direction sign: a plank with visible thickness, a
- * routed border, two fixing bolts on the post side and a pointed end towards
+ * faint routed border and a pointed end towards
  * the destination, set with a slight hand-fixed lean. Reserved for "go
  * somewhere" actions (open a map, a RaceBook or a plan), never for form
  * submission or destructive actions.
@@ -305,7 +272,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing[1.5],
     // Tight enough for two full labels side by side on a phone card.
-    paddingLeft: BOLT_X + spacing[2],
+    paddingLeft: LABEL_INSET + spacing[2],
     paddingRight: TIP + spacing[1],
   },
   label: { flexShrink: 1 },

@@ -114,7 +114,7 @@ export function groupCatalogRaces(races: CatalogRace[], today = getCatalogToday(
       group = {
         key,
         eventName: event?.name ?? null,
-        location: event?.location ?? race.location_text ?? race.location ?? null,
+        location: event?.location ?? race.location_text ?? null,
         date: event?.race_date ?? race.race_date ?? null,
         thumbnailUrl: event?.thumbnail_url ?? race.thumbnail_url ?? null,
         races: [],

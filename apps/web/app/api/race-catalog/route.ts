@@ -500,8 +500,6 @@ async function postRoute(request: NextRequest) {
       trace_id: parsedFields.data.trace_id ?? null,
       external_site_url: parsedFields.data.external_site_url ?? null,
       thumbnail_url: thumbnailUrl,
-      gpx_path: storagePath,
-      gpx_hash: gpxSha,
       gpx_storage_path: storagePath,
       gpx_sha256: gpxSha,
       distance_km: parsedGpx.stats.distanceKm,

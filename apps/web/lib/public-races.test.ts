@@ -223,6 +223,21 @@ describe("public race slug resolution", () => {
     expect(fetchMock.mock.calls[0]?.[0]).toContain("slug=eq.trail-canonique");
   });
 
+  it("announces a route only when a GPX is stored, and shows the canonical place", async () => {
+    const id = (index: number) => uuid("44444444", index);
+    vi.stubGlobal("fetch", postgrest({
+      races: [
+        { ...race, id: id(1), slug: "with-gpx", location: "Haute-Savoie", gpx_storage_path: "catalog/a.gpx" },
+        { ...race, id: id(2), slug: "legacy-path-only", gpx_storage_path: null, gpx_path: "organizer/invented.gpx" },
+      ] as Array<{ id: string }>,
+    }));
+    const races = await getPublicRaces();
+    expect(races.map(({ slug, hasRoute, location }) => ({ slug, hasRoute, location })).sort((a, b) => a.slug.localeCompare(b.slug))).toEqual([
+      { slug: "legacy-path-only", hasRoute: false, location: "Annecy" },
+      { slug: "with-gpx", hasRoute: true, location: "Annecy" },
+    ]);
+  });
+
   it("resolves an old slug to its canonical web-public race", async () => {
     const fetchMock = vi
       .fn()

@@ -416,3 +416,35 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView. A new screen that shows OpenStreetMap tiles must keep it.
 
 The Livret supporter hero uses singular labels when a figure is one (`racesMetricOne`, `distancesMetricOne`, `daysMetricOne`): « 1 Jour », not « 1 Jours ».
+
+## Notification taps that start the app (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A screen opened by a notification receives its route from `data.href`. `useNotificationOpen` pushes it, also when the tap starts the app: the screen needs no listener of its own.
+
+## Ma saison (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`plans.tsx` keeps its route and its `PlansList`; the season is a new block above it, with its own hook and components, not a new screen. The copy is in the `season` section of `locales/` (type, French and English together). Unused `plans` and catalog keys were removed. Rules: [Runner Season](../03-business-rules/runner-season.md).
+
+## Lists whose content is the header (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Never put `flex: 1` in the `contentContainerStyle` of a list that has a `ListHeaderComponent`: on a phone the content is squeezed to the viewport and does not scroll. « Ma saison » (formerly « Mes courses ») had this bug when no plan was without a race; the web render still scrolled. Use a content-sized container, or `flexGrow: 1`.
+
+A column added to a table the app caches (here `is_secondary_goal`) must be optional in the row type, and its migration must reach production before the update that selects it.
+
+## One-time announcement (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+To present a new screen once to existing runners, copy `SeasonAnnouncement`: a pure rule in `lib/` (tested), a hook that marks it seen at presentation, a modal rendered in `app/_layout.tsx` behind the launch-announcement eligibility, and copy in its own `locales/` section. Show one message at a time.
+
+## Map in a screen (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A map needs no new screen and no store build: draw it with Leaflet in `react-native-webview`, compute in React Native, and send the result with `injectJavaScript`. `CatalogMapView.tsx` is the example. Phone position does need a store build (native module and permissions).

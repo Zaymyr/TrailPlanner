@@ -40,7 +40,7 @@ The job `command` is never returned: `push-reminders-daily` and `organizer-impor
 
 `purge_cron_job_run_details()` (same migration, `SECURITY DEFINER`, empty search path, service role only) deletes `cron.job_run_details` rows older than 7 days; the pg_cron job `cron-job-run-details-purge` (`41 4 * * *`) runs it daily, because Supabase never purges that table and `admin_cron_job_status()` reads it on badge refreshes (at most once a minute since 2026-12-28).
 
-Jobs created by the migrations (names are the console's catalog, `SCHEDULED_TASKS` in `lib/admin-system-health.ts`): `push-reminders-daily` (`0 9 * * *`, Edge Function), `organizer-import-cleanup-hourly` (`17 * * * *`), `social-posts-publish` (`*/5 * * * *`), `reel-automation` (`17 * * * *`), `carousel-automation` (`47 * * * *`), `lundi-reel-automation` (`32 * * * *`, « La course du lundi », since 2026-12-06), `demo-race-refresh` (`5 * * * *`), `flyover-orders` (`*/10 * * * *`), `course-terrain` (`3-59/10 * * * *`, « Terrain des parcours », no manual run yet), `event-geography` (`27 4 * * *`, « Position des événements », since 2026-12-27, manual run included), `transactional-email-log-purge` (`23 4 * * *`). Schedules are UTC.
+Jobs created by the migrations (names are the console's catalog, `SCHEDULED_TASKS` in `lib/admin-system-health.ts`): `push-reminders-daily` (`0 9 * * *`, Edge Function), `organizer-import-cleanup-hourly` (`17 * * * *`), `social-posts-publish` (`*/5 * * * *`), `reel-automation` (`17 * * * *`), `carousel-automation` (`47 * * * *`), `lundi-reel-automation` (`32 * * * *`, « La course du lundi », since 2026-12-06), `demo-race-refresh` (`5 * * * *`), `flyover-orders` (`*/10 * * * *`), `course-terrain` (`3-59/10 * * * *`, « Terrain des parcours », no manual run yet), `event-geography` (`27 4 * * *`, « Position des événements », since 2026-12-27, manual run included), `transactional-email-log-purge` (`23 4 * * *`), `rate-limit-entries-purge` (`33 4 * * *`, « Purge des compteurs anti-abus », SQL only, since 2026-12-29). Schedules are UTC.
 
 ## `public.admin_pg_net_response_summary()`
 
@@ -63,3 +63,15 @@ One row: `available` (false when `net._http_response` does not exist or cannot b
 - [Ops](../context/OPS.md)
 
 Refactor (2026-11-23, lot 4): `lib/admin-system-health-server.ts` reads through the shared helpers of `lib/admin-service-rest.ts` (same requests, same `settle` behaviour); the functions and their callers are unchanged. The payments health line now links to `/admin/billing`.
+
+## New job in the catalog (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`SCHEDULED_TASKS` also names `plan-gpx-cleanup` (`7 5 * * *`, « GPX des plans supprimés », manual run included).
+
+## Guest purge job (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`SCHEDULED_TASKS` also names `inactive-guests-purge` (`43 4 * * *`, « Comptes invités vides », no manual run).

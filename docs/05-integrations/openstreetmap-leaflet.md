@@ -19,6 +19,9 @@ related_files:
   - apps/web/app/organizer/_components/dashboard/event-format-editors.tsx
   - apps/web/app/courses/_components/RaceRouteExplorer.tsx
   - apps/mobile/components/race/RacebookLeafletMap.tsx
+  - apps/mobile/components/catalog/CatalogMapView.tsx
+  - apps/mobile/lib/catalogMapHtml.ts
+  - apps/mobile/lib/catalogMap.ts
   - apps/mobile/lib/racebookCourseVisuals.ts
 related_tables: []
 ---
@@ -129,3 +132,14 @@ Only the format date field and text sizes changed in the format editor, not the 
 <!-- NEEDS REVIEW: 2026-12-28 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) shows the linked « © OpenStreetMap » credit required by the tile licence. The link opens in the device browser through `onShouldStartLoadWithRequest`; it never replaces the map inside the WebView. Do not turn the credit off: the control is added with `prefix: false`, so only OpenStreetMap is named.
+
+## Mobile Courses map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`CatalogMapView.tsx` draws the Courses map in a WebView with Leaflet 1.9.4 (same SRI hashes as the RaceBook map).
+
+- Tiles use `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, without the old `{s}` subdomains, and the WebView sends its own `userAgent` (`PaceYourself-App/…` with the site address). The [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks a native app for a distinct User-Agent and no `Referer`. `RacebookLeafletMap.tsx` still sends the default WebView identity: align it if its tiles are ever refused.
+- The credits « © OpenStreetMap · geo.api.gouv.fr · GeoNames (CC BY 4.0) » sit at the top right, away from the cards and the « Liste » button. They open in the browser; every other navigation is refused.
+- Texts reach the page as escaped JSON (`toScriptJson`) and are written with `textContent` or `aria-label`.
+- Grouping and framing come from `packages/shared/src/catalog-map.ts`, shared with `CatalogMapClient.tsx` and imported in the app through `apps/mobile/lib/catalogMapShared.ts`.

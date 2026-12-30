@@ -1,4 +1,4 @@
-import { FATIGUE_STEP_KM, resolveUnknownElevationLossM } from "@trailplanner/shared";
+import { FATIGUE_STEP_KM, RATING_MAX, RATING_MIN, flatPaceFromRating, resolveUnknownElevationLossM } from "@trailplanner/shared";
 
 import { DEFAULT_FATIGUE_LEVEL, estimateEffortDurationSeconds } from "./pacing";
 
@@ -29,25 +29,13 @@ export type QuickEstimateResult = {
   checkpoints: QuickEstimateCheckpoint[];
 };
 
-/**
- * Approximate comfortable flat pace from a UTMB Index. The index is a
- * performance ratio (1000 ≈ best elite level), so pace scales inversely with
- * it. The 3.2 min/km reference is calibrated so an index around 950 lands near
- * elite finishing times on long mountain ultras with this effort model.
- */
-export const UTMB_INDEX_REFERENCE_PACE_MIN_PER_KM = 3.2;
-export const UTMB_INDEX_MIN = 150;
-export const UTMB_INDEX_MAX = 1000;
+/** Same formula as the mobile season estimate, kept in the shared package. */
+export const UTMB_INDEX_MIN = RATING_MIN;
+export const UTMB_INDEX_MAX = RATING_MAX;
 export const FLAT_PACE_MIN = 3;
 export const FLAT_PACE_MAX = 15;
 
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-
-export function flatPaceFromUtmbIndex(utmbIndex: number): number | null {
-  if (!Number.isFinite(utmbIndex) || utmbIndex <= 0) return null;
-  const index = clamp(utmbIndex, UTMB_INDEX_MIN, UTMB_INDEX_MAX);
-  return clamp((UTMB_INDEX_REFERENCE_PACE_MIN_PER_KM * 1000) / index, FLAT_PACE_MIN, FLAT_PACE_MAX);
-}
+export const flatPaceFromUtmbIndex = flatPaceFromRating;
 
 export function isValidFlatPace(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= FLAT_PACE_MIN && value <= FLAT_PACE_MAX;

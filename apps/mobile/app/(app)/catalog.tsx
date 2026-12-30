@@ -3,6 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type Component
 import {
   Alert,
   Animated,
+  BackHandler,
   FlatList,
   Image,
   Modal,
@@ -36,6 +37,9 @@ import {
   CatalogRaceRow,
 } from '../../components/catalog/CatalogPresentation';
 import { CatalogDateScrubber } from '../../components/catalog/CatalogDateScrubber';
+import { CatalogMapView } from '../../components/catalog/CatalogMapView';
+import { CatalogPlaceSheet } from '../../components/catalog/CatalogPlaceSheet';
+import { CatalogViewToggle, type CatalogView } from '../../components/catalog/CatalogViewToggle';
 import { RacebookRequestCard } from '../../components/catalog/RacebookRequestCard';
 import { EmptyState } from '../../components/themed/EmptyState';
 import { ErrorState } from '../../components/themed/ErrorState';
@@ -47,8 +51,13 @@ import { Cote } from '../../components/themed/Cote';
 import { Field } from '../../components/themed/Field';
 import { IconAction } from '../../components/themed/IconAction';
 import { SheetHeader } from '../../components/themed/SheetHeader';
+import { FavoriteDistanceSheet, type FavoriteDistanceEvent } from '../../components/season/FavoriteDistanceSheet';
+import { listOpenFormats } from '../../lib/season';
+import { deleteInterestedRows, hasChosenFormat } from '../../lib/seasonApi';
 import { StatusPill } from '../../components/themed/StatusPill';
 import { Colors } from '../../constants/colors';
+import { filterEventsAround, formatOfTown, isNearby, type CatalogPlace } from '../../lib/catalogPlace';
+import { readCatalogPlace, saveCatalogPlace } from '../../lib/catalogPlaceStorage';
 import { isAnonymousSession } from '../../lib/appSession';
 import {
   filterCatalogRacesByEditionRetention,
@@ -130,6 +139,9 @@ type EventGroup = {
   website_url?: string | null;
   name: string;
   location: string | null;
+  location_city?: string | null;
+  location_latitude?: number | null;
+  location_longitude?: number | null;
   race_date: string | null;
   thumbnail_url?: string | null;
   is_live: boolean | null;
@@ -161,6 +173,7 @@ const SCRUBBER_MIN_SCREENS = 3;
 const SCRUBBER_TRACK_INSET = 60;
 
 const ORGANIZER_UPDATES_PREVIEW_LIMIT = 3;
+const SHEET_CLOSE_DELAY_MS = 450;
 
 const EVENT_CATALOG_SELECT = `
   id,
@@ -168,6 +181,9 @@ const EVENT_CATALOG_SELECT = `
   website_url,
   name,
   location,
+  location_city,
+  location_latitude,
+  location_longitude,
   race_date,
   thumbnail_url,
   is_live,
@@ -484,6 +500,7 @@ export default function CatalogScreen() {
     extrapolate: 'clamp',
   });
   const { locale, t } = useI18n();
+  const { explore } = t.catalog;
   const rootHelpAction = onboardingMode ? undefined : (
     <RootScreenActionMenu
       contextLabel={locale === 'fr' ? 'Courses' : 'Races'}
@@ -515,10 +532,18 @@ export default function CatalogScreen() {
   const [dateMaxFilter, setDateMaxFilter] = useState('');
   const [quickFilter, setQuickFilter] = useState<QuickCatalogFilter>('all');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [savedPlace, setSavedPlace] = useState<CatalogPlace | null>(null);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const [chosenView, setChosenView] = useState<CatalogView>('list');
+  // Guided onboarding shows the whole list: no place, no map.
+  const place = onboardingMode ? null : savedPlace;
+  const view = onboardingMode ? 'list' : chosenView;
   const [loading, setLoading] = useState(true);
   const [showLoadingSkeleton, setShowLoadingSkeleton] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [distanceEvent, setDistanceEvent] = useState<FavoriteDistanceEvent | null>(null);
+  const [distanceSheetVisible, setDistanceSheetVisible] = useState(false);
   const [toast, setToast] = useState<{ message: string; retryEventId?: string; tone?: 'success' | 'error' } | null>(null);
   const openingEventFromParamRef = useRef<string | null>(null);
   const lastTrackedRacebookSearchRef = useRef<string | null>(null);
@@ -532,6 +557,22 @@ export default function CatalogScreen() {
     const timer = setTimeout(() => setShowLoadingSkeleton(true), 400);
     return () => clearTimeout(timer);
   }, [loading]);
+
+  useEffect(() => {
+    void readCatalogPlace().then((stored) => {
+      if (stored) setSavedPlace((current) => current ?? stored);
+    });
+  }, []);
+
+  // Android back leaves the map before leaving the screen.
+  useFocusEffect(useCallback(() => {
+    if (view !== 'map') return undefined;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      setChosenView('list');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [view]));
 
   const loadOwnedPlans = useCallback(async () => {
     const requestId = ++ownedPlansRequestRef.current;
@@ -836,6 +877,9 @@ export default function CatalogScreen() {
             website_url: event.website_url,
             name: event.name,
             location: event.location,
+            location_city: event.location_city,
+            location_latitude: event.location_latitude,
+            location_longitude: event.location_longitude,
             race_date: event.race_date,
             thumbnail_url: event.thumbnail_url,
             is_live: event.is_live,
@@ -975,9 +1019,10 @@ export default function CatalogScreen() {
     ),
     [filteredEventGroups],
   );
+  const around = useMemo(() => filterEventsAround(organizerDemoEventGroups, place), [organizerDemoEventGroups, place]);
   const visibleEventGroups = isGuidedLivretMode
     ? racebookOnboardingEventGroups
-    : organizerDemoEventGroups;
+    : around.events;
   // Every live event, past ones included: deep links and "Mes courses" still open the
   // sheet of a finished race that the main list no longer shows (D10).
   const openableEventGroups = useMemo(
@@ -1179,11 +1224,51 @@ export default function CatalogScreen() {
   }
 
   // A search or a filter is active: an empty list means "no match", not "empty catalogue".
-  const hasSearchCriteria = nameFilter.trim().length > 0 || activeFiltersCount > 0;
+  const hasSearchCriteria = nameFilter.trim().length > 0 || activeFiltersCount > 0 || place !== null;
   function clearSearchCriteria() {
     setNameFilter('');
     resetFilters();
+    if (place) applyPlace(null);
   }
+
+  function applyPlace(next: CatalogPlace | null) {
+    setSavedPlace(next);
+    setPlaceOpen(false);
+    void saveCatalogPlace(next);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    // The radius only: the town says where the runner lives.
+    if (next) captureAnalyticsEvent('catalog place selected', { radius_km: next.radiusKm });
+  }
+
+  function changeView(next: CatalogView) {
+    setChosenView(next);
+    quickReturn.reveal();
+    if (next === 'map') {
+      captureAnalyticsEvent('catalog map opened', { event_count: visibleEventGroups.length, has_place: place !== null });
+    }
+  }
+
+  function getProximity(eventId: string) {
+    const distanceKm = around.distanceKmById.get(eventId);
+    if (distanceKm === undefined) return null;
+    if (isNearby(distanceKm)) return { label: explore.distanceNearby, spoken: explore.distanceNearbyA11y };
+    const label = explore.distanceAway.replace('{km}', String(Math.round(distanceKm)));
+    return { label, spoken: label };
+  }
+
+  const locatedCount = place ? visibleEventGroups.length : visibleEventGroups.length - around.unlocatedCount;
+  const resultCountText = place
+    ? (locatedCount === 1 ? explore.aroundOne : explore.aroundMany)
+      .replace('{count}', String(locatedCount))
+      .replace('{km}', String(place.radiusKm))
+      .replace('{ofTown}', () => formatOfTown(place.label, locale))
+    : view === 'map'
+      ? (locatedCount === 1 ? explore.onMapOne : explore.onMapMany).replace('{count}', String(locatedCount))
+      : null;
+  const unlocatedText = around.unlocatedCount > 0
+    ? (around.unlocatedCount === 1 ? explore.unlocatedOne : explore.unlocatedMany)
+      .replace('{count}', String(around.unlocatedCount))
+    : null;
 
   // Stable row callbacks: the memoized catalog rows only re-render when their
   // own data changes, while presses still reach the latest handlers.
@@ -1217,6 +1302,35 @@ export default function CatalogScreen() {
       },
     };
   });
+
+  /** The heart is on the event; the season needs a format, so it is asked once, right after. */
+  async function syncSeasonAfterFavorite(eventId: string, isFavorite: boolean, fromEventSheet: boolean) {
+    const event = eventGroups.find((group) => group.id === eventId)
+      ?? (selectedEvent?.id === eventId ? selectedEvent : null);
+    if (!event || isDemoRaceEventId(eventId)) return;
+    try {
+      const raceIds = event.races.map((race) => race.id);
+      if (!isFavorite) {
+        const { data } = await supabase.auth.getSession();
+        if (data.session) await deleteInterestedRows(data.session.user.id, raceIds);
+        return;
+      }
+      const seasonEvent: FavoriteDistanceEvent = {
+        id: event.id,
+        name: event.name,
+        location: event.location,
+        race_date: event.race_date,
+        races: event.races.map((race) => ({ ...race, race_date: race.race_date ?? event.race_date, elevation_loss_m: null })),
+      };
+      if (listOpenFormats(seasonEvent).length < 2 || (await hasChosenFormat(raceIds))) return;
+      // iOS cannot open a modal while the event sheet is still closing.
+      if (fromEventSheet) await new Promise((resolve) => setTimeout(resolve, SHEET_CLOSE_DELAY_MS));
+      setDistanceEvent(seasonEvent);
+      setDistanceSheetVisible(true);
+    } catch (error) {
+      console.warn('Unable to update the season after a favorite.', error);
+    }
+  }
 
   async function handleToggleFavorite(eventId: string) {
     const previousFavoriteIds = favoriteEventIds;
@@ -1261,6 +1375,7 @@ export default function CatalogScreen() {
       if (!wasFavorite && isNowFavorite) {
         setSelectedEvent((current) => (current?.id === eventId ? null : current));
       }
+      void syncSeasonAfterFavorite(eventId, isNowFavorite, selectedEvent?.id === eventId);
     } catch {
       setFavoriteEventIds(previousFavoriteIds);
       setToast({
@@ -1444,10 +1559,143 @@ export default function CatalogScreen() {
     );
   }
 
+  // The header above keeps the height the list scroll gave it (expanded at the top, compact below).
+  const mapFiltersPaddingTop = scrollY.interpolate({
+    inputRange: [0, ROOT_HEADER_EXPANDED_BODY_HEIGHT - ROOT_HEADER_COMPACT_BODY_HEIGHT],
+    outputRange: [insets.top + ROOT_HEADER_EXPANDED_BODY_HEIGHT + 8, insets.top + ROOT_HEADER_COMPACT_BODY_HEIGHT + 8],
+    extrapolate: 'clamp',
+  });
+  const handleMapOpenEvent = (event: EventGroup) => {
+    captureAnalyticsEvent('catalog map event opened', { event_id: event.id, event_name: event.name });
+    handleRowOpenFormats(event);
+  };
+  const renderMapEvent = (event: EventGroup) => (
+    <CatalogEventRow
+      event={event}
+      variant="catalog"
+      demoBadgeLabel={isDemoRaceEventId(event.id) ? t.catalog.demoBadge : null}
+      locale={locale}
+      viewFormatsLabel={t.catalog.viewFormats}
+      singleFormatLabel={t.catalog.singleFormatLabel}
+      multipleFormatsLabel={t.catalog.multipleFormatsLabel}
+      chooseFormatHint={t.catalog.chooseFormatHint}
+      showChooseFormatHint={false}
+      favoriteLabel={locale === 'fr' ? 'Ajouter cette course aux favoris' : 'Add this race to favorites'}
+      unfavoriteLabel={locale === 'fr' ? 'Retirer cette course des favoris' : 'Remove this race from favorites'}
+      isFavorite={favoriteEventIds.includes(event.id)}
+      allowOptimisticFavoriteToggle
+      hasNewUpdate={eventsWithUnreadUpdates.has(event.id)}
+      racebookAvailableLabel={
+        event.races.some((race) => isRaceRacebookAvailable(event, race))
+          ? t.catalog.livretAvailableBadge
+          : null
+      }
+      onToggleFavoriteEvent={handleRowToggleFavorite}
+      onOpenEvent={handleMapOpenEvent}
+    />
+  );
+  // Shown in the sticky header of the list and above the map.
+  const filtersCard = (
+    <View style={styles.filtersCard}>
+      <Field
+        variant="search"
+        compact
+        accessibilityLabel={t.catalog.searchPlaceholder}
+        leading={<Ionicons name="search" size={18} color={Colors.textMuted} />}
+        value={nameFilter}
+        onChangeText={(value) => {
+          setNameFilter(value);
+          lastTrackedRacebookSearchRef.current = null;
+        }}
+        onSubmitEditing={captureRacebookOnboardingSearch}
+        placeholder={t.catalog.searchPlaceholder}
+        returnKeyType="search"
+        trailing={nameFilter ? (
+          <TouchableOpacity
+            accessibilityLabel={locale === 'fr' ? 'Effacer la recherche' : 'Clear search'}
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setNameFilter('')}
+            style={styles.clearSearchButton}
+          >
+            <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
+          </TouchableOpacity>
+        ) : null}
+      />
+      <ScrollView
+        horizontal
+        contentContainerStyle={styles.quickFiltersContent}
+        showsHorizontalScrollIndicator={false}
+      >
+        {onboardingMode ? null : (
+          <ChoiceChip
+            variant="pill"
+            accessibilityLabel={place ? `${explore.placeChipA11y} : ${place.label}, ${place.radiusKm} km` : explore.placeChipA11y}
+            icon={<Ionicons name="location-outline" size={15} color={place ? Colors.textOnBrand : Colors.textSecondary} />}
+            label={place ? `${place.label} · ${place.radiusKm} km` : explore.placeChip}
+            onPress={() => setPlaceOpen(true)}
+            selected={place !== null}
+            testID="catalog-place-chip"
+            trailing={place ? (
+              <Pressable
+                accessibilityLabel={explore.placeClear}
+                accessibilityRole="button"
+                hitSlop={12}
+                onPress={() => applyPlace(null)}
+                testID="catalog-place-clear"
+              >
+                <Ionicons name="close" size={16} color={Colors.textOnBrand} />
+              </Pressable>
+            ) : null}
+          />
+        )}
+        <ChoiceChip
+          variant="pill"
+          accessibilityLabel={advancedFiltersCount > 0
+            ? `${t.catalog.filters} (${advancedFiltersCount})`
+            : t.catalog.filters}
+          icon={(
+            <Ionicons
+              name="options-outline"
+              size={15}
+              color={advancedFiltersCount > 0 ? Colors.textOnBrand : Colors.textSecondary}
+            />
+          )}
+          label={advancedFiltersCount > 0
+            ? `${t.catalog.filters} (${advancedFiltersCount})`
+            : t.catalog.filters}
+          onPress={() => setFiltersOpen(true)}
+          selected={advancedFiltersCount > 0}
+        />
+        {QUICK_CATALOG_FILTERS.map((filter) => {
+          const active = quickFilter === filter.key;
+          return (
+            <ChoiceChip
+              variant="pill"
+              key={filter.key}
+              kind={filter.key === 'favorites' ? 'favorite' : 'value'}
+              label={locale === 'fr' ? filter.fr : filter.en}
+              onPress={() => setQuickFilter(active ? 'all' : filter.key)}
+              selected={active}
+            />
+          );
+        })}
+      </ScrollView>
+      {resultCountText ? (
+        <Text accessibilityLiveRegion="polite" style={styles.resultCount}>
+          {[resultCountText, unlocatedText].filter(Boolean).join(' · ')}
+        </Text>
+      ) : null}
+    </View>
+  );
+
   return (
     <>
       <FlatList
         ref={listRef}
+        // Kept mounted under the map: coming back finds the same scroll position.
+        accessibilityElementsHidden={view === 'map'}
+        importantForAccessibility={view === 'map' ? 'no-hide-descendants' : 'auto'}
         style={styles.listSurface}
         data={listRows}
         keyExtractor={(item) => item.id}
@@ -1482,70 +1730,7 @@ export default function CatalogScreen() {
               { transform: [{ translateY: stickyHeaderTranslateY }] },
             ]}
           >
-            <View style={styles.filtersCard}>
-              <Field
-                variant="search"
-                compact
-                accessibilityLabel={t.catalog.searchPlaceholder}
-                leading={<Ionicons name="search" size={18} color={Colors.textMuted} />}
-                value={nameFilter}
-                onChangeText={(value) => {
-                  setNameFilter(value);
-                  lastTrackedRacebookSearchRef.current = null;
-                }}
-                onSubmitEditing={captureRacebookOnboardingSearch}
-                placeholder={t.catalog.searchPlaceholder}
-                returnKeyType="search"
-                trailing={nameFilter ? (
-                  <TouchableOpacity
-                    accessibilityLabel={locale === 'fr' ? 'Effacer la recherche' : 'Clear search'}
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={() => setNameFilter('')}
-                    style={styles.clearSearchButton}
-                  >
-                    <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
-                  </TouchableOpacity>
-                ) : null}
-              />
-              <ScrollView
-                horizontal
-                contentContainerStyle={styles.quickFiltersContent}
-                showsHorizontalScrollIndicator={false}
-              >
-                <ChoiceChip
-                  variant="pill"
-                  accessibilityLabel={advancedFiltersCount > 0
-                    ? `${t.catalog.filters} (${advancedFiltersCount})`
-                    : t.catalog.filters}
-                  icon={(
-                    <Ionicons
-                      name="options-outline"
-                      size={15}
-                      color={advancedFiltersCount > 0 ? Colors.textOnBrand : Colors.textSecondary}
-                    />
-                  )}
-                  label={advancedFiltersCount > 0
-                    ? `${t.catalog.filters} (${advancedFiltersCount})`
-                    : t.catalog.filters}
-                  onPress={() => setFiltersOpen(true)}
-                  selected={advancedFiltersCount > 0}
-                />
-                {QUICK_CATALOG_FILTERS.map((filter) => {
-                  const active = quickFilter === filter.key;
-                  return (
-                    <ChoiceChip
-                      variant="pill"
-                      key={filter.key}
-                      kind={filter.key === 'favorites' ? 'favorite' : 'value'}
-                      label={locale === 'fr' ? filter.fr : filter.en}
-                      onPress={() => setQuickFilter(active ? 'all' : filter.key)}
-                      selected={active}
-                    />
-                  );
-                })}
-              </ScrollView>
-            </View>
+            {filtersCard}
 
           </Animated.View>
         }
@@ -1557,7 +1742,7 @@ export default function CatalogScreen() {
                   ? t.onboarding.tours.searchRacebookEmptyBody
                   : t.onboarding.tours.searchRacebookBody
                 : hasSearchCriteria
-                  ? t.catalog.noMatchSubtitle
+                  ? (place ? explore.noMatchAround : t.catalog.noMatchSubtitle)
                   : t.catalog.noCatalogSubtitle
             }
             actionLabel={!isGuidedLivretMode && hasSearchCriteria ? t.catalog.noMatchReset : undefined}
@@ -1644,6 +1829,8 @@ export default function CatalogScreen() {
             }
             onToggleFavoriteEvent={handleRowToggleFavorite}
             onOpenEvent={handleRowOpenFormats}
+            proximityLabel={getProximity(event.id)?.label}
+            proximityAccessibilityLabel={getProximity(event.id)?.spoken}
           />
           </View>
           );
@@ -1662,6 +1849,23 @@ export default function CatalogScreen() {
           undatedLabel={locale === 'fr' ? 'Sans date' : 'No date'}
         />
       ) : null}
+      {view === 'map' ? (
+        <View style={styles.mapScreen}>
+          <Animated.View style={[styles.mapFilters, { paddingTop: mapFiltersPaddingTop }]}>
+            {filtersCard}
+          </Animated.View>
+          <CatalogMapView
+            events={visibleEventGroups}
+            favoriteEventIds={favoriteEventIds}
+            onOpenMarker={(eventCount) => captureAnalyticsEvent('catalog map marker opened', { event_count: eventCount })}
+            place={place}
+            renderEvent={renderMapEvent}
+            retryLabel={t.common.retry}
+            text={explore}
+          />
+        </View>
+      ) : null}
+      {!onboardingMode ? <CatalogViewToggle onChange={changeView} text={explore} view={view} /> : null}
 
       <RootCollapsibleHeader
         helpAction={rootHelpAction}
@@ -1703,6 +1907,14 @@ export default function CatalogScreen() {
           onSkip={() => void handleSkipGuidedCatalog()}
         />
       ) : null}
+
+      <CatalogPlaceSheet
+        onApply={applyPlace}
+        onClose={() => setPlaceOpen(false)}
+        place={place}
+        text={explore}
+        visible={placeOpen}
+      />
 
       <CatalogFiltersModal
         visible={filtersOpen}
@@ -1940,6 +2152,13 @@ export default function CatalogScreen() {
           </SafeAreaView>
         </View>
       </Modal>
+      <FavoriteDistanceSheet
+        event={distanceEvent}
+        locale={locale}
+        onClose={() => setDistanceSheetVisible(false)}
+        t={t}
+        visible={distanceSheetVisible}
+      />
       {toast ? (
         <BriefToast
           actionLabel={toast.retryEventId ? t.common.retry : undefined}
@@ -2040,6 +2259,18 @@ const styles = StyleSheet.create({
   filtersCard: {
     backgroundColor: Colors.background,
     gap: 8,
+  },
+  resultCount: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+  },
+  mapScreen: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: Colors.background,
+  },
+  mapFilters: {
+    paddingBottom: 10,
+    paddingHorizontal: 16,
   },
   clearSearchButton: {
     width: 40,

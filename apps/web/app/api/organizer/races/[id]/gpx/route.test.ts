@@ -130,8 +130,6 @@ describe("/api/organizer/races/[id]/gpx", () => {
 
     const updateBody = JSON.parse(String(mockFetch.mock.calls[1]?.[1]?.body));
     expect(updateBody).toMatchObject({
-      gpx_path: null,
-      gpx_hash: null,
       gpx_storage_path: null,
       gpx_sha256: null,
       organizer_details: {

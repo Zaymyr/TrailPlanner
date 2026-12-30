@@ -111,6 +111,7 @@ related_files:
   - apps/mobile/app/(app)/catalog.tsx
   - apps/mobile/components/race/RaceEventSummaryCard.tsx
 related_tables:
+  - user_season_races
   - race_course_terrain
   - race_plans
   - plan_share_links
@@ -239,15 +240,15 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | Table | Purpose |
 | --- | --- |
 | `app_feedback` | Bug reports and feedback from app surfaces, with an admin review status (`pending`/`completed`/`rejected`). See [app_feedback](tables/app-feedback.md). |
-| `affiliate_offers` | Merchant offer links attached to `products`. |
+| `affiliate_offers` | Merchant offer links attached to `products`. Unused since 2026-12-29, to be dropped later. |
 | `partner_link_settings` | Service-managed normal and affiliate destinations for global Booking and Decathlon CTAs. |
 | `racebook_publication_states` | Per-format draft revision and current immutable publication pointer. |
 | `racebook_publications` | Ten-version service-only history of canonical RaceBook snapshots. |
 | `racebook_publication_assets` | GPX/image/logo references pinned by retained publications. |
 | `racebook_publication_asset_cleanup_queue` | Retryable orphaned private-Storage deletion work. |
 | `app_changelog` | Published mobile app changelog entries. |
-| `nutrition_plans` | User-owned nutrition planning snapshots. |
-| `plan_aid_stations` | Aid station rows attached to a saved race plan. |
+| `nutrition_plans` | User-owned nutrition planning snapshots. Never used in production (0 rows), to be dropped later. |
+| `plan_aid_stations` | Aid station rows attached to a saved race plan. Unused since 2026-12-29, to be dropped later. |
 | `plan_share_links` | Public crew recap snapshots and limited crew tracking state for saved plans, looked up by hashed share token. |
 | `plan_share_follows` | Authenticated memberships in a shared-plan link, including local availability/archive state without granting plan ownership. |
 | `premium_grants` | Manual premium overrides with optional end dates. |
@@ -272,7 +273,8 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `race_event_organizers` | Approved event-scoped organizer memberships plus each member's dashboard-onboarding completion. |
 | `race_event_updates` | Manual organizer announcements stored as runner-visible event history. |
 | `race_event_update_reads` | Owner-scoped receipts recording which organizer announcements a runner has seen. |
-| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format. |
+| `race_results` | Owner-only real result (finished, dnf, dns) typed after a race, one row per runner and format, kept with a snapshot when the format is deleted. |
+| `user_season_races` | Owner-only planned races of a runner: chosen format or off-catalog race, registration status, goal. |
 | `racebook_gear_checks` | Owner-scoped per-format equipment checks used by the mobile RaceBook checklist. |
 | `race_events` | Event grouping table used by code; creation migration is not visible in this repo; organizer details are a nullable JSONB extension and explicit normalized geography supports future catalog filters. |
 | `race_event_editions` | Canonical yearly start/end date ranges and mobile catalog visibility for organizer events, with one current edition per event. |
@@ -401,6 +403,7 @@ erDiagram
 - [race_event_update_reads](tables/race-event-update-reads.md)
 - [racebook_gear_checks](tables/racebook-gear-checks.md)
 - [race_results](tables/race-results.md)
+- [user_season_races](tables/user-season-races.md)
 - [products](tables/products.md)
 - [user_favorite_race_events](tables/user-favorite-race-events.md)
 - [user_profiles](tables/user-profiles.md)
@@ -512,6 +515,24 @@ Livret-first navigation (2026-11-09): the catalog ordering (upcoming before past
 
 Catalog scroll performance (2026-11-09): the Courses list renders memoized `CatalogEventRow` rows (stable callbacks through a handler ref) over a memoized `RaceEventSummaryCard`, tunes FlatList virtualization (`initialNumToRender` 6, `maxToRenderPerBatch` 4, `windowSize` 9, `removeClippedSubviews` on Android), downsamples rail images (`resizeMethod="resize"`) and reads reduce-motion on favorite press instead of subscribing one accessibility listener per card. Presentation only: no query, payload, analytics event or favorite/update-read behavior changes.
 
-Catalog end date (2026-11-14): mobile Courses and `Mes courses` treat an event as past only after its last format day — the latest of `race_events.race_date` and its `races.race_date` (`getCatalogEventEndDate`). No schema change.
+Catalog end date (2026-11-14): mobile Courses and `Ma saison` (named `Mes courses` until 2026-12-29) treat an event as past only after its last format day — the latest of `race_events.race_date` and its `races.race_date` (`getCatalogEventEndDate`). No schema change.
 
 Catalog banner and plan wall return (2026-11-29): the upcoming-race banner of `catalog.tsx` is built from favorite events only, and the guest plan wall opened from an event sheet returns to the catalog with that sheet reopened (`eventId` and `sheet` route params); no query, table or write changes.
+
+## Runner season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+[user_season_races](tables/user-season-races.md) holds the planned races. `user_profiles` gains `itra_index`, beside `utmb_index`.
+
+## One GPX source per race (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and displays `location_text` for the place. The database keeps `gpx_path` / `gpx_hash` in step. See [Races: one source for the GPX and the place](tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).
+
+## Mobile Courses around a town and map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Display only for this domain. The mobile catalogue also reads `race_events.location_city`, `location_latitude` and `location_longitude` to search around a town and draw a map. No schema, RLS, visibility or write change. See [Mobile App](../01-architecture/mobile-app.md#courses-around-a-town-and-on-a-map-2026-12-29).

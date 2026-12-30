@@ -62,6 +62,7 @@ export const AUDIT_ACTIONS = {
   "message.send": { label: "Message envoyé", family: "message" },
   "feedback.status": { label: "Bug ou retour traité", family: "support" },
   "race-request.status": { label: "Demande de course traitée", family: "support" },
+  "race-request.link": { label: "Demande de course reliée au catalogue", family: "support" },
   "organizer.claim": { label: "Accès organisateur modifié", family: "organizer", important: true },
   "organizer.demo": { label: "Démo organisateur traitée", family: "organizer" },
   "organizer.social-proof": { label: "Preuves sociales modifiées", family: "proof" },

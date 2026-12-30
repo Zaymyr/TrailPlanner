@@ -51,7 +51,7 @@ The repository skill `$mobile-ux-ui-auditor` turns this workflow into a dedicate
 
 ## Key Concepts
 
-- Functional smoke test: confirms that login and the three root tabs (Courses, Mes courses, Profil) remain reachable.
+- Functional smoke test: confirms that login and the three root tabs (Courses, Ma saison, Profil) remain reachable.
 - Unit test: validates pure mobile scheduling and RaceBook normalization in Node; it complements but does not replace the device journey.
 - Visual audit: human review of named screenshots and screen recordings from the same journey.
 - Stable selector: a locale-independent React Native `testID` such as `nav-tab-catalog`.

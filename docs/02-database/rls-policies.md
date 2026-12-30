@@ -66,6 +66,7 @@ related_files:
   - supabase/migrations/20261115122801_add_plan_share_follows.sql
   - supabase/tests/plan_share_follows_checks.sql
 related_tables:
+  - user_season_races
   - race_event_edition_partner_slots
   - race_plans
   - organizer_import_sessions
@@ -353,7 +354,18 @@ Declared in `20260629123858_add_race_event_favorites_and_updates.sql`.
 
 - `anon` has no table privileges.
 - Authenticated runners can select, insert, update and delete only rows owned by their `auth.uid()`; no organizer or admin client path reads them.
-- User-profile or race deletion cascades the row.
+- An inserted or updated row must name a `race_id`: a client cannot create a result without a catalog race.
+- User-profile deletion cascades the row. Race deletion keeps it, detached, with a snapshot.
+
+### Season Races
+
+`user_season_races`:
+
+- `anon` has no table privileges.
+- Authenticated runners can select, insert, update and delete only rows owned by their `auth.uid()`; no organizer or admin client path reads them.
+- A linked `race_request_id` must name a request of the same runner.
+- `link_season_race_request` runs only with the service role.
+- User-profile deletion cascades the row. Race deletion keeps it, detached, with a refreshed copy.
 
 ### RaceBook Gear Checklist
 
@@ -535,3 +547,7 @@ using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'admin')
 ## Instagram social publishing
 
 `social_posts` (2026-11-19): RLS enabled, no client policy, every privilege revoked from `public`, `anon` and `authenticated`, `service_role` only, like `video_render_jobs`. Admin routes authorize through `authorizeVideoAdmin` (trusted `app_metadata`) before the service role; the cron route requires `CRON_SECRET`. No Instagram credential is stored in the database (System User token in server env vars). `configure_social_publishing_cron()` is `SECURITY DEFINER` (it schedules pg_cron jobs), revoked from client roles and executable by `service_role`. See [social_posts](tables/social-posts.md).
+
+## Guest purge (2026-12-29)
+
+`purge_inactive_empty_guests(integer)` deletes accounts, so `execute` is revoked from `public`, `anon`, `authenticated` and `service_role`: only the scheduled job, run by the database owner, may call it. No policy changes.

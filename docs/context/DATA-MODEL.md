@@ -42,12 +42,18 @@ No generated Supabase types file (`Database` type) exists in the repo; code uses
 - RLS: owner only (incl. anonymous users).
 
 ### plan_aid_stations — [doc](../02-database/tables/plan-aid-stations.md)
+- **Retired (2026-12-29)**: nothing writes or reads it any more, `race_plans.planner_values.aidStations` is the only source. To be dropped by a later migration, like `nutrition_plans` and `affiliate_offers`.
 - Purpose: per-plan aid station snapshot.
 - Key columns: `plan_id` → `race_plans` (cascade), `name`, `km`, `water_available`, `notes`, `order_index`. No product columns.
 
 ### race_results — [doc](../02-database/tables/race-results.md)
 - Purpose: the real time a runner types after a race (one row per runner and format).
-- Key columns: `user_id`, `race_id` (composite PK), `status` finished/dnf/dns, `finish_minutes`, `stop_minutes`, `planned_minutes`.
+- Key columns: `id` (PK), `user_id`, `race_id` (unique together; `on delete set null` since `20261229110000`, with a snapshot `race_name`, `event_name`, `race_date`, `distance_km`, `elevation_gain_m`), `status` finished/dnf/dns, `finish_minutes`, `stop_minutes`, `planned_minutes`.
+- RLS: owner only (incl. anonymous users).
+
+### user_season_races — [doc](../02-database/tables/user-season-races.md)
+- Purpose: the races a runner plans (« Ma saison »), in the catalog or not.
+- Key columns: `id` (PK), `user_id`, `race_id` (unique together; null outside the catalog or while the distance is unknown; `on delete set null` with a copy of the race), `status` interested/to_register/registered, `is_goal`, `race_request_id`, `event_id` (event linked to a requested race).
 - RLS: owner only (incl. anonymous users).
 
 Sharing: `plan_share_links`, `plan_share_follows` — see their docs.
@@ -112,8 +118,8 @@ Livret content: `race_event_edition_sponsors`, `race_event_edition_branding`, `r
 - Admin role is in `auth.users.raw_app_meta_data` (JWT `app_metadata`), not `user_profiles.role` (the column exists but is not trusted).
 - Active products: `is_live = true AND is_archived = false`.
 - No `water_ml` column on products. Electrolyte water is hardcoded at 500 ml per serving (`apps/web/lib/nutrition-planner.ts`).
-- **Corrected:** GPX files *can* carry aid station data. `<wpt>` waypoints are normalized into aid stations (`apps/web/lib/gpx/normalizeImportedWaypoints.ts`); many GPX files (official traces) simply have none. Re-import risk is real but differs from the original note: the admin route `apps/web/app/api/race-catalog/[id]/gpx/route.ts` **deletes all `race_aid_stations` of the race** before inserting waypoint stations, so a re-upload overwrites manual stations (and a waypoint-less GPX wipes them). `last_gpx_import_at` / `needs_review` are only used by `apps/web/components/GpxAidStationImporter.tsx`, which is not imported anywhere, and these columns are not created by any visible migration.
-- Catalog hierarchy is `race_events` → `race_event_editions` → `races`. `gpx_storage_path` and `gpx_sha256` are written only after a successful upload to the `race-gpx` bucket (the object is deleted if the row update fails). `gpx_path` / `gpx_hash` are legacy `race_catalog` columns, nullable since `20260909192254`, and are also written by seeds and the organizer import RPC.
+- **Corrected:** GPX files *can* carry aid station data. `<wpt>` waypoints are normalized into aid stations (`apps/web/lib/gpx/normalizeImportedWaypoints.ts`); many GPX files (official traces) simply have none. Re-import risk is real but differs from the original note: the admin route `apps/web/app/api/race-catalog/[id]/gpx/route.ts` **deletes all `race_aid_stations` of the race** before inserting waypoint stations, so a re-upload overwrites manual stations (and a waypoint-less GPX wipes them). No code uses `last_gpx_import_at` / `needs_review` (the component that named them was removed on 2026-12-29).
+- Catalog hierarchy is `race_events` → `race_event_editions` → `races`. `gpx_storage_path` and `gpx_sha256` are written only after a successful upload to the `race-gpx` bucket (the object is deleted if the row update fails). `gpx_path` / `gpx_hash` are legacy copies kept by a trigger (`20261229150000`): never read or write them. Same for the place: `location_text` is displayed, `location` is the import value. See [races.md](../02-database/tables/races.md#one-source-for-the-gpx-and-the-place-2026-12-29).
 - Expo Go: the app scheme is `paceyourself://` (`apps/mobile/app.config.ts`), not `pace-yourself://`. Custom schemes do not work in Expo Go; `makeRedirectUri` then yields an `exp://` URL, which must be whitelisted in Supabase Auth redirect URLs (the whitelist itself is dashboard config, not verifiable in the repo).
 - `race_events` base table and `races.event_id` are not created in visible migrations.
 - `/courses/evenements/<slug>` serves both edition slugs and event hub slugs: the two sets are kept disjoint by triggers on both tables. Do not write `race_events.slug` (immutable, no redirect table).

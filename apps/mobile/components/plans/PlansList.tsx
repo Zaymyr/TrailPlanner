@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useState, type ReactNode, type Ref } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -13,9 +13,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { getIntermediateAidStationCount } from '../../lib/planPersistence';
 import {
-  SummitIcon,
   colors,
   radius,
   spacing
@@ -24,26 +22,20 @@ import { AccordionHeader } from '../themed/AccordionHeader';
 import { ActionButton } from '../themed/ActionButton';
 import { Button } from '../themed/Button';
 import { Card } from '../themed/Card';
-import { Cote } from '../themed/Cote';
 import { EmptyState } from '../themed/EmptyState';
 import { Field } from '../themed/Field';
 import { Heading } from '../themed/Heading';
 import { IconAction } from '../themed/IconAction';
-import { StatusPill } from '../themed/StatusPill';
 import { SheetHeader } from '../themed/SheetHeader';
 import { Text } from '../themed/Text';
 import { TrailSignButton } from '../themed/TrailSignButton';
-import { CardMiniProfile } from '../themed/trail/CardProfile';
-import { formatDistance, formatElevation } from '../../lib/displayFormat';
-import { asTrailProfile } from '../../lib/trailSignature';
+import { formatDistance } from '../../lib/displayFormat';
 import {
-  collectStoredPlanProductIds,
   computePlanReadiness,
   type PlanReadiness,
   type ReadinessProduct,
 } from '../../lib/planReadiness';
-import { supabase } from '../../lib/supabase';
-import { estimateDuration, getPlanCardTitle } from './plansHelpers';
+import { getPlanCardTitle } from './plansHelpers';
 import {
   formatDepartureCountdown,
   resolveNoRaceWarning,
@@ -53,6 +45,8 @@ import {
   type DepartureCountdownCopy,
   type PlanPrimaryAction,
 } from '../../lib/plansListPresentation';
+import { usePlanProductMap } from '../../hooks/usePlanProductMap';
+import { PlanFacts } from './PlanFacts';
 import type { PlanRow, RaceSection } from './types';
 
 /**
@@ -64,6 +58,7 @@ const PLAN_LIST_ACCESSIBLE = true;
 
 type PlansListProps = {
   contentTopInset?: number;
+  listRef?: Ref<SectionList<PlanRow, RaceSection>>;
   listHeaderComponent?: ReactNode;
   listFooterComponent?: ReactNode;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
@@ -88,6 +83,8 @@ type PlansListProps = {
   saveButtonLabel: string;
   savingLabel: string;
   deleteButtonLabel: string;
+  /** False when the header already shows races. */
+  showEmptyState?: boolean;
   emptyTitle: string;
   emptySubtitle: string;
   browseRacesLabel: string;
@@ -112,62 +109,9 @@ type PlansListProps = {
   inProgressStatusLabel?: string;
 };
 
-/** Product nutrition shared by every list mount: products rarely change. */
-const productNutritionCache = new Map<string, ReadinessProduct | null>();
-
-/**
- * Loads carbs / sodium / fuel type of the products the listed plans use, so
- * the wristband applies the editor's gauge rule. `null` until loaded.
- */
-function usePlanListProductMap(sections: RaceSection[]): Record<string, ReadinessProduct> | null {
-  const idsKey = useMemo(() => {
-    const ids = new Set<string>();
-    sections.forEach((section) => section.data.forEach((plan) =>
-      collectStoredPlanProductIds(plan.planner_values).forEach((id) => ids.add(id)),
-    ));
-    return [...ids].sort().join(',');
-  }, [sections]);
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    const missing = idsKey ? idsKey.split(',').filter((id) => !productNutritionCache.has(id)) : [];
-    if (missing.length === 0) {
-      setLoadedKey(idsKey);
-      return undefined;
-    }
-    void (async () => {
-      const { data, error } = await supabase
-        .from('products')
-        .select('id, name, fuel_type, carbs_g, sodium_mg, serving_size_g')
-        .in('id', missing);
-      if (cancelled || error) return;
-      ((data ?? []) as ReadinessProduct[]).forEach((product) => productNutritionCache.set(product.id, product));
-      // Unknown ids (deleted products) count as zero, like in the editor.
-      missing.forEach((id) => {
-        if (!productNutritionCache.has(id)) productNutritionCache.set(id, null);
-      });
-      setLoadedKey(idsKey);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [idsKey]);
-
-  return useMemo(() => {
-    if (loadedKey !== idsKey) return null;
-    const map: Record<string, ReadinessProduct> = {};
-    productNutritionCache.forEach((product, id) => {
-      if (product) map[id] = product;
-    });
-    return map;
-  }, [idsKey, loadedKey]);
-}
-
-const READINESS_TONE = { draft: 'neutral', inProgress: 'warning', ready: 'success' } as const;
-
 export const PlansList = memo(function PlansList({
   contentTopInset = 0,
+  listRef,
   listHeaderComponent,
   listFooterComponent,
   onScroll,
@@ -190,6 +134,7 @@ export const PlansList = memo(function PlansList({
   saveButtonLabel,
   savingLabel,
   deleteButtonLabel,
+  showEmptyState = true,
   emptyTitle,
   emptySubtitle,
   browseRacesLabel,
@@ -215,7 +160,8 @@ export const PlansList = memo(function PlansList({
     inProgress: inProgressStatusLabel,
     ready: readyLabel,
   });
-  const productMap = usePlanListProductMap(sections);
+  const listedPlans = useMemo(() => sections.flatMap((section) => section.data), [sections]);
+  const productMap = usePlanProductMap(listedPlans);
   const [managedPlan, setManagedPlan] = useState<ManagedPlan | null>(null);
   const [manageSheetVisible, setManageSheetVisible] = useState(false);
   const [manageMode, setManageMode] = useState<'menu' | 'rename'>('menu');
@@ -279,11 +225,8 @@ export const PlansList = memo(function PlansList({
   return (
     <View style={styles.screen}>
       <SectionList
-        contentContainerStyle={[
-          styles.list,
-          { paddingTop: contentTopInset + spacing[2] },
-          sections.length === 0 && styles.listEmpty,
-        ]}
+        contentContainerStyle={[styles.list, { paddingTop: contentTopInset + spacing[2] }]}
+        ref={listRef}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={listHeaderComponent ? <View style={styles.listHeader}>{listHeaderComponent}</View> : null}
         ListFooterComponent={listFooterComponent ? <View style={styles.listFooter}>{listFooterComponent}</View> : null}
@@ -300,26 +243,18 @@ export const PlansList = memo(function PlansList({
           const key = section.sectionKey;
           if (collapsedSections.has(key)) return null;
 
-          const duration = estimateDuration(item);
           const isActivePlan = activePlanId === item.id;
-          const planEventName = section.pastEventNames?.[item.id] ?? section.eventName;
-          const startsPastEvent = section.pastEventStartIds?.includes(item.id) === true;
+          const planEventName = section.eventName;
           const displayName = getPlanCardTitle(item, planEventName, locale);
           const actions = planActions(item.id, isActivePlan);
 
           // Only the borne header marks the event: cards keep the full width (no trail line).
           return (
             <View>
-              {startsPastEvent ? (
-                <Heading numberOfLines={1} variant="h3" style={styles.pastEventTitle}>
-                  {planEventName}
-                </Heading>
-              ) : null}
               <PlanCard
                 displayName={displayName}
                 departureCountdownCopy={departureCountdownCopy}
                 departureLabel={departureLabel}
-                duration={duration}
                 editButtonLabel={editButtonLabel}
                 inProgressLabel={inProgressLabel}
                 isAccessible={PLAN_LIST_ACCESSIBLE}
@@ -375,7 +310,7 @@ export const PlansList = memo(function PlansList({
         sections={sections.map((section) => ({ ...section, key: section.sectionKey }))}
         scrollEventThrottle={16}
         stickySectionHeadersEnabled={false}
-        ListEmptyComponent={
+        ListEmptyComponent={showEmptyState ? (
           <EmptyState
             actionLabel={browseRacesLabel}
             description={emptySubtitle}
@@ -384,7 +319,7 @@ export const PlansList = memo(function PlansList({
             style={styles.emptyState}
             title={emptyTitle}
           />
-        }
+        ) : null}
       />
 
       <Modal
@@ -522,7 +457,6 @@ type ManagedPlan = {
 type PlanCardProps = {
   item: PlanRow;
   displayName: string;
-  duration: string | null;
   departureCountdownCopy: DepartureCountdownCopy;
   departureLabel: string;
   locale: 'fr' | 'en';
@@ -559,7 +493,6 @@ type PlanCardProps = {
 function PlanCard({
   item,
   displayName,
-  duration,
   departureCountdownCopy,
   departureLabel,
   locale,
@@ -586,15 +519,11 @@ function PlanCard({
 }: PlanCardProps) {
   // Catalog formats lead with their RaceBook sign; the plan action then becomes a quiet outline button.
   const leadsWithRacebook = Boolean(onOpenRacebook && racebookButtonLabel);
-  const aidStationCount = getIntermediateAidStationCount(item.planner_values?.aidStations);
   const countdown = formatDepartureCountdown(item.departureAt, nowMs, departureCountdownCopy);
-  // Only a real stored profile draws the skyline; never a placeholder ridge.
-  const courseProfile = useMemo(() => asTrailProfile(item.elevation_profile), [item.elevation_profile]);
   const readiness = useMemo(
     () => computePlanReadiness(item.planner_values, item.elevation_profile, productMap),
     [item.planner_values, item.elevation_profile, productMap],
   );
-  const ready = readiness === 'ready';
   const statusLabel = isActivePlan ? liveLabel : readinessLabels[readiness];
   const planKey = String(item.id);
   const primaryLabel = primaryAction === 'start'
@@ -650,52 +579,16 @@ function PlanCard({
             <Heading variant="h2" numberOfLines={2} style={styles.planName}>
               {displayName}
             </Heading>
-            {/* Row 2 (wraps): wristband, cotes, mini profile pushed right. */}
-            <View style={styles.meta}>
-              {isActivePlan
-                ? <StatusPill label={liveLabel} tone="warning" />
-                : <StatusPill label={statusLabel} tone={READINESS_TONE[readiness]} />}
-              {item.planner_values?.raceDistanceKm != null ? (
-                <Cote size="sm" tone="secondary" value={formatDistance(item.planner_values.raceDistanceKm, locale)} />
-              ) : null}
-              {item.planner_values?.elevationGain != null ? (
-                <View style={styles.metaInline}>
-                  <SummitIcon color={colors.brand.forest} size={14} strokeWidth={2.1} />
-                  <Cote
-                    prefix="D+"
-                    size="sm"
-                    tone="secondary"
-                    value={formatElevation(item.planner_values.elevationGain, locale)}
-                  />
-                </View>
-              ) : null}
-              {courseProfile ? (
-                <CardMiniProfile profile={courseProfile} style={styles.miniProfile} variant={ready ? 'ready' : 'draft'} />
-              ) : null}
-            </View>
-            {/* Row 3: data strip at full card width. */}
-            <View style={styles.planInsights}>
-              <View style={[styles.planInsight, styles.planInsightDuration]}>
-                <Text tone="secondary" size="xs" weight="semibold">
-                  {locale === 'fr' ? 'Temps total' : 'Total time'}
-                </Text>
-                <Cote size="sm" tone="brand" value={duration ?? '—'} />
-              </View>
-              <View style={[styles.planInsight, styles.planInsightRavitos, styles.planInsightDivider]}>
-                <Text tone="secondary" size="xs" weight="semibold">
-                  {locale === 'fr' ? 'Ravitos' : 'Aid stops'}
-                </Text>
-                <Cote size="sm" tone="brand" value={aidStationCount} />
-              </View>
-              <View style={[styles.planInsight, styles.planInsightDivider]}>
-                <Text tone="secondary" size="xs" weight="semibold">
-                  {departureLabel}
-                </Text>
-                <Text numberOfLines={1} tone="brand" size="xs" weight="bold">
-                  {countdown}
-                </Text>
-              </View>
-            </View>
+            <PlanFacts
+              countdown={countdown}
+              departureLabel={departureLabel}
+              isActivePlan={isActivePlan}
+              liveLabel={liveLabel}
+              locale={locale}
+              plan={item}
+              readiness={readiness}
+              readinessLabels={readinessLabels}
+            />
           </View>
         </TouchableOpacity>
         <IconAction
@@ -768,19 +661,9 @@ const styles = StyleSheet.create({
   listFooter: {
     marginTop: spacing[4],
   },
-  listEmpty: {
-    flex: 1,
-  },
   sectionHeader: {
     marginTop: spacing[2],
     backgroundColor: colors.surface.sand,
-  },
-  pastEventTitle: {
-    color: colors.text.secondary,
-    fontSize: 15,
-    marginBottom: 4,
-    marginLeft: 0,
-    marginTop: 8,
   },
   card: {
     flexDirection: 'column',
@@ -819,45 +702,6 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingRight: 40,
     paddingTop: spacing[2],
-  },
-  meta: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    columnGap: spacing[3],
-    rowGap: spacing[2],
-  },
-  metaInline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[0.5],
-  },
-  miniProfile: {
-    marginLeft: 'auto',
-  },
-  planInsights: {
-    flexDirection: 'row',
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface.cream,
-    overflow: 'hidden',
-  },
-  planInsight: {
-    flex: 1,
-    minWidth: 0,
-    gap: spacing[0.5],
-    paddingHorizontal: spacing[3],
-    paddingVertical: spacing[2],
-  },
-  planInsightDuration: {
-    flex: 0.7,
-  },
-  planInsightRavitos: {
-    flex: 0.46,
-    paddingHorizontal: spacing[2],
-  },
-  planInsightDivider: {
-    borderLeftWidth: 1,
-    borderLeftColor: colors.border.subtle,
   },
   /** Sign + outline share a row and wrap onto two lines when the card is too narrow. */
   cardActions: {
