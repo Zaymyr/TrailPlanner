@@ -162,6 +162,15 @@ related_files:
   - apps/mobile/lib/racebookRequest.ts
   - apps/mobile/lib/racebookRequest.test.ts
   - apps/mobile/components/catalog/CatalogPresentation.tsx
+  - apps/mobile/components/catalog/CatalogMapView.tsx
+  - apps/mobile/components/catalog/CatalogPlaceSheet.tsx
+  - apps/mobile/components/catalog/CatalogViewToggle.tsx
+  - apps/mobile/lib/catalogPlace.ts
+  - apps/mobile/lib/catalogMapShared.ts
+  - apps/mobile/lib/catalogPlaceStorage.ts
+  - apps/mobile/lib/townSearch.ts
+  - apps/mobile/lib/catalogMap.ts
+  - apps/mobile/lib/catalogMapHtml.ts
   - apps/web/lib/mobile-racebook-onboarding.test.ts
   - supabase/migrations/20260911114106_expose_private_formats_in_visible_catalog.sql
   - supabase/migrations/20260923070437_separate_web_and_mobile_race_visibility.sql
@@ -1019,3 +1028,18 @@ The `plans` route is named « Ma saison » / “My season” in the bottom tab a
 - The round `IconAction` is a single disc with a thin ring since 2026-12-29 (no inner push button).
 - Goal levels of a season race since 2026-12-29: `SeasonItem.goalLevel` (`main`, `secondary`, `training`), chosen with a second `SegmentedChoice` in `SeasonRacePanel` and written by `useSeason.setGoalLevel`; `GoalFlag secondary` is the small hollow flag. Copy: `season.goalTitle`, `goalMain`, `goalSecondary`, `goalTraining`, `secondaryGoal`.
 - `SeasonAnnouncement` (2026-12-29) presents « Ma saison » once to an account created before `SEASON_ANNOUNCEMENT_RELEASED_AT` (set it to the release day when the season ships). Same eligibility as the launch announcement in `app/_layout.tsx`, shown after it, never with the review or e-mail consent prompts. It is marked seen per account and device when presented. Two wordings: the runner already has a plan or a favorite (demo race excluded), or not.
+
+## Courses around a town and on a map (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The Courses tab can be searched around a town and read on a map, like `/courses` on the web. It ships as an OTA: no native module, no permission and no `runtimeVersion` change. The phone's own position is not used.
+
+- **Town**: the « Où ? » chip opens `CatalogPlaceSheet`. `lib/townSearch.ts` calls `/api/location-search?kind=town` (3 characters, 300 ms debounce, previous request aborted). `toCatalogPlace` checks the town and rounds it to two decimals, as the web does. The last town is kept under `pace.catalogPlace.v1` (AsyncStorage) and applies at the next launch; the chip and the count line say so.
+- **List**: `filterEventsAround` runs after every other filter. It keeps the date order, the month headers and the events whose town is within the radius, and counts the matching events without a position. `RaceEventSummaryCard` shows the distance on its figures line (`proximityLabel`), in place of the chevron, so the card height never changes.
+- **Map**: `CatalogMapView` covers the list, which stays mounted to keep its scroll position. The WebView page (`lib/catalogMapHtml.ts`) only draws: towns, grouping (`clusterAtZoom`), selection and framing are computed in React Native and sent with `injectJavaScript`. The rules shared with the web come through `lib/catalogMapShared.ts`, a relative path: the Mobile Pre-Check workflow rejects the package name under `lib/`. The page is never reloaded when a filter changes. `parseCatalogMapMessage` drops any message it does not know.
+- **Tap**: a marker of several towns zooms in until they separate; a town shows its events in a horizontal row of cards, and a card opens the usual event sheet. Android back closes the map first.
+- **Failure**: a script that does not load, or no answer within 15 s, shows a retry message; missing tiles only show a notice, the markers stay.
+- Guided onboarding shows neither the chip nor the map button.
+
+Map credits, tile policy and page contract: [OpenStreetMap Leaflet](../05-integrations/openstreetmap-leaflet.md#mobile-courses-map-2026-12-29).

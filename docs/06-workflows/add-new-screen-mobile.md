@@ -441,3 +441,9 @@ A column added to a table the app caches (here `is_secondary_goal`) must be opti
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 To present a new screen once to existing runners, copy `SeasonAnnouncement`: a pure rule in `lib/` (tested), a hook that marks it seen at presentation, a modal rendered in `app/_layout.tsx` behind the launch-announcement eligibility, and copy in its own `locales/` section. Show one message at a time.
+
+## Map in a screen (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A map needs no new screen and no store build: draw it with Leaflet in `react-native-webview`, compute in React Native, and send the result with `injectJavaScript`. `CatalogMapView.tsx` is the example. Phone position does need a store build (native module and permissions).

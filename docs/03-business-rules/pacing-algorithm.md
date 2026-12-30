@@ -207,3 +207,9 @@ This is onboarding guidance, not the full planner segment model.
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The formula 3200 / index moved from `quick-estimate.ts` to `packages/shared/src/race-result.ts` (`flatPaceFromRating`), so that the mobile season uses the same one. The web function keeps its name and its results. The formula was not calibrated: on the profiles with both values, the index gives a slower pace than the declared one.
+
+## Shared catalogue map helpers (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`packages/shared/src/index.ts` now also exports `catalog-map.ts`, used by the catalogue maps. No pacing formula or type changes.

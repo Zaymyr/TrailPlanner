@@ -703,3 +703,11 @@ An unknown profile is said, never drawn. In `PlanHeroStats` the sparkline is rep
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The round `IconAction` (`WatchFace`: favourites, close, help) is one disc with a thin ring. The inner push button was removed: on a phone it read as two circles, one inside the other. Older descriptions of a concentric push button in this document no longer apply.
+
+## Sheets with a text field and the floating view button (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+- `DetailSheet` takes `avoidKeyboard` for a sheet with text fields: it stays above the keyboard. Its body lets a tap reach a suggestion while the keyboard is open.
+- `CatalogViewToggle` is the floating « Carte » / « Liste » pill of the Courses tab, dark forest, centred above the tab bar. It is the only floating button of the screen and leaves the right edge free.
+- On the map, amber marks the selected town only, and a forest heart on a white badge marks a town with a favorite.
