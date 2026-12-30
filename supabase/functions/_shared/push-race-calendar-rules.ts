@@ -237,3 +237,24 @@ export function buildNextRaceReminderCopy(
         body: `${next.eventName}, ${distance} km, on ${date}. It is ${away} km from ${pastEventName}.`,
       };
 }
+
+/** « Ma saison » went live on 2026-12-30: its one-time message leaves three days later, for two weeks. */
+export const SEASON_READY_FIRST_DAY = "2027-01-02";
+export const SEASON_READY_LAST_DAY = "2027-01-16";
+/** The demo race is not part of a season. */
+export const DEMO_EVENT_ID = "7a110000-0000-4000-8000-000000000001";
+
+export function isSeasonReadyDue(today: string): boolean {
+  return today >= SEASON_READY_FIRST_DAY && today <= SEASON_READY_LAST_DAY;
+}
+
+/** Runners whose season will not open empty: a plan on a catalog race or a favorite event, demo aside. */
+export function selectSeasonReadyUsers(rows: readonly { userId: string; eventId: string | null }[]): string[] {
+  return [...new Set(rows.filter((row) => row.eventId && row.eventId !== DEMO_EVENT_ID).map((row) => row.userId))];
+}
+
+export function buildSeasonReadyReminderCopy(locale: ReminderLocale): ReminderCopy {
+  return locale === "fr"
+    ? { title: "Ta saison de trail est prête", body: "Tes courses sont rangées par date, avec ton temps estimé." }
+    : { title: "Your trail season is ready", body: "Your races are sorted by date, with your estimated time." };
+}

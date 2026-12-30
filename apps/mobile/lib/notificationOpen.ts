@@ -9,7 +9,7 @@ export const NOTIFICATION_OPEN_STORAGE_KEY = 'pace.notificationOpen.v1';
 /** Beyond this delay the runner has moved on: the screen no longer opens by itself. */
 export const NOTIFICATION_TARGET_MAX_AGE_MS = 5 * 60 * 1000;
 
-const REMINDER_KINDS = ['race-result', 'race-gear', 'race-fueling', 'next-race', 'unfinished-plan'] as const;
+const REMINDER_KINDS = ['race-result', 'race-gear', 'race-fueling', 'next-race', 'season-ready', 'unfinished-plan'] as const;
 export type ReminderKind = (typeof REMINDER_KINDS)[number];
 
 export type NotificationOpen = {

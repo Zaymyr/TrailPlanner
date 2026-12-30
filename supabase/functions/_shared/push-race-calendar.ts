@@ -4,6 +4,10 @@ import {
   buildFuelingReminderCopy,
   buildGearReminderCopy,
   buildNextRaceReminderCopy,
+  buildSeasonReadyReminderCopy,
+  isSeasonReadyDue,
+  SEASON_READY_FIRST_DAY,
+  selectSeasonReadyUsers,
   FUELING_MAX_DAYS_BEFORE,
   FUELING_MIN_DAYS_BEFORE,
   GEAR_MAX_DAYS_BEFORE,
@@ -43,7 +47,7 @@ export const READ_PAGE_SIZE = 500;
 export const REMINDER_PLAN_COLUMNS = "id,user_id,name,updated_at,race_id";
 export const REMINDER_RACE_COLUMNS = "name,race_date,distance_km,race_events(id,name)";
 
-export type RaceCalendarKind = "race-fueling" | "race-gear" | "race-result" | "next-race";
+export type RaceCalendarKind = "race-fueling" | "race-gear" | "race-result" | "next-race" | "season-ready";
 
 export type RaceCalendarReminder = {
   userId: string;
@@ -352,12 +356,38 @@ async function buildNextRaceReminders(client: SupabaseClient, now: Date): Promis
   return reminders;
 }
 
+/** One-time message after the release of « Ma saison », to the runners who already have a race in it. */
+async function buildSeasonReadyReminders(client: SupabaseClient, now: Date): Promise<RaceCalendarReminder[]> {
+  if (!isSeasonReadyDue(parisDay(now))) return [];
+  const plans = await readAllPages<{ user_id: string; races: { event_id: string | null } | null }>((from, to) =>
+    client.from("race_plans").select("id,user_id,races!inner(event_id)").order("id").range(from, to)
+  );
+  const favorites = await readAllPages<{ user_id: string; event_id: string }>((from, to) =>
+    client.from("user_favorite_race_events").select("id,user_id,event_id").order("id").range(from, to)
+  );
+  const userIds = selectSeasonReadyUsers([
+    ...plans.map((plan) => ({ userId: plan.user_id, eventId: plan.races?.event_id ?? null })),
+    ...favorites.map((favorite) => ({ userId: favorite.user_id, eventId: favorite.event_id })),
+  ]);
+  return userIds.map((userId) => ({
+    userId,
+    kind: "season-ready",
+    // Not tied to a race: the key is the same for everyone, so the message is sent once per runner.
+    eventId: "season",
+    raceId: "",
+    raceDay: SEASON_READY_FIRST_DAY,
+    href: "/(app)/plans",
+    copy: buildSeasonReadyReminderCopy,
+  }));
+}
+
 /** Most useful message first: one reminder is kept per runner and per run. */
 const CALENDAR_STEPS = [
   { kind: "race-result", build: buildResultReminders },
   { kind: "race-gear", build: buildGearReminders },
   { kind: "race-fueling", build: buildFuelingReminders },
   { kind: "next-race", build: buildNextRaceReminders },
+  { kind: "season-ready", build: buildSeasonReadyReminders },
 ] as const;
 
 /** A message that cannot be prepared does not hold back the others: it is logged and named in the run summary. */
