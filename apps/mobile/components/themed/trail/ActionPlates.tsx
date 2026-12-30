@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Pattern, Rect, Stop } from 'react-native-svg';
 
 /**
- * Decorative backdrops behind `ActionButton`: the enamelled riveted plate
+ * Decorative backdrops behind `ActionButton`: the enamelled plate
  * (primary), the aid-station ticket (secondary), the painted ground arrow
  * (ghost) and the closed-trail tape (disabled). Pure drawings: never
  * focusable, never hit-testable, sized by the button's measured layout.
@@ -15,11 +15,10 @@ export const ACTION_PLATE_DEPTH = 3;
 /** How far a raised plate sinks into its thickness when pressed. */
 export const ACTION_PLATE_PRESS = 2;
 export const ENAMEL_RADIUS = 10;
-/** Rivet centre distance from the plate corner. */
-export const ENAMEL_RIVET_INSET = 11.5;
 const ENAMEL_LINER_INSET = 4;
 const ENAMEL_LINER_WIDTH = 1.5;
-const RIVET_RADIUS = 2.5;
+/** Calm since 2026-12-29: a faint liner and no rivets. */
+const ENAMEL_LINER_OPACITY = 0.35;
 
 export const TICKET_RADIUS = 6;
 export const TICKET_SHADOW = 2;
@@ -42,7 +41,7 @@ function svgId(prefix: string, raw: string) {
 
 /**
  * Primary: enamelled plate lit from above, cream liner set 4pt inside the
- * edge, four corner rivets, 3pt dark-forest thickness below. Pressing sinks
+ * edge, 3pt dark-forest thickness below. Pressing sinks
  * the face into its thickness.
  */
 export function ActionEnamelPlate({ width, height, pressed }: Size & { pressed: boolean }) {
@@ -51,13 +50,6 @@ export function ActionEnamelPlate({ width, height, pressed }: Size & { pressed: 
   const faceHeight = height - ACTION_PLATE_DEPTH;
   const faceY = pressed ? ACTION_PLATE_PRESS : 0;
   const liner = ENAMEL_LINER_INSET + ENAMEL_LINER_WIDTH / 2;
-  const rivets: Array<[number, number]> = [
-    [ENAMEL_RIVET_INSET, faceY + ENAMEL_RIVET_INSET],
-    [width - ENAMEL_RIVET_INSET, faceY + ENAMEL_RIVET_INSET],
-    [ENAMEL_RIVET_INSET, faceY + faceHeight - ENAMEL_RIVET_INSET],
-    [width - ENAMEL_RIVET_INSET, faceY + faceHeight - ENAMEL_RIVET_INSET],
-  ];
-
   return (
     <Svg accessible={false} height={height + 2} pointerEvents="none" style={styles.backdrop} width={width}>
       <Defs>
@@ -77,18 +69,12 @@ export function ActionEnamelPlate({ width, height, pressed }: Size & { pressed: 
         height={Math.max(0, faceHeight - liner * 2)}
         rx={ENAMEL_RADIUS - ENAMEL_LINER_INSET}
         stroke={colors.trail.enamelLiner}
+        strokeOpacity={ENAMEL_LINER_OPACITY}
         strokeWidth={ENAMEL_LINER_WIDTH}
         width={Math.max(0, width - liner * 2)}
         x={liner}
         y={faceY + liner}
       />
-      {rivets.map(([cx, cy]) => (
-        <G key={`${cx}-${cy}`}>
-          {/* Shaded lower-right rim, then the rivet head nudged up-left. */}
-          <Circle cx={cx} cy={cy} fill={colors.text.tertiary} r={RIVET_RADIUS} />
-          <Circle cx={cx - 0.5} cy={cy - 0.5} fill={colors.trail.rivet} r={RIVET_RADIUS - 0.5} />
-        </G>
-      ))}
     </Svg>
   );
 }

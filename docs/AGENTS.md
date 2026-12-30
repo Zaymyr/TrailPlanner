@@ -169,6 +169,7 @@ Use the smallest reliable context first, then expand only when the task needs it
 - Nutrition: `docs/03-business-rules/nutrition-algorithm.md`
 - Pacing: `docs/03-business-rules/pacing-algorithm.md`
 - Race results, corrected pace and nearby races: `docs/03-business-rules/race-results.md`
+- Runner season (« Ma saison »): `docs/03-business-rules/runner-season.md`
 - GPX: `docs/03-business-rules/gpx-import.md`
 - Premium: `docs/03-business-rules/premium-entitlement.md`
 - Trial: `docs/03-business-rules/trial-lifecycle.md`

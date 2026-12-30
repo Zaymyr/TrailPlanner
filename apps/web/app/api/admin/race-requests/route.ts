@@ -41,6 +41,26 @@ const silentPatchSchema = z.object({
   silent: z.literal(true),
 });
 
+const seasonRowSchema = z.object({ race_request_id: z.coerce.number(), race_id: z.string().nullable(), event_id: z.string().nullable() });
+
+/** Requests that come from a runner season, and whether their race is linked to the catalog. */
+async function loadSeasonLinks(serviceConfig: Parameters<typeof serviceHeaders>[0], requestIds: number[]) {
+  const links = new Map<number, "to_link" | "linked">();
+  if (requestIds.length === 0) return links;
+  const response = await fetch(
+    `${serviceConfig.supabaseUrl}/rest/v1/user_season_races?select=race_request_id,race_id,event_id&race_request_id=in.(${requestIds.join(",")})`,
+    { headers: serviceHeaders(serviceConfig, ""), cache: "no-store" }
+  );
+  const parsed = z.array(seasonRowSchema).safeParse(await response.json().catch(() => null));
+  // The list stays usable without this detail.
+  if (!response.ok || !parsed.success) {
+    console.error("Unable to load the season links of race requests", response.status);
+    return links;
+  }
+  for (const row of parsed.data) links.set(row.race_request_id, row.race_id || row.event_id ? "linked" : "to_link");
+  return links;
+}
+
 export async function GET(request: NextRequest) {
   const auth = await requireAdminAuth(request);
   if ("error" in auth) return auth.error;
@@ -70,9 +90,10 @@ export async function GET(request: NextRequest) {
   const parsed = z.array(raceRequestRowSchema).safeParse(await response.json().catch(() => null));
   if (!parsed.success) return jsonError("Unexpected race request response.", 500);
 
-  const [{ names, emails }, replies] = await Promise.all([
+  const [{ names, emails }, replies, seasonLinks] = await Promise.all([
     loadAdminUserIdentities(auth.serviceConfig, parsed.data.map((row) => row.user_id)),
     loadLatestReplies(auth.serviceConfig, "race_request_id", parsed.data.map((row) => row.id)),
+    loadSeasonLinks(auth.serviceConfig, parsed.data.map((row) => row.id)),
   ]);
   const total = Number(response.headers.get("content-range")?.split("/")[1] ?? parsed.data.length);
 
@@ -90,6 +111,7 @@ export async function GET(request: NextRequest) {
       status: row.status,
       reviewedAt: row.reviewed_at ?? null,
       reply: replies.get(row.id) ?? null,
+      seasonLink: seasonLinks.get(row.id) ?? null,
     })),
     pagination: {
       page,

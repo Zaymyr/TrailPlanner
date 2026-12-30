@@ -35,7 +35,9 @@ import { AppLaunchScreen } from '../components/AppLaunchScreen';
 import { EmailConsentPromptSheet } from '../components/account/EmailConsentPromptSheet';
 import { GuestAccountSheetHost } from '../components/account/GuestAccountSheet';
 import { RunnerLaunchAnnouncement } from '../components/announcements/RunnerLaunchAnnouncement';
+import { SeasonAnnouncement } from '../components/announcements/SeasonAnnouncement';
 import { useRunnerLaunchAnnouncement } from '../hooks/useRunnerLaunchAnnouncement';
+import { useSeasonAnnouncement } from '../hooks/useSeasonAnnouncement';
 import { useNotificationOpen } from '../hooks/useNotificationOpen';
 import { LanguageChoiceScreen } from '../components/onboarding/LanguageChoiceScreen';
 import { PlanLoadingScreen } from '../components/PlanLoadingScreen';
@@ -977,12 +979,19 @@ function RootLayoutContent() {
     && !displayedOnboardingTransition
     && !premiumLoading;
   const launchAnnouncement = useRunnerLaunchAnnouncement(session?.user.id ?? null, launchAnnouncementEligible);
+  // One message at a time: the season waits for the launch announcement to close.
+  const seasonAnnouncement = useSeasonAnnouncement(
+    session?.user.id ?? null,
+    session?.user.created_at ?? null,
+    launchAnnouncementEligible && !launchAnnouncement.visible,
+  );
 
   useEffect(() => {
     const canCheckForReview =
       launchAnnouncementEligible &&
       Boolean(authenticatedPushUserId) &&
-      !launchAnnouncement.visible;
+      !launchAnnouncement.visible &&
+      !seasonAnnouncement.visible;
     if (!canCheckForReview) return undefined;
 
     let cancelled = false;
@@ -1042,7 +1051,7 @@ function RootLayoutContent() {
       }
       subscription.remove();
     };
-  }, [authenticatedPushUserId, launchAnnouncement.visible, launchAnnouncementEligible]);
+  }, [authenticatedPushUserId, launchAnnouncement.visible, launchAnnouncementEligible, seasonAnnouncement.visible]);
 
 
   const appContent = (
@@ -1157,10 +1166,20 @@ function RootLayoutContent() {
             onOpenPlans={() => router.push('/(app)/plans')}
           />
         ) : null}
+        {seasonAnnouncement.visible ? (
+          <SeasonAnnouncement
+            hasRaces={seasonAnnouncement.hasRaces}
+            onClose={seasonAnnouncement.dismiss}
+            onOpenSeason={() => {
+              captureAnalyticsEvent('season announcement opened', { has_races: seasonAnnouncement.hasRaces });
+              router.push('/(app)/plans');
+            }}
+          />
+        ) : null}
         <GuestAccountSheetHost />
         <EmailConsentPromptSheet
           accessToken={session && !isAnonymousSession(session) ? session.access_token : null}
-          eligible={launchAnnouncementEligible && !launchAnnouncement.visible}
+          eligible={launchAnnouncementEligible && !launchAnnouncement.visible && !seasonAnnouncement.visible}
         />
       </View>
     </>

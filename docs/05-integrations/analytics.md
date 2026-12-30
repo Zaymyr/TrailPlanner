@@ -724,3 +724,22 @@ Mobile, in « Mes courses ». The time typed by the runner is never sent, only i
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `push notification opened` now also counts the taps that start the app, which were missing on iOS and Android, so its numbers before and after this version are not comparable. Two bounded properties are added: `reminder_kind` (`race-result`, `race-gear`, `race-fueling`, `next-race` or `unfinished-plan`, absent otherwise) and `started_app` (boolean). Hrefs, race ids and message texts stay excluded.
+
+## Runner season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Mobile only. No race name, time, pace or index is sent.
+
+| Event | When | Properties |
+|---|---|---|
+| `season distance chosen` | a distance is chosen for an event | `event_id`, `race_id`, `source` (season, catalog), `changed` |
+| `season race status updated` | Favori, À inscrire or Inscrit is chosen | `event_id`, `race_id`, `status` |
+| `season announcement shown` | the one-time popup is presented | `has_races` |
+| `season announcement opened` | its button is pressed | `has_races` |
+| `season goal updated` | the goal level of a race is chosen | `event_id`, `race_id`, `is_goal` (main goal), `goal_level` (`main`, `secondary`, `training`) |
+| `season race removed` | a race is removed | `event_id`, `race_id` |
+| `season time estimated` | the runner answers once to get times | `source` (pace, utmb, itra, past_race) |
+| `season race added` | a race missing from the catalog is added | `source` (manual), `status`, `has_course` |
+
+Reading: `season time estimated` -> `plan created`. Rules: [Runner Season](../03-business-rules/runner-season.md).

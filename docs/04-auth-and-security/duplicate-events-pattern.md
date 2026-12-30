@@ -136,3 +136,9 @@ The foreground effect of `apps/mobile/app/_layout.tsx` no longer schedules the i
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `useNotificationOpen` handles a notification tap once: a key made of the notification id, its date and the action is kept in memory and on the device, because a tap can be delivered again after a reload. The auth listeners and their deduplication are unchanged.
+
+## Season announcement (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`season announcement shown` is captured once: the hook keeps a per-session set and writes the seen mark at presentation, so a re-render or a session refresh does not present or count it twice.

@@ -120,6 +120,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [Nutrition Algorithm](03-business-rules/nutrition-algorithm.md)
 - [Pacing Algorithm](03-business-rules/pacing-algorithm.md)
 - [Race Results and Next Race](03-business-rules/race-results.md)
+- [Runner Season](03-business-rules/runner-season.md)
 - [GPX Import](03-business-rules/gpx-import.md)
 - [Course Terrain from OpenStreetMap](03-business-rules/course-terrain.md)
 - [Organizer Race Management](03-business-rules/organizer-race-management.md)

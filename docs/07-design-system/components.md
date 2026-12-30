@@ -300,6 +300,10 @@ color, so it survives organizer RaceBook colors:
   side padding, at least 10 points between the label and the plank edge, so
   selecting a tab never moves the others. Targets are 44 points with tab roles
   and selected state.
+- Since 2026-12-29 (owner's request: « moins lourd à l'œil ») a sign is calm:
+  no bolts, no grain, no knot, no worn paint, a routed border at 30 %, a
+  thinner edge and half the cast shadow. Tab planks (`TrailTabs`) follow the
+  same rule: the texture details described below are no longer drawn.
 - `TrailSignButton` is the "go somewhere" action drawn as a trail direction
   sign by `SignPlate`: a 44-point plank with a soft cast shadow, a 2-point
   visible thickness, a face lit from above (gradient from a lighter tone to the
@@ -344,6 +348,8 @@ color, so it survives organizer RaceBook colors:
   profile with its summit point). Geometry comes from pure, tested helpers in
   `apps/mobile/lib/trailSignature.ts` (profile resampling, smooth paths clamped
   to the frame, summit and dash length).
+- `TrailRail` measures its height before drawing (2026-12-29): never draw a
+  growing line in percent, it keeps its first length on a phone.
 - `TrailRail` is the dotted vertical trail line linking timeline steps (RaceBook
   ravitos and supporter points, onboarding steps).
 - `TopoContourPattern` draws the brand contour lines, or, when given a usable
@@ -417,6 +423,7 @@ color, so it survives organizer RaceBook colors:
 Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
 `ActionButton`) means "I act here", and a screen shows at most one plate.
 
+- Since 2026-12-29 the primary plate is calm: no rivets, cream liner at 35 %.
 - `ActionButton` primary is an enamelled riveted plate (forest enamel lit from
   above, cream liner, four rivets, 3-point thickness, uppercase label tracked
   0.08em). Secondary is an aid-station ticket with a stub and dotted
@@ -684,3 +691,15 @@ On touch devices, organizer controls are at least 44 px high (`globals.css`). A 
 <!-- NEEDS REVIEW: 2026-12-27 — this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 An unknown profile is said, never drawn. In `PlanHeroStats` the sparkline is replaced by « Profil inconnu : la montée et la descente sont réparties sur toute la distance. », section charts of `ActionPlan` are not rendered, and every estimated D+ or D− (section lines, sub-sections, `ChronologyView` with `isElevationEstimated`) is preceded by « ≈ ». The race D+ is published, so it carries no sign; the D− is estimated, so it does.
+
+## DetailSheet with a form (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`DetailSheet` accepts `avoidKeyboard` (off by default): the sheet rises above the keyboard. Its scroll view keeps taps on buttons while the keyboard is open. Existing sheets do not change.
+
+## Calm round buttons (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The round `IconAction` (`WatchFace`: favourites, close, help) is one disc with a thin ring. The inner push button was removed: on a phone it read as two circles, one inside the other. Older descriptions of a concentric push button in this document no longer apply.

@@ -29,7 +29,7 @@ After a race, the mobile app asks « Tu as mis combien ? », compares the answer
 
 ## Who is asked
 
-`pickRaceForResult` looks at the runner's own plans linked to a catalogue race (`race_id`). The question stays at the top of « Mes courses » from the day after the race to 90 days after it, one race at a time. The onboarding demo race is never asked about. The section is hidden offline and without a user, and when the results cannot be read (it never asks again for a race already answered).
+`pickRaceForResult` looks at the runner's own plans linked to a catalogue race (`race_id`). The question stays at the top of « Ma saison » from the day after the race to 90 days after it, one race at a time. The onboarding demo race is never asked about. The section is hidden offline and without a user, and when the results cannot be read (it never asks again for a race already answered).
 
 The runner gives a time and the length of their stops, or answers « Je n'ai pas fini » or « Je n'ai pas couru ». Only a finished race gives a pace. An answer can be corrected. A format named only by its distance (« 60 km ») is shown under the name of its event.
 
@@ -62,3 +62,9 @@ Each time is an estimate from distance and elevation only (`estimateRaceMovingMi
 - [Pacing Algorithm](pacing-algorithm.md)
 - [Analytics](../05-integrations/analytics.md#race-results-2026-12-28)
 - [Mobile App](../01-architecture/mobile-app.md)
+
+## Season (2026-12-29)
+
+<!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The real time is also shown on the bib of the race in « Ma saison », as soon as it is saved (`RaceResultSection` gains `onSaved` and `onClosed`); the question is asked by its own card above the timeline, and that card leaves once answered. The comparison with the plan, the corrected pace, the nearby races and « Corriger mon résultat » then open from the bib of the race, « Voir mon résultat en détail », for every past race with a plan and a finished or abandoned result. `flatPaceFromRating` joins the shared module; the solver and the estimate are unchanged. Rules: [Runner Season](runner-season.md).

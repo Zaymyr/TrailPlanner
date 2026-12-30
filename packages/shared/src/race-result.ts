@@ -18,6 +18,15 @@ export const PROJECTION_MARGIN = 0.1;
 export const MAX_NEARBY_DISTANCE_KM = 250;
 export const NEARBY_RACE_COUNT = 3;
 
+/**
+ * Approximate comfortable flat pace from a UTMB or ITRA index. Both are performance ratios (1000 ≈ best elite
+ * level), so the pace scales inversely. The 3.2 min/km reference is calibrated so an index around 950 lands near
+ * elite finishing times on long mountain ultras with this effort model.
+ */
+export const RATING_REFERENCE_PACE_MIN_PER_KM = 3.2;
+export const RATING_MIN = 150;
+export const RATING_MAX = 1000;
+
 const SOLVER_STEPS = 18;
 /** Compared with the race just run: a much shorter or longer race cannot be predicted from it. */
 const MIN_EFFORT_RATIO = 0.4;
@@ -47,6 +56,13 @@ export function solveFlatPace(
     else high = middle;
   }
   return { kind: 'solved', paceMinPerKm: Math.round(((low + high) / 2) * 60) / 60 };
+}
+
+export function flatPaceFromRating(rating: number): number | null {
+  if (!Number.isFinite(rating) || rating <= 0) return null;
+  const index = Math.min(RATING_MAX, Math.max(RATING_MIN, rating));
+  const pace = (RATING_REFERENCE_PACE_MIN_PER_KM * 1000) / index;
+  return Math.min(MAX_FLAT_PACE_MIN_PER_KM, Math.max(MIN_FLAT_PACE_MIN_PER_KM, pace));
 }
 
 export function isPaceChangeMeaningful(currentMinPerKm: number, nextMinPerKm: number): boolean {
