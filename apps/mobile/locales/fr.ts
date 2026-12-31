@@ -11,6 +11,7 @@ export const fr: MobileTranslations = {
     confirm: 'Confirmer',
     close: 'Fermer',
     retry: 'Réessayer',
+    clearSearch: 'Effacer la recherche',
     datePickerUnavailable: "Le sélecteur de date sera disponible après la prochaine mise à jour de l'app.",
     loading: 'Chargement…',
     offlineTitle: 'Hors ligne',

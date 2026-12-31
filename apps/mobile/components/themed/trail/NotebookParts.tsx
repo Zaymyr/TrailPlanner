@@ -3,9 +3,6 @@ import { useId } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, Line, Path, Pattern, Rect } from 'react-native-svg';
 
-import { DataText } from '../DataText';
-import { CompassNeedle } from './MilestoneGlyphs';
-
 /** Svg ids must stay plain: React ids contain colons. */
 function useSvgId(prefix: string) {
   return `${prefix}${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -79,16 +76,6 @@ export function NotebookTape() {
   );
 }
 
-/** Dashed compass ring leading the search notebook field. Decorative. */
-export function NotebookCompassBadge() {
-  return (
-    <View accessible={false} pointerEvents="none" style={styles.compass}>
-      <CompassNeedle rotate={35} size={22} />
-      <DataText weight="bold" style={styles.north}>N</DataText>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   tape: {
     position: 'absolute',
@@ -97,24 +84,5 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: NOTEBOOK_TAPE_WIDTH,
     overflow: 'hidden',
-  },
-  compass: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderColor: colors.trail.stone,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  north: {
-    position: 'absolute',
-    top: -3,
-    paddingHorizontal: 2,
-    fontSize: 8,
-    lineHeight: 10,
-    color: colors.trail.pinRed,
-    backgroundColor: colors.surface.white,
   },
 });

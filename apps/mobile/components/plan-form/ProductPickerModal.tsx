@@ -11,7 +11,7 @@ import {
   View
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Field } from '../themed/Field';
+import { SearchField } from '../themed/SearchField';
 import { SheetHeader } from '../themed/SheetHeader';
 import { Text } from '../themed/Text';
 import { TrailTabs, type TrailTab } from '../themed/TrailTabs';
@@ -162,14 +162,12 @@ export const ProductPickerModal = React.memo(function ProductPickerModal({
         <View accessibilityViewIsModal style={styles.pickerSheet}>
           <SheetHeader closeLabel="Fermer" onClose={onClose} style={styles.pickerHeader} title="Choisir un produit" />
 
-          <Field
+          <SearchField
             accessibilityLabel="Rechercher un produit ou une marque"
-            autoCorrect={false}
             containerStyle={styles.pickerSearchField}
             onChangeText={setPickerSearch}
             placeholder="Rechercher un produit ou une marque..."
             value={pickerSearch}
-            variant="search"
           />
 
           <TrailTabs

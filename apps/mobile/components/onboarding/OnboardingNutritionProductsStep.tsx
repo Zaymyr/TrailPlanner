@@ -6,7 +6,7 @@ import { Colors } from '../../constants/colors';
 import type { FuelType, Product } from '../nutrition/types';
 import { AccordionSection } from '../themed/AccordionHeader';
 import { ActionButton } from '../themed/ActionButton';
-import { Field } from '../themed/Field';
+import { SearchField } from '../themed/SearchField';
 import { StatusPill } from '../themed/StatusPill';
 import { Text } from '../themed/Text';
 import { OnboardingShell } from './OnboardingIntroSteps';
@@ -204,14 +204,12 @@ export function OnboardingNutritionProductsStep({
           </Text>
         </View>
 
-        <Field
-          accessibilityLabel={copy.onboarding.nutritionSearchPlaceholder}
+        <SearchField
           autoCapitalize="none"
           containerStyle={styles.searchField}
           onChangeText={onChangeSearch}
           placeholder={copy.onboarding.nutritionSearchPlaceholder}
           value={search}
-          variant="search"
         />
 
         {loading ? (

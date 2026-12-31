@@ -10,12 +10,12 @@ import {
   OPTIMIZED_IMAGE_EXTENSION,
   optimizeImageFile,
 } from "../../../../../lib/optimized-image";
+import { canMutateProduct } from "../../../../../lib/product-permissions";
 import {
   extractBearerToken,
   fetchSupabaseUser,
   getSupabaseAnonConfig,
   getSupabaseServiceConfig,
-  isAdminUser,
 } from "../../../../../lib/supabase";
 
 const paramsSchema = z.object({
@@ -25,6 +25,7 @@ const paramsSchema = z.object({
 const productRowSchema = z.object({
   id: z.string().uuid(),
   created_by: z.string().uuid().nullable().optional(),
+  is_official: z.boolean().nullable().optional(),
   image_url: z.string().url().nullable().optional(),
 });
 
@@ -79,7 +80,7 @@ async function putRoute(request: NextRequest, context: { params: { productId?: s
   }
 
   const productResponse = await fetch(
-    `${supabaseService.supabaseUrl}/rest/v1/products?id=eq.${parsedParams.data.productId}&select=id,created_by,image_url`,
+    `${supabaseService.supabaseUrl}/rest/v1/products?id=eq.${parsedParams.data.productId}&select=id,created_by,is_official,image_url`,
     {
       headers: {
         apikey: supabaseService.supabaseServiceRoleKey,
@@ -102,8 +103,7 @@ async function putRoute(request: NextRequest, context: { params: { productId?: s
     return withSecurityHeaders(NextResponse.json({ message: "Product not found." }, { status: 404 }));
   }
 
-  const canEditProduct = isAdminUser(supabaseUser) || product.created_by === supabaseUser.id;
-  if (!canEditProduct) {
+  if (!canMutateProduct(supabaseUser, product)) {
     return withSecurityHeaders(NextResponse.json({ message: "Not authorized." }, { status: 403 }));
   }
 

@@ -6,7 +6,7 @@ import { useI18n } from '../lib/i18n';
 import { PAGED_READ_SIZE, readAllRowsById } from '../lib/pagedRead';
 import { supabase } from '../lib/supabase';
 import { Button } from './themed/Button';
-import { Field } from './themed/Field';
+import { SearchField } from './themed/SearchField';
 import { SheetHeader } from './themed/SheetHeader';
 import { Text } from './themed/Text';
 
@@ -58,7 +58,7 @@ export function RaceSelector({ visible, onClose, onSelect }: Props) {
             subtitle={t.planForm.selectRaceSubtitle}
             title={t.planForm.selectRaceTitle}
           />
-          <Field accessibilityLabel={t.common.search} autoFocus containerStyle={styles.searchField} onChangeText={setSearch} placeholder={`${t.common.search}…`} value={search} variant="search" />
+          <SearchField accessibilityLabel={t.common.search} autoFocus containerStyle={styles.searchField} onChangeText={setSearch} placeholder={`${t.common.search}…`} value={search} />
 
           {loading ? <ActivityIndicator color={colors.brand.forest} style={styles.loader} /> : hasLoadError ? (
             <View style={styles.feedbackState}>

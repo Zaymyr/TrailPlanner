@@ -286,7 +286,7 @@ export const useRacePlan = ({
 
     const loadProducts = async () => {
       try {
-        const response = await fetch("/api/products", {
+        const response = await fetch("/api/products?archivedFavorites=true", {
           headers: session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : undefined,
           cache: "no-store",
           signal: abortController.signal,

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { withSecurityHeaders } from "../../../../lib/http";
 import { defaultFuelType, fuelTypeSchema } from "../../../../lib/fuel-types";
+import { canMutateProduct } from "../../../../lib/product-permissions";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -153,8 +154,7 @@ const authorizeProductMutation = async (request: NextRequest, productId: string)
     return { error: withSecurityHeaders(NextResponse.json({ message: "Product not found." }, { status: 404 })) };
   }
 
-  const canMutateProduct = isAdminUser(supabaseUser) || product.created_by === supabaseUser.id;
-  if (!canMutateProduct) {
+  if (!canMutateProduct(supabaseUser, product)) {
     return { error: withSecurityHeaders(NextResponse.json({ message: "Not authorized." }, { status: 403 })) };
   }
 
@@ -322,8 +322,9 @@ async function deleteRoute(request: NextRequest, context: { params: { productId?
       return withSecurityHeaders(NextResponse.json({ message: "Unable to delete product." }, { status: 502 }));
     }
 
+    // Other runners keep it: RLS lets them read an archived product they have as a favorite.
     const favoritesResponse = await fetch(
-      `${auth.supabaseService.supabaseUrl}/rest/v1/user_favorite_products?product_id=eq.${parsedParams.data.productId}`,
+      `${auth.supabaseService.supabaseUrl}/rest/v1/user_favorite_products?product_id=eq.${parsedParams.data.productId}&user_id=eq.${auth.supabaseUser.id}`,
       {
         method: "DELETE",
         headers: {

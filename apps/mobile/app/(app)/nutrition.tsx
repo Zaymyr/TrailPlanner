@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -35,6 +35,12 @@ export default function NutritionScreen() {
     threshold: ROOT_HEADER_EXPANDED_BODY_HEIGHT,
     enabled: onboarding !== 'plan',
   });
+  // A shorter view clamps the list without a scroll event on Android: reset the header with it.
+  const { reveal } = quickReturn;
+  const handleViewChange = useCallback(() => {
+    reveal();
+    scrollY.setValue(0);
+  }, [reveal, scrollY]);
   const {
     t,
     loading,
@@ -213,6 +219,7 @@ export default function NutritionScreen() {
         onRemoveNewImage={clearNewImage}
         onRefresh={handleRefresh}
         onScroll={quickReturn.onScroll}
+        onViewChange={handleViewChange}
         onCloseProductDetail={closeProductDetail}
         onDeleteSelectedProduct={handleDeleteSelectedProduct}
         onOpenProductDetail={openProductDetail}

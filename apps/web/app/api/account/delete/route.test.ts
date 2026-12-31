@@ -98,6 +98,7 @@ const createDatabase = (): Database => ({
   ],
   products: [
     { id: "live-product", created_by: USER, is_live: true },
+    { id: "archived-product", created_by: USER, is_live: false, is_archived: true },
     { id: "private-product", created_by: USER, is_live: false },
     { id: "other-product", created_by: OTHER, is_live: false },
   ],
@@ -161,11 +162,12 @@ describe("DELETE /api/account/delete", () => {
     expect(db.race_plans[0].race_id).toBe("used-by-other");
   });
 
-  it("keeps live products and deletes private ones", async () => {
+  it("keeps live and archived products and deletes private ones", async () => {
     await callRoute();
 
     expect(db.products).toEqual([
       { id: "live-product", created_by: null, is_live: true },
+      { id: "archived-product", created_by: null, is_live: false, is_archived: true },
       { id: "other-product", created_by: OTHER, is_live: false },
     ]);
   });

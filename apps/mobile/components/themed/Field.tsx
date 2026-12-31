@@ -13,7 +13,7 @@ import { formatCoteUnit } from '../../lib/trailSignature';
 import { DataText } from './DataText';
 import { Text } from './Text';
 import { TrailBlaze } from './TrailBlaze';
-import { NOTEBOOK_TAPE_WIDTH, NotebookCompassBadge, NotebookGrid, NotebookTape } from './trail/NotebookParts';
+import { NOTEBOOK_TAPE_WIDTH, NotebookGrid, NotebookTape } from './trail/NotebookParts';
 
 export type FieldVariant = 'notebook' | 'search';
 
@@ -26,17 +26,14 @@ type Props = TextInputProps & {
   containerStyle?: StyleProp<ViewStyle>;
   /** Unit typeset as a map cote on the right ("h:min", "kg"). */
   unit?: string;
-  /** `search` = rounded field led by a compass, label above in plain text. */
+  /** `search` = rounded shell without the notebook page. Use `SearchField`, not this variant directly. */
   variant?: FieldVariant;
-  /** Search only: 48-point shell instead of 56, for headers above a list. */
-  compact?: boolean;
 };
 
 /** Notebook edge and search ring colors (mockup values; token candidates). */
 const NOTEBOOK_EDGE = colors.trail.braceletMuted;
 const NOTEBOOK_TAB = colors.border.subtle;
 const NUMERIC_KEYBOARDS = new Set<TextInputProps['keyboardType']>(['number-pad', 'decimal-pad', 'numeric', 'phone-pad']);
-const SEARCH_MIN_HEIGHT = 56;
 
 /**
  * Text field drawn as a road notebook: the label is a cardboard tab above
@@ -55,7 +52,6 @@ export const Field = forwardRef<TextInput, Props>(function Field(
     containerStyle,
     unit,
     variant = 'notebook',
-    compact = false,
     editable = true,
     placeholderTextColor = colors.text.tertiary,
     style,
@@ -106,7 +102,6 @@ export const Field = forwardRef<TextInput, Props>(function Field(
             styles.shell,
             hasTab && styles.tabbedCorner,
             isSearch && styles.searchShell,
-            isSearch && compact && styles.searchShellCompact,
             focused && styles.shellFocused,
             hasError && styles.shellError,
             hasError && !isSearch && styles.shellWithTape,
@@ -115,7 +110,7 @@ export const Field = forwardRef<TextInput, Props>(function Field(
         >
           {isSearch ? null : <NotebookGrid focused={focused && !hasError} />}
           {hasError && !isSearch ? <NotebookTape /> : null}
-          {leading ?? (isSearch ? <NotebookCompassBadge /> : null)}
+          {leading}
           <TextInput
             {...props}
             accessibilityLabel={accessibilityLabel ?? label}
@@ -191,17 +186,9 @@ const styles = StyleSheet.create({
   },
   tabbedCorner: { borderTopLeftRadius: 0 },
   searchShell: {
-    minHeight: SEARCH_MIN_HEIGHT,
-    borderRadius: SEARCH_MIN_HEIGHT / 2,
-    paddingLeft: 6,
-    paddingRight: spacing[4],
-    gap: spacing[3],
-  },
-  searchShellCompact: {
-    minHeight: mobileComponents.input.minHeight,
     borderRadius: mobileComponents.input.minHeight / 2,
     paddingLeft: spacing[3],
-    gap: spacing[2],
+    paddingRight: spacing[4],
   },
   shellFocused: { borderColor: colors.brand.forest, borderWidth: 2 },
   shellError: { borderColor: colors.semantic.danger, borderWidth: 1.5 },

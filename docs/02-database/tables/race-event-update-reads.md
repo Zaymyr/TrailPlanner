@@ -99,9 +99,9 @@ Trail signature iteration (2026-11-11): runner presentation only. In-page RaceBo
 
 ## Mobile presentation
 
-The mobile catalog (`apps/mobile/app/(app)/catalog.tsx`) now shows its quick filters as kilometre-milestone `ChoiceChip`s behind a compass filter button (Favoris first, heart variant) and the race sheet favourite as a forest `HeartMark`; this is presentation only — queries, favourite writes and analytics events are unchanged.
+The mobile catalog (`apps/mobile/app/(app)/catalog.tsx`) now shows its quick filters as kilometre-milestone `ChoiceChip`s behind a compass filter button (Favoris first, heart variant) and the race sheet favourite as a forest `HeartMark`; this is presentation only — queries, favourite writes and analytics events are unchanged. Since 2026-12-31 its search is the shared `SearchField` (magnifier, clear button); behavior is unchanged.
 
-The catalog search is a road-notebook `Field variant="search"` and the race sheet header actions are watch `IconAction`s; update reads are unchanged.
+The catalog search is the shared `SearchField` and the race sheet header actions are watch `IconAction`s; update reads are unchanged.
 
 The unread organizer-update marker (« NEW ») is a brand `StatusPill` wristband on event cards and in the update list; reads and writes are unchanged.
 

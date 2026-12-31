@@ -167,7 +167,7 @@ Recent example (2026-12-28): `race_results` is an owner-only table whose rows ca
 - Do not use `user_metadata` for admin authorization.
 - Do not update `docs/_archive/db/schema.sql` as current documentation.
 - Do not assume columns used in code exist without checking migrations or live schema.
-- Do not rely on a service-role route as the only validation for a newly exposed table.
+- Do not rely on a service-role route as the only validation for a newly exposed table. When a table is written only through such routes (`products`), keep the permission rule in one shared, tested helper. When a soft-deleted row must stay readable to some users, add a narrow select policy limited to that state (`20261231120000_read_archived_favorite_products.sql`).
 - Do not forget explicit grants for tables and functions accessed through Supabase REST/client APIs. New `postgres`-owned public functions are not client-executable by default, and RLS policies alone do not grant table privileges.
 - Do not add new grants or policies for a column-only marker when the existing owner-scoped row access remains the intended boundary.
 - Do not create a table or migration for a route-only query optimization such as replacing row materialization with a Data API exact count; document the access pattern in the existing schema/table docs instead.

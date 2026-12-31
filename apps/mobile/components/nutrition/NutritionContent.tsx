@@ -12,7 +12,8 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { AccordionHeader, AccordionTrail } from '../themed/AccordionHeader';
-import { Field } from '../themed/Field';
+import { ChoiceChip } from '../themed/ChoiceChip';
+import { SearchField } from '../themed/SearchField';
 import { Text } from '../themed/Text';
 import { DataText } from '../themed/DataText';
 import { EmptyState } from '../themed/EmptyState';
@@ -289,6 +290,8 @@ type NutritionContentProps = {
   onPickNewImage: () => void;
   onRemoveNewImage: () => void;
   onRefresh: () => void;
+  /** The list just jumped back to its top because the view changed. */
+  onViewChange?: () => void;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   onSubmitCreateProduct: () => void;
   onCancelCreateProduct: () => void;
@@ -343,6 +346,7 @@ export const NutritionContent = memo(function NutritionContent({
   onRemoveNewImage,
   onRefresh,
   onScroll,
+  onViewChange,
   onSubmitCreateProduct,
   onCancelCreateProduct,
   onOpenProductDetail,
@@ -354,6 +358,12 @@ export const NutritionContent = memo(function NutritionContent({
   // Mounted once the products are loaded: a runner without favorites starts by choosing.
   // Two views rather than one list: a heart touched in the catalog never moves the rows below it.
   const [view, setView] = useState<'favorites' | 'catalog'>(() => (favorites.length > 0 ? 'favorites' : 'catalog'));
+  const listRef = useRef<FlatList<CatalogListRow>>(null);
+  const changeView = useCallback((next: 'favorites' | 'catalog') => {
+    setView(next);
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+    onViewChange?.();
+  }, [onViewChange]);
   const [showCatalogHint] = useState(favorites.length === 0);
   const [expandedCatalogBrands, setExpandedCatalogBrands] = useState<Set<string>>(() => new Set());
   const { findPromo } = useBrandPromos();
@@ -395,7 +405,8 @@ export const NutritionContent = memo(function NutritionContent({
     [catalogGroups, expandedCatalogBrands, filteredProducts, flatCatalogActive, otherBrandsLabel],
   );
   const canManageSelectedProduct = Boolean(
-    selectedProduct && (isAdmin || selectedProduct.created_by === userId),
+    selectedProduct &&
+      (isAdmin || (!isVerifiedProduct(selectedProduct) && selectedProduct.created_by === userId)),
   );
 
   const toggleCatalogBrand = useCallback((brandLabel: string) => {
@@ -415,7 +426,7 @@ export const NutritionContent = memo(function NutritionContent({
       <>
         <TrailTabs
           activeKey={view}
-          onChange={setView}
+          onChange={changeView}
           stretch
           style={styles.viewTabs}
           tabs={[
@@ -458,13 +469,11 @@ export const NutritionContent = memo(function NutritionContent({
         ) : (
           <>
             {showCatalogHint ? <Text style={styles.catalogHint}>{copy.favoritesEmpty}</Text> : null}
-            <Field
-              accessibilityLabel={copy.searchLabel}
+            <SearchField
               containerStyle={styles.catalogSearchField}
               onChangeText={onChangeCatalogSearch}
               placeholder={copy.searchLabel}
               value={catalogSearch}
-              variant="search"
             />
 
             <View style={styles.filterBar}>
@@ -475,18 +484,13 @@ export const NutritionContent = memo(function NutritionContent({
                 style={styles.filterScroll}
               >
                 {FUEL_FILTERS.map((type) => (
-                  <TouchableOpacity
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: fuelFilter === type }}
+                  <ChoiceChip
                     key={type}
-                    activeOpacity={0.8}
+                    label={FUEL_TYPE_LABELS[type]}
                     onPress={() => onChangeFuelFilter(type)}
-                    style={[styles.filterChip, fuelFilter === type && styles.filterChipActive]}
-                  >
-                    <Text style={[styles.filterChipText, fuelFilter === type && styles.filterChipTextActive]}>
-                      {FUEL_TYPE_LABELS[type]}
-                    </Text>
-                  </TouchableOpacity>
+                    selected={fuelFilter === type}
+                    variant="pill"
+                  />
                 ))}
               </ScrollView>
             </View>
@@ -496,6 +500,7 @@ export const NutritionContent = memo(function NutritionContent({
     ),
     [
       catalogSearch,
+      changeView,
       copy,
       favoriteGroups,
       favorites.length,
@@ -576,6 +581,7 @@ export const NutritionContent = memo(function NutritionContent({
   return (
     <View style={styles.container}>
       <FlatList
+        ref={listRef}
         contentContainerStyle={[styles.content, { paddingTop: contentTopInset + 16 }]}
         contentInsetAdjustmentBehavior="never"
         data={view === 'catalog' ? catalogRows : NO_ROWS}
@@ -604,7 +610,7 @@ export const NutritionContent = memo(function NutritionContent({
               actionLabel={copy.chooseProducts}
               description={copy.favoritesEmpty}
               icon={<Ionicons color={Colors.brandPrimary} name="heart-outline" size={32} />}
-              onActionPress={() => setView('catalog')}
+              onActionPress={() => changeView('catalog')}
               title={copy.favoritesEmptyTitle}
             />
           ) : null
@@ -804,28 +810,6 @@ const styles = StyleSheet.create({
     gap: 8,
     minHeight: 40,
     paddingRight: 8,
-  },
-  filterChip: {
-    minHeight: mobileComponents.filterChip.minHeight,
-    backgroundColor: Colors.surface,
-    paddingHorizontal: mobileComponents.filterChip.paddingHorizontal,
-    paddingVertical: 7,
-    borderRadius: mobileComponents.filterChip.borderRadius,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    justifyContent: 'center',
-  },
-  filterChipActive: {
-    backgroundColor: Colors.brandPrimary,
-    borderColor: Colors.brandPrimary,
-  },
-  filterChipText: {
-    color: Colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  filterChipTextActive: {
-    color: Colors.textOnBrand,
   },
   brandGroup: {
     marginBottom: 14,

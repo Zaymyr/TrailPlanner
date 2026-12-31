@@ -210,14 +210,17 @@ export async function DELETE(request: NextRequest) {
 
     if (detachRacesError) throw detachRacesError;
 
-    // Live products are shared (favorites, aid stations): they stay, without their creator.
-    const { error: detachProductsError } = await adminClient
-      .from("products")
-      .update({ created_by: null })
-      .eq("created_by", user.id)
-      .eq("is_live", true);
+    // Live products are shared (favorites, aid stations) and archived ones may still be a favorite of
+    // another runner: they stay, without their creator.
+    for (const sharedState of ["is_live", "is_archived"]) {
+      const { error: detachProductsError } = await adminClient
+        .from("products")
+        .update({ created_by: null })
+        .eq("created_by", user.id)
+        .eq(sharedState, true);
 
-    if (detachProductsError) throw detachProductsError;
+      if (detachProductsError) throw detachProductsError;
+    }
 
     await deleteOwnedRows(adminClient, "products", "created_by", user.id);
     // race_requests.user_id has no foreign key, so the Auth deletion does not cascade to it.

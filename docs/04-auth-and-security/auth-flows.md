@@ -97,8 +97,8 @@ When an anonymous account is merged into an identified account, `/api/account/me
 | Plans and their GPX files, `race_requests`, profile | Deleted |
 | Private races (not live, no event, not planned by anyone else) and their GPX files | Deleted; a GPX file still used by a surviving race stays |
 | Other races created by the user | Kept, `created_by` set to null |
-| Live products created by the user | Kept, `created_by` set to null |
-| Non-live products created by the user | Deleted |
+| Live or archived products created by the user | Kept, `created_by` set to null |
+| Other products created by the user | Deleted |
 
 Every step can run again: if one fails, the route answers 500, the Auth user still exists, and a second call finishes the deletion.
 
