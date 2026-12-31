@@ -572,3 +572,5 @@ The explanations around the public tool are described in [Quick Carb Calculator]
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](../02-database/tables/plan-aid-stations.md)). The computed needs already read `planner_values`, so no result changes.
+
+Promo codes in the planner (2026-12-31): the product picker and product detail dialog of `ActionPlan.tsx` show a partner brand promo code when one is live ([brand_promo_codes](../02-database/tables/brand-promo-codes.md)); `locales/fr.ts` / `en.ts` only change the founder bio. No change to quantities, calculations or this document's rules.

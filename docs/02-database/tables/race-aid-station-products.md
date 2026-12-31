@@ -170,3 +170,5 @@ Plans of races without a GPX (2026-12-27): organizer ravito products follow the 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](plan-aid-stations.md)). The product suggestions copied at creation are unchanged.
+
+Promo codes in the planner (2026-12-31): the product picker and product detail dialog of `ActionPlan.tsx` show a partner brand promo code when one is live ([brand_promo_codes](./brand-promo-codes.md)); `locales/fr.ts` / `en.ts` only change the founder bio. No change to quantities, calculations or this document's rules.

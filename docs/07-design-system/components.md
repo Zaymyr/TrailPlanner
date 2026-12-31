@@ -711,3 +711,5 @@ The round `IconAction` (`WatchFace`: favourites, close, help) is one disc with a
 - `DetailSheet` takes `avoidKeyboard` for a sheet with text fields: it stays above the keyboard. Its body lets a tap reach a suggestion while the keyboard is open.
 - `CatalogViewToggle` is the floating « Carte » / « Liste » pill of the Courses tab, dark forest, centred above the tab bar. It is the only floating button of the screen and leaves the right edge free.
 - On the map, amber marks the selected town only, and a forest heart on a white badge marks a town with a favorite.
+
+Promo codes in the planner (2026-12-31): the product picker and product detail dialog of `ActionPlan.tsx` show a partner brand promo code when one is live ([brand_promo_codes](../02-database/tables/brand-promo-codes.md)); `locales/fr.ts` / `en.ts` only change the founder bio. No change to quantities, calculations or this document's rules.

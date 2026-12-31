@@ -1,7 +1,7 @@
 ---
 title: brand_promo_codes
 scope: database
-last_verified: 2026-12-08
+last_verified: 2026-12-31
 ai_priority: medium
 related_files:
   - supabase/migrations/20261208130000_add_brand_promo_codes.sql
@@ -15,6 +15,7 @@ related_files:
   - apps/web/app/admin/_components/AdminBrandPromosSection.tsx
   - apps/web/app/admin/catalog/partners/page.tsx
   - apps/web/components/products/BrandPromo.tsx
+  - apps/web/components/race-planner/ActionPlan.tsx
   - apps/mobile/lib/brandPromos.ts
   - apps/mobile/lib/brandPromos.test.ts
   - apps/mobile/hooks/useBrandPromos.ts
@@ -65,10 +66,13 @@ RLS is enabled without client policies. `PUBLIC`, `anon` and `authenticated` hav
 
 ## Gotchas
 
+- `description` is one text for every language and surface. It must keep a paid-partnership mention (« Partenariat rémunéré. »), because Pace Yourself earns a share of the sales and no interface adds that mention by itself. Never write the commission rate there: the terms are confidential.
+- 1DEFY is live since 2026-12-31, granted for one year; `expires_at` (2027-12-16) stops it unless the brand renews.
+- Codes are not shown on `/partenaires` (founder decision, 2026-12-31).
 - Admin changes can take up to five minutes to reach runners (CDN cache, mobile module cache).
 - Mobile has no clipboard module (adding `expo-clipboard` needs a native build, not an OTA): the product sheet shows the code as selectable text (long press to copy) and opens the website. The web uses `navigator.clipboard`.
 - The mobile selection prompt (Alert) appears once per brand and app session, when a product is added to favorites from the catalog list.
-- Not covered yet: the planner product pickers (web planner, mobile plan form) do not show promo codes.
+- The web planner shows the « % » badge in its product picker and the code in the product detail dialog (`ActionPlan.tsx`, since 2026-12-31). Not covered yet: the mobile plan form.
 
 ## Related Docs
 

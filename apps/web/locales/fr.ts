@@ -192,7 +192,7 @@ export const fr = {
       paragraph1:
         "Je m'appelle Faustin Bertrand. J'ai lancé Pace Yourself parce que j'en avais marre de gérer mes plans de course dans des tableurs Excel branlants.",
       paragraph2:
-        "Trail runner moi-même, j'ai terminé le Marathon du Mont-Blanc en 9h12 et je prépare actuellement l'UTMB 80k de Saint-Jacques. C'est cette expérience terrain qui guide les choix produit de l'app : ce qui marche vraiment en course, pas ce qui marche en théorie.",
+        "Trail runner moi-même, je suis finisher de la Diagonale des Fous 2026 et du Marathon du Mont-Blanc (9h12). C'est cette expérience terrain qui guide les choix produit de l'app : ce qui marche vraiment en course, pas ce qui marche en théorie.",
       paragraph3:
         "Pace Yourself est en phase de lancement, avec ses premiers utilisateurs Premium. Construire un catalogue produit fiable et validé par les marques, c'est ma priorité avant de scaler.",
       photoAlt: "Faustin Bertrand en trail",

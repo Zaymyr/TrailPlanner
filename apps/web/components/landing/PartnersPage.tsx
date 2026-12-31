@@ -13,58 +13,132 @@ type PartnersPageProps = {
 
 type IconProps = SVGProps<SVGSVGElement>;
 
-const MULEBAR_LOGO_SRC = "/landing/mulebar-logo.jpg";
-// Hosted by the brand: the 1DEFY site cannot be downloaded from the build
-// environment. Replace with a /landing asset once the brand sends its logo file.
-const DEFY_LOGO_SRC = "https://www.1defy.fr/wp-content/themes/1defy-sept26/assets/images/logo.png";
-const listedBrandsByLocale = {
+type BrandLogo = { src: string; width: number; height: number; frameClassName: string };
+
+type CatalogBrand = {
+  name: string;
+  productCount: string;
+  description: string;
+  href: string;
+  cta: string;
+  /** Hosted in /public/landing. Without a logo, the brand name is shown in its place. */
+  logo?: BrandLogo;
+};
+
+const MULEBAR_LOGO: BrandLogo = {
+  src: "/landing/mulebar-logo.jpg",
+  width: 300,
+  height: 500,
+  frameClassName: "bg-[#d9222a]",
+};
+// Dark lettering on a transparent background: the frame stays white in dark mode.
+const DEFY_LOGO: BrandLogo = { src: "/landing/1defy-logo.png", width: 338, height: 207, frameClassName: "bg-white" };
+const BAOUW_LOGO: BrandLogo = { src: "/landing/baouw-logo.svg", width: 144, height: 68, frameClassName: "bg-white" };
+const MELTONIC_LOGO: BrandLogo = {
+  src: "/landing/meltonic-logo.png",
+  width: 1141,
+  height: 776,
+  frameClassName: "bg-white",
+};
+
+// Product counts are the live official products of each brand in `products`.
+const catalogBrandsByLocale: Record<Locale, CatalogBrand[]> = {
   fr: [
     {
-      name: "STAT",
-      status: "Catalogue intégré",
-      description: "Barres protéinées caféinées : 3 saveurs, 100 mg de caféine par barre.",
-      href: "https://statbar.com",
-      cta: "Découvrir STAT",
+      name: "Mulebar",
+      productCount: "25 produits",
+      description: "Gels, barres, boissons d'effort, électrolytes et vrais aliments.",
+      href: "https://mulebar.com",
+      cta: "Découvrir Mulebar",
+      logo: MULEBAR_LOGO,
     },
     {
       name: "1DEFY",
-      status: "Catalogue intégré",
+      productCount: "28 produits",
       description: "Nutrition sportive made in Bourgogne : gels, boissons d'effort et barre énergétique.",
       href: "https://www.1defy.fr",
       cta: "Découvrir 1DEFY",
-      logoSrc: DEFY_LOGO_SRC,
+      logo: DEFY_LOGO,
+    },
+    {
+      name: "Baouw",
+      productCount: "26 produits",
+      description: "Nutrition bio : purées sucrées et salées, barres, gels, boissons et pastilles d'électrolytes.",
+      href: "https://www.baouw-organic-nutrition.com",
+      cta: "Découvrir Baouw",
+      logo: BAOUW_LOGO,
+    },
+    {
+      name: "Meltonic",
+      productCount: "15 produits",
+      description: "Gels au miel, boissons énergétiques, purées salées, barre et électrolytes.",
+      href: "https://www.meltonic.com/fr/",
+      cta: "Découvrir Meltonic",
+      logo: MELTONIC_LOGO,
+    },
+    {
+      name: "STAT",
+      productCount: "3 produits",
+      description: "Barres protéinées caféinées : 100 mg de caféine par barre.",
+      href: "https://statbar.com",
+      cta: "Découvrir STAT",
     },
   ],
   en: [
     {
-      name: "STAT",
-      status: "Integrated catalog",
-      description: "Caffeinated protein bars: 3 flavors, 100 mg caffeine per bar.",
-      href: "https://statbar.com",
-      cta: "Visit STAT",
+      name: "Mulebar",
+      productCount: "25 products",
+      description: "Gels, bars, drink mixes, electrolytes and real food.",
+      href: "https://mulebar.com",
+      cta: "Visit Mulebar",
+      logo: MULEBAR_LOGO,
     },
     {
       name: "1DEFY",
-      status: "Integrated catalog",
+      productCount: "28 products",
       description: "Sports nutrition made in Burgundy, France: gels, effort drinks and an energy bar.",
       href: "https://www.1defy.fr",
       cta: "Visit 1DEFY",
-      logoSrc: DEFY_LOGO_SRC,
+      logo: DEFY_LOGO,
+    },
+    {
+      name: "Baouw",
+      productCount: "26 products",
+      description: "Organic nutrition: sweet and savoury purées, bars, gels, drinks and electrolyte tablets.",
+      href: "https://www.baouw-organic-nutrition.com",
+      cta: "Visit Baouw",
+      logo: BAOUW_LOGO,
+    },
+    {
+      name: "Meltonic",
+      productCount: "15 products",
+      description: "Honey-based gels, energy drinks, savoury purées, a bar and electrolytes.",
+      href: "https://www.meltonic.com/fr/",
+      cta: "Visit Meltonic",
+      logo: MELTONIC_LOGO,
+    },
+    {
+      name: "STAT",
+      productCount: "3 products",
+      description: "Caffeinated protein bars: 100 mg caffeine per bar.",
+      href: "https://statbar.com",
+      cta: "Visit STAT",
     },
   ],
-} satisfies Record<
-  Locale,
-  {
-    name: string;
-    status: string;
-    description: string;
-    href: string;
-    cta: string;
-    logoSrc?: string;
-  }[]
->;
+};
 
-const BRAND_SLOT_COUNT = 3;
+const brandSlotByLocale: Record<Locale, { title: string; description: string; cta: string }> = {
+  fr: {
+    title: "Et ta marque ?",
+    description: "Tes produits dans les plans de course des traileurs.",
+    cta: "Nous écrire",
+  },
+  en: {
+    title: "Your brand here?",
+    description: "Your products in trail runners' race plans.",
+    cta: "Write to us",
+  },
+};
 
 const PRODUCT_DETAIL_IMAGE_BY_LOCALE: Record<Locale, string> = {
   fr: "/landing/partners-product-detail-fr.svg",
@@ -158,37 +232,6 @@ const IconCheck = (props: IconProps) => (
     <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth={2} />
   </svg>
 );
-
-const integratedBrandByLocale = {
-  fr: {
-    name: "Mulebar",
-    status: "Catalogue intégré",
-    description:
-      "27 produits de nutrition trail référencés dans Pace Yourself : gels, barres, boissons d'effort, électrolytes et vrais aliments avec données validées.",
-    href: "https://mulebar.com",
-    cta: "Découvrir Mulebar",
-    tags: ["27 produits", "Données validées", "Lien produit officiel"],
-  },
-  en: {
-    name: "Mulebar",
-    status: "Integrated catalog",
-    description:
-      "27 trail nutrition products listed in Pace Yourself: gels, bars, drink mixes, electrolytes, and real food with validated data.",
-    href: "https://mulebar.com",
-    cta: "Visit Mulebar",
-    tags: ["27 products", "Validated data", "Official product links"],
-  },
-} satisfies Record<
-  Locale,
-  {
-    name: string;
-    status: string;
-    description: string;
-    href: string;
-    cta: string;
-    tags: string[];
-  }
->;
 
 const productDetailShowcaseByLocale = {
   fr: {
@@ -317,8 +360,8 @@ function ProductDetailShowcase({ locale, className = "" }: ProductDetailShowcase
 
 export function PartnersPage({ copy, locale }: PartnersPageProps) {
   const mailtoHref = mailtoByLocale[locale];
-  const integratedBrand = integratedBrandByLocale[locale];
-  const listedBrands = listedBrandsByLocale[locale];
+  const catalogBrands = catalogBrandsByLocale[locale];
+  const brandSlot = brandSlotByLocale[locale];
   const pillars = [
     {
       Icon: IconEye,
@@ -500,95 +543,58 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
 
       <section className="space-y-6 rounded-3xl border border-border bg-card/70 p-6 sm:p-10">
         <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{copy.brands.title}</h2>
-        <div className="grid gap-4 lg:grid-cols-[1.35fr_0.65fr]">
-          <article className="overflow-hidden rounded-2xl border border-brand-border bg-brand-surface shadow-sm dark:border-emerald-400/30 dark:bg-emerald-400/5">
-            <div className="grid min-h-52 gap-0 md:grid-cols-[0.8fr_1.2fr]">
-              <div className="flex items-center justify-center bg-card/70 p-6 dark:bg-slate-950/50">
-                <div className="w-full max-w-[180px] overflow-hidden rounded-2xl border border-brand-border bg-[#d9222a] shadow-xl shadow-[rgba(217,34,42,0.18)]">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {catalogBrands.map((brand) => (
+            <article
+              key={brand.name}
+              className="flex flex-col overflow-hidden rounded-2xl border border-brand-border bg-card shadow-sm dark:border-emerald-400/30"
+            >
+              <div className={`flex h-40 items-center justify-center p-6 ${brand.logo?.frameClassName ?? "bg-brand-surface"}`}>
+                {brand.logo ? (
                   <Image
-                    src={MULEBAR_LOGO_SRC}
-                    alt={`${integratedBrand.name} logo`}
-                    width={300}
-                    height={500}
-                    sizes="180px"
-                    className="h-auto w-full object-cover"
+                    src={brand.logo.src}
+                    alt={`${brand.name} logo`}
+                    width={brand.logo.width}
+                    height={brand.logo.height}
+                    sizes="240px"
+                    className="h-full w-full object-contain"
                   />
-                </div>
+                ) : (
+                  <span aria-hidden className="text-4xl font-black tracking-[0.12em] text-foreground">
+                    {brand.name}
+                  </span>
+                )}
               </div>
-              <div className="flex flex-col justify-between gap-5 p-6">
-                <div className="space-y-3">
-                  <p className="inline-flex rounded-full border border-brand-border bg-background px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-brand dark:border-emerald-400/30 dark:bg-slate-950 dark:text-emerald-200">
-                    {integratedBrand.status}
-                  </p>
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-semibold text-foreground">{integratedBrand.name}</h3>
-                    <p className="text-sm leading-relaxed text-muted-foreground">{integratedBrand.description}</p>
-                  </div>
+              <div className="flex flex-1 flex-col gap-3 border-t border-brand-border p-5 dark:border-emerald-400/30">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-lg font-semibold text-foreground">{brand.name}</h3>
+                  <span className="shrink-0 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">
+                    {brand.productCount}
+                  </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {integratedBrand.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-full border border-border bg-card/80 px-3 py-1 text-xs font-semibold text-muted-foreground"
-                    >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-                <a
-                  href={integratedBrand.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex w-fit items-center justify-center gap-2 rounded-lg border border-brand-border bg-card px-4 py-2 text-sm font-semibold text-brand transition hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:border-emerald-400/30 dark:bg-slate-950 dark:text-emerald-200"
-                >
-                  {integratedBrand.cta}
-                  <IconArrowRight className="h-4 w-4" />
-                </a>
-              </div>
-            </div>
-          </article>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-1">
-            {listedBrands.map((brand) => (
-              <article
-                key={brand.name}
-                className="flex min-h-24 flex-col justify-between gap-3 rounded-2xl border border-brand-border bg-brand-surface p-4 shadow-sm dark:border-emerald-400/30 dark:bg-emerald-400/5"
-              >
-                <div className="space-y-1">
-                  {"logoSrc" in brand && brand.logoSrc ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={brand.logoSrc}
-                      alt={`${brand.name} logo`}
-                      loading="lazy"
-                      className="mb-2 h-10 w-auto max-w-[140px] rounded-md bg-white object-contain p-1"
-                    />
-                  ) : null}
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-brand dark:text-emerald-200">
-                    {brand.status}
-                  </p>
-                  <h3 className="text-lg font-black tracking-[0.12em] text-foreground">{brand.name}</h3>
-                  <p className="text-xs leading-relaxed text-muted-foreground">{brand.description}</p>
-                </div>
+                <p className="flex-1 text-sm leading-relaxed text-muted-foreground">{brand.description}</p>
                 <a
                   href={brand.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
+                  className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
                 >
                   {brand.cta}
-                  <IconArrowRight className="h-3.5 w-3.5" />
+                  <IconArrowRight className="h-4 w-4" />
                 </a>
-              </article>
-            ))}
-            {Array.from({ length: Math.max(0, BRAND_SLOT_COUNT - listedBrands.length) }, (_, index) => (
-              <div
-                key={index}
-                className="flex min-h-24 items-center justify-center rounded-2xl border border-dashed border-border bg-card/40"
-                aria-hidden
-              >
-                <span className="h-8 w-20 rounded-full bg-muted/50" />
               </div>
-            ))}
+            </article>
+          ))}
+          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-brand-border p-6 text-center">
+            <h3 className="text-lg font-semibold text-foreground">{brandSlot.title}</h3>
+            <p className="text-sm text-muted-foreground">{brandSlot.description}</p>
+            <a
+              href={mailtoHref}
+              className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
+            >
+              {brandSlot.cta}
+              <IconArrowRight className="h-4 w-4" />
+            </a>
           </div>
         </div>
       </section>
