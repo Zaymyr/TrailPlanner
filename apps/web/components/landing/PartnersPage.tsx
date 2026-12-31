@@ -41,6 +41,8 @@ const MELTONIC_LOGO: BrandLogo = {
   frameClassName: "bg-white",
 };
 
+const STAT_LOGO: BrandLogo = { src: "/landing/stat-logo.webp", width: 336, height: 120, frameClassName: "bg-white" };
+
 // Product counts are the live official products of each brand in `products`.
 const catalogBrandsByLocale: Record<Locale, CatalogBrand[]> = {
   fr: [
@@ -82,6 +84,7 @@ const catalogBrandsByLocale: Record<Locale, CatalogBrand[]> = {
       description: "Barres protéinées caféinées : 100 mg de caféine par barre.",
       href: "https://statbar.com",
       cta: "Découvrir STAT",
+      logo: STAT_LOGO,
     },
   ],
   en: [
@@ -123,6 +126,7 @@ const catalogBrandsByLocale: Record<Locale, CatalogBrand[]> = {
       description: "Caffeinated protein bars: 100 mg caffeine per bar.",
       href: "https://statbar.com",
       cta: "Visit STAT",
+      logo: STAT_LOGO,
     },
   ],
 };
@@ -442,6 +446,64 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
         </div>
       </section>
 
+      <section className="space-y-6 rounded-3xl border border-border bg-card/70 p-4 sm:p-10">
+        <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{copy.brands.title}</h2>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+          {catalogBrands.map((brand) => (
+            <article
+              key={brand.name}
+              className="flex flex-col overflow-hidden rounded-2xl border border-brand-border bg-card shadow-sm dark:border-emerald-400/30"
+            >
+              <div className={`flex h-24 items-center justify-center p-4 sm:h-40 sm:p-6 ${brand.logo?.frameClassName ?? "bg-brand-surface"}`}>
+                {brand.logo ? (
+                  <Image
+                    src={brand.logo.src}
+                    alt={`${brand.name} logo`}
+                    width={brand.logo.width}
+                    height={brand.logo.height}
+                    sizes="240px"
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <span aria-hidden className="text-4xl font-black tracking-[0.12em] text-foreground">
+                    {brand.name}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-1 flex-col gap-2 border-t border-brand-border p-3 sm:gap-3 sm:p-5 dark:border-emerald-400/30">
+                <div className="flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  <h3 className="text-base sm:text-lg font-semibold text-foreground">{brand.name}</h3>
+                  <span className="shrink-0 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-semibold text-muted-foreground sm:px-3 sm:py-1">
+                    {brand.productCount}
+                  </span>
+                </div>
+                <p className="hidden flex-1 text-sm leading-relaxed text-muted-foreground sm:block">{brand.description}</p>
+                <a
+                  href={brand.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
+                >
+                  {brand.cta}
+                  <IconArrowRight className="h-4 w-4" />
+                </a>
+              </div>
+            </article>
+          ))}
+          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-brand-border p-3 sm:p-6 text-center">
+            <h3 className="text-base font-semibold text-foreground sm:text-lg">{brandSlot.title}</h3>
+            <p className="text-sm text-muted-foreground">{brandSlot.description}</p>
+            <a
+              href={mailtoHref}
+              className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
+            >
+              {brandSlot.cta}
+              <IconArrowRight className="h-4 w-4" />
+            </a>
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-3xl border border-border bg-muted/70 p-6 shadow-inner sm:p-10">
         <div className="space-y-6">
           <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{copy.why.title}</h2>
@@ -537,64 +599,6 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
               <p>{copy.about.paragraph2}</p>
               <p>{copy.about.paragraph3}</p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="space-y-6 rounded-3xl border border-border bg-card/70 p-6 sm:p-10">
-        <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{copy.brands.title}</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {catalogBrands.map((brand) => (
-            <article
-              key={brand.name}
-              className="flex flex-col overflow-hidden rounded-2xl border border-brand-border bg-card shadow-sm dark:border-emerald-400/30"
-            >
-              <div className={`flex h-40 items-center justify-center p-6 ${brand.logo?.frameClassName ?? "bg-brand-surface"}`}>
-                {brand.logo ? (
-                  <Image
-                    src={brand.logo.src}
-                    alt={`${brand.name} logo`}
-                    width={brand.logo.width}
-                    height={brand.logo.height}
-                    sizes="240px"
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <span aria-hidden className="text-4xl font-black tracking-[0.12em] text-foreground">
-                    {brand.name}
-                  </span>
-                )}
-              </div>
-              <div className="flex flex-1 flex-col gap-3 border-t border-brand-border p-5 dark:border-emerald-400/30">
-                <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-lg font-semibold text-foreground">{brand.name}</h3>
-                  <span className="shrink-0 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-muted-foreground">
-                    {brand.productCount}
-                  </span>
-                </div>
-                <p className="flex-1 text-sm leading-relaxed text-muted-foreground">{brand.description}</p>
-                <a
-                  href={brand.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
-                >
-                  {brand.cta}
-                  <IconArrowRight className="h-4 w-4" />
-                </a>
-              </div>
-            </article>
-          ))}
-          <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-brand-border p-6 text-center">
-            <h3 className="text-lg font-semibold text-foreground">{brandSlot.title}</h3>
-            <p className="text-sm text-muted-foreground">{brandSlot.description}</p>
-            <a
-              href={mailtoHref}
-              className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-brand transition hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring dark:text-emerald-200"
-            >
-              {brandSlot.cta}
-              <IconArrowRight className="h-4 w-4" />
-            </a>
           </div>
         </div>
       </section>
