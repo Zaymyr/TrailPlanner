@@ -76,10 +76,17 @@ describe("race SEO content", () => {
       url: race.officialWebsiteUrl,
     });
     expect(data?.offers).toEqual({ "@type": "Offer", url: race.eventWebsiteUrl });
-    expect(data?.superEvent).toEqual({
-      "@id": "https://pace-yourself.com/courses/evenements/trail-glazig-2027#event",
-    });
     expect(data.sameAs).toEqual([race.externalSiteUrl, race.officialWebsiteUrl]);
+  });
+
+  it("publishes a single Event, without a nested reference to the parent event", () => {
+    const data = buildRaceStructuredData(race, "https://pace-yourself.com/courses/trail-glazig-5-km-2027");
+
+    // Search Console counted a bare `{ "@id" }` superEvent as an Event without name, startDate or location.
+    expect(race.eventEditionSlug).toBeTruthy();
+    expect(data).not.toHaveProperty("superEvent");
+    expect(JSON.stringify(data).match(/"@id"/g)).toHaveLength(1);
+    expect(JSON.stringify(data).match(/"@type":"[A-Za-z]*Event"/g)).toHaveLength(1);
   });
 
   it("publishes a factual end date only for a single-day race edition", () => {

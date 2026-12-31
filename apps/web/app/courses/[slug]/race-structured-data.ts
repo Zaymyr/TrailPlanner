@@ -60,8 +60,7 @@ export const buildRaceStructuredData = (
       ? validEventEndDate
       : null;
   // schema.org has no "finished" EventStatusType: a past edition keeps its factual SportsEvent
-  // (the edition page references its @id) but drops eventStatus and the registration offer,
-  // which both describe an event still to come.
+  // but drops eventStatus and the registration offer, which both describe an event still to come.
   const isPast = isEventEditionPast(endDate ?? race.date, now);
 
   return {
@@ -97,13 +96,9 @@ export const buildRaceStructuredData = (
       name: race.eventName ?? race.name,
       ...(organizerUrl ? { url: organizerUrl } : {}),
     },
-    ...(race.eventEditionSlug && race.eventName ? {
-      // The edition page publishes the complete parent SportsEvent under this
-      // @id; a bare reference avoids Google validating a partial nested Event.
-      superEvent: {
-        "@id": `${new URL(`/courses/evenements/${race.eventEditionSlug}`, canonicalUrl).toString()}#event`,
-      },
-    } : {}),
+    // No `superEvent`: Google does not follow an `@id` to another page. It reads the nested
+    // node as a second Event and reports its missing name, startDate and location.
+    // The breadcrumb and the page links already tie the format to its event page.
     ...(registrationUrl && !isPast ? {
       offers: {
         "@type": "Offer",
