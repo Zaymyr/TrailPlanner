@@ -23,6 +23,7 @@ related_files:
   - apps/web/app/api/carb-calculator/brand-products/route.ts
   - apps/web/app/api/products/[productId]/route.ts
   - apps/web/app/api/products/[productId]/image/route.ts
+  - apps/web/lib/product-permissions.ts
   - apps/web/lib/optimized-image.ts
   - scripts/optimize-supabase-product-images.mjs
   - apps/web/app/api/admin/products/import-images/route.ts
@@ -111,7 +112,7 @@ Summary:
 - Organizer-created products are readable by their creator through the own-product policy, but remain out of global catalog reads while `is_live = false`.
 - Organizer creation from a ravito inserts the non-live product and its `race_aid_station_products` link in one service-only database transaction; a failed link cannot leave an orphan row.
 
-Mobile product edits and deletes go through `apps/web/app/api/products/[productId]/route.ts`, which verifies the Supabase bearer token, authorizes either the product owner (`created_by`) or an admin from `app_metadata`, then performs the mutation with the server-side service role.
+Mobile product edits and deletes go through `apps/web/app/api/products/[productId]/route.ts`, which verifies the Supabase bearer token, authorizes an admin from `app_metadata`, or the product owner (`created_by`) while the product is not official (`canMutateProduct` in `apps/web/lib/product-permissions.ts`, shared with the image route), then performs the mutation with the server-side service role.
 
 The same route exposes an admin-only `GET` response for product favorite usage. It validates the bearer token against trusted `app_metadata`, uses the server-side service role to count `user_favorite_products`, and returns only the aggregate favorite count for the product.
 

@@ -536,6 +536,8 @@ respects the native top inset, and progressively
 contracts from a 76-point body to a 60-point sticky body. Both states keep one
 horizontal row: a 44-point leading target at the 16-point gutter, a title whose
 left edge does not move during collapse, and an optional matching trailing target.
+The title is one text scaled from 27 to 17 points by the scroll position, never two
+cross-fading titles: the list can rest at any offset inside the collapse distance.
 The leading help button (`RootScreenActionMenu`) is a quiet `IconAction`
 round in the same 48-point slot; the optional trailing action (Nutrition
 create) keeps the `onBrand` watch.

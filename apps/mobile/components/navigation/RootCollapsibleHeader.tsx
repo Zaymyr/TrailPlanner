@@ -14,6 +14,9 @@ const HIDDEN_SHADOW_CLEARANCE = 24;
 /** Centers the 48pt watch buttons in the 60pt compact bar. */
 const HEADER_ACTION_TOP = 6;
 const HEADER_ACTION_SIZE = 48;
+const TITLE_FONT_SIZE = 27;
+/** 27pt expanded, 17pt compact. */
+const COMPACT_TITLE_SCALE = 17 / TITLE_FONT_SIZE;
 
 type HeaderAction = {
   accessibilityLabel: string;
@@ -48,14 +51,11 @@ export function RootCollapsibleHeader({ action, helpAction, hideProgress, icon, 
     outputRange: [expandedHeight, compactHeight],
     extrapolate: 'clamp',
   });
-  const expandedOpacity = scrollY.interpolate({
-    inputRange: [0, collapseDistance * 0.62, collapseDistance],
-    outputRange: [1, 0.7, 0],
-    extrapolate: 'clamp',
-  });
-  const compactOpacity = scrollY.interpolate({
-    inputRange: [collapseDistance * 0.55, collapseDistance],
-    outputRange: [0, 1],
+  // One title that shrinks with the scroll. Two cross-fading titles overlapped
+  // whenever the list came to rest inside the short collapse distance.
+  const titleScale = scrollY.interpolate({
+    inputRange: [0, collapseDistance],
+    outputRange: [1, COMPACT_TITLE_SCALE],
     extrapolate: 'clamp',
   });
   const hiddenTranslateY = hideProgress?.interpolate({
@@ -86,12 +86,7 @@ export function RootCollapsibleHeader({ action, helpAction, hideProgress, icon, 
         ]}
       >
         <TopoContourPattern color={Colors.textOnBrand} opacity={0.1} />
-        <Animated.View
-          accessibilityElementsHidden={compact}
-          importantForAccessibility={compact ? 'no-hide-descendants' : 'auto'}
-          pointerEvents={helpAction ? 'box-none' : 'none'}
-          style={[styles.expandedContent, { top: topInset, opacity: expandedOpacity }]}
-        >
+        <View pointerEvents="none" style={[styles.titleRow, { top: topInset }]}>
           {/*
             Without a help watch, the screen icon is decorative only: drawn bare
             (no button frame) in the same 48pt slot so the title keeps its place.
@@ -105,31 +100,18 @@ export function RootCollapsibleHeader({ action, helpAction, hideProgress, icon, 
               <Ionicons color={Colors.textOnBrand} name={icon} size={26} />
             </View>
           )}
-          <Text
-            accessibilityRole="header"
-            adjustsFontSizeToFit
-            minimumFontScale={0.72}
-            numberOfLines={1}
-            style={styles.expandedTitle}
-          >
-            {title}
-          </Text>
-        </Animated.View>
-
-        <Animated.View
-          accessibilityElementsHidden={!compact}
-          importantForAccessibility={compact ? 'auto' : 'no-hide-descendants'}
-          pointerEvents="none"
-          style={[
-            styles.compactContent,
-            helpAction ? styles.compactContentWithLeadingAction : undefined,
-            { top: topInset, opacity: compactOpacity },
-          ]}
-        >
-          <Text accessibilityRole="header" numberOfLines={1} style={styles.compactTitle}>
-            {title}
-          </Text>
-        </Animated.View>
+          <Animated.View style={[styles.titleSlot, { transform: [{ scale: titleScale }] }]}>
+            <Text
+              accessibilityRole="header"
+              adjustsFontSizeToFit
+              minimumFontScale={0.72}
+              numberOfLines={1}
+              style={styles.title}
+            >
+              {title}
+            </Text>
+          </Animated.View>
+        </View>
 
         {helpAction ? (
           <View pointerEvents="box-none" style={[styles.helpAction, { top: topInset + HEADER_ACTION_TOP }]}>
@@ -186,7 +168,7 @@ const styles = StyleSheet.create({
     right: 0,
     backgroundColor: Colors.brandPrimary,
   },
-  expandedContent: {
+  titleRow: {
     position: 'absolute',
     left: 16,
     right: 72,
@@ -204,28 +186,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  expandedTitle: {
+  // The left edge stays put while the title shrinks.
+  titleSlot: {
     flex: 1,
+    transformOrigin: 'left center',
+  },
+  title: {
     color: Colors.textOnBrand,
-    fontSize: 27,
+    fontSize: TITLE_FONT_SIZE,
     lineHeight: 31,
     fontWeight: '800',
-  },
-  compactContent: {
-    position: 'absolute',
-    left: 16,
-    right: 72,
-    height: ROOT_HEADER_COMPACT_BODY_HEIGHT,
-    justifyContent: 'center',
-  },
-  compactTitle: {
-    color: Colors.textOnBrand,
-    fontSize: 17,
-    lineHeight: 21,
-    fontWeight: '800',
-  },
-  compactContentWithLeadingAction: {
-    left: 72,
   },
   helpAction: {
     position: 'absolute',

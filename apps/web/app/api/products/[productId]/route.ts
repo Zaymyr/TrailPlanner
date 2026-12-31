@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { withSecurityHeaders } from "../../../../lib/http";
 import { defaultFuelType, fuelTypeSchema } from "../../../../lib/fuel-types";
+import { canMutateProduct } from "../../../../lib/product-permissions";
 import {
   extractBearerToken,
   fetchSupabaseUser,
@@ -153,8 +154,7 @@ const authorizeProductMutation = async (request: NextRequest, productId: string)
     return { error: withSecurityHeaders(NextResponse.json({ message: "Product not found." }, { status: 404 })) };
   }
 
-  const canMutateProduct = isAdminUser(supabaseUser) || product.created_by === supabaseUser.id;
-  if (!canMutateProduct) {
+  if (!canMutateProduct(supabaseUser, product)) {
     return { error: withSecurityHeaders(NextResponse.json({ message: "Not authorized." }, { status: 403 })) };
   }
 
