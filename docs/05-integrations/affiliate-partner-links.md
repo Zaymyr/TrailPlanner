@@ -200,4 +200,6 @@ Secondary information and organizer free text open in a bottom sheet instead of 
 
 Public tools navigation (2026-12-27): `locales/fr.ts` and `locales/en.ts` gain only `navigation.tools` (« Outils » / « Tools »). No change to this document's subject.
 
+Founder bio (2026-12-31): `locales/fr.ts` and `locales/en.ts` only change `partners.about`. No change to this document's subject.
+
 Plans of races without a GPX (2026-12-27): `locales/fr.ts` and `locales/en.ts` only change planner texts (`racePlanner.raceCatalog`, `racePlanner.sections.courseProfile.empty`). No change to this document's subject.

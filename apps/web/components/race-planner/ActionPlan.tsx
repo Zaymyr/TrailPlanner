@@ -29,6 +29,7 @@ import type { FuelProduct } from "../../lib/product-types";
 import type { StoredProductPreference } from "../../lib/product-preferences";
 import { fuelTypeValues, type FuelType } from "../../lib/fuel-types";
 import { useI18n } from "../../app/i18n-provider";
+import { BrandPromoBadge, BrandPromoNotice, useBrandPromos } from "../products/BrandPromo";
 import { Button } from "../ui/button";
 import { Card, CardContent, CardHeader } from "../ui/card";
 import { SectionHeader } from "../ui/SectionHeader";
@@ -911,6 +912,8 @@ const groupPickerProductsByBrand = (products: FuelProduct[], locale: "en" | "fr"
 };
 
 function ProductDetailModal({ product, locale, onClose }: ProductDetailModalProps) {
+  const { t } = useI18n();
+  const { findPromo } = useBrandPromos();
   const copy = productDetailCopy[locale];
 
   useEffect(() => {
@@ -927,6 +930,7 @@ function ProductDetailModal({ product, locale, onClose }: ProductDetailModalProp
   if (!product) return null;
 
   const isVerified = isVerifiedProduct(product);
+  const promo = findPromo(product.brand);
   const detailItems = [
     { label: copy.brand, value: formatOptionalText(product.brand, copy.notAvailable) },
     { label: copy.type, value: getFuelTypeLabel(product.fuelType, locale) },
@@ -952,7 +956,7 @@ function ProductDetailModal({ product, locale, onClose }: ProductDetailModalProp
         role="dialog"
         aria-modal="true"
         aria-labelledby="product-detail-title"
-        className="relative z-10 w-full max-w-2xl overflow-hidden rounded-2xl border border-border-strong bg-card shadow-2xl dark:bg-slate-950"
+        className="relative z-10 max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border-strong bg-card shadow-2xl dark:bg-slate-950"
       >
         <div className="flex items-start justify-between gap-4 border-b border-border p-5">
           <div className="min-w-0">
@@ -1012,6 +1016,11 @@ function ProductDetailModal({ product, locale, onClose }: ProductDetailModalProp
               </a>
             ) : null}
           </div>
+          {promo ? (
+            <div className="md:col-span-2">
+              <BrandPromoNotice promo={promo} copy={t.productSettings.promo} />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -1058,7 +1067,8 @@ export function ActionPlan({
   renderChronology,
   raceName = null,
 }: ActionPlanProps) {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
+  const { findPromo } = useBrandPromos();
   const [collapsedAidStations, setCollapsedAidStations] = useState<Record<string, boolean>>({});
   const [expandedSegments] = useState<Record<string, boolean>>({});
   /** Same three views as the mobile plan: aid stations (nutrition), pace (split + pace) and chronology. */
@@ -3186,6 +3196,7 @@ export function ActionPlan({
                       const isSelected = supplyPickerSelectedSlugs.includes(product.slug);
                       const isFavorite = pickerFavoriteSet.has(product.slug);
                       const isOrganizerAidProduct = supplyPickerOrganizerProductIds.has(product.id);
+                      const promo = findPromo(product.brand);
                       return (
                         <tr key={product.slug} className="border-t border-border transition-colors hover:bg-muted/40 dark:hover:bg-slate-900/50">
                           <td className="px-4 py-3">
@@ -3216,6 +3227,14 @@ export function ActionPlan({
                               >
                                 {product.name}
                               </button>
+                              {promo ? (
+                                <BrandPromoBadge
+                                  promo={promo}
+                                  copy={t.productSettings.promo}
+                                  onClick={() => setProductDetail(product)}
+                                  className="shrink-0"
+                                />
+                              ) : null}
                               {isOrganizerAidProduct ? (
                                 <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-400/40 dark:bg-emerald-500/15 dark:text-emerald-100">
                                   {locale === "fr" ? "Officiel ravito" : "Official aid"}

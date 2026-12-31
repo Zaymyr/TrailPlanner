@@ -178,7 +178,7 @@ export const en: Translations = {
       paragraph1:
         "My name is Faustin Bertrand. I started Pace Yourself because I was tired of managing race plans in clunky spreadsheets.",
       paragraph2:
-        "A trail runner myself, I finished the Marathon du Mont-Blanc in 9h12 and I'm currently training for the UTMB Saint-Jacques 80k. This on-the-ground experience drives the product choices in the app: what actually works in a race, not what works in theory.",
+        "A trail runner myself, I'm a finisher of the 2026 Diagonale des Fous (Grand Raid, Réunion Island) and of the Marathon du Mont-Blanc (9h12). This on-the-ground experience drives the product choices in the app: what actually works in a race, not what works in theory.",
       paragraph3:
         "Pace Yourself is in launch phase, with its first Premium users. Building a reliable, brand-validated product catalog is my priority before scaling.",
       photoAlt: "Faustin Bertrand trail running",

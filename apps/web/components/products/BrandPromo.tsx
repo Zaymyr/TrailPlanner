@@ -85,7 +85,9 @@ export function BrandName({
   );
 }
 
-/** Promo proposal shown when a runner selects a product of a brand that has a code. */
+/**
+ * Promo proposal of a brand that has a code: dismissible after a selection, permanent (no `onClose`) in a product sheet.
+ */
 export function BrandPromoNotice({
   promo,
   copy,
@@ -93,7 +95,7 @@ export function BrandPromoNotice({
 }: {
   promo: PublicBrandPromo;
   copy: PromoCopy;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -108,7 +110,7 @@ export function BrandPromoNotice({
 
   return (
     <div
-      role="status"
+      role={onClose ? "status" : undefined}
       className="flex flex-col gap-3 rounded-xl border border-pace-semantic-warning/40 bg-pace-semantic-warningSurface p-4 sm:flex-row sm:items-center"
     >
       <span
@@ -146,14 +148,16 @@ export function BrandPromoNotice({
         >
           {copy.open}
         </a>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={copy.close}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
-        >
-          ×
-        </button>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={copy.close}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground"
+          >
+            ×
+          </button>
+        ) : null}
       </div>
     </div>
   );
