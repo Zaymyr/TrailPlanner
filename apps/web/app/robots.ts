@@ -40,7 +40,7 @@ export default function robots(): MetadataRoute.Robots {
 
 /**
  * Manual verification checklist:
- * - Open https://<domain>/sitemap.xml -> must show XML (<urlset>).
+ * - Open https://<domain>/sitemap.xml -> must show XML (<sitemapindex>, children under /sitemaps/).
  * - curl -I https://<domain>/sitemap.xml -> HTTP 200 and Content-Type is xml.
  * - Open https://<domain>/robots.txt -> includes Sitemap line.
  * - Search Console -> submit sitemap.xml.

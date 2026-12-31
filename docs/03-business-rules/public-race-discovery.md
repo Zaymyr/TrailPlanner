@@ -125,7 +125,9 @@ related_files:
   - apps/web/app/courses/_components/DemoRaceBadge.tsx
   - apps/web/app/courses/_components/StickyEstimateBar.tsx
   - apps/web/lib/demo-race.ts
-  - apps/web/app/sitemap.ts
+  - apps/web/lib/public-sitemap.ts
+  - apps/web/app/sitemap.xml/route.ts
+  - apps/web/app/sitemaps/[section]/route.ts
   - apps/web/app/courses/_components/RaceCards.tsx
   - apps/web/app/courses/_components/LandingLinkLists.tsx
   - apps/web/app/courses/_components/CourseDiscoveryLinks.tsx
@@ -224,7 +226,7 @@ The lightweight catalog contract allowlists the parent event's canonical `race_e
 
 Each current public slug resolves to `/courses/[slug]`. A known former slug reloads the target through the same current visibility checks, emits canonical metadata for the current URL, then returns a permanent redirect. Unknown mappings and targets that are no longer public remain not found and noindex.
 
-The dynamic route returns no build-time parameters. The first request for a current or former slug generates the route through ISR, then the normal 15-minute page revalidation applies. This prevents a deployment from replaying every public race detail query and private GPX read while the sitemap continues to expose every canonical URL.
+The dynamic route returns no build-time parameters. The first request for a current or former slug generates the route through ISR, then the normal 15-minute page revalidation applies. This prevents a deployment from replaying every public race detail query and private GPX read while the sitemap continues to expose the canonical URL of every upcoming format.
 
 The lightweight `PublicRace` catalog contract contains identity, `eventId`, `editionId`, format/event image URLs, date, display location, normalized city/department/region/country labels, an allowlisted array of searchable location labels, distance, D+, slug, the format official URL, and the parent event website used by the registration CTA. Searchable labels come only from the format's two public location strings and the parent event's public location, city, department, region, and country; codes, organizer JSON and operational fields stay outside the client DTO. Since 2026-12-27 the server contract also carries the event's town-centre `latitude` / `longitude` (nullable), used on the server for the distance filter. Only the map view sends them to the browser, one pair per town. Its server-only, explicit-column service read requires `races.web_catalog_is_live`, `races.is_public`, and a live optional parent event; it deliberately does not consult mobile edition visibility or broaden direct client RLS. The separate server-only `PublicRaceDetail` repeats those web gates before reading organizer details, edition dates, ravitos, or the private GPX. It maps only the runner-facing fields required by the page and never serializes either raw organizer JSON object. In particular, the event emergency contact and `services.lastMinuteMessage` are excluded from the DTO even when present in the stored event data.
 
@@ -305,6 +307,7 @@ Every yearly edition used to be its own indexable URL (`hoka-utmb-mont-blanc-202
 - Structured data: the hub publishes the featured edition's `SportsEvent` under the edition `@id` with the hub as `url`/`mainEntityOfPage`, plus a `BreadcrumbList`. No `EventSeries`: it is an Event subtype that Google validates for `startDate`/`location` like any partial nested Event. Past featured editions keep the no-`eventStatus`/no-`Offer` rule.
 - Links: the course page breadcrumb, a « Toutes les éditions et formats de … » link, and the catalog/landing card title point to the hub. Format URLs keep their yearly slugs (follow-up: a year-free format pattern would need a format-series identity and is not attempted).
 - Resilience: event slugs are read by a separate query; if the column is missing (web deployed before the migration) hub links fall back to edition URLs and edition pages stay self-canonical.
+- Since 2026-12-31 `/sitemap.xml` is an index of four child sitemaps (`pages`, `selections`, `evenements`, `formats`, built by `lib/public-sitemap.ts`). `formats` leaves out a finished format (race date before today in France) when its event has a hub slug; the page stays online and indexable. `selections` lists only the first page of each distance, region and month selection. Undated formats and finished formats without a hub stay listed.
 - Besides race pages, the sitemap lists the tools hub (`/outils`), the public tools of `PUBLIC_TOOLS` (km-effort, trail time, cutoffs, carbs) and the embed guide of the carb calculator (`/calculateur-glucides-trail/integrer`); shared-result links (`/resultat`) and `/embed/*` widgets are `noindex` and stay out of it.
 - The Trail TST demo hub is reachable, `noindex,follow`, without `SportsEvent`, and absent from the sitemap.
 
@@ -534,7 +537,7 @@ Every `/courses` page reads the catalogue, so purging `public-races` recomputes 
 
 `/courses/evenements/[slug]/suivre` is an indexable, server-rendered summary of the public Livret supporter of an edition: programme by day, supporter points and aid stations open to supporters (allowed or restricted) per format, deduplicated access, parking and shuttle rows, and links to the full client guide (`/courses/supporter-guide/[raceId]`, still `noindex`). It reads the public `/api/supporter-guide` endpoint (never organizer preview) through `getPublicSupporterGuide`, with an ISR-compatible fetch cache of 15 minutes and the RaceBook edition cache tag, trying up to three formats among those with a public Livret (`supporterGuideFormatIds`, since 2026-12-28; the endpoint answers 404 for the others, and that answer is never cached) (calling the `no-store` service loader inside a statically regenerated page made Next.js abort with DYNAMIC_SERVER_USAGE and return 404 in production); when no format is live with an effective `supporter_guide` module the route returns 404 and is never indexed. The event page shows a « Suivre la course » link only for upcoming editions with such a guide. Follow pages are not listed in the sitemap (discovery is through the event page link) to avoid loading every guide at sitemap build.
 
-`sitemap.ts` also lists `/survol` (2026-11-22), the organizer flyover video order page ([Organizer Flyover Video Orders](flyover-video-orders.md)); its order pages `/survol/commande/<id>` are noindex and not listed. Since 2026-11-29 it also lists `/coureurs`, the indexable runner landing page reached from the home page (self-canonical, French metadata, `WebPage` + `BreadcrumbList` JSON-LD); it adds no race selection and changes no catalog rule.
+`/sitemaps/pages.xml` also lists `/survol` (2026-11-22), the organizer flyover video order page ([Organizer Flyover Video Orders](flyover-video-orders.md)); its order pages `/survol/commande/<id>` are noindex and not listed. Since 2026-11-29 it also lists `/coureurs`, the indexable runner landing page reached from the home page (self-canonical, French metadata, `WebPage` + `BreadcrumbList` JSON-LD); it adds no race selection and changes no catalog rule.
 
 `/livret-coureur` and `/livret-supporter` are static, indexable product pages for runners and for supporters (family, friends, public), listed in the sitemap and the footer; they describe only existing surfaces and route organizers to `/organisateurs`.
 

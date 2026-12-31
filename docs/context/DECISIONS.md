@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-31 — Un sitemap par type de page, sans pagination ni formats terminés
+
+**Contexte.** Google lit peu de pages : 111 fiches course et 1 page événement entre le 2 et le 31 décembre, pour 2 086 URL au sitemap. Un seul fichier ne disait pas quel type de page est indexé.
+
+**Décision.** Accord de Faustin : `/sitemap.xml` devient un index de quatre fichiers (pages, sélections, événements, formats). Les pages 2 et suivantes des sélections et les formats terminés dont l'événement a une page permanente en sortent.
+
+**Conséquence.** Les pages retirées restent en ligne et indexables. Le levier principal reste les liens depuis les sites des organisateurs. Remplace, pour les sélections, la règle « chaque page » du 2026-11-22. Détail : [public-race-discovery.md](../03-business-rules/public-race-discovery.md).
+
 ## 2026-12-31 — « Ma nutrition » devient un onglet de l'appli
 
 **Contexte.** Les produits favoris étaient rangés dans Profil > Infos perso. 159 coureurs sur 1 450 en ont choisi au moins un.

@@ -5,11 +5,14 @@ const { getAllPostMetadata, getPublicRaces } = vi.hoisted(() => ({
   getPublicRaces: vi.fn(),
 }));
 
-vi.mock('../lib/blog/posts', () => ({ getAllPostMetadata }));
-vi.mock('../lib/public-races', () => ({ getPublicRaces, PUBLIC_RACES_REVALIDATE_SECONDS: 900 }));
+vi.mock('./blog/posts', () => ({ getAllPostMetadata }));
+vi.mock('./public-races', () => ({ getPublicRaces, PUBLIC_RACES_REVALIDATE_SECONDS: 900 }));
 
-import { DEMO_EVENT_ID } from '../lib/demo-race';
-import sitemap, { revalidate } from './sitemap';
+import { GET as getSection, revalidate } from '../app/sitemaps/[section]/route';
+import { DEMO_EVENT_ID } from './demo-race';
+import { getSitemapEntries, renderSitemapIndexXml, renderSitemapXml, SITEMAP_SECTIONS } from './public-sitemap';
+
+const sitemap = async () => (await Promise.all(SITEMAP_SECTIONS.map(getSitemapEntries))).flat();
 
 const makeRace = (overrides: Record<string, unknown>) => ({
   id: String(overrides.slug),
@@ -106,7 +109,7 @@ describe('sitemap', () => {
     expect(urls.some((url) => url.endsWith('/festival-a-2026') || url.endsWith('/festival-a-2025'))).toBe(false);
   });
 
-  it('lists distance, region and month selections only from five upcoming formats, every page included', async () => {
+  it('lists distance, region and month selections only from five upcoming formats, first page only', async () => {
     getAllPostMetadata.mockResolvedValue([]);
     const upcoming = Array.from({ length: 13 }, (_, index) => makeRace({
       slug: `trail-${index}`,
@@ -121,13 +124,12 @@ describe('sitemap', () => {
 
     expect(entries).toEqual(expect.arrayContaining([
       { url: 'https://pace-yourself.com/courses/distances/trail-court', lastModified: '2026-10-22T00:00:00.000Z' },
-      { url: 'https://pace-yourself.com/courses/distances/trail-court/page/2', lastModified: '2026-10-22T00:00:00.000Z' },
       { url: 'https://pace-yourself.com/courses/regions/bretagne', lastModified: '2026-10-22T00:00:00.000Z' },
       { url: 'https://pace-yourself.com/courses/mois/mai-2027', lastModified: '2026-10-22T00:00:00.000Z' },
     ]));
     const urls = entries.map((entry) => entry.url);
     expect(urls.some((url) => url.includes('/regions/corse') || url.includes('mai-2026'))).toBe(false);
-    expect(urls).not.toContain('https://pace-yourself.com/courses/distances/trail-court/page/3');
+    expect(urls.some((url) => url.includes('/page/'))).toBe(false);
   });
 
   it('leaves the Trail TST demo event, its hub and its edition out', async () => {
@@ -155,5 +157,40 @@ describe('sitemap', () => {
     expect(urls).not.toContain('https://pace-yourself.com/courses/thin-race-13km-2027');
     expect(urls).toContain('https://pace-yourself.com/courses/rich-race-38km-2027');
     expect(urls).toContain('https://pace-yourself.com/courses/evenements/thin-event');
+  });
+
+  it('drops a finished format when its event hub is listed, keeps today, undated and hubless ones', async () => {
+    getPublicRaces.mockResolvedValue([
+      makeRace({ slug: 'fini', eventSlug: 'festival', date: '2026-11-21', elevationGainM: 500 }),
+      makeRace({ slug: 'aujourdhui', eventSlug: 'festival', date: '2026-11-22', elevationGainM: 500 }),
+      makeRace({ slug: 'sans-date', eventSlug: 'festival', date: null, elevationGainM: 500 }),
+      makeRace({ slug: 'fini-sans-hub', date: '2026-05-10', elevationGainM: 500 }),
+    ]);
+
+    expect((await getSitemapEntries('formats')).map((entry) => entry.url)).toEqual([
+      'https://pace-yourself.com/courses/aujourdhui',
+      'https://pace-yourself.com/courses/sans-date',
+      'https://pace-yourself.com/courses/fini-sans-hub',
+    ]);
+    expect((await getSitemapEntries('evenements')).map((entry) => entry.url)).toEqual([
+      'https://pace-yourself.com/courses/evenements/festival',
+    ]);
+  });
+
+  it('serves an index of the child sitemaps and escapes their URLs', async () => {
+    const index = renderSitemapIndexXml();
+    SITEMAP_SECTIONS.forEach((section) =>
+      expect(index).toContain(`<loc>https://pace-yourself.com/sitemaps/${section}.xml</loc>`));
+    expect(renderSitemapXml([{ url: 'https://a.fr/?a=1&b=2', lastModified: '2026-01-01' }]))
+      .toContain('<url><loc>https://a.fr/?a=1&amp;b=2</loc><lastmod>2026-01-01</lastmod></url>');
+  });
+
+  it('answers 404 to an unknown child and lets a failed catalogue read through', async () => {
+    const request = new Request('https://pace-yourself.com/');
+    expect((await getSection(request, { params: { section: 'autre.xml' } })).status).toBe(404);
+    const response = await getSection(request, { params: { section: 'formats.xml' } });
+    expect(response.headers.get('content-type')).toContain('application/xml');
+    getPublicRaces.mockRejectedValue(new Error('down'));
+    await expect(getSection(request, { params: { section: 'formats.xml' } })).rejects.toThrow('down');
   });
 });

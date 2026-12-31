@@ -37,7 +37,7 @@ describe("runner and organizer routing", () => {
     expect(source).toContain("<RaceBookPhoneMockup");
     expect(source).toContain("<PhoneStory views={livretDemoViews} />");
     expect(source).toContain("<PlanProfileScene copy={copy} />");
-    expect(readSource("app/sitemap.ts")).toContain('toAbsoluteUrl("/coureurs")');
+    expect(readSource("lib/public-sitemap.ts")).toContain('"/coureurs"');
   });
 
   it("speaks to organizers with vous on the event creation page", () => {
