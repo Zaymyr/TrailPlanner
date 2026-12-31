@@ -600,10 +600,6 @@ export const fr: MobileTranslations = {
     languageEn: 'English',
     personalTabLabel: 'Infos perso',
     performanceTabLabel: 'Mon plan',
-    nutritionShortcutTitle: 'Ma nutrition',
-    nutritionShortcutSubtitle: 'Tes gels, barres et boissons favoris, même sans plan de course.',
-    nutritionShortcutProducts: 'Mes produits',
-    nutritionShortcutProductsHint: 'Choisis et gère les produits que tu utilises en course.',
     planToolsTitle: 'Pour mon plan',
     planToolsSubtitle: 'Facultatif : ces réglages servent uniquement si tu crées un plan de course.',
     planToolsTraining: 'Entraînement libre',
@@ -1371,6 +1367,13 @@ Merci d'avance, et bonne préparation !
     loadError: 'Impossible de charger les courses',
   },
   nutrition: {
+    title: 'Ma nutrition',
+    favoritesTab: 'Mes produits',
+    catalogTab: 'Catalogue',
+    favoritesEmptyTitle: 'Aucun produit choisi',
+    chooseProducts: 'Choisir mes produits',
+    favoritesEmpty: 'Touche le cœur des produits que tu utilises en course. Ils te seront proposés dans tes plans.',
+    searchLabel: 'Rechercher un produit',
     createProductPremiumHint: 'La création de produits personnalisés est réservée aux abonnés Premium.',
     otherBrandsLabel: 'Autres marques',
     verifiedLabel: 'Vérifié',
@@ -1414,9 +1417,9 @@ Merci d'avance, et bonne préparation !
     plansHelpTitle: 'Ma saison',
     plansHelpBody:
       'Ta saison, de haut en bas : ta dernière course, aujourd’hui, puis les suivantes. Touche une course pour indiquer ton inscription, en faire ton objectif principal ou secondaire, ouvrir son Livret coureur ou son plan. Le cœur du catalogue en ajoute une. L’entraînement libre est dans Profil > Mon plan.',
-    nutritionHelpTitle: 'Nutrition',
+    nutritionHelpTitle: 'Ma nutrition',
     nutritionHelpBody:
-      'Garde tes produits favoris en haut, filtre le catalogue par type de carburant et ajoute tes produits personnels avec le bouton +.',
+      'Tes favoris sont dans « Mes produits ». Touche le cœur d’un produit du catalogue pour l’ajouter : il te sera proposé dans tes plans. Filtre par type et crée tes propres produits avec le bouton +.',
   },
   feedback: {
     triggerLabel: 'Reporter un bug ou envoyer un retour',

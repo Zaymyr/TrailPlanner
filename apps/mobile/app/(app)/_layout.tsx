@@ -39,7 +39,7 @@ export default function AppLayout() {
   const { locale, t } = useI18n();
   const catalogLabel = locale === 'fr' ? 'Courses' : 'Races';
   const plansTabLabel = t.plans.title;
-  const nutritionLabel = 'Nutrition';
+  const nutritionLabel = t.nutrition.title;
   const renderTabLabel = (label: string, color: string, focused: boolean) => (
     <View style={styles.tabLabelWrap}>
       {/* Shrink-wrapped to the text so the line underlines the whole label. */}
@@ -164,9 +164,8 @@ export default function AppLayout() {
         initialRouteName="catalog"
         screenOptions={({ route }) => {
         const isRootTab = ROOT_TAB_ROUTES.has(route.name);
-        // Nutrition pushed from a plan (`from=plan`): none of Courses / Mes
-        // courses / Profil would be selected, so the root bar is hidden and
-        // the screen's back action returns to the plan.
+        // Nutrition opened from a plan (`from=plan`) is a detour, not the root
+        // tab: the root bar is hidden and the back action returns to the plan.
         const nutritionFromPlan = route.name === 'nutrition'
           && (route.params as { from?: string } | undefined)?.from === 'plan';
 
@@ -217,7 +216,7 @@ export default function AppLayout() {
         }}
       />
 
-      {/* Center: My races (followed races + optional plans). Route kept as `plans`. */}
+      {/* Second: My races (followed races + optional plans). Route kept as `plans`. */}
       <Tabs.Screen
         name="plans"
         listeners={() => ({
@@ -235,6 +234,31 @@ export default function AppLayout() {
           tabBarButtonTestID: 'nav-tab-plans',
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="flag" size={size} color={color} />
+          ),
+        }}
+      />
+
+      {/* Third: favorite products and catalog. Also opened from the plan workspace
+          (`from=plan`) and the plan onboarding (`onboarding=plan`). A tab press
+          reuses the last params of its route, so it must clear that context or the
+          tab would open without its bar, or replay the guide. */}
+      <Tabs.Screen
+        name="nutrition"
+        listeners={({ navigation, route }) => ({
+          tabPress: (event) => {
+            const params = route.params as { from?: string; onboarding?: string } | undefined;
+            if (navigation.isFocused() || (!params?.from && !params?.onboarding)) return;
+
+            event.preventDefault();
+            navigation.navigate('nutrition', {});
+          },
+        })}
+        options={{
+          title: nutritionLabel,
+          tabBarLabel: ({ color, focused }) => renderTabLabel(nutritionLabel, color, focused),
+          tabBarButtonTestID: 'nav-tab-nutrition',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="nutrition" size={size} color={color} />
           ),
         }}
       />
@@ -311,13 +335,6 @@ export default function AppLayout() {
       <Tabs.Screen
         name="plan/followed/[id]"
         options={{ href: null }}
-      />
-      {/* Product catalog: no longer a root tab, reached from Profil and the plan workspace.
-          Pushed from a plan it hides the root bar (see screenOptions). Options
-          must stay a plain object: expo-router only applies `href` then. */}
-      <Tabs.Screen
-        name="nutrition"
-        options={{ href: null, title: nutritionLabel }}
       />
       <Tabs.Screen
         name="training-live"

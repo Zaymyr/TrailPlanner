@@ -614,10 +614,6 @@ export type MobileTranslations = {
     languageEn: string;
     personalTabLabel: string;
     performanceTabLabel: string;
-    nutritionShortcutTitle: string;
-    nutritionShortcutSubtitle: string;
-    nutritionShortcutProducts: string;
-    nutritionShortcutProductsHint: string;
     planToolsTitle: string;
     planToolsSubtitle: string;
     planToolsTraining: string;
@@ -1331,6 +1327,13 @@ export type MobileTranslations = {
     loadError: string;
   };
   nutrition: {
+    title: string;
+    favoritesTab: string;
+    catalogTab: string;
+    favoritesEmptyTitle: string;
+    chooseProducts: string;
+    favoritesEmpty: string;
+    searchLabel: string;
     createProductPremiumHint: string;
     otherBrandsLabel: string;
     verifiedLabel: string;

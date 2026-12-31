@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import { useFocusEffect } from 'expo-router';
 
 import { parseNonNegativeDecimalInput } from '../components/nutrition/nutritionConstants';
 import type {
@@ -88,7 +89,6 @@ export function useNutritionScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [favoritesExpanded, setFavoritesExpanded] = useState(false);
   const [catalogSearch, setCatalogSearch] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -105,8 +105,15 @@ export function useNutritionScreen() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [deletingProduct, setDeletingProduct] = useState(false);
 
+  // Whose products are on screen: the tab stays mounted, so a return refreshes them quietly.
+  const loadedUserIdRef = useRef<string | null>(null);
+  // Counts favorite changes, so a slower read never undoes a heart just touched.
+  const favoriteChangesRef = useRef(0);
+
   const fetchData = useCallback(async () => {
+    const favoriteChanges = favoriteChangesRef.current;
     setError(null);
+    if (loadedUserIdRef.current === null) setLoading(true);
 
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -115,6 +122,10 @@ export function useNutritionScreen() {
       const uid = sessionData?.session?.user?.id;
       const token = sessionData?.session?.access_token ?? null;
       setIsAdmin(resolveIsAdminFromAuthUser(sessionData?.session?.user));
+      if (!uid || uid !== loadedUserIdRef.current) {
+        loadedUserIdRef.current = null;
+        setLoading(true);
+      }
 
       if (!uid) {
         setUserId(null);
@@ -147,20 +158,29 @@ export function useNutritionScreen() {
       const nextFavorites = (favoritesResult.data as any[]).filter(
         (favorite) => favorite.products,
       ) as FavoriteRow[];
-      setFavorites(nextFavorites);
-      setFavoriteIds(new Set(nextFavorites.map((favorite) => favorite.product_id)));
+      if (favoriteChanges === favoriteChangesRef.current) {
+        setFavorites(nextFavorites);
+        setFavoriteIds(new Set(nextFavorites.map((favorite) => favorite.product_id)));
+      }
+      loadedUserIdRef.current = uid;
       setProducts((productsResult.data as Product[]) ?? []);
     } catch (fetchError) {
-      setError(fetchError instanceof Error ? fetchError.message : t.common.error);
+      // A failed refresh keeps the products already on screen.
+      if (loadedUserIdRef.current === null) {
+        setError(fetchError instanceof Error ? fetchError.message : t.common.error);
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
   }, [t.common.error]);
 
-  useEffect(() => {
-    void fetchData();
-  }, [fetchData]);
+  // Favorites also change from a plan or the onboarding: read again on every visit.
+  useFocusEffect(
+    useCallback(() => {
+      void fetchData();
+    }, [fetchData]),
+  );
 
   const handleRetry = useCallback(() => {
     setLoading(true);
@@ -255,6 +275,7 @@ export function useNutritionScreen() {
     async (productId: string, productOverride?: Product) => {
       if (!userId) return;
 
+      favoriteChangesRef.current += 1;
       if (favoriteIds.has(productId)) {
         const { error: deleteError } = await supabase
           .from('user_favorite_products')
@@ -752,7 +773,6 @@ export function useNutritionScreen() {
     products,
     favoriteIds,
     fuelFilter,
-    favoritesExpanded,
     catalogSearch,
     showCreateModal,
     creating,
@@ -773,7 +793,6 @@ export function useNutritionScreen() {
     handleRefresh,
     toggleFavorite,
     setFuelFilter,
-    setFavoritesExpanded,
     setCatalogSearch,
     setShowCreateModal,
     setNewName,

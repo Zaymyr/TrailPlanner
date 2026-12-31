@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-31 — « Ma nutrition » devient un onglet de l'appli
+
+**Contexte.** Les produits favoris étaient rangés dans Profil > Infos perso. 159 coureurs sur 1 450 en ont choisi au moins un.
+
+**Décision.** Demande de Faustin : un quatrième onglet, après Ma saison, avec deux vues, « Mes produits » et « Catalogue ». La carte « Ma nutrition » de Profil est retirée pour ne garder qu'une entrée ; le raccourci « Nutrition » d'un plan reste.
+
+**Conséquence.** Remplace la décision du 2026-12-08 sur l'accès par Profil. Changement d'interface seulement, livrable par OTA. Détail : [mobile-app.md](../01-architecture/mobile-app.md#ma-nutrition-tab-2026-12-31).
+
 ## 2026-12-29 — « Ma saison » : planifier, pas enregistrer
 
 **Contexte.** « Mes courses » listait des favoris et des plans, sans ordre ni prochaine étape. Un favori porte sur un événement, qui a presque toujours plusieurs distances.
