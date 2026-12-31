@@ -166,7 +166,7 @@ The repository uses Supabase for:
 - Storage buckets:
   - `race-gpx`: private GPX catalog/user race storage.
   - `plan-gpx`: private copied GPX per saved plan.
-  - `race-images`: public race image storage, including organizer event PNG thumbnails under `organizer-events/<eventId>/`.
+  - `race-images`: public race image storage, including organizer event WebP thumbnails under `organizer-events/<eventId>/`.
   - `product-images`: public product image storage.
   - `organizer-imports`: private temporary PDF/image uploads for organizer roadbook analysis; objects must not be retained after the analysis request.
 - Edge Functions:
@@ -325,7 +325,7 @@ For local setup, copy `apps/web/.env.example` to the ignored `apps/web/.env.loca
 - The Instagram publishing job shares `web_app_url` and `cron_secret` with the organizer cleanup: rotating `CRON_SECRET` in Vercel requires updating the Vault `cron_secret` too, or every pg_cron call answers 401. If the System User token is ever revoked, generate a new one in Meta Business Settings and replace `IG_SYSTEM_USER_TOKEN` (manual rotation).
 - Do not replace the cleanup HTTP job with direct SQL deletion. The private Storage objects must be removed before their manifest row.
 - The archived storage doc predates the image buckets.
-- Organizer event image upload is mediated by a server route and stores only PNG files in `race-images`; clients should not receive service-role credentials.
+- Organizer event image upload is mediated by a server route, which accepts PNG, JPEG, WebP or AVIF and stores only the converted WebP in `race-images`; clients should not receive service-role credentials.
 - Keep `organizer-imports` private and owner-folder-scoped. The browser can upload and make a best-effort cleanup request, but service-role cleanup in the analysis route is the mandatory deletion path.
 - `ANTHROPIC_API_KEY` is server-only. The organizer assisted import (open to organizers, 3 analyses per account per 24 h) returns a transient reviewed proposal and its model call must never receive service-role credentials. OpenAI is no longer used by the web app.
 - Do not reintroduce the Google Sign-In Expo config plugin on iOS or remove the explicit iOS block in `apps/mobile/react-native.config.js` unless the native iOS package is intentionally linked too; a half-enabled setup can crash at launch while React Native registers third-party Fabric components.

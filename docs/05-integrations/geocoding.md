@@ -267,3 +267,9 @@ The haversine formula of `apps/web/lib/geo-distance.ts` now lives in `packages/s
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The Courses tab calls the same `kind=town` contract through `apps/mobile/lib/townSearch.ts`. The town and its coordinates stay on the device: they reach neither the account nor PostHog. A change of `label`, `subtitle`, `lat` or `lng` in the response breaks installed apps.
+
+## Event cover image formats and layout (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](../03-business-rules/organizer-race-management.md). No change to this document's subject.

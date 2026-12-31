@@ -54,7 +54,7 @@ import {
   trackOrganizerRaceUpdated,
 } from "../../../lib/product-analytics";
 import { buildOrganizerCompletion, type OrganizerCompletionSummary, type OrganizerModuleId } from "./completion";
-import { ADD_FORMAT_TAB_ID, emptyProductForm, EVENT_TAB_ID, MAX_EVENT_IMAGE_SIZE_BYTES, WEBSITE_IMPORT_REQUIRED_FIELD_LABELS } from "./dashboard/constants";
+import { ADD_FORMAT_TAB_ID, emptyProductForm, EVENT_TAB_ID, MAX_THUMBNAIL_IMAGE_SIZE_BYTES, WEBSITE_IMPORT_REQUIRED_FIELD_LABELS } from "./dashboard/constants";
 import { ContextualHelp, OrganizerToast, type RacebookVisibilityState } from "./dashboard/controls";
 import { trackOrganizerFieldSearchNoResult, trackOrganizerFieldSearchSelected } from "./dashboard/field-search-analytics";
 import { buildOrganizerFieldSearch, type OrganizerFieldTarget } from "./dashboard/field-search-index";
@@ -140,8 +140,7 @@ import type {
   SupporterPointDraft,
 } from "./dashboard/types";
 
-const MAX_RACE_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
-const RACE_IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/avif"] as const;
+const THUMBNAIL_IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/webp", "image/avif"] as const;
 const MAX_UPDATE_MESSAGE_LENGTH = 280;
 const ORGANIZER_MODULE_ICON_PATHS: Record<OrganizerModuleId, string> = {
   event: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 11v5 M12 7.5h.01",
@@ -701,12 +700,12 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
     },
   });
 
-  const validateRaceImage = (file: File) => {
-    if (!RACE_IMAGE_MIME_TYPES.includes(file.type as (typeof RACE_IMAGE_MIME_TYPES)[number])) {
+  const validateThumbnailImage = (file: File) => {
+    if (!THUMBNAIL_IMAGE_MIME_TYPES.includes(file.type as (typeof THUMBNAIL_IMAGE_MIME_TYPES)[number])) {
       showToast("error", "Ajoute une image JPEG, PNG, WebP ou AVIF.");
       return false;
     }
-    if (file.size > MAX_RACE_IMAGE_SIZE_BYTES) {
+    if (file.size > MAX_THUMBNAIL_IMAGE_SIZE_BYTES) {
       showToast("error", "Image trop lourde: 5 Mo maximum.");
       return false;
     }
@@ -1966,13 +1965,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
   const uploadEventImage = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     if (!file || !isAuthenticated || !selectedEventId) return;
-    if (file.type !== "image/png") {
-      showToast("error", "Ajoute une image PNG.");
-      event.target.value = "";
-      return;
-    }
-    if (file.size > MAX_EVENT_IMAGE_SIZE_BYTES) {
-      showToast("error", "Image trop lourde: 5 Mo maximum.");
+    if (!validateThumbnailImage(file)) {
       event.target.value = "";
       return;
     }
@@ -2002,7 +1995,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
 
   const uploadRaceImageFile = async (raceId: string, file: File) => {
     if (!isAuthenticated) return null;
-    if (!validateRaceImage(file)) return null;
+    if (!validateThumbnailImage(file)) return null;
 
     setStatus("uploading");
     setError(null);
@@ -2048,7 +2041,7 @@ function OrganizerWorkspace({ requestedEventId = null, requestedImportUrl = null
   const selectNewRaceImage = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     if (!file) return;
-    if (!validateRaceImage(file)) {
+    if (!validateThumbnailImage(file)) {
       event.target.value = "";
       return;
     }

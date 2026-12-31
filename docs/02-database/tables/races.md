@@ -393,3 +393,9 @@ Day of a cutoff (2026-12-27): the web now reads the day of a cutoff in the exist
 - Migration `20261229150000_single_race_gpx_and_location_source.sql` copied the place of the 70 rows that only had `location`, without marking their Livret as modified. Six rows still have a `gpx_path` different from `gpx_storage_path` (both files exist): the canonical one is used, the other is left as is until the GPX changes.
 - `is_published` is **not** a visibility flag of the site or the app. Only the owner write policies of `races` and `race_aid_stations` read it, where `false` is required. Do not remove it without rewriting these policies, and do not add a reader.
 - No column is dropped. Control script: `supabase/tests/race_single_source_columns_checks.sql`.
+
+## Event cover image formats and layout (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](../../03-business-rules/organizer-race-management.md). No change to this document's subject.

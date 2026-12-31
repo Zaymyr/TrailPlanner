@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("../../../../components/gpx/GpxRouteMap", () => ({ GpxRouteMap: () => null }));
 
-import { FormatsEditor } from "./event-format-editors";
-import { createEmptyRaceForm } from "./helpers";
+import { EventInfoEditor, FormatsEditor } from "./event-format-editors";
+import { createEmptyEventForm, createEmptyRaceForm } from "./helpers";
 
 beforeEach(() => { vi.stubGlobal("React", React); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -39,5 +39,38 @@ describe("format date", () => {
     expect(screen.getByLabelText(/Date du format/)).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Utiliser l’édition" })[0]!);
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ raceDate: "2027-06-12" }));
+  });
+});
+
+describe("event cover image", () => {
+  it("lets the organizer pick a JPEG and hands it to the upload", () => {
+    const onUploadImage = vi.fn();
+    render(createElement(EventInfoEditor, {
+      eventForm: { ...createEmptyEventForm(), thumbnailUrl: "https://cdn.example/cover.webp" },
+      onChange: vi.fn(),
+      onUploadImage,
+      status: "idle",
+    }));
+    const input = screen.getByLabelText<HTMLInputElement>("Choisir l'image de couverture");
+    expect(input.accept.split(",")).toContain("image/jpeg");
+
+    const file = new File(["jpg"], "cover.jpg", { type: "image/jpeg" });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(onUploadImage.mock.calls[0]?.[0].target.files[0]).toBe(file);
+  });
+
+  it("clears the saved image only after confirmation", () => {
+    const onChange = vi.fn();
+    render(createElement(EventInfoEditor, {
+      eventForm: { ...createEmptyEventForm(), thumbnailUrl: "https://cdn.example/cover.webp" },
+      onChange,
+      onUploadImage: vi.fn(),
+      status: "idle",
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer l’image" }));
+    expect(onChange).toHaveBeenCalledWith({ thumbnailUrl: "" });
+    expect(screen.getByRole("button", { name: "+ Ajouter une image de couverture" })).toBeTruthy();
   });
 });

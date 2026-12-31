@@ -425,3 +425,9 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 Runners delete a plan straight in the database, so its private copy stayed in the `plan-gpx` bucket. Every day `lib/plan-gpx-cleanup.ts` asks `list_orphan_plan_gpx` for at most 50 files that are older than 7 days and referenced by no `race_plans.plan_gpx_path`, then deletes them through the Storage API. The function names nothing when no plan has a GPX (plans unreadable or being restored). The 7-day delay also covers a copy uploaded just before its plan is saved. The source bucket `race-gpx` is never touched. The database keeps no queue: a failed run is simply done again the next day.
 
 `20261229130000_clean_orphan_plan_gpx.sql` adds `list_orphan_plan_gpx(p_limit)` (`SECURITY DEFINER`, empty search path, service role only) and the daily pg_cron job `plan-gpx-cleanup` (05:07 UTC, `POST /api/cron/plan-gpx-cleanup`). Control script: `supabase/tests/orphan_plan_gpx_checks.sql`.
+
+## Event cover image formats and layout (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](organizer-race-management.md). No change to this document's subject.
