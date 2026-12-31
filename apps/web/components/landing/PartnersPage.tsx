@@ -144,10 +144,13 @@ const brandSlotByLocale: Record<Locale, { title: string; description: string; ct
   },
 };
 
-const PRODUCT_DETAIL_IMAGE_BY_LOCALE: Record<Locale, string> = {
-  fr: "/landing/partners-product-detail-fr.svg",
-  en: "/landing/partners-product-detail-en.svg",
-};
+// Current app screens as a runner sees them (« Ma nutrition » catalogue, product sheet, aid-station
+// picker), with official products only and without any promo code. 780 × 1520.
+const APP_SCREENS = [
+  "/landing/partners-app-catalogue.webp",
+  "/landing/partners-app-fiche-produit.webp",
+  "/landing/partners-app-ajout-ravito.webp",
+];
 
 const mailtoByLocale: Record<Locale, string> = {
   fr: "mailto:faustin@pace-yourself.com?subject=Referencement%20produits%20-%20%5BNom%20de%20votre%20marque%5D",
@@ -237,61 +240,6 @@ const IconCheck = (props: IconProps) => (
   </svg>
 );
 
-const productDetailShowcaseByLocale = {
-  fr: {
-    eyebrow: "DÉTAIL DU PRODUIT",
-    title: "Barre énergétique bio et vegan Mulebar 40g / Abricot Pécan",
-    subtitle: "Valeurs par unité / portion",
-    fields: [
-      { label: "Marque", value: "Mulebar" },
-      { label: "Type", value: "Barre" },
-    ],
-    metrics: [
-      { label: "Glucides", value: "22.8 g" },
-      { label: "Sodium", value: "12 mg" },
-      { label: "Calories", value: "129 kcal" },
-      { label: "Protéines", value: "2 g" },
-      { label: "Lipides", value: "2.3 g" },
-      { label: "Eau", value: "0 ml" },
-    ],
-    cta: "Acheter ce produit",
-    imageAlt: "Visuel de la barre Mulebar Abricot Pécan",
-    imageFallback: "Mulebar",
-  },
-  en: {
-    eyebrow: "PRODUCT DETAIL",
-    title: "Organic vegan Mulebar energy bar 40g / Apricot Pecan",
-    subtitle: "Values per unit / serving",
-    fields: [
-      { label: "Brand", value: "Mulebar" },
-      { label: "Type", value: "Bar" },
-    ],
-    metrics: [
-      { label: "Carbs", value: "22.8 g" },
-      { label: "Sodium", value: "12 mg" },
-      { label: "Calories", value: "129 kcal" },
-      { label: "Protein", value: "2 g" },
-      { label: "Fat", value: "2.3 g" },
-      { label: "Water", value: "0 ml" },
-    ],
-    cta: "Buy this product",
-    imageAlt: "Apricot Pecan Mulebar energy bar visual",
-    imageFallback: "Mulebar",
-  },
-} satisfies Record<
-  Locale,
-  {
-    eyebrow: string;
-    title: string;
-    subtitle: string;
-    fields: { label: string; value: string }[];
-    metrics: { label: string; value: string }[];
-    cta: string;
-    imageAlt: string;
-    imageFallback: string;
-  }
->;
-
 type ImagePlaceholderProps = {
   src: string;
   label: string;
@@ -341,27 +289,6 @@ function ImagePlaceholder({
   );
 }
 
-type ProductDetailShowcaseProps = {
-  locale: Locale;
-  className?: string;
-};
-
-function ProductDetailShowcase({ locale, className = "" }: ProductDetailShowcaseProps) {
-  const copy = productDetailShowcaseByLocale[locale];
-
-  return (
-    <ImagePlaceholder
-      src={PRODUCT_DETAIL_IMAGE_BY_LOCALE[locale]}
-      alt={copy.imageAlt}
-      label={copy.imageFallback}
-      width={800}
-      height={517}
-      className={className}
-      imageClassName="object-contain"
-    />
-  );
-}
-
 export function PartnersPage({ copy, locale }: PartnersPageProps) {
   const mailtoHref = mailtoByLocale[locale];
   const catalogBrands = catalogBrandsByLocale[locale];
@@ -381,6 +308,23 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
       Icon: IconSettings,
       title: copy.why.pillar3Title,
       description: copy.why.pillar3Description,
+    },
+  ];
+  const appearanceSteps = [
+    {
+      title: copy.appearance.step1Title,
+      description: copy.appearance.step1Description,
+      imageAlt: copy.appearance.step1ImageAlt,
+    },
+    {
+      title: copy.appearance.step2Title,
+      description: copy.appearance.step2Description,
+      imageAlt: copy.appearance.step2ImageAlt,
+    },
+    {
+      title: copy.appearance.step3Title,
+      description: copy.appearance.step3Description,
+      imageAlt: copy.appearance.step3ImageAlt,
     },
   ];
   const steps = [
@@ -529,20 +473,26 @@ export function PartnersPage({ copy, locale }: PartnersPageProps) {
           <h2 className="text-2xl font-semibold text-foreground sm:text-3xl">{copy.appearance.title}</h2>
           <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">{copy.appearance.subtitle}</p>
         </div>
-        <div className="grid gap-5 lg:grid-cols-2">
-          <ProductDetailShowcase
-            locale={locale}
-            className="aspect-[667/431] bg-muted p-3"
-          />
-          <ImagePlaceholder
-            src="/landing/partners-aid-station.jpeg"
-            alt={copy.appearance.imageAidStationLabel}
-            label={copy.appearance.imageAidStationLabel}
-            width={600}
-            height={800}
-            className="aspect-[3/4]"
-          />
-        </div>
+        <ol className="grid gap-8 md:grid-cols-3 md:gap-6">
+          {appearanceSteps.map((step, index) => (
+            <li key={step.title} className="flex flex-col gap-4">
+              <div className="space-y-1 md:min-h-28">
+                <h3 className="text-lg font-semibold text-foreground">
+                  {index + 1}. {step.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-muted-foreground">{step.description}</p>
+              </div>
+              <Image
+                src={APP_SCREENS[index]}
+                alt={step.imageAlt}
+                width={780}
+                height={1520}
+                sizes="(min-width: 768px) 320px, 300px"
+                className="mx-auto w-full max-w-[300px] rounded-[2rem] border-[6px] border-foreground/85 shadow-xl shadow-[rgba(45,80,22,0.18)] md:max-w-[320px]"
+              />
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section className="rounded-3xl border border-border bg-muted/70 p-6 shadow-inner sm:p-10">
