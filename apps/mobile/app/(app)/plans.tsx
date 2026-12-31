@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Animated, StyleSheet, View, type SectionList } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -94,6 +94,15 @@ export default function PlansScreen() {
   const { upcoming, lastPast, olderPast } = season.season;
   const isSeasonEmpty = upcoming.length === 0 && !lastPast;
   const [sheetView, setSheetView] = useState<SeasonSheetView | null>(null);
+  // « À emporter » (Ma nutrition) sends the runner here for the one answer it misses.
+  const { ask, askKey } = useLocalSearchParams<{ ask?: 'estimate' | 'distance'; askKey?: string }>();
+  useEffect(() => {
+    if (!ask || season.loading) return;
+    if (ask === 'estimate') setSheetView({ kind: 'estimate' });
+    else if (askKey) setSheetView({ kind: 'distance', key: askKey });
+    setActiveList('owned');
+    router.setParams({ ask: undefined, askKey: undefined });
+  }, [ask, askKey, router, season.loading]);
   const listRef = useRef<SectionList<PlanRow, RaceSection>>(null);
   const [openedResult, setOpenedResult] = useState<RaceResultView | null>(null);
   // iOS cannot open a sheet while the bib is still closing.

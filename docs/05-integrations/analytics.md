@@ -767,3 +767,11 @@ Never add the town, its coordinates or the typed text: they say where the runner
 <!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](../03-business-rules/organizer-race-management.md). No change to this document's subject.
+
+## « À emporter » (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`race pack opened` is emitted when a runner presses « Voir la répartition » in the mobile Nutrition tab, before navigation. Properties: `source`, `has_plan`, `race_id`. `plan created` gains the source `race_pack`. Products, quantities and ticks are never sent. Nutrition ticks are left out of the gear events (`loadRacebookGearChecks` ignores their prefix), so `racebook gear item state synced` keeps its meaning.
+
+Reading: `race pack opened` -> `premium paywall viewed` -> course checkout -> purchase verified. Rules: [Mobile app](../01-architecture/mobile-app.md#à-emporter-2026-12-31).

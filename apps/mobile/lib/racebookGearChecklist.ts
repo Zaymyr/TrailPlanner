@@ -1,3 +1,4 @@
+import { RACE_PACK_CHECK_PREFIX } from './racebookGearItemKey';
 import { supabase } from './supabase';
 
 export {
@@ -6,7 +7,7 @@ export {
   type RacebookGearGroupKey,
 } from './racebookGearItemKey';
 
-export async function loadRacebookGearChecks(raceId: string) {
+async function loadChecks(raceId: string) {
   const { data: sessionData } = await supabase.auth.getSession();
   const userId = sessionData.session?.user.id;
   if (!userId) return new Set<string>();
@@ -19,6 +20,17 @@ export async function loadRacebookGearChecks(raceId: string) {
 
   if (error) throw error;
   return new Set<string>((data ?? []).map((row: { item_key: string }) => row.item_key));
+}
+
+/** Nutrition products share the table under their own prefix; they are not gear of the Livret. */
+export async function loadRacebookGearChecks(raceId: string) {
+  const keys = [...await loadChecks(raceId)];
+  return new Set(keys.filter((key) => !key.startsWith(RACE_PACK_CHECK_PREFIX)));
+}
+
+export async function loadRacePackChecks(raceId: string) {
+  const keys = [...await loadChecks(raceId)];
+  return new Set(keys.filter((key) => key.startsWith(RACE_PACK_CHECK_PREFIX)));
 }
 
 export async function saveRacebookGearCheck(raceId: string, itemKey: string, checked: boolean) {

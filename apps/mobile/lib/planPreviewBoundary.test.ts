@@ -41,6 +41,30 @@ describe('plan preview boundary', () => {
   });
 });
 
+describe('plan preview boundary with distributed products', () => {
+  const resolve = (ids: string[]) => resolvePlanPreviewBoundary(ids.map(station), 'depart', {
+    arriveeId: 'arrivee',
+    productsDistributed: true,
+  });
+
+  it('shows the first aid station and counts the ones left to unlock', () => {
+    const result = resolve(['depart', 'r1', 'r2', 'r3', 'arrivee']);
+    expect(result.clearAidStationIndex).toBe(1);
+    expect(result.hiddenAidStationCount).toBe(2);
+    expect(result.ghostStationIndexes).toEqual([2, 3, 4]);
+  });
+
+  it('keeps the only aid station of a course hidden', () => {
+    const result = resolve(['depart', 'r1', 'arrivee']);
+    expect(result.clearAidStationIndex).toBeNull();
+    expect(result.hiddenAidStationCount).toBe(1);
+  });
+
+  it('has nothing to count without aid stations', () => {
+    expect(resolve(['depart', 'arrivee'])).toMatchObject({ clearAidStationIndex: null, hiddenAidStationCount: 0 });
+  });
+});
+
 describe('centered preview unlock', () => {
   const floating = resolveCenteredPreviewUnlockGeometry(720, 186, 64);
   const geometry = {

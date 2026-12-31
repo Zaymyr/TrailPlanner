@@ -458,6 +458,12 @@ export type MobileTranslations = {
     distributeProducts: string;
     distributeProductsPremium: string;
     distributeProductsAccessibility: string;
+    sampleTitle: string;
+    sampleBody: string;
+    sampleNeedsFavorites: string;
+    previewHiddenAidStations: string;
+    previewHiddenAidStation: string;
+    previewHiddenBody: string;
   };
   powderDoses: {
     title: string;
@@ -1341,6 +1347,23 @@ export type MobileTranslations = {
     loadError: string;
     emptyCatalogTitle: string;
     emptyCatalogDescription: string;
+    packTitle: string;
+    packChoose: string;
+    packNoneChosen: string;
+    packChosenOne: string;
+    packChosenMany: string;
+    packSeeQuantities: string;
+    packSeeDistribution: string;
+    packSeeList: string;
+    packReady: string;
+    packAllReady: string;
+    packNeedsPace: string;
+    packNeedsDistance: string;
+    packAtStart: string;
+    packAtStations: string;
+    packEditPlan: string;
+    packUnknownProduct: string;
+    packSaveFailed: string;
   };
   planForm: {
     selectRaceTitle: string;

@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2026-12-31 — « À emporter » : montrer le début de la répartition, vendre la suite
+
+**Contexte.** 20 coureurs ont un plan pour une course à venir, 2 seulement y ont mis des produits. Sans plan payant, « Répartir » ne montrait que l'offre.
+
+**Décision.** Choix de Faustin : dès qu'un coureur a des favoris, l'onglet Ma nutrition affiche gratuitement le total par produit pour la prochaine course de sa saison. « Voir la répartition » ouvre le plan avec le départ et le premier ravito déjà remplis, dans les cartes existantes ; la suite et la liste à cocher sont payantes. Sans favori, le bloc demande d'abord d'en choisir.
+
+**Conséquence.** L'aperçu gratuit de l'appli s'étend au premier ravito, sauf si la course n'en a qu'un. Rien n'est enregistré avant le déblocage, et une répartition faite par le coureur n'est jamais recalculée. Détail : [mobile-app.md](../01-architecture/mobile-app.md#à-emporter-2026-12-31).
+
 ## 2026-12-31 — Un sitemap par type de page, sans pagination ni formats terminés
 
 **Contexte.** Google lit peu de pages : 111 fiches course et 1 page événement entre le 2 et le 31 décembre, pour 2 086 URL au sitemap. Un seul fichier ne disait pas quel type de page est indexé.

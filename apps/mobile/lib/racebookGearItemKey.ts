@@ -38,3 +38,6 @@ export function countMissingRequiredRacebookGearItems(
       : missingCount + 1;
   }, 0);
 }
+
+/** Nutrition products ticked in « À emporter », stored beside the gear of the same race. */
+export const RACE_PACK_CHECK_PREFIX = 'nutrition:';

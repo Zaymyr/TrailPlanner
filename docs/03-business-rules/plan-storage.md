@@ -330,3 +330,9 @@ Visitor planner catalog course (2026-12-21): the guest planner loads `GET /api/r
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](../02-database/tables/plan-aid-stations.md)).
+
+## First distribution of a mobile plan (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+A locked mobile plan without products shows a first distribution of the favorites. It lives in memory only: no save, no draft, and `sanitize_runner_free_plan` would drop it anyway. The locked editor therefore loads the product bootstrap, which it skipped before. When the plan is unlocked in the same visit, or opened with `distribute=1` and edit rights, the distribution enters the draft and follows the normal autosave, once. Products already stored are never replaced.

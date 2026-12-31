@@ -28,6 +28,8 @@ import { FUEL_FILTERS, FUEL_TYPE_LABELS } from './nutritionConstants';
 import { NutritionCreateProductModal } from './NutritionCreateProductModal';
 import { ProductDetailModal } from './ProductDetailModal';
 import { PromoCornerBadge, PromoPill, showBrandPromoPrompt } from './BrandPromo';
+import { RacePackCard } from './RacePackCard';
+import type { RacePackController } from '../../hooks/useRacePack';
 import { useBrandPromos } from '../../hooks/useBrandPromos';
 import { useI18n } from '../../lib/i18n';
 import type { BrandPromo } from '../../lib/brandPromos';
@@ -299,6 +301,9 @@ type NutritionContentProps = {
   onCloseProductDetail: () => void;
   onUpdateProduct: (draft: ProductEditDraft) => Promise<boolean>;
   onDeleteSelectedProduct: () => void;
+  racePack: RacePackController;
+  onOpenPackDistribution: () => void;
+  onAnswerPackQuestion: () => void;
 };
 
 const NO_ROWS: CatalogListRow[] = [];
@@ -353,6 +358,9 @@ export const NutritionContent = memo(function NutritionContent({
   onCloseProductDetail,
   onUpdateProduct,
   onDeleteSelectedProduct,
+  racePack,
+  onOpenPackDistribution,
+  onAnswerPackQuestion,
 }: NutritionContentProps) {
   const copy = useI18n().t.nutrition;
   // Mounted once the products are loaded: a runner without favorites starts by choosing.
@@ -421,6 +429,20 @@ export const NutritionContent = memo(function NutritionContent({
     });
   }, []);
 
+  const showQuantities = useCallback(() => changeView('favorites'), [changeView]);
+  // The catalogue only carries the card while the runner makes a first choice.
+  const showPack = racePack.race !== null && racePack.pack?.source !== 'plan';
+  const packCard = useMemo(() => (
+    <RacePackCard
+      controller={racePack}
+      favoriteCount={favorites.length}
+      onAnswer={onAnswerPackQuestion}
+      onOpenDistribution={onOpenPackDistribution}
+      onShowQuantities={showQuantities}
+      view={view}
+    />
+  ), [favorites.length, onAnswerPackQuestion, onOpenPackDistribution, racePack, showQuantities, view]);
+
   const listHeader = useMemo(
     () => (
       <>
@@ -435,6 +457,7 @@ export const NutritionContent = memo(function NutritionContent({
           ]}
         />
 
+        {view === 'favorites' || (showCatalogHint && showPack) ? packCard : null}
         {view === 'favorites' ? (
           favoriteGroups.map((group) => (
             <View key={group.brandLabel} style={styles.brandGroup}>
@@ -468,7 +491,7 @@ export const NutritionContent = memo(function NutritionContent({
           ))
         ) : (
           <>
-            {showCatalogHint ? <Text style={styles.catalogHint}>{copy.favoritesEmpty}</Text> : null}
+            {showCatalogHint && !showPack ? <Text style={styles.catalogHint}>{copy.favoritesEmpty}</Text> : null}
             <SearchField
               containerStyle={styles.catalogSearchField}
               onChangeText={onChangeCatalogSearch}
@@ -510,7 +533,9 @@ export const NutritionContent = memo(function NutritionContent({
       onChangeFuelFilter,
       onOpenProductDetail,
       onToggleFavorite,
+      packCard,
       showCatalogHint,
+      showPack,
       userId,
       view,
       verifiedLabel,

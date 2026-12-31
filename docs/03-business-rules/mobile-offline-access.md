@@ -153,3 +153,9 @@ A season cached before the goal levels existed has no `is_secondary_goal`: it re
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 The one-time « Ma saison » popup reads its seen mark from the device. Offline, the check for existing plans and favorites fails and the generic wording (« Commencer ma saison ») is shown.
+
+## « À emporter » offline (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The Nutrition card reads the same offline plans and season as Ma saison. A plan that already has products gives its totals offline; when the course cannot be read, the card is not shown and the products stay usable. Ticks need the network and roll back with a message.
