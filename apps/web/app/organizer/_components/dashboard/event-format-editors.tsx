@@ -11,7 +11,7 @@ import { ADD_FORMAT_TAB_ID } from "./constants";
 import { formatKm } from "./helpers";
 import type { EventFormValues, GpxPreview, RaceFormat, RaceFormValues, RaceParticipationMode } from "./types";
 import { ContextualHelp, NumberField, OptionalModule, TextField } from "./controls";
-import { FieldGroup, FileField, hasSignificantDistanceMismatch, hasSuspiciousEqualElevation, isValidInstagramUrl, normalizeInstagramUrl, SelectField, SwitchRow } from "./form-kit";
+import { ConfirmDialog, FieldGroup, FileField, hasSignificantDistanceMismatch, hasSuspiciousEqualElevation, isValidInstagramUrl, normalizeInstagramUrl, SelectField, SwitchRow } from "./form-kit";
 
 const isInvalidHttpsUrl = (value: string) => {
   if (!value.trim()) return false;
@@ -67,6 +67,7 @@ export function EventInfoEditor({
   const invalidEmergencyPhone = isInvalidPhone(emergencyContact.phone ?? "");
   const [socialsOpen, setSocialsOpen] = useState(Boolean(officialWebsiteUrl || instagramUrl || facebookUrl));
   const [imageOpen, setImageOpen] = useState(Boolean(eventForm.thumbnailUrl));
+  const [confirmImageRemoval, setConfirmImageRemoval] = useState(false);
 
   return (
     <div className="grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_300px]">
@@ -210,7 +211,7 @@ export function EventInfoEditor({
       </div>
       <aside className="min-w-0 rounded-lg border border-border bg-card p-3 shadow-sm min-[900px]:sticky min-[900px]:top-3" aria-label="Médias et aperçu">
       <FieldGroup legend="Couverture" description="Illustration affichée dans le catalogue et le Livret." optional className="!block !border-t-0 !py-0">
-        <OptionalModule title="Image de couverture" addLabel="+ Ajouter une image de couverture" active={imageOpen} onAdd={() => setImageOpen(true)} onRemove={() => setImageOpen(false)}>
+        <OptionalModule title="Image de couverture" addLabel="+ Ajouter une image de couverture" active={imageOpen} onAdd={() => setImageOpen(true)} onRemove={() => (eventForm.thumbnailUrl ? setConfirmImageRemoval(true) : setImageOpen(false))}>
           <fieldset disabled={status === "uploading"} className="max-w-md">
             <FileField
               label="Choisir l'image de couverture"
@@ -223,6 +224,17 @@ export function EventInfoEditor({
           </fieldset>
         </OptionalModule>
       </FieldGroup>
+      <ConfirmDialog
+        open={confirmImageRemoval}
+        onOpenChange={setConfirmImageRemoval}
+        title="Retirer l’image de couverture ?"
+        description="Elle disparaîtra du catalogue. Un Livret coureur déjà publié la garde jusqu’à sa prochaine publication."
+        confirmLabel="Retirer l’image"
+        onConfirm={() => {
+          onChange({ thumbnailUrl: "" });
+          setImageOpen(false);
+        }}
+      />
       </aside>
     </div>
   );

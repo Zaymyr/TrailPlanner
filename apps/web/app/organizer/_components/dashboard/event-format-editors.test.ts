@@ -58,4 +58,19 @@ describe("event cover image", () => {
     fireEvent.change(input, { target: { files: [file] } });
     expect(onUploadImage.mock.calls[0]?.[0].target.files[0]).toBe(file);
   });
+
+  it("clears the saved image only after confirmation", () => {
+    const onChange = vi.fn();
+    render(createElement(EventInfoEditor, {
+      eventForm: { ...createEmptyEventForm(), thumbnailUrl: "https://cdn.example/cover.webp" },
+      onChange,
+      onUploadImage: vi.fn(),
+      status: "idle",
+    }));
+    fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer l’image" }));
+    expect(onChange).toHaveBeenCalledWith({ thumbnailUrl: "" });
+    expect(screen.getByRole("button", { name: "+ Ajouter une image de couverture" })).toBeTruthy();
+  });
 });
