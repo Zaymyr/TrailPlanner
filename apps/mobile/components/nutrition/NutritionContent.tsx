@@ -11,13 +11,14 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import { AccordionHeader, AccordionSection, AccordionTrail } from '../themed/AccordionHeader';
+import { AccordionHeader, AccordionTrail } from '../themed/AccordionHeader';
 import { Field } from '../themed/Field';
 import { Text } from '../themed/Text';
 import { DataText } from '../themed/DataText';
 import { EmptyState } from '../themed/EmptyState';
 import { IconAction } from '../themed/IconAction';
 import { StatusPill } from '../themed/StatusPill';
+import { TrailTabs } from '../themed/TrailTabs';
 import { HeartMark } from '../themed/trail/HeartMark';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { mobileComponents } from '@pace-yourself/design-system';
@@ -27,6 +28,7 @@ import { NutritionCreateProductModal } from './NutritionCreateProductModal';
 import { ProductDetailModal } from './ProductDetailModal';
 import { PromoCornerBadge, PromoPill, showBrandPromoPrompt } from './BrandPromo';
 import { useBrandPromos } from '../../hooks/useBrandPromos';
+import { useI18n } from '../../lib/i18n';
 import type { BrandPromo } from '../../lib/brandPromos';
 import type { FavoriteRow, FuelType, Product, ProductEditDraft, ProductFavoriteUsage } from './types';
 import { formatProductDisplayName } from '../../lib/productDisplayName';
@@ -249,7 +251,6 @@ type NutritionContentProps = {
   contentTopInset?: number;
   locale: 'fr' | 'en';
   isAdmin: boolean;
-  favoritesExpanded: boolean;
   favorites: FavoriteRow[];
   products: Product[];
   filteredProducts: Product[];
@@ -276,7 +277,6 @@ type NutritionContentProps = {
   refreshing: boolean;
   otherBrandsLabel: string;
   verifiedLabel: string;
-  onToggleFavorites: () => void;
   onToggleFavorite: (productId: string, productOverride?: Product) => void;
   onChangeFuelFilter: (value: FuelType | 'all') => void;
   onChangeCatalogSearch: (value: string) => void;
@@ -298,11 +298,12 @@ type NutritionContentProps = {
   onDeleteSelectedProduct: () => void;
 };
 
+const NO_ROWS: CatalogListRow[] = [];
+
 export const NutritionContent = memo(function NutritionContent({
   contentTopInset = 0,
   locale,
   isAdmin,
-  favoritesExpanded,
   favorites,
   products,
   filteredProducts,
@@ -329,7 +330,6 @@ export const NutritionContent = memo(function NutritionContent({
   refreshing,
   otherBrandsLabel,
   verifiedLabel,
-  onToggleFavorites,
   onToggleFavorite,
   onChangeFuelFilter,
   onChangeCatalogSearch,
@@ -350,6 +350,11 @@ export const NutritionContent = memo(function NutritionContent({
   onUpdateProduct,
   onDeleteSelectedProduct,
 }: NutritionContentProps) {
+  const copy = useI18n().t.nutrition;
+  // Mounted once the products are loaded: a runner without favorites starts by choosing.
+  // Two views rather than one list: a heart touched in the catalog never moves the rows below it.
+  const [view, setView] = useState<'favorites' | 'catalog'>(() => (favorites.length > 0 ? 'favorites' : 'catalog'));
+  const [showCatalogHint] = useState(favorites.length === 0);
   const [expandedCatalogBrands, setExpandedCatalogBrands] = useState<Set<string>>(() => new Set());
   const { findPromo } = useBrandPromos();
   const promptedPromoBrands = useRef(new Set<string>());
@@ -408,106 +413,101 @@ export const NutritionContent = memo(function NutritionContent({
   const listHeader = useMemo(
     () => (
       <>
-        <AccordionSection
-          accessibilityLabel={`Mes favoris (${favorites.length})`}
-          count={favorites.length}
-          expanded={favoritesExpanded}
-          onToggle={onToggleFavorites}
-          style={styles.favoritesSection}
-          title="Mes favoris"
-        >
-
-            {favorites.length === 0 ? (
-              <View style={styles.emptyFavorites}>
-                <Text style={styles.emptyFavText}>
-                  Aucun favori. Ajoute des produits depuis le catalogue ci-dessous.
-                </Text>
-              </View>
-            ) : (
-              favoriteGroups.map((group) => (
-                <View key={group.brandLabel} style={styles.brandGroup}>
-                  <View style={styles.brandHeader}>
-                    <Text style={styles.brandTitle}>
-                      {group.brandLabel}
-                    </Text>
-                    {group.items.some((favorite) => isVerifiedProduct(favorite.products)) ? (
-                      <StatusPill label={verifiedLabel} tone="success" />
-                    ) : null}
-                    {findPromo(group.brandLabel) ? <PromoPill promo={findPromo(group.brandLabel) as BrandPromo} /> : null}
-                    <View style={styles.brandHeaderActions}>
-                      <StatusPill label={String(group.items.length)} />
-                    </View>
-                  </View>
-
-                  <View style={styles.brandItems}>
-                    {group.items.map((favorite) => (
-                      <ProductCard
-                        key={favorite.product_id}
-                        isFavorite
-                        isOwnedByUser={favorite.products.created_by === userId}
-                        onPress={() => onOpenProductDetail(favorite.products)}
-                        onToggleFavorite={() => onToggleFavorite(favorite.product_id)}
-                        product={favorite.products}
-                        promo={findPromo(group.brandLabel)}
-                      />
-                    ))}
-                  </View>
-                </View>
-              ))
-            )}
-        </AccordionSection>
-
-        <View style={styles.catalogHeader}>
-          <Text style={styles.sectionTitle}>Catalogue produits</Text>
-        </View>
-
-        <Field
-          accessibilityLabel="Rechercher un produit"
-          containerStyle={styles.catalogSearchField}
-          onChangeText={onChangeCatalogSearch}
-          placeholder="Rechercher un produit..."
-          value={catalogSearch}
-          variant="search"
+        <TrailTabs
+          activeKey={view}
+          onChange={setView}
+          stretch
+          style={styles.viewTabs}
+          tabs={[
+            { key: 'favorites' as const, label: `${copy.favoritesTab} (${favorites.length})`, testID: 'nutrition-tab-favorites' },
+            { key: 'catalog' as const, label: copy.catalogTab, testID: 'nutrition-tab-catalog' },
+          ]}
         />
 
-        <View style={styles.filterBar}>
-          <ScrollView
-            contentContainerStyle={styles.filterContent}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            style={styles.filterScroll}
-          >
-            {FUEL_FILTERS.map((type) => (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityState={{ selected: fuelFilter === type }}
-                key={type}
-                activeOpacity={0.8}
-                onPress={() => onChangeFuelFilter(type)}
-                style={[styles.filterChip, fuelFilter === type && styles.filterChipActive]}
-              >
-                <Text style={[styles.filterChipText, fuelFilter === type && styles.filterChipTextActive]}>
-                  {FUEL_TYPE_LABELS[type]}
+        {view === 'favorites' ? (
+          favoriteGroups.map((group) => (
+            <View key={group.brandLabel} style={styles.brandGroup}>
+              <View style={styles.brandHeader}>
+                <Text style={styles.brandTitle}>
+                  {group.brandLabel}
                 </Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
-        </View>
+                {group.items.some((favorite) => isVerifiedProduct(favorite.products)) ? (
+                  <StatusPill label={verifiedLabel} tone="success" />
+                ) : null}
+                {findPromo(group.brandLabel) ? <PromoPill promo={findPromo(group.brandLabel) as BrandPromo} /> : null}
+                <View style={styles.brandHeaderActions}>
+                  <StatusPill label={String(group.items.length)} />
+                </View>
+              </View>
+
+              <View style={styles.brandItems}>
+                {group.items.map((favorite) => (
+                  <ProductCard
+                    key={favorite.product_id}
+                    isFavorite
+                    isOwnedByUser={favorite.products.created_by === userId}
+                    onPress={() => onOpenProductDetail(favorite.products)}
+                    onToggleFavorite={() => onToggleFavorite(favorite.product_id)}
+                    product={favorite.products}
+                    promo={findPromo(group.brandLabel)}
+                  />
+                ))}
+              </View>
+            </View>
+          ))
+        ) : (
+          <>
+            {showCatalogHint ? <Text style={styles.catalogHint}>{copy.favoritesEmpty}</Text> : null}
+            <Field
+              accessibilityLabel={copy.searchLabel}
+              containerStyle={styles.catalogSearchField}
+              onChangeText={onChangeCatalogSearch}
+              placeholder={copy.searchLabel}
+              value={catalogSearch}
+              variant="search"
+            />
+
+            <View style={styles.filterBar}>
+              <ScrollView
+                contentContainerStyle={styles.filterContent}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.filterScroll}
+              >
+                {FUEL_FILTERS.map((type) => (
+                  <TouchableOpacity
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: fuelFilter === type }}
+                    key={type}
+                    activeOpacity={0.8}
+                    onPress={() => onChangeFuelFilter(type)}
+                    style={[styles.filterChip, fuelFilter === type && styles.filterChipActive]}
+                  >
+                    <Text style={[styles.filterChipText, fuelFilter === type && styles.filterChipTextActive]}>
+                      {FUEL_TYPE_LABELS[type]}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </ScrollView>
+            </View>
+          </>
+        )}
       </>
     ),
     [
       catalogSearch,
+      copy,
       favoriteGroups,
       favorites.length,
-      favoritesExpanded,
       findPromo,
       fuelFilter,
       onChangeCatalogSearch,
       onChangeFuelFilter,
       onOpenProductDetail,
       onToggleFavorite,
-      onToggleFavorites,
+      showCatalogHint,
       userId,
+      view,
       verifiedLabel,
     ],
   );
@@ -578,7 +578,7 @@ export const NutritionContent = memo(function NutritionContent({
       <FlatList
         contentContainerStyle={[styles.content, { paddingTop: contentTopInset + 16 }]}
         contentInsetAdjustmentBehavior="never"
-        data={catalogRows}
+        data={view === 'catalog' ? catalogRows : NO_ROWS}
         extraData={favoriteIds}
         initialNumToRender={18}
         keyboardShouldPersistTaps="handled"
@@ -592,12 +592,22 @@ export const NutritionContent = memo(function NutritionContent({
           />
         }
         ListEmptyComponent={
-          <EmptyState
-            description={emptyCatalogDescription}
-            icon={<Ionicons color={Colors.brandPrimary} name="nutrition-outline" size={32} />}
-            style={styles.emptyCategory}
-            title={emptyCatalogTitle}
-          />
+          view === 'catalog' ? (
+            <EmptyState
+              description={emptyCatalogDescription}
+              icon={<Ionicons color={Colors.brandPrimary} name="nutrition-outline" size={32} />}
+              style={styles.emptyCategory}
+              title={emptyCatalogTitle}
+            />
+          ) : favorites.length === 0 ? (
+            <EmptyState
+              actionLabel={copy.chooseProducts}
+              description={copy.favoritesEmpty}
+              icon={<Ionicons color={Colors.brandPrimary} name="heart-outline" size={32} />}
+              onActionPress={() => setView('catalog')}
+              title={copy.favoritesEmptyTitle}
+            />
+          ) : null
         }
         ListHeaderComponent={listHeader}
         maxToRenderPerBatch={14}
@@ -752,16 +762,6 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 120,
   },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: Colors.brandPrimary,
-    letterSpacing: 0.5,
-    marginBottom: 12,
-  },
-  favoritesSection: {
-    marginBottom: 12,
-  },
   limitBanner: {
     backgroundColor: Colors.surfaceSecondary,
     borderRadius: 10,
@@ -776,25 +776,17 @@ const styles = StyleSheet.create({
     fontSize: 13,
     textAlign: 'center',
   },
-  emptyFavorites: {
-    backgroundColor: Colors.surfaceSecondary,
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 8,
-  },
   emptyCategory: {
     paddingVertical: 48,
   },
-  emptyFavText: {
-    color: Colors.textMuted,
-    fontSize: 14,
-    textAlign: 'center',
+  viewTabs: {
+    marginBottom: 16,
   },
-  catalogHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 14,
-    marginBottom: 8,
+  catalogHint: {
+    color: Colors.textSecondary,
+    fontSize: 14,
+    lineHeight: 20,
+    marginBottom: 12,
   },
   catalogSearchField: {
     marginBottom: 12,

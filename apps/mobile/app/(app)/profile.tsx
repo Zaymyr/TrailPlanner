@@ -563,23 +563,6 @@ export default function ProfileScreen() {
           </TutorialTarget>
         ) : null}
 
-        {activeProfileTab === 'personal' ? (
-          // Nutrition stays reachable without creating or opening a plan.
-          <ProfilePlanToolsSection
-            title={t.profile.nutritionShortcutTitle}
-            subtitle={t.profile.nutritionShortcutSubtitle}
-            rows={[
-              {
-                key: 'products',
-                icon: 'nutrition-outline',
-                label: t.profile.nutritionShortcutProducts,
-                hint: t.profile.nutritionShortcutProductsHint,
-                onPress: () => router.push('/(app)/nutrition'),
-              },
-            ]}
-          />
-        ) : null}
-
         {activeProfileTab === 'performance' && !isAnonymousAccount ? planSettingsContent : null}
 
         {activeProfileTab === 'performance' && isAnonymousAccount ? (

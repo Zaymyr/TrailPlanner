@@ -600,10 +600,6 @@ export const en: MobileTranslations = {
     languageEn: 'English',
     personalTabLabel: 'Personal',
     performanceTabLabel: 'My plan',
-    nutritionShortcutTitle: 'My nutrition',
-    nutritionShortcutSubtitle: 'Your favorite gels, bars and drinks, even without a race plan.',
-    nutritionShortcutProducts: 'My products',
-    nutritionShortcutProductsHint: 'Pick and manage the products you use on race day.',
     planToolsTitle: 'For my plan',
     planToolsSubtitle: 'Optional: these settings are only used if you create a race plan.',
     planToolsTraining: 'Free training',
@@ -1370,6 +1366,13 @@ Thank you, and good luck with the preparations!
     loadError: 'Unable to load races',
   },
   nutrition: {
+    title: 'My nutrition',
+    favoritesTab: 'My products',
+    catalogTab: 'Catalog',
+    favoritesEmptyTitle: 'No product chosen yet',
+    chooseProducts: 'Choose my products',
+    favoritesEmpty: 'Tap the heart on the products you use on race day. They will be suggested in your plans.',
+    searchLabel: 'Search for a product',
     createProductPremiumHint: 'Custom product creation is reserved for Premium subscribers.',
     otherBrandsLabel: 'Other brands',
     verifiedLabel: 'Verified',
@@ -1413,9 +1416,9 @@ Thank you, and good luck with the preparations!
     plansHelpTitle: 'My season',
     plansHelpBody:
       'Your season, from top to bottom: your last race, today, then the next ones. Tap a race to set your registration, make it your main or a secondary goal, or open its Race Book or its plan. The heart in the catalog adds one. Free training lives in Profile > My plan.',
-    nutritionHelpTitle: 'Nutrition',
+    nutritionHelpTitle: 'My nutrition',
     nutritionHelpBody:
-      'Keep favorite products at the top, filter the catalog by fuel type, and add custom products with the + button.',
+      'Your favorites are in “My products”. Tap the heart on a catalog product to add it: it will be suggested in your plans. Filter by type and create your own products with the + button.',
   },
   feedback: {
     triggerLabel: 'Report a bug or send feedback',

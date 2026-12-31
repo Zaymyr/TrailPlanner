@@ -15,8 +15,7 @@ type Row = {
 };
 
 /**
- * Entry points for tools that no longer live in the root tabs (nutrition
- * products in Infos perso, free training in Mon plan).
+ * Entry points for tools that do not live in the root tabs (free training in Mon plan).
  */
 export function ProfilePlanToolsSection({
   title,

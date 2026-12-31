@@ -24,7 +24,7 @@ import {
 
 export default function NutritionScreen() {
   const router = useRouter();
-  const { onboarding } = useLocalSearchParams<{ onboarding?: 'plan' }>();
+  const { from, onboarding } = useLocalSearchParams<{ from?: 'plan'; onboarding?: 'plan' }>();
   const [onboardingBusy, setOnboardingBusy] = useState(false);
   const insets = useSafeAreaInsets();
   const scrollY = useRef(new Animated.Value(0)).current;
@@ -46,7 +46,6 @@ export default function NutritionScreen() {
     products,
     favoriteIds,
     fuelFilter,
-    favoritesExpanded,
     catalogSearch,
     showCreateModal,
     selectedProduct,
@@ -67,7 +66,6 @@ export default function NutritionScreen() {
     handleRefresh,
     toggleFavorite,
     setFuelFilter,
-    setFavoritesExpanded,
     setCatalogSearch,
     setShowCreateModal,
     setNewName,
@@ -85,26 +83,26 @@ export default function NutritionScreen() {
     handleUpdateSelectedProduct,
     handleDeleteSelectedProduct,
   } = useNutritionScreen();
-  // Nutrition is no longer a root tab: during plan onboarding it keeps the help
-  // menu, otherwise it is a pushed screen (Profil or plan workspace) with a back action.
-  const rootHelpAction = onboarding === 'plan' ? (
+  // A root tab with its help menu, except as a detour from the plan workspace,
+  // where the root bar is hidden and a back action returns to the plan.
+  const rootHelpAction = from === 'plan' ? (
+    <IconAction
+      accessibilityLabel={t.common.back}
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/plans'))}
+      style={styles.backButton}
+      testID="nutrition-back"
+      tone="onBrand"
+      variant="back"
+    />
+  ) : (
     <RootScreenActionMenu
-      contextLabel="Nutrition"
+      contextLabel={t.nutrition.title}
       help={{
         type: 'message',
         title: t.rootActionMenu.nutritionHelpTitle,
         body: t.rootActionMenu.nutritionHelpBody,
       }}
       topInset={insets.top}
-    />
-  ) : (
-    <IconAction
-      accessibilityLabel={t.common.back}
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/(app)/profile'))}
-      style={styles.backButton}
-      testID="nutrition-back"
-      tone="onBrand"
-      variant="back"
     />
   );
 
@@ -131,7 +129,7 @@ export default function NutritionScreen() {
     setOnboardingBusy(true);
     try {
       await skipOnboardingKind('plan', 'nutrition');
-      // Nutrition is not a root tab anymore: leave the guided step to "Mes courses".
+      // Leave the guided step for "Ma saison", where the plans live.
       router.replace('/(app)/plans');
     } finally {
       setOnboardingBusy(false);
@@ -149,7 +147,7 @@ export default function NutritionScreen() {
           helpAction={rootHelpAction}
           icon="nutrition-outline"
           scrollY={scrollY}
-          title="Nutrition"
+          title={t.nutrition.title}
           topInset={insets.top}
         />
       </View>
@@ -169,7 +167,7 @@ export default function NutritionScreen() {
           helpAction={rootHelpAction}
           icon="nutrition-outline"
           scrollY={scrollY}
-          title="Nutrition"
+          title={t.nutrition.title}
           topInset={insets.top}
         />
       </View>
@@ -189,7 +187,6 @@ export default function NutritionScreen() {
         favoriteIds={favoriteIds}
         refreshing={refreshing}
         favorites={favorites}
-        favoritesExpanded={favoritesExpanded}
         filteredProducts={filteredProducts}
         fuelFilter={fuelFilter}
         isAdmin={isAdmin}
@@ -221,7 +218,6 @@ export default function NutritionScreen() {
         onOpenProductDetail={openProductDetail}
         onSubmitCreateProduct={() => void handleCreateProduct()}
         onToggleFavorite={(productId, productOverride) => void toggleFavorite(productId, productOverride)}
-        onToggleFavorites={() => setFavoritesExpanded((current) => !current)}
         onUpdateProduct={handleUpdateSelectedProduct}
         products={products}
         savingProduct={savingProduct}
@@ -241,7 +237,7 @@ export default function NutritionScreen() {
         hideProgress={quickReturn.hideProgress}
         icon="nutrition-outline"
         scrollY={scrollY}
-        title="Nutrition"
+        title={t.nutrition.title}
         topInset={insets.top}
       />
 
