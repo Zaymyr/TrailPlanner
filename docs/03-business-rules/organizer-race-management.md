@@ -1011,3 +1011,5 @@ A format cloned by `approveEditionRequest` (`apps/web/app/api/admin/organizer-cl
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 Display only for this domain. The mobile catalogue also reads `race_events.location_city`, `location_latitude` and `location_longitude` to search around a town and draw a map. No schema, RLS, visibility or write change. See [Mobile App](../01-architecture/mobile-app.md#courses-around-a-town-and-on-a-map-2026-12-29).
+
+Promo codes in the planner (2026-12-31): the product picker and product detail dialog of `ActionPlan.tsx` show a partner brand promo code when one is live ([brand_promo_codes](../02-database/tables/brand-promo-codes.md)); `locales/fr.ts` / `en.ts` only change the founder bio. No change to quantities, calculations or this document's rules.

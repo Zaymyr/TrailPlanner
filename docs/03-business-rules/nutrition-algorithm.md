@@ -574,3 +574,5 @@ The explanations around the public tool are described in [Quick Carb Calculator]
 Since 2026-12-29 `/api/plans/from-catalog` writes the aid stations of a new plan only in `race_plans.planner_values.aidStations`. The copy it also wrote to `plan_aid_stations` was never read back; the table is retired ([plan_aid_stations](../02-database/tables/plan-aid-stations.md)). The computed needs already read `planner_values`, so no result changes.
 
 Ma nutrition tab (2026-12-31): the mobile Nutrition screen is a root tab with two views, « Mes produits » (favorites) and « Catalogue ». Presentation only: favorites, targets and intake computations are unchanged. See [Mobile app](../01-architecture/mobile-app.md#ma-nutrition-tab-2026-12-31).
+
+Promo codes in the planner (2026-12-31): the product picker and product detail dialog of `ActionPlan.tsx` show a partner brand promo code when one is live ([brand_promo_codes](../02-database/tables/brand-promo-codes.md)); `locales/fr.ts` / `en.ts` only change the founder bio. No change to quantities, calculations or this document's rules.
