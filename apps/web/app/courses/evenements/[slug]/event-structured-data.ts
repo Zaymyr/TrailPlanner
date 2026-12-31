@@ -34,9 +34,8 @@ const buildEditionAddress = (edition: PublicRaceEventEdition) => {
 };
 
 /**
- * `editionUrl` names the edition entity (`@id`, referenced by the formats'
- * `superEvent`). `pageUrl` is the page publishing it: the edition page
- * itself, or the permanent event hub that features this edition.
+ * `editionUrl` names the edition entity (`@id`). `pageUrl` is the page
+ * publishing it: the edition page itself, or the permanent event hub that features this edition.
  */
 export const buildEventEditionStructuredData = (
   edition: PublicRaceEventEdition,
@@ -83,8 +82,7 @@ export const buildEventEditionStructuredData = (
       offers: { "@type": "Offer", url: edition.websiteUrl },
     } : {}),
     description: buildEventEditionDescription(edition),
-    // Each format page publishes its complete SportsEvent under this @id. A bare
-    // reference links them without Google validating a second, partial Event.
-    subEvent: edition.formats.map((format) => ({ "@id": `${siteOrigin}/courses/${format.slug}#event` })),
+    // No `subEvent`: Google reads each nested node as one more Event, even a bare `@id`, and
+    // reports its missing name, startDate and location. Every format page publishes its own.
   });
 };

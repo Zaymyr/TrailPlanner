@@ -17,7 +17,7 @@ const edition = {
 } as never;
 
 describe("event edition structured data", () => {
-  it("publishes one parent SportsEvent with factual child formats", () => {
+  it("publishes one SportsEvent, without nested references to the formats", () => {
     const data = buildEventEditionStructuredData(edition, "https://pace-yourself.com/courses/evenements/festival-des-cimes-2026");
 
     expect(data).toEqual(expect.objectContaining({
@@ -27,11 +27,10 @@ describe("event edition structured data", () => {
       location: { "@type": "Place", name: "Annecy" },
       image: ["https://pace-yourself.com/branding/social-preview-v2.png"],
     }));
-    // Bare references: Google must not validate formats as partial Events.
-    expect(data.subEvent).toEqual([
-      { "@id": "https://pace-yourself.com/courses/trail-20-km#event" },
-      { "@id": "https://pace-yourself.com/courses/trail-42-km#event" },
-    ]);
+    // Search Console counts a bare `{ "@id" }` subEvent as an Event without name, startDate or location.
+    expect(data).not.toHaveProperty("subEvent");
+    expect(JSON.stringify(data).match(/"@id"/g)).toHaveLength(1);
+    expect(JSON.stringify(data).match(/"@type":"[A-Za-z]*Event"/g)).toHaveLength(1);
     expect(buildEventEditionDescription(edition)).toContain("2 formats de 20 à 42 km");
   });
 
@@ -64,7 +63,6 @@ describe("event edition structured data", () => {
     expect(data).not.toHaveProperty("location");
     expect(data).not.toHaveProperty("offers");
     expect(serialized).not.toMatch(/price|priceCurrency|availability|postalCode/);
-    expect(data.subEvent[0]["@id"]).toBe("https://localhost:3000/courses/trail-20-km#event");
   });
 
   it("drops the scheduled status and registration offer once the edition is over", () => {
