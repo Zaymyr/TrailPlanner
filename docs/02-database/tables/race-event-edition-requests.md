@@ -202,3 +202,9 @@ The code reads and writes only `gpx_storage_path` / `gpx_sha256` for the GPX and
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 A format cloned on approval has no GPX columns until its file is copied. See [Organizer Race Management](../../03-business-rules/organizer-race-management.md#clones-no-longer-announce-a-missing-gpx-2026-12-29).
+
+## Event cover image formats and layout (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](../../03-business-rules/organizer-race-management.md). No change to this document's subject.

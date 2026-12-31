@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PUT } from "./route";
@@ -54,18 +55,24 @@ describe("/api/organizer/events/[id]/image", () => {
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it("rejects non-PNG images", async () => {
-    const response = await PUT(putRequest(new File(["jpg"], "event.jpg", { type: "image/jpeg" })), {
+  it.each([
+    ["an unsupported type", new File(["gif"], "event.gif", { type: "image/gif" }), "JPEG, PNG, WebP or AVIF"],
+    ["a JPEG that cannot be decoded", new File(["jpg"], "event.jpg", { type: "image/jpeg" }), "Invalid image file"],
+  ])("rejects %s", async (_case, file, message) => {
+    const response = await PUT(putRequest(file), {
       params: { id: eventId },
     });
     const payload = await response.json();
 
     expect(response.status).toBe(400);
-    expect(payload.message).toContain("PNG");
+    expect(payload.message).toContain(message);
     expect(vi.mocked(fetch)).not.toHaveBeenCalled();
   });
 
-  it("uploads a PNG and persists the public event thumbnail URL", async () => {
+  it.each(["png", "jpeg", "webp", "avif"] as const)("uploads a %s and persists the public event thumbnail URL", async (format) => {
+    const image = await sharp({ create: { width: 8, height: 4, channels: 3, background: "#2D5016" } })
+      .toFormat(format)
+      .toBuffer();
     const mockFetch = vi.mocked(fetch);
     mockFetch
       .mockResolvedValueOnce(new Response(null, { status: 200 }))
@@ -78,7 +85,7 @@ describe("/api/organizer/events/[id]/image", () => {
         ])
       );
 
-    const response = await PUT(putRequest(new File([validPng], "event.png", { type: "image/png" })), {
+    const response = await PUT(putRequest(new File([new Uint8Array(image)], `event.${format}`, { type: `image/${format}` })), {
       params: { id: eventId },
     });
     const payload = await response.json();

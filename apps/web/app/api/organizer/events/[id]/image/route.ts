@@ -19,7 +19,7 @@ import {
 } from "../../../../../../lib/optimized-image";
 
 const MAX_EVENT_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
-const EVENT_IMAGE_TYPE = "image/png";
+const ALLOWED_EVENT_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp", "image/avif"]);
 
 const eventImageRowSchema = z.object({
   id: z.string().uuid(),
@@ -51,15 +51,17 @@ export async function PUT(request: NextRequest, context: { params: { id?: string
   if (!formData) return jsonError("Invalid form data.", 400);
 
   const imageFile = formData.get("image");
-  if (!(imageFile instanceof File)) return jsonError("PNG image file is required.", 400);
-  if (imageFile.type !== EVENT_IMAGE_TYPE) return jsonError("Invalid image type. Use PNG.", 400);
+  if (!(imageFile instanceof File)) return jsonError("Image file is required.", 400);
+  if (!ALLOWED_EVENT_IMAGE_TYPES.has(imageFile.type)) {
+    return jsonError("Invalid image type. Use JPEG, PNG, WebP or AVIF.", 400);
+  }
   if (imageFile.size > MAX_EVENT_IMAGE_SIZE_BYTES) return jsonError("Image is too large (max 5 MB).", 400);
 
   let optimizedImage: ArrayBuffer;
   try {
     optimizedImage = await optimizeImageFile(imageFile);
   } catch (error) {
-    if (error instanceof InvalidImageError) return jsonError("Invalid PNG image file.", 400);
+    if (error instanceof InvalidImageError) return jsonError("Invalid image file.", 400);
     throw error;
   }
 

@@ -143,3 +143,9 @@ Every map drawn by `RacebookLeafletMap.tsx` (inline preview and full screen) sho
 - The credits « © OpenStreetMap · geo.api.gouv.fr · GeoNames (CC BY 4.0) » sit at the top right, away from the cards and the « Liste » button. They open in the browser; every other navigation is refused.
 - Texts reach the page as escaped JSON (`toScriptJson`) and are written with `textContent` or `aria-label`.
 - Grouping and framing come from `packages/shared/src/catalog-map.ts`, shared with `CatalogMapClient.tsx` and imported in the app through `apps/mobile/lib/catalogMapShared.ts`.
+
+## Event cover image formats and layout (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](../03-business-rules/organizer-race-management.md). No change to this document's subject.

@@ -211,29 +211,16 @@ export function EventInfoEditor({
       <aside className="min-w-0 rounded-lg border border-border bg-card p-3 shadow-sm min-[900px]:sticky min-[900px]:top-3" aria-label="Médias et aperçu">
       <FieldGroup legend="Couverture" description="Illustration affichée dans le catalogue et le Livret." optional className="!block !border-t-0 !py-0">
         <OptionalModule title="Image de couverture" addLabel="+ Ajouter une image de couverture" active={imageOpen} onAdd={() => setImageOpen(true)} onRemove={() => setImageOpen(false)}>
-        <div className="mb-4 flex items-center gap-2"><p className="text-sm text-muted-foreground">Format PNG uniquement, 5 Mo maximum.</p></div>
-        <div className="flex max-w-2xl flex-col gap-4 sm:flex-row sm:items-center">
-          {eventForm.thumbnailUrl ? (
-            <div className="h-28 w-full shrink-0 overflow-hidden rounded-lg border border-border bg-muted sm:w-56">
-              <Image src={eventForm.thumbnailUrl} alt="" width={224} height={112} sizes="224px" unoptimized className="h-full w-full object-cover" />
-            </div>
-          ) : (
-            <div className="flex h-28 w-full shrink-0 items-center justify-center rounded-lg border border-dashed border-border bg-muted px-3 text-sm text-muted-foreground sm:w-56">
-              Aucune image
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <fieldset disabled={status === "uploading"}>
-              <FileField
-                label="Choisir l'image de couverture"
-                accept="image/png"
-                value={eventForm.thumbnailUrl ? { name: fileNameFromUrl(eventForm.thumbnailUrl, "Image de couverture"), previewUrl: eventForm.thumbnailUrl } : null}
-                maxSizeLabel="PNG · 5 Mo maximum"
-                onChange={(file) => onUploadImage(toFileInputChangeEvent(file))}
-              />
-            </fieldset>
-          </div>
-        </div>
+          <fieldset disabled={status === "uploading"} className="max-w-md">
+            <FileField
+              label="Choisir l'image de couverture"
+              accept="image/png,image/jpeg,image/webp,image/avif"
+              value={eventForm.thumbnailUrl ? { name: fileNameFromUrl(eventForm.thumbnailUrl, "Image de couverture"), previewUrl: eventForm.thumbnailUrl } : null}
+              maxSizeLabel="PNG, JPEG, WebP ou AVIF · 5 Mo max"
+              previewLayout="cover"
+              onChange={(file) => onUploadImage(toFileInputChangeEvent(file))}
+            />
+          </fieldset>
         </OptionalModule>
       </FieldGroup>
       </aside>

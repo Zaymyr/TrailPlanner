@@ -761,3 +761,9 @@ Four mobile events, all sent from `catalog.tsx`:
 | `catalog map event opened` | `event_id`, `event_name` |
 
 Never add the town, its coordinates or the typed text: they say where the runner lives.
+
+## Event cover image formats and layout (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The organizer event cover accepts PNG, JPEG, WebP and AVIF and its preview is stacked in the side rail, see [Organizer Race Management](../03-business-rules/organizer-race-management.md). No change to this document's subject.
