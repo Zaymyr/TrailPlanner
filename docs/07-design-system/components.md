@@ -493,8 +493,9 @@ Rule of use: a sign (`TrailSignButton`) means "I go elsewhere", a plate (primary
   2026-11-30 (`trailVariation.bracelet` is 0); it is never pressable.
 - `Field` is a road notebook: cardboard label tab, faint IGN grid, unit as a
   cote (`unit`), green tab plus `TrailBlaze` on focus, closed-trail tape strip
-  on error, and `variant="search"` with a compass ring (`compact` gives a
-  48-point search shell; the Courses tab passes a magnifier as `leading`). State is never carried
+  on error. Every search uses `SearchField` (2026-12-31), never the raw
+  `variant="search"`: 48-point shell, magnifier, clear button once text is
+  typed; the compass ring and its 56-point shell are gone. State is never carried
   by colour alone; the input keeps a 48-point minimum height.
 - `RaceWorkspaceSwitch` (Livret / plan, 56 points, `RACE_WORKSPACE_SWITCH_HEIGHT`)
   shows the active view as a white bib pinned by two safety pins with one bold

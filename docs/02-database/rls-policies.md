@@ -384,6 +384,7 @@ Declared in `20241215030000_create_products_and_affiliate_offers.sql`, `20250902
 - Authenticated users can read live, non-archived products.
 - Anon can read live, non-archived products.
 - Users can read their own products through `created_by`.
+- Users can read an archived product they have as a favorite (`20261231120000_read_archived_favorite_products.sql`); a hidden product that is not archived stays out of this rule.
 
 `products.is_official` is catalog metadata only. It does not change who can read a row. Clients have no write policy on `products`: mutations go through service-role routes, where official products are admin-only and other products are open to their `created_by` owner or an admin.
 

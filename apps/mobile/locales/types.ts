@@ -11,6 +11,7 @@ export type MobileTranslations = {
     confirm: string;
     close: string;
     retry: string;
+    clearSearch: string;
     datePickerUnavailable: string;
     loading: string;
     error: string;

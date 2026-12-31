@@ -748,7 +748,7 @@ export function useNutritionScreen() {
 
     Alert.alert(
       'Supprimer le produit',
-      'Ce produit sera retire du catalogue et des favoris. Continuer ?',
+      "Ce produit sera retiré du catalogue et de tes favoris. Les coureurs qui l'ont en favori le gardent. Continuer ?",
       [
         { text: 'Annuler', style: 'cancel' },
         {

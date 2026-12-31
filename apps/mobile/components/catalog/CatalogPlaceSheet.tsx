@@ -9,7 +9,7 @@ import { searchTowns, TOWN_SEARCH_MIN_LENGTH, type TownSuggestion } from '../../
 import type { MobileTranslations } from '../../locales/types';
 import { ChoiceChip } from '../themed/ChoiceChip';
 import { DetailSheet } from '../themed/DetailSheet';
-import { Field } from '../themed/Field';
+import { SearchField } from '../themed/SearchField';
 import { Text } from '../themed/Text';
 import { TrailSignButton } from '../themed/TrailSignButton';
 
@@ -109,23 +109,18 @@ export function CatalogPlaceSheet({ visible, place, text, onClose, onApply }: Pr
       visible={visible}
     >
       <View style={styles.body}>
-        <Field
-          accessibilityLabel={text.placeInput}
-          autoCorrect={false}
-          leading={<Ionicons color={colors.text.tertiary} name="search" size={18} />}
+        <SearchField
           maxLength={80}
           onChangeText={(value) => {
             setQuery(value);
             setTown(null);
           }}
           placeholder={text.placeInput}
-          returnKeyType="search"
           testID="catalog-place-input"
           trailing={search.status === 'loading'
             ? <ActivityIndicator accessibilityLabel={text.placeSearching} color={colors.brand.forest} />
             : town ? <Ionicons color={colors.brand.forest} name="checkmark-circle" size={20} /> : null}
           value={query}
-          variant="search"
         />
 
         {search.towns.length > 0 ? (

@@ -114,6 +114,34 @@ const buildSlug = (name: string) => {
   return base ? `${base}-${suffix}` : `product-${suffix}`;
 };
 
+const PRODUCT_COLUMNS =
+  "id,slug,sku,name,brand,image_url,fuel_type,product_url,calories_kcal,carbs_g,sodium_mg,protein_g,fat_g,serving_size_g,created_by,is_official";
+
+/** Products removed from the catalogue that the caller still has as favorites; RLS scopes the rows. */
+const loadArchivedFavorites = async (
+  config: { supabaseUrl: string; supabaseAnonKey: string },
+  authToken: string
+) => {
+  const response = await fetch(
+    `${config.supabaseUrl}/rest/v1/user_favorite_products?select=products!inner(${PRODUCT_COLUMNS})&products.is_archived=eq.true`,
+    {
+      headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${authToken}` },
+      cache: "no-store",
+    }
+  );
+
+  // The catalogue stays usable without them.
+  if (!response.ok) {
+    console.error("Unable to fetch archived favorite products", await response.text());
+    return [];
+  }
+
+  return z
+    .array(z.object({ products: supabaseProductSchema }))
+    .parse(await response.json())
+    .map((row) => row.products);
+};
+
 export async function GET(request: NextRequest) {
   const supabaseConfig = getSupabaseAnonConfig();
 
@@ -150,10 +178,11 @@ export async function GET(request: NextRequest) {
 
   const fuelTypeQuery = fuelTypeFilter?.success ? `&fuel_type=eq.${fuelTypeFilter.data}` : "";
   const createdByQuery = createdByUserId ? `&created_by=eq.${createdByUserId}` : "";
+  const includeArchivedFavorites = Boolean(token) && request.nextUrl.searchParams.get("archivedFavorites") === "true";
 
   try {
     const response = await fetch(
-      `${supabaseConfig.supabaseUrl}/rest/v1/products?is_live=eq.true&is_archived=eq.false&select=id,slug,sku,name,brand,image_url,fuel_type,product_url,calories_kcal,carbs_g,sodium_mg,protein_g,fat_g,serving_size_g,created_by,is_official${fuelTypeQuery}${createdByQuery}&order=updated_at.desc`,
+      `${supabaseConfig.supabaseUrl}/rest/v1/products?is_live=eq.true&is_archived=eq.false&select=${PRODUCT_COLUMNS}${fuelTypeQuery}${createdByQuery}&order=updated_at.desc`,
       {
         headers: {
           apikey: supabaseConfig.supabaseAnonKey,
@@ -169,7 +198,10 @@ export async function GET(request: NextRequest) {
     }
 
     const rows = z.array(supabaseProductSchema).parse(await response.json());
-    const products = rows.map(toProduct);
+    const archivedFavorites = includeArchivedFavorites
+      ? await loadArchivedFavorites(supabaseConfig, authToken)
+      : [];
+    const products = [...rows, ...archivedFavorites].map(toProduct);
 
     return withSecurityHeaders(NextResponse.json(productResponseSchema.parse({ products })));
   } catch (error) {

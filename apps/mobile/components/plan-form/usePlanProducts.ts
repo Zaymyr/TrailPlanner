@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { PlanFormValues, PlanProduct, PlanTarget } from './contracts';
+import { addArchivedFavorites, type FavoriteProductRow } from '../../lib/archivedFavoriteProducts';
 import { applyPlanProductPowderDoses } from '../../lib/powderDosing';
 
 export type PlanProductsBootstrap = {
@@ -20,27 +21,30 @@ function buildProductMap(products: PlanProduct[]) {
   }, {});
 }
 
+const PLAN_PRODUCT_COLUMNS =
+  'id, name, brand, image_url, fuel_type, carbs_g, sodium_mg, calories_kcal, created_by, is_official, serving_size_g';
+
 export async function loadPlanProductsBootstrap(userId: string | null | undefined): Promise<PlanProductsBootstrap> {
   const [productsResult, favoriteRowsResult] = await Promise.all([
     supabase
       .from('products')
-      .select('id, name, brand, image_url, fuel_type, carbs_g, sodium_mg, calories_kcal, created_by, is_official, serving_size_g')
+      .select(PLAN_PRODUCT_COLUMNS)
       .eq('is_live', true)
       .eq('is_archived', false)
       .order('name'),
     userId
       ? supabase
           .from('user_favorite_products')
-          .select('product_id')
+          .select(`product_id, products(${PLAN_PRODUCT_COLUMNS}, is_archived)`)
           .eq('user_id', userId)
-      : Promise.resolve({ data: [] as Array<{ product_id: string }> }),
+      : Promise.resolve({ data: [] }),
   ]);
 
+  const favoriteRows = (favoriteRowsResult.data ?? []) as unknown as FavoriteProductRow[];
+
   return {
-    allProducts: (productsResult.data ?? []) as PlanProduct[],
-    favoriteProductIds: new Set(
-      ((favoriteRowsResult.data ?? []) as Array<{ product_id: string }>).map((row) => row.product_id),
-    ),
+    allProducts: addArchivedFavorites((productsResult.data ?? []) as PlanProduct[], favoriteRows),
+    favoriteProductIds: new Set(favoriteRows.map((row) => row.product_id)),
   };
 }
 

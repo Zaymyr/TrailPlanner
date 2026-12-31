@@ -322,8 +322,9 @@ async function deleteRoute(request: NextRequest, context: { params: { productId?
       return withSecurityHeaders(NextResponse.json({ message: "Unable to delete product." }, { status: 502 }));
     }
 
+    // Other runners keep it: RLS lets them read an archived product they have as a favorite.
     const favoritesResponse = await fetch(
-      `${auth.supabaseService.supabaseUrl}/rest/v1/user_favorite_products?product_id=eq.${parsedParams.data.productId}`,
+      `${auth.supabaseService.supabaseUrl}/rest/v1/user_favorite_products?product_id=eq.${parsedParams.data.productId}&user_id=eq.${auth.supabaseUser.id}`,
       {
         method: "DELETE",
         headers: {

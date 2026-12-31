@@ -48,7 +48,7 @@ import { Button } from '../../components/themed/Button';
 import { ChoiceChip } from '../../components/themed/ChoiceChip';
 import { TopoCard } from '../../components/themed/TopoCard';
 import { Cote } from '../../components/themed/Cote';
-import { Field } from '../../components/themed/Field';
+import { SearchField } from '../../components/themed/SearchField';
 import { IconAction } from '../../components/themed/IconAction';
 import { SheetHeader } from '../../components/themed/SheetHeader';
 import { FavoriteDistanceSheet, type FavoriteDistanceEvent } from '../../components/season/FavoriteDistanceSheet';
@@ -1597,11 +1597,7 @@ export default function CatalogScreen() {
   // Shown in the sticky header of the list and above the map.
   const filtersCard = (
     <View style={styles.filtersCard}>
-      <Field
-        variant="search"
-        compact
-        accessibilityLabel={t.catalog.searchPlaceholder}
-        leading={<Ionicons name="search" size={18} color={Colors.textMuted} />}
+      <SearchField
         value={nameFilter}
         onChangeText={(value) => {
           setNameFilter(value);
@@ -1609,18 +1605,6 @@ export default function CatalogScreen() {
         }}
         onSubmitEditing={captureRacebookOnboardingSearch}
         placeholder={t.catalog.searchPlaceholder}
-        returnKeyType="search"
-        trailing={nameFilter ? (
-          <TouchableOpacity
-            accessibilityLabel={locale === 'fr' ? 'Effacer la recherche' : 'Clear search'}
-            accessibilityRole="button"
-            hitSlop={8}
-            onPress={() => setNameFilter('')}
-            style={styles.clearSearchButton}
-          >
-            <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
-          </TouchableOpacity>
-        ) : null}
       />
       <ScrollView
         horizontal
@@ -2271,13 +2255,6 @@ const styles = StyleSheet.create({
   mapFilters: {
     paddingBottom: 10,
     paddingHorizontal: 16,
-  },
-  clearSearchButton: {
-    width: 40,
-    height: 40,
-    marginRight: -10,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   raceRequestButton: {
     minHeight: 44,

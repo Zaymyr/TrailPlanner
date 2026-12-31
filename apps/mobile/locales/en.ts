@@ -11,6 +11,7 @@ export const en: MobileTranslations = {
     confirm: 'Confirm',
     close: 'Close',
     retry: 'Retry',
+    clearSearch: 'Clear search',
     datePickerUnavailable: 'The date picker will be available after the next app update.',
     loading: 'Loading...',
     error: 'Off trail: something went wrong',

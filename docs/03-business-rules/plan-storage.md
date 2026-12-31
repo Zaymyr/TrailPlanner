@@ -145,6 +145,7 @@ After signup, `race_plans` is the source of truth:
 Aid station entries in `planner_values.aidStations` persist service flags:
 
 - `waterRefill: false` means the station cannot refill water.
+- A plan stores product ids, not product values. The web planner loads the catalogue plus the runner's archived favorites (`/api/products?archivedFavorites=true`), so a favorite deleted by its creator keeps its values in the plan.
 - `solidRefill: false` means the official ravito does not provide solid carb/sodium products.
 - `assistanceAllowed: false` means the runner's crew cannot hand over personal/favorite products there. Persisted runner supplies hydrate as empty at that station, but supplies with `source: "organizer"` may remain because they represent official ravito products.
 

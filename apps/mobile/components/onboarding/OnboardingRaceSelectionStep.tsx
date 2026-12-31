@@ -14,7 +14,7 @@ import type { Locale, MobileTranslations } from '../../locales/types';
 import { Colors } from '../../constants/colors';
 import { RaceEventSummaryCard } from '../race/RaceEventSummaryCard';
 import { ActionButton } from '../themed/ActionButton';
-import { Field } from '../themed/Field';
+import { SearchField } from '../themed/SearchField';
 import { SheetHeader } from '../themed/SheetHeader';
 import { StatusPill } from '../themed/StatusPill';
 import { Text } from '../themed/Text';
@@ -180,14 +180,12 @@ export function OnboardingRaceSelectionStep({
             </View>
           ) : null}
 
-          <Field
-            accessibilityLabel={copy.onboarding.raceSearchPlaceholder}
+          <SearchField
             autoCapitalize="none"
             containerStyle={styles.searchField}
             onChangeText={onChangeRaceSearch}
             placeholder={copy.onboarding.raceSearchPlaceholder}
             value={raceSearch}
-            variant="search"
           />
 
           {loadingRaces ? (

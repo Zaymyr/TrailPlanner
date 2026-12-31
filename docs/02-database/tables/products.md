@@ -49,8 +49,8 @@ related_tables:
 
 - Fuel type: enum used by allocation logic.
 - Live product: product visible to users.
-- Archived product: hidden from normal reads.
-- User product: product with `created_by` set. When its creator deletes their account, a live product stays with `created_by = null` and a non-live one is deleted.
+- Archived product: hidden from normal reads, except for the runners who have it as a favorite.
+- User product: product with `created_by` set. When its creator deletes their account, a live or archived product stays with `created_by = null` and any other one is deleted.
 - Organizer-scoped product: non-live user product created for one event/ravito context and linked through `race_aid_station_products`.
 - Official/shared catalog product: product with `is_official = true`, shown as validated official catalog data in clients.
 - Official source name: exact label from the brand site/import stored in `official_name`.
@@ -109,6 +109,7 @@ Summary:
 - Authenticated users can read live, non-archived products.
 - Anon can read live, non-archived products.
 - Users can read their own products.
+- Users can read archived products they have as a favorite (`20261231120000_read_archived_favorite_products.sql`).
 - Organizer-created products are readable by their creator through the own-product policy, but remain out of global catalog reads while `is_live = false`.
 - Organizer creation from a ravito inserts the non-live product and its `race_aid_station_products` link in one service-only database transaction; a failed link cannot leave an orphan row.
 
@@ -178,7 +179,7 @@ An update to a product referenced by an organizer ravito increments the affected
 - Brands that publish US labels (STAT) report « total carbohydrate » including fiber; official rows store `carbs_g` without fiber (EU convention used by the other brands), so subtract dietary fiber before import. Caffeine has no column and is mentioned only in the migration comment.
 - Decathlon aliases (`Décat`, `Decat`, `Decath`, and case variants) normalize to `Decathlon`. The corrective migration targets curated rows only; user products retain their stored values and use display-only casing safeguards in mobile.
 - Do not infer "official/shared" from `created_by is null`. Use `is_official`. `created_by` is owner metadata and can be null for reasons unrelated to official catalog curation.
-- User-facing product deletion archives the row (`is_live = false`, `is_archived = true`) and removes favorite links instead of physically deleting the product row.
+- User-facing product deletion archives the row (`is_live = false`, `is_archived = true`) and removes only the favorite of the person who deletes it. Other runners keep it in Ma nutrition and in their plan pickers. `/api/products?archivedFavorites=true` adds the caller's archived favorites for the web planner; the plain catalogue never lists them.
 - `buildSlug` in `app/api/products/route.ts` strips accents (NFD) before replacing non `[a-z0-9]` runs (2026-11-25), so « Énergie » gives `energie`, not `nergie`; existing slugs are unchanged.
 - Data-only product catalog migrations should use idempotent `insert ... on conflict (slug) do update` statements so nutrition corrections can be replayed safely without duplicating rows.
 - Official brand import migrations should set both `is_official = true` and `official_name`; otherwise clients may show the rows as unverified user/catalog data even when `is_live = true`.
