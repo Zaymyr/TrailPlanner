@@ -448,3 +448,9 @@ To present a new screen once to existing runners, copy `SeasonAnnouncement`: a p
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 A map needs no new screen and no store build: draw it with Leaflet in `react-native-webview`, compute in React Native, and send the result with `injectJavaScript`. `CatalogMapView.tsx` is the example. Phone position does need a store build (native module and permissions).
+
+## A block instead of a screen (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+« À emporter » is a card and a `DetailSheet` inside the Nutrition tab, not a route. To open a sheet of another tab, pass a one-shot param (`ask` on `plans.tsx`) and clear it with `router.setParams` once read; otherwise it opens again on the next visit.

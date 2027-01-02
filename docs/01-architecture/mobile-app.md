@@ -186,6 +186,9 @@ related_files:
   - apps/mobile/lib/userNotifications.test.ts
   - apps/mobile/app/(app)/nutrition.tsx
   - apps/mobile/components/nutrition/NutritionContent.tsx
+  - apps/mobile/components/nutrition/RacePackCard.tsx
+  - apps/mobile/hooks/useRacePack.ts
+  - apps/mobile/lib/racePack.ts
   - apps/mobile/app/(app)/onboarding.tsx
   - apps/mobile/components/onboarding/OnboardingIntroSteps.tsx
   - apps/mobile/components/onboarding/OnboardingProfileSteps.tsx
@@ -710,7 +713,7 @@ Profile contains a fourth, horizontally scrollable Notifications sub-tab. It rea
 
 The Livret coureur resolves an existing plan by current user and exact format on focus and again before navigation. Its visible action is `Affiner mon plan` when that plan exists and opens the workspace without a purchase gate; RaceBook no longer shows a competing large create action in that case. `RaceWorkspaceSwitch` sits below the collapsing hero for both Mon plan and Livret coureur and retains the correct safe-area/header inset as the hero contracts.
 
-For a locked free plan, the workspace begins directly with the real departure station and the first departure-to-next-station section. The remainder of the real course stays visible but is non-interactive and hidden from accessibility, using a native Android blur filter at radius 1.5 and a light veil/opacity fallback on iOS; no new native dependency is added. It remains scrollable: there is no third-ravito cutoff or automatic popup. One inline central unlock CTA, exported from `AidStationsSectionV3`, leads to the same paywall as every first-sample edit/add/split action; after it scrolls past the toolbar, the same full title, description and button card stays vertically centered. The inline slot remains in layout but becomes transparent, non-interactive and accessibility-hidden, so exactly one CTA is visible/interactive and the scroll position does not jump. The preview cannot mutate supplies or plan state. The workspace switch says `Créer mon plan` when absent and `Affiner mon plan` when owned; RaceBook removes a redundant owned-plan CTA. The RaceBook hero and plan header show normalized organizer start time, falling back to the first ordered start wave, not a manually chosen recap departure. No device validation is claimed.
+For a locked free plan, the workspace begins directly with the real departure station and the first departure-to-next-station section (and, since 2026-12-31, the first aid station once favorites are spread; see [« À emporter »](#à-emporter-2026-12-31)). The remainder of the real course stays visible but is non-interactive and hidden from accessibility, using a native Android blur filter at radius 1.5 and a light veil/opacity fallback on iOS; no new native dependency is added. It remains scrollable: there is no third-ravito cutoff or automatic popup. One inline central unlock CTA, exported from `AidStationsSectionV3`, leads to the same paywall as every first-sample edit/add/split action; after it scrolls past the toolbar, the same full title, description and button card stays vertically centered. The inline slot remains in layout but becomes transparent, non-interactive and accessibility-hidden, so exactly one CTA is visible/interactive and the scroll position does not jump. The preview cannot mutate supplies or plan state. The workspace switch says `Créer mon plan` when absent and `Affiner mon plan` when owned; RaceBook removes a redundant owned-plan CTA. The RaceBook hero and plan header show normalized organizer start time, falling back to the first ordered start wave, not a manually chosen recap departure. No device validation is claimed.
 
 The free locked Recap deliberately exposes only total estimated time and average pace, with a CTA to see the remaining statistics. Its lower passage preview keeps the real departure plus following public point names/distances, but locks every paid time; its CTA opens the same paywall. Neither CTA writes, creates a public share link, nor activates paid access. Historical detailed recap remains separately authorized.
 
@@ -1058,7 +1061,20 @@ Map credits, tile policy and page contract: [OpenStreetMap Leaflet](../05-integr
 
 The root bar is Courses, Ma saison, Ma nutrition, Profil (`nav-tab-nutrition`). The label and the header share `nutrition.title`.
 
-- Two in-page `TrailTabs`: « Mes produits (n) » lists the favorites, « Catalogue » holds the search, the type filters and the brands. A runner without favorites starts on the catalog with a one-line hint; the others start on their products. They are two views rather than one list, so touching a heart never moves the catalog rows.
+- Two in-page `TrailTabs`: « Mes produits (n) » lists the favorites, « Catalogue » holds the search, the type filters and the brands. A runner without favorites starts on the catalog, with a one-line hint or the « À emporter » card when a race is coming; the others start on their products. They are two views rather than one list, so touching a heart never moves the catalog rows.
 - The route has three entries: the root tab (help menu), the plan workspace (`from=plan`: no root bar, back action) and the plan onboarding (`onboarding=plan`: guide card). React Navigation reuses the last params of a route on a tab press, so the tab's `tabPress` listener clears them; without it the tab would open without its bar after a visit from a plan.
 - The screen stays mounted, so `useNutritionScreen` reads favorites and products again on every focus. A failed refresh keeps what is on screen, and a read that started before a heart was touched does not overwrite it.
 - JavaScript only: OTA-compatible, runtime unchanged, no schema change.
+
+## « À emporter » (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`RacePackCard` opens the root Nutrition tab with what to take for the next race of the runner's season. `useRacePack` reads plans, season and course on every focus; `lib/racePack.ts` holds the pure rules.
+
+- No race to come (or only races no plan can be made for): no card. No favorite: the card asks to choose products, in the catalog view. Unknown pace or distance: the card opens the matching question of Ma saison (`/plans?ask=estimate` or `ask=distance&askKey=…`, cleared once read).
+- The totals come from the products already in the plan when there are some. Otherwise they are the automatic distribution of the favorites over the plan, or over the values a new plan would get. Same function as the plan (`distributeFavoriteProducts`), so both show the same quantities.
+- « Voir la répartition » opens the plan with `distribute=1`, or creates it first. « Voir la liste » (products already in the plan) opens a list to tick, stored in [racebook_gear_checks](../02-database/tables/racebook-gear-checks.md).
+- Locked plan: the editor shows the first distribution without writing it. The departure and the first aid station are clear, the CTA counts the aid stations left. With a single aid station, only the departure is clear. Without favorites, « Choisir mes produits » replaces the locked button.
+- Once the plan is unlocked in the same visit, or opened with `distribute=1` and edit rights, that distribution becomes the plan's products and is autosaved, once. A plan that already has products is never recalculated.
+- The locked editor now loads the products (it skipped them before). JavaScript only: OTA-compatible, no schema change.

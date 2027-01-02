@@ -4,6 +4,10 @@ export type PreviewLimitReason = 'scroll' | 'press';
 export type PlanPreviewBoundary = {
   departureIndex: number;
   firstSectionStartIndex: number | null;
+  /** First aid station shown in clear with its products; null while it stays behind the veil. */
+  clearAidStationIndex: number | null;
+  /** Aid stations (system stations excluded) left behind the veil. */
+  hiddenAidStationCount: number;
   ghostStationIndexes: number[];
   hasGhostContent: boolean;
 };
@@ -15,18 +19,27 @@ export function getPreviewBoundaryTop(activeViewTop: number, boundaryLocalTop: n
 export function resolvePlanPreviewBoundary(
   stations: readonly PlanPreviewStation[],
   departId: string,
+  { arriveeId, productsDistributed = false }: { arriveeId?: string; productsDistributed?: boolean } = {},
 ): PlanPreviewBoundary {
   const departureIndex = stations.findIndex((station) => station.id === departId);
   const firstSectionStartIndex = departureIndex >= 0 && stations[departureIndex + 1]
     ? departureIndex
     : null;
+  const aidStationIndexes = departureIndex < 0 ? [] : stations
+    .map((_, index) => index)
+    .filter((index) => index > departureIndex && stations[index].id !== arriveeId);
+  // Once the products are spread, the first aid station shows how it works. A course with a single one
+  // keeps it hidden: nothing would be left to unlock.
+  const clearAidStationIndex = productsDistributed && aidStationIndexes.length > 1 ? aidStationIndexes[0] : null;
   const ghostStationIndexes = stations
     .map((_, index) => index)
-    .filter((index) => index !== departureIndex);
+    .filter((index) => index !== departureIndex && index !== clearAidStationIndex);
 
   return {
     departureIndex,
     firstSectionStartIndex,
+    clearAidStationIndex,
+    hiddenAidStationCount: aidStationIndexes.length - (clearAidStationIndex === null ? 0 : 1),
     ghostStationIndexes,
     hasGhostContent: ghostStationIndexes.length > 0,
   };

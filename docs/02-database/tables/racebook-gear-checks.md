@@ -15,6 +15,7 @@ related_files:
   - supabase/migrations/20260924140119_add_racebook_gear_checks.sql
   - supabase/tests/racebook_gear_checks.sql
   - apps/mobile/lib/racebookGearChecklist.ts
+  - apps/mobile/hooks/useRacePack.ts
   - apps/mobile/components/racebook/RacebookGearSection.tsx
   - apps/mobile/app/(app)/race/[id]/racebook.tsx
   - apps/mobile/lib/racebookGearAnalytics.ts
@@ -159,3 +160,9 @@ Mobile Matériel tab (2026-11-29, phone review of PR #950): the organizer's gene
 <!-- NEEDS REVIEW: 2026-12-18 — only this section and the sentences about the ravito / transport expansion and the Services rows were updated for the detail sheet; the rest of this doc was not re-read, so last_verified is not bumped. -->
 
 Secondary information and organizer free text open in a bottom sheet instead of an inline collapse: `apps/mobile/components/themed/DetailSheet.tsx` (`DetailSheet`, `DetailSheetRow`, `DetailSheetNote`, `useDetailSheetItem`). Primary information stays visible in the list; a row is pressable (discreet forward chevron) only when it has something more to show. Four lists use it, each with one sheet for the whole list: the Livret supporter Programme (animations with a description or a place; « Y aller » builds a Maps search from the place and the edition town), `RacebookServicesSection` (services with a description; directions / website / call as labelled buttons through the same `onOpenUrl`), `RacebookAidStationsSection` (ravitos with organizer details, replacing the single-open inline expansion) and `RacebookAccessSection` (parking and shuttle rows, replacing the accordions; pasted links stay in the list and in the sheet footer). Both Livrets share the three RaceBook sections. `SupporterGuideTimelineEntry` gains an optional `description` (animation entries only, `schemaVersion` still 1): `parseProgramme()` in `apps/web/lib/supporter-guide.ts` now publishes the organizer's programme description, shown in full on the web Livret supporter and in the mobile sheet. No migration, no organizer editor change, no new analytics event: `racebook aid station opened` and `racebook access detail opened` now fire on each sheet opening. The last ravito viewed remains the target passed to the plan hand-off (`targetAidStationId`), but returning to the Livret no longer reopens it.
+
+## Nutrition products (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The « À emporter » list of the mobile Nutrition tab stores its ticks here under `nutrition:<productId>:<quantity>`. The quantity is in the key, so a product is to tick again when its quantity changes; old keys stay dormant. `loadRacebookGearChecks` leaves this prefix out, so the gear list and its analytics are unchanged, and the gear reminder only counts mandatory gear keys. No schema or RLS change.

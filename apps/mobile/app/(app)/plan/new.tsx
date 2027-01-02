@@ -21,6 +21,7 @@ import { fetchRaceAidStations, fetchRaceElevationProfile } from '../../../lib/ra
 import { readFlatPaceParam } from '../../../lib/raceResult';
 import { clearUnfinishedPlanReminder } from '../../../lib/reminderNotifications';
 import { supabase } from '../../../lib/supabase';
+import { buildDefaultPlanValues, type UserPlanDefaultsProfile } from '../../../lib/defaultPlanValues';
 import { completeOnboarding } from '../../../lib/onboardingStatus';
 import { parseRunnerProfile } from '../../../lib/runnerProfile';
 import { splitLabelUnit } from '../../../lib/fieldLabel';
@@ -39,60 +40,6 @@ type RaceInfo = {
   distance_km: number;
   elevation_gain_m: number;
 };
-
-type UserPlanDefaultsProfile = {
-  water_bag_liters?: number | null;
-  comfortable_flat_pace_min_per_km?: number | null;
-  default_carbs_g_per_hour?: number | null;
-  default_water_ml_per_hour?: number | null;
-  default_sodium_mg_per_hour?: number | null;
-};
-
-function buildDefaultPlanValues(profileDefaults: UserPlanDefaultsProfile | null | undefined): PlanFormValues {
-  const nextValues: PlanFormValues = {
-    ...DEFAULT_PLAN_VALUES,
-  };
-
-  const comfortableFlatPaceMinPerKm = profileDefaults?.comfortable_flat_pace_min_per_km;
-  if (typeof profileDefaults?.water_bag_liters === 'number' && Number.isFinite(profileDefaults.water_bag_liters) && profileDefaults.water_bag_liters >= 0) nextValues.waterBagLiters = profileDefaults.water_bag_liters;
-  if (
-    typeof comfortableFlatPaceMinPerKm === 'number' &&
-    Number.isFinite(comfortableFlatPaceMinPerKm) &&
-    comfortableFlatPaceMinPerKm > 0
-  ) {
-    const totalSeconds = Math.round(comfortableFlatPaceMinPerKm * 60);
-    nextValues.paceType = 'pace';
-    nextValues.paceMinutes = Math.floor(totalSeconds / 60);
-    nextValues.paceSeconds = totalSeconds % 60;
-    nextValues.speedKph = Number((60 / comfortableFlatPaceMinPerKm).toFixed(1));
-  }
-
-  if (
-    typeof profileDefaults?.default_carbs_g_per_hour === 'number' &&
-    Number.isFinite(profileDefaults.default_carbs_g_per_hour) &&
-    profileDefaults.default_carbs_g_per_hour >= 0
-  ) {
-    nextValues.targetIntakePerHour = profileDefaults.default_carbs_g_per_hour;
-  }
-
-  if (
-    typeof profileDefaults?.default_water_ml_per_hour === 'number' &&
-    Number.isFinite(profileDefaults.default_water_ml_per_hour) &&
-    profileDefaults.default_water_ml_per_hour >= 0
-  ) {
-    nextValues.waterIntakePerHour = profileDefaults.default_water_ml_per_hour;
-  }
-
-  if (
-    typeof profileDefaults?.default_sodium_mg_per_hour === 'number' &&
-    Number.isFinite(profileDefaults.default_sodium_mg_per_hour) &&
-    profileDefaults.default_sodium_mg_per_hour >= 0
-  ) {
-    nextValues.sodiumIntakePerHour = profileDefaults.default_sodium_mg_per_hour;
-  }
-
-  return nextValues;
-}
 
 function buildPlannerValues(values: PlanFormValues) {
   return {
@@ -124,7 +71,7 @@ function buildPlannerValues(values: PlanFormValues) {
 }
 
 export default function NewPlanScreen() {
-  const { raceId, catalogRaceId, catalogEventId, onboarding, racebookTab, racebookCourseTab, targetAidStationId, flatPace } = useLocalSearchParams<{
+  const { raceId, catalogRaceId, catalogEventId, onboarding, racebookTab, racebookCourseTab, targetAidStationId, flatPace, distribute } = useLocalSearchParams<{
     raceId?: string;
     catalogRaceId?: string;
     /** The catalog event sheet that opened plan creation: leaving the guest wall reopens it. */
@@ -135,10 +82,12 @@ export default function NewPlanScreen() {
     targetAidStationId?: string;
     /** Flat pace (min/km) from the runner's last race: this plan starts from it, the profile is untouched. */
     flatPace?: string;
+    /** Set by « À emporter »: the plan opens with the favorite products already spread. */
+    distribute?: string;
   }>();
   const flatPaceMinPerKm = readFlatPaceParam(flatPace);
   const resolvedRaceId = raceId ?? catalogRaceId ?? null;
-  const planCreationSource = catalogRaceId && flatPaceMinPerKm ? 'race_result' : catalogRaceId ? 'catalog' : raceId ? 'preselected_race' : 'selector';
+  const planCreationSource = distribute === '1' ? 'race_pack' : catalogRaceId && flatPaceMinPerKm ? 'race_result' : catalogRaceId ? 'catalog' : raceId ? 'preselected_race' : 'selector';
   const router = useRouter();
   const { t } = useI18n();
   const isFocused = useIsFocused();
@@ -210,13 +159,14 @@ export default function NewPlanScreen() {
     const params = new URLSearchParams();
     if (showHelp) params.set('showHelp', '1');
     // A brand-new plan opens with the one-off summit celebration.
-    if (created && !showHelp) params.set('created', '1');
+    if (distribute === '1') params.set('distribute', '1');
+    else if (created && !showHelp) params.set('created', '1');
     if (racebookTab) params.set('racebookTab', racebookTab);
     if (racebookCourseTab) params.set('racebookCourseTab', racebookCourseTab);
     if (targetAidStationId) params.set('targetAidStationId', targetAidStationId);
     const query = params.toString();
     router.replace(`/(app)/plan/${planId}/edit${query ? `?${query}` : ''}`);
-  }, [onboarding, racebookCourseTab, racebookTab, router, targetAidStationId]);
+  }, [distribute, onboarding, racebookCourseTab, racebookTab, router, targetAidStationId]);
 
   const findExistingPlanId = useCallback(async (uid: string, raceId: string) => {
     const { data, error } = await supabase

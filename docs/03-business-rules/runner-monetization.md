@@ -12,6 +12,7 @@ related_files:
   - apps/mobile/lib/runnerLaunchAnnouncement.test.ts
   - apps/mobile/components/race-workspace/RaceWorkspaceSwitch.tsx
   - apps/mobile/lib/planPreviewBoundary.ts
+  - apps/mobile/components/nutrition/RacePackCard.tsx
   - apps/mobile/lib/planPreviewBoundary.test.ts
   - apps/web/lib/runner-access.ts
   - apps/web/lib/runner-access.test.ts
@@ -215,3 +216,9 @@ Guest Premium wall (2026-11-29): `usePremiumAccountPrompt` now shows the same br
 `QuickRaceEstimate` and `RunnerProfileStep` now read and write the last estimate inputs through `utils/quick-estimate-storage.ts` (same `runner.quickEstimate` session key and content). `/calculateur-temps-trail` writes the same key, so a visitor who continues to the planner finds the pace already filled. Offers, prices and lock rules are unchanged.
 
 Plans of races without a GPX (2026-12-27): the free preview now opens for these races too, with the same sample (departure and first aid station) and the same unlock. When the distance or the D+ is unknown, `QuickRaceEstimate` shows the reason under its button (`openPlanError`) instead of staying silent. Access, prices and unlock rules are unchanged. See [Plan Storage](plan-storage.md#catalog-plans-without-a-gpx-2026-12-27).
+
+## Mobile preview with products (2026-12-31)
+
+<!-- NEEDS REVIEW: 2026-12-31 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Free scope of a locked mobile plan, once the runner has favorites: the total per product for the next race (Nutrition tab), then the departure and the first aid station already filled, with its passage time. The rest stays veiled, and the CTA says how many aid stations are left. A race with a single aid station shows the departure only, so something is always left to unlock. The list to tick and every later aid station stay paid. Prices, access and the paywall are unchanged. See [Mobile app](../01-architecture/mobile-app.md#à-emporter-2026-12-31).

@@ -76,6 +76,7 @@ import {
   type AutoFillPreview,
   type AutoFillResult,
 } from '../lib/autoFillPreview';
+import { hasDistributedSupplies } from '../lib/distributeProducts';
 import { resolvePersonalAidStationTargetIndex } from '../lib/racebookPlanReflection';
 import { courseTerrainSegmentsOnAxis } from '../lib/courseTerrain';
 import { useCourseTerrain } from './course-terrain/useCourseTerrain';
@@ -85,6 +86,7 @@ import { resolveAidStationEdit } from '../lib/planRaceEditing';
 import {
   getPreviewReachableContentMinHeight,
   resolveCenteredPreviewUnlockGeometry,
+  resolvePlanPreviewBoundary,
   resolvePreviewUnlockPlacement,
   type PreviewLimitReason,
 } from '../lib/planPreviewBoundary';
@@ -109,6 +111,8 @@ type Props = {
   elevationProfile?: ElevationPoint[];
   compactBasicsByDefault?: boolean;
   onMissingFavoriteProducts?: () => void;
+  /** Opens the product choice from a locked plan without favorites. */
+  onChooseProducts?: () => void;
   surface?: 'plan' | 'settings';
   contentTopInset?: number;
   /** Notice rendered at the top of the scroll content (scrolls away with it). */
@@ -165,6 +169,7 @@ export default function PlanForm({
   elevationProfile = [],
   compactBasicsByDefault = false,
   onMissingFavoriteProducts,
+  onChooseProducts,
   tutorial,
   surface = 'plan',
   contentTopInset = 0,
@@ -235,8 +240,10 @@ export default function PlanForm({
     top: number;
     height: number;
   } | null>(null);
-  const hasDistributedProducts = (values.startSupplies?.length ?? 0) > 0
-    || values.aidStations.some((station) => (station.supplies?.length ?? 0) > 0);
+  const hasDistributedProducts = hasDistributedSupplies(values);
+  const hiddenAidStationCount = hasDistributedProducts
+    ? resolvePlanPreviewBoundary(values.aidStations, DEPART_ID, { arriveeId: ARRIVEE_ID, productsDistributed: true }).hiddenAidStationCount
+    : 0;
   const nutritionNeedsChanged = hasDistributedProducts && (
     values.targetIntakePerHour !== initialValues.targetIntakePerHour
     || values.waterIntakePerHour !== initialValues.waterIntakePerHour
@@ -282,8 +289,14 @@ export default function PlanForm({
     const nextInitialValues = buildInitialPlanValues(initialValues);
     setValues(nextInitialValues);
     const departureIndex = nextInitialValues.aidStations.findIndex((station) => station.id === DEPART_ID);
+    const { clearAidStationIndex } = resolvePlanPreviewBoundary(nextInitialValues.aidStations, DEPART_ID, {
+      arriveeId: ARRIVEE_ID,
+      productsDistributed: hasDistributedSupplies(nextInitialValues),
+    });
     setExpandedStations(previewMode && departureIndex >= 0
-      ? new Set([nextInitialValues.aidStations[departureIndex].id ?? String(departureIndex)])
+      ? new Set([departureIndex, clearAidStationIndex]
+          .filter((index): index is number => index !== null)
+          .map((index) => nextInitialValues.aidStations[index].id ?? String(index)))
       : new Set());
     setExpandedSections({
       course: false,
@@ -1124,6 +1137,7 @@ export default function PlanForm({
               }) === 'sticky');
             }}
             onPreviewLimitReached={requestPreviewUnlock}
+            onChooseProducts={favoriteProductIds.size === 0 ? onChooseProducts : undefined}
             tutorial={
               tutorial
                 ? {
@@ -1189,6 +1203,7 @@ export default function PlanForm({
         >
           <PreviewUnlockCta
             hidden={!previewUnlockStickyVisible}
+            hiddenAidStationCount={hiddenAidStationCount}
             locale={locale}
             onPress={() => requestPreviewUnlock('press')}
           />

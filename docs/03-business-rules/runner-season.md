@@ -8,6 +8,7 @@ related_files:
   - apps/mobile/lib/season.test.ts
   - apps/mobile/lib/seasonApi.ts
   - apps/mobile/hooks/useSeason.ts
+  - apps/mobile/lib/racePack.ts
   - apps/web/lib/season-request-link.ts
   - apps/web/app/api/admin/race-requests/link/route.ts
   - apps/web/app/admin/_components/AdminRaceRequestLinkDialog.tsx
@@ -94,3 +95,7 @@ Colours of the band (2026-12-29, after the phone test): grey for Favori (planned
 ## Presentation to returning runners (2026-12-29)
 
 A runner whose account existed before the season sees one popup at the next opening: « Mes courses devient Ma saison », three short points, and one button that opens the tab (« Voir ma saison » when a plan or a favorite exists, « Commencer ma saison » otherwise). It never comes back, whatever the way it was closed. New accounts do not see it.
+
+## Next race in the Nutrition tab (2026-12-31)
+
+« À emporter » uses the first upcoming bib a plan can be made for (`pickRacePackItem`): it has a date, is in the catalog, and has a distance, a D+ and no relay, or lacks only the answer of the runner. When the pace or the distance is missing, its button opens this tab with `ask=estimate` or `ask=distance&askKey=<bib key>`, which opens the matching sheet once.

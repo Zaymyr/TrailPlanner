@@ -158,6 +158,8 @@ type Props = {
   previewUnlockStickyVisible?: boolean;
   onPreviewBoundaryLayout?: (top: number | null, height: number) => void;
   onPreviewLimitReached?: (reason: PreviewLimitReason, placement?: PremiumPaywallPlacement) => void;
+  /** Locked plan of a runner without favorites: choosing products comes before unlocking. */
+  onChooseProducts?: () => void;
   tutorial?: {
     onTargetMeasure: (targetKey: PlanEditTutorialTargetKey, layout: LayoutRectangle) => void;
     onTargetRegisterRef: (targetKey: PlanEditTutorialTargetKey, ref: TutorialMeasurableTarget) => void;
@@ -178,6 +180,8 @@ const STATION_BLAZE_TONES: Record<CoverageSeverity, TrailBlazeTone> = {
 
 type PreviewUnlockCtaProps = {
   compact?: boolean;
+  /** Aid stations left to unlock once the products are spread; omitted before that. */
+  hiddenAidStationCount?: number;
   hidden?: boolean;
   locale: string;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -186,11 +190,16 @@ type PreviewUnlockCtaProps = {
 
 export function PreviewUnlockCta({
   compact = false,
+  hiddenAidStationCount = 0,
   hidden = false,
   locale,
   onLayout,
   onPress,
 }: PreviewUnlockCtaProps) {
+  const copy = useI18n().t.planWorkspace;
+  const sampleTitle = hiddenAidStationCount > 1
+    ? copy.previewHiddenAidStations.replace('{count}', String(hiddenAidStationCount))
+    : hiddenAidStationCount === 1 ? copy.previewHiddenAidStation : null;
   return (
     <View
       accessibilityRole="summary"
@@ -203,10 +212,10 @@ export function PreviewUnlockCta({
       {!compact ? (
         <>
           <Heading variant="h3" style={planDetailStyles.previewBoundaryTitle}>
-            {locale === 'fr' ? 'Ton plan complet est juste en dessous' : 'Your complete plan is just below'}
+            {sampleTitle ?? (locale === 'fr' ? 'Ton plan complet est juste en dessous' : 'Your complete plan is just below')}
           </Heading>
           <ThemedText tone="secondary" size="sm" style={planDetailStyles.previewBoundaryBody}>
-            {locale === 'fr'
+            {sampleTitle ? copy.previewHiddenBody : locale === 'fr'
               ? 'Débloque les ravitos, les allures détaillées et toute ta stratégie nutrition.'
               : 'Unlock every aid station, detailed pacing, and your complete nutrition strategy.'}
           </ThemedText>
@@ -307,6 +316,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   previewUnlockStickyVisible = false,
   onPreviewBoundaryLayout,
   onPreviewLimitReached,
+  onChooseProducts,
   tutorial,
 }: Props, ref) {
   const { locale, t } = useI18n();
@@ -317,8 +327,12 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   /** Last « open the plan at this station » jump, kept briefly so late card growth can re-align it. */
   const focusJumpRef = useRef<{ stationId: string; at: number } | null>(null);
   const previewBoundary = useMemo(
-    () => resolvePlanPreviewBoundary(values.aidStations, departId),
-    [departId, values.aidStations],
+    () => resolvePlanPreviewBoundary(values.aidStations, departId, {
+      arriveeId,
+      productsDistributed: (values.startSupplies?.length ?? 0) > 0
+        || values.aidStations.some((station) => (station.supplies?.length ?? 0) > 0),
+    }),
+    [arriveeId, departId, values.aidStations, values.startSupplies],
   );
   const reportPreviewBoundaryLayout = useCallback(() => {
     const local = previewBoundaryLocalRef.current;
@@ -733,13 +747,18 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
   function renderStationsView() {
     // Short visible label so the plate stays on one line; screen readers keep the full sentence.
     const autoFillLabel = t.planWorkspace.distributeProductsAccessibility;
+    // Locked plan: a first distribution is already shown, so there is nothing left to press here.
+    const sampleShown = previewMode && hasAnyDistributedProducts;
+    const chooseProducts = previewMode && !sampleShown ? onChooseProducts : undefined;
     const clearElements: ReactElement[] = [
       <View key="nutrition-preparation" style={planDetailStyles.nutritionPreparation}>
         <Heading variant="h3" style={planDetailStyles.nutritionPreparationTitle}>
-          {locale === 'fr' ? 'Préparer ma nutrition' : 'Prepare my nutrition'}
+          {sampleShown
+            ? t.planWorkspace.sampleTitle
+            : locale === 'fr' ? 'Préparer ma nutrition' : 'Prepare my nutrition'}
         </Heading>
         <ThemedText tone="secondary" size="sm">
-          {locale === 'fr'
+          {sampleShown ? t.planWorkspace.sampleBody : chooseProducts ? t.planWorkspace.sampleNeedsFavorites : locale === 'fr'
             ? 'Répartis tes produits favoris selon tes besoins et les caractéristiques du parcours.'
             : 'Distribute your favorite products according to your needs and the course profile.'}
         </ThemedText>
@@ -751,7 +770,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             </Text>
           </TouchableOpacity>
         ) : null}
-        <TutorialTarget
+        {sampleShown ? null : <TutorialTarget
           onMeasure={tutorial?.onTargetMeasure ?? (() => undefined)}
           onRegisterRef={tutorial?.onTargetRegisterRef}
           targetKey="autoFill"
@@ -762,21 +781,21 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
             premium-gated variant is a ticket with the lock in its stub.
           */}
           <ActionButton
-            accessibilityLabel={autoFillLabel}
+            accessibilityLabel={chooseProducts ? t.nutrition.chooseProducts : autoFillLabel}
             fullWidth
             isLoading={isAutoFilling}
             leading={(
               <Ionicons
                 color={previewMode ? colors.trail.ticketInk : colors.text.inverse}
-                name={previewMode ? 'lock-closed' : 'sparkles'}
+                name={chooseProducts ? 'heart-outline' : previewMode ? 'lock-closed' : 'sparkles'}
                 size={16}
               />
             )}
-            onPress={fillSuppliesAuto}
+            onPress={chooseProducts ?? fillSuppliesAuto}
             textStyle={planDetailStyles.nutritionPreparationButtonText}
             variant={previewMode ? 'secondary' : 'primary'}
           >
-            {previewMode ? t.planWorkspace.distributeProductsPremium : t.planWorkspace.distributeProducts}
+            {chooseProducts ? t.nutrition.chooseProducts : previewMode ? t.planWorkspace.distributeProductsPremium : t.planWorkspace.distributeProducts}
           </ActionButton>
           {isAutoFilling ? (
             <ThemedText
@@ -788,13 +807,16 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
               {autoFillLoadingMessage}
             </ThemedText>
           ) : null}
-        </TutorialTarget>
+        </TutorialTarget>}
       </View>,
     ];
     const ghostElements: ReactElement[] = [];
 
     values.aidStations.forEach((station, index) => {
-      const targetElements = previewMode && index !== previewBoundary.departureIndex
+      const isClear = !previewMode
+        || index === previewBoundary.departureIndex
+        || index === previewBoundary.clearAidStationIndex;
+      const targetElements = !isClear
         ? ghostElements
         : clearElements;
       const isDepart = station.id === departId;
@@ -904,7 +926,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
         card = (
           <Pressable
             key={stationKey}
-            {...(!previewMode ? { onPress: () => toggleStation(stationKey) } : {})}
+            {...(isClear ? { onPress: () => toggleStation(stationKey) } : {})}
             style={[
               styles.stationCard,
               planDetailStyles.stationCard,
@@ -953,7 +975,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
               >
                 <Ionicons name="trash-outline" size={16} color={colors.text.secondary} />
               </TouchableOpacity> : null}
-              </> : (
+              </> : isClear ? null : (
                 <View style={styles.headerIconBtn}>
                   <Ionicons name="create-outline" size={16} color={colors.text.secondary} />
                   {!isLinkedRace ? <Ionicons name="trash-outline" size={16} color={colors.text.secondary} /> : null}
@@ -1335,6 +1357,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
       <PreviewUnlockCta
         key={`preview-boundary-${mode}`}
         hidden={previewUnlockStickyVisible}
+        hiddenAidStationCount={hasAnyDistributedProducts ? previewBoundary.hiddenAidStationCount : 0}
         onLayout={(event) => {
           previewBoundaryLocalRef.current = {
             top: event.nativeEvent.layout.y,
@@ -1376,6 +1399,7 @@ export const AidStationsSectionV3 = forwardRef<AidStationsSectionHandle, Props>(
     reportPreviewBoundaryLayout,
     onPreviewBoundaryLayout,
     onPreviewLimitReached,
+    onChooseProducts,
     previewUnlockStickyVisible,
     fillSuppliesAuto,
     isAutoFilling,

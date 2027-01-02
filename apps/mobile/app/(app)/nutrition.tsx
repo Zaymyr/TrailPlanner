@@ -13,7 +13,9 @@ import {
 } from '../../components/navigation/RootCollapsibleHeader';
 import { Colors } from '../../constants/colors';
 import { useNutritionScreen } from '../../hooks/useNutritionScreen';
+import { useRacePack } from '../../hooks/useRacePack';
 import { useQuickReturnHeader } from '../../hooks/useQuickReturnHeader';
+import { captureAnalyticsEvent } from '../../lib/posthog';
 import { useI18n } from '../../lib/i18n';
 import { OnboardingGuideCard } from '../../components/onboarding/OnboardingGuideCard';
 import {
@@ -89,6 +91,23 @@ export default function NutritionScreen() {
     handleUpdateSelectedProduct,
     handleDeleteSelectedProduct,
   } = useNutritionScreen();
+  // Only on the tab itself: opened from a plan or the onboarding, this screen serves that plan.
+  const racePack = useRacePack({ enabled: !from && !onboarding && userId !== null, products, favorites });
+  const packRace = racePack.race;
+  const packSource = racePack.pack?.source ?? null;
+  const handleOpenPackDistribution = useCallback(() => {
+    if (!packRace) return;
+    captureAnalyticsEvent('race pack opened', { source: packSource, has_plan: packRace.planId !== null, race_id: packRace.raceId });
+    if (packRace.planId) router.push(`/(app)/plan/${packRace.planId}/edit?distribute=1`);
+    else if (packRace.raceId) router.push(`/(app)/plan/new?catalogRaceId=${packRace.raceId}&distribute=1`);
+  }, [packRace, packSource, router]);
+  const handleAnswerPackQuestion = useCallback(() => {
+    if (!packRace?.missing) return;
+    router.navigate({
+      pathname: '/(app)/plans',
+      params: packRace.missing === 'pace' ? { ask: 'estimate' } : { ask: 'distance', askKey: packRace.key },
+    });
+  }, [packRace, router]);
   // A root tab with its help menu, except as a detour from the plan workspace,
   // where the root bar is hidden and a back action returns to the plan.
   const rootHelpAction = from === 'plan' ? (
@@ -221,6 +240,9 @@ export default function NutritionScreen() {
         onScroll={quickReturn.onScroll}
         onViewChange={handleViewChange}
         onCloseProductDetail={closeProductDetail}
+        racePack={racePack}
+        onOpenPackDistribution={handleOpenPackDistribution}
+        onAnswerPackQuestion={handleAnswerPackQuestion}
         onDeleteSelectedProduct={handleDeleteSelectedProduct}
         onOpenProductDetail={openProductDetail}
         onSubmitCreateProduct={() => void handleCreateProduct()}

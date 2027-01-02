@@ -97,6 +97,8 @@ import { synchronizePlanShareIfFollowed } from '../../../../lib/planShareLinks';
 import { formatAveragePace, normalizePlanWorkspaceTab, resolvePlanElevationLoss, type PlanWorkspaceTab } from '../../../../lib/planWorkspace';
 import { formatDistance, formatElevation } from '../../../../lib/displayFormat';
 import { fetchWithTimeout } from '../../../../lib/fetchWithTimeout';
+import { distributeFavoriteProducts, hasDistributedSupplies } from '../../../../lib/distributeProducts';
+import { buildInitialPlanValues } from '../../../../components/plan-form/helpers';
 import { isPlanSourceRevisionPending } from '../../../../lib/planSourceRevision';
 import {
   buildPersistedPlannerValues,
@@ -206,7 +208,7 @@ const PLAN_LOAD_TIMEOUT_MS = 20_000;
 const PLAN_ACCESS_TIMEOUT_MS = 6_000;
 
 export default function EditPlanScreen() {
-  const { id, showHelp, created, tab, share, racebookTab, racebookCourseTab, targetAidStationId, planWarmStartToken } = useLocalSearchParams<{
+  const { id, showHelp, created, tab, share, racebookTab, racebookCourseTab, targetAidStationId, planWarmStartToken, distribute } = useLocalSearchParams<{
     id: string;
     showHelp?: string;
     created?: string;
@@ -216,6 +218,8 @@ export default function EditPlanScreen() {
     racebookCourseTab?: string;
     targetAidStationId?: string;
     planWarmStartToken?: string;
+    /** Opened from « À emporter »: an empty plan gets its first distribution at once. */
+    distribute?: string;
   }>();
   const { locale, t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -338,6 +342,8 @@ export default function EditPlanScreen() {
   const [accessCheckedPlanId, setAccessCheckedPlanId] = useState<string | null>(null);
   const [planUnlockBadge, setPlanUnlockBadge] = useState<RunnerPlanUnlockBadge | null>(null);
   const [runnerAccessError, setRunnerAccessError] = useState(false);
+  /** Locked plan whose sample was shown in this visit: unlocking it keeps those products. */
+  const [sampledPlanId, setSampledPlanId] = useState<string | null>(null);
   const [previewPaywallVisible, setPreviewPaywallVisible] = useState(false);
   const [previewPaywallPlacement, setPreviewPaywallPlacement] = useState<PremiumPaywallPlacement>('feature_gate');
   const latestDraftRef = useRef<PlanFormValues | null>(initialWarmStartDraft?.values ?? null);
@@ -692,9 +698,8 @@ export default function EditPlanScreen() {
     if (isStaleLoad()) return;
     setPlanCanEdit(nextPlanCanEdit);
     if (planAccessResolved) setAccessCheckedPlanId(id);
-    const productDataPromise = nextPlanCanEdit
-      ? loadPlanProductsBootstrap(uid)
-      : Promise.resolve<PlanProductsBootstrap>({ allProducts: [], favoriteProductIds: new Set() });
+    // A locked plan needs them too: it shows a first distribution of the favorites.
+    const productDataPromise = loadPlanProductsBootstrap(uid);
     let offlineCopy: OfflineCacheEntry<OfflinePlanCopy> | null = null;
     let onlinePlan: { plan: RacePlanRow; elevationProfile: ElevationPoint[]; values: PlanFormValues } | null = null;
     setOfflineSavedAt(null);
@@ -920,6 +925,57 @@ export default function EditPlanScreen() {
     },
     [id, locale, planProductData, t.reminders.unfinishedPlanBody, t.reminders.unfinishedPlanTitle],
   );
+
+  // First distribution of the favorites over a plan without products. A locked plan only shows it
+  // (nothing is written); once unlocked, it becomes the plan's own products and is saved.
+  const firstDistribution = useMemo<PlanFormValues | null>(() => {
+    if (!initialValues || !planProductData || planProductData.favoriteProductIds.size === 0) return null;
+    if (planCanEdit && distribute !== '1' && sampledPlanId !== id) return null;
+    const values = buildInitialPlanValues(initialValues);
+    if (hasDistributedSupplies(values)) return null;
+    const result = distributeFavoriteProducts({
+      values,
+      elevationProfile,
+      products: planProductData.allProducts,
+      favoriteProductIds: planProductData.favoriteProductIds,
+    });
+    return result ? { ...values, startSupplies: result.startSupplies, aidStations: result.aidStations } : null;
+  }, [distribute, elevationProfile, id, initialValues, planCanEdit, planProductData, sampledPlanId]);
+  const planRightsReady = Boolean(id) && !loading && loadedPlanId === id && accessCheckedPlanId === id;
+  useEffect(() => {
+    if (!id || !planRightsReady) return;
+    if (!planCanEdit) {
+      if (firstDistribution) setSampledPlanId(id);
+      return;
+    }
+    if (firstDistribution) {
+      latestDraftRef.current = firstDistribution;
+      setInitialValues(firstDistribution);
+      setLiveValues(firstDistribution);
+      // The autosave picks it up like any other edit.
+      setDraftSnapshot(serializePlanValues(firstDistribution, elevationProfileRef.current));
+    }
+    // Once only: products removed later by the runner never come back on their own.
+    setSampledPlanId(null);
+    if (distribute) router.setParams({ distribute: undefined });
+  }, [distribute, firstDistribution, id, planCanEdit, planRightsReady, router]);
+
+  // Back from the product choice: a locked plan spreads the new favorites.
+  const lockedPlanVisitedRef = useRef(false);
+  useFocusEffect(useCallback(() => {
+    if (!planRightsReady || planCanEdit) return undefined;
+    if (!lockedPlanVisitedRef.current) {
+      lockedPlanVisitedRef.current = true;
+      return undefined;
+    }
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      const products = await loadPlanProductsBootstrap(data.session?.user.id);
+      if (active && products.allProducts.length > 0) setPlanProductData(products);
+    })().catch(() => undefined);
+    return () => { active = false; };
+  }, [planCanEdit, planRightsReady]));
 
   const saveLatestDraft = useCallback(
     async (silent = false) => {
@@ -1337,7 +1393,7 @@ export default function EditPlanScreen() {
       ) : (
         <PlanForm
           key={id}
-          initialValues={initialValues}
+          initialValues={firstDistribution ?? initialValues}
           elevationProfile={elevationProfile}
           onSave={handleSave}
           isPremium={planCanEdit}
@@ -1372,6 +1428,7 @@ export default function EditPlanScreen() {
           stickyRevealOffset={planHeaderBodyHeight - PLAN_WORKSPACE_HEADER_COMPACT_BODY_HEIGHT}
           stickyTopInset={insets.top + PLAN_WORKSPACE_HEADER_COMPACT_BODY_HEIGHT + workspaceSwitchHeight}
           onMissingFavoriteProducts={handleMissingFavoriteProducts}
+          onChooseProducts={handleOpenNutrition}
           onWorkspaceScroll={handleWorkspaceScroll}
           showActions={false}
           targetAidStationId={targetAidStationId}
