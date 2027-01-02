@@ -63,6 +63,7 @@ Docs conventions are in [_conventions.md](_conventions.md).
 - [video_render_jobs](02-database/tables/video-render-jobs.md)
 - [video_voices](02-database/tables/video-voices.md)
 - [social_posts](02-database/tables/social-posts.md)
+- [social_comments](02-database/tables/social-comments.md)
 - [social_video_uploads](02-database/tables/social-video-uploads.md)
 - [reel_automation_settings](02-database/tables/reel-automation-settings.md)
 - [reel_automation_items](02-database/tables/reel-automation-items.md)

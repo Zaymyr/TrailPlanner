@@ -38,6 +38,8 @@ One MP4 sent to be published as a reel without a race render. The file lives in 
 
 RLS is enabled with no policy; privileges are revoked from client roles and granted to `service_role` only. `upload_url` is a short-lived write credential: never expose it.
 
+The same cron also handles the comments of the published posts ([social_comments](social-comments.md)), after the uploads and the posts.
+
 ## Related Docs
 
 - [social_posts](social-posts.md)

@@ -1,7 +1,7 @@
 -- Instagram social post checks.
 -- Run in a privileged SQL session after 20261119130000_add_social_posts.sql and
 -- 20261119130100_schedule_social_posts_cron.sql and 20261119170000_add_render_job_auto_draft.sql
--- and 20270102120000_add_social_video_uploads.sql.
+-- and 20270102120000_add_social_video_uploads.sql and 20270102150000_add_social_comments.sql.
 
 begin;
 
@@ -85,6 +85,28 @@ begin
   begin
     insert into public.social_posts (platform, media_type, carousel_series, image_paths) values ('facebook', 'carousel', 'plan', array['a', 'b']);
     raise exception 'A Facebook carousel was accepted.';
+  exception when check_violation then null;
+  end;
+
+  -- Comments and replies (2027-01-02).
+  if not (select relrowsecurity from pg_class where oid = 'public.social_comments'::regclass)
+    or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'social_comments')
+    or has_table_privilege('anon', 'public.social_comments', 'SELECT')
+    or has_table_privilege('authenticated', 'public.social_comments', 'SELECT')
+    or has_table_privilege('authenticated', 'public.social_comments', 'UPDATE')
+    or not has_table_privilege('service_role', 'public.social_comments', 'UPDATE') then
+    raise exception 'social_comments must be service-role only.';
+  end if;
+  begin
+    insert into public.social_comments (platform, external_id, post_external_id, is_own, commented_at, reply_text, reply_status)
+    values ('instagram', 'test', 'test', true, now(), 'Merci', 'queued');
+    raise exception 'A reply to our own comment was accepted.';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.social_comments (platform, external_id, post_external_id, commented_at, reply_status)
+    values ('instagram', 'test', 'test', now(), 'queued');
+    raise exception 'A queued reply without a text was accepted.';
   exception when check_violation then null;
   end;
 
