@@ -66,4 +66,12 @@ describe("Facebook Reels client", () => {
     await expect(graph.getPermalink(page, "99")).resolves.toBe("https://www.facebook.com/reel/99/");
     await expect(graph.getPermalink(page, "99")).resolves.toBeNull();
   });
+
+  it("sends the cover as the preferred thumbnail of the video", async () => {
+    const { fetcher, graph } = client(json({ success: true }));
+    await graph.setThumbnail({ pageId: "1064", accessToken: "PAGE-TOKEN" }, "99", new Blob(["jpeg"], { type: "image/jpeg" }));
+    expect(fetcher.mock.calls[0][0]).toBe("https://graph.facebook.com/v27.0/99/thumbnails");
+    const sent = fetcher.mock.calls[0][1]?.body as FormData;
+    expect([sent.get("is_preferred"), sent.get("access_token"), (sent.get("source") as File).name]).toEqual(["true", "PAGE-TOKEN", "cover.jpg"]);
+  });
 });

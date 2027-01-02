@@ -17,7 +17,7 @@ related_tables:
 
 ## Purpose
 
-Comments of our Instagram and Facebook posts, copied from Meta every 5 minutes, and the replies sent from here. Flow and queries: [Comments and replies](../../05-integrations/instagram-publishing.md#comments-and-replies-2027-01-02).
+Comments of our Instagram and Facebook posts, copied from Meta every 5 minutes, and the replies sent from here. It is the last step of the publishing cron, after the uploads (videos and covers) and the posts; a failure of one step never stops the next. Flow and queries: [Comments and replies](../../05-integrations/instagram-publishing.md#comments-and-replies-2027-01-02).
 
 ## Columns
 

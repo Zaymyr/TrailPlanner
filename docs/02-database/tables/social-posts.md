@@ -48,7 +48,7 @@ One Instagram or Facebook reel drafted from a finished background render or from
 | `id` | `uuid` | primary key | Post id. |
 | `race_id` | `uuid` | references `races(id)` on delete set null | Race of the reel (copied from the render). |
 | `video_job_id` | `uuid` | references `video_render_jobs(id)` on delete set null | Source render. |
-| `video_upload_id` | `uuid` | references `social_video_uploads(id)` on delete set null; never with `video_job_id` (`social_posts_single_video_source`) | Source MP4 sent without a render. |
+| `video_upload_id` | `uuid` | references `social_video_uploads(id)` on delete set null; never with `video_job_id` (`social_posts_single_video_source`) | Source MP4 sent without a render; its cover image, if any, goes out with the post. |
 | `is_ai_generated` | `boolean` | not null, default `false` | Asks Meta for the AI label. |
 | `platform` | `text` | `instagram` or `facebook`, default `instagram` | Target network. A Facebook post is always a reel (`social_posts_facebook_reel_only`). |
 | `status` | `text` | `draft`, `scheduled`, `publishing`, `published`, `failed`; default `draft` | Lifecycle. |
@@ -61,7 +61,7 @@ One Instagram or Facebook reel drafted from a finished background render or from
 | `ig_container_id`, `ig_container_created_at` | `text`, `timestamptz` | | Meta media container, stored as soon as it is created so a retry resumes it. On Facebook: the video id of the reel being sent. |
 | `publish_requested_at` | `timestamptz` | | Set just before `media_publish` (Facebook: before the finish call). While set without `ig_media_id`, the container status is read before any other rule, and dropping the container needs the admin's confirmation. |
 | `ig_media_id`, `ig_permalink` | `text` | | Published media id (never published twice once set) and its link. On Facebook, set once the publication is accepted, before the reel is online. |
-| `error` | `text` | ≤ 1,000 characters | Last failure or retry message (French, shown to the admin). |
+| `error` | `text` | ≤ 1,000 characters | Last failure or retry message (French, shown to the admin). On a `published` post it is a note: media not identified, or cover refused by Facebook. |
 | `dry_run` | `boolean` | not null, default `true` | Simulated publication. |
 | `attempt_count` | `integer` | ≥ 0, default 0 | Transient failures in a row (8 → failed). |
 | `locked_until` | `timestamptz` | | Lease and throttle of the state machine. |

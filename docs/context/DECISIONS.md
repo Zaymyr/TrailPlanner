@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2027-01-02 — Chaque vidéo des réseaux a sa miniature, « collage et dossard »
+
+**Contexte.** La grille du profil affichait la première image de chaque vidéo : titres coupés, aucune unité.
+
+**Décision.** Choix de Faustin entre trois styles : Faustin ou un objet découpé, fond de couleur, titre géant, question sur un dossard. La miniature ne donne jamais la réponse.
+
+**Conséquence.** Le site envoie la miniature avec la vidéo sur Instagram, et l'essaie sur Facebook après la mise en ligne. Détail : [instagram-publishing.md](../05-integrations/instagram-publishing.md#cover-image-2027-01-02).
+
 ## 2027-01-02 — Instagram et Facebook se publient depuis le site, sans Windsor
 
 **Contexte.** L'essai de Windsor se termine le 3 janvier. Le site publiait déjà sur Instagram, mais seulement les vidéos de courses.

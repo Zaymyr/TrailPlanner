@@ -196,6 +196,8 @@ export const resetGoogleTokenCache = () => {
 
 export const getRenderInputObject = (jobId: string) => `jobs/${jobId}/input.json`;
 export const getRenderOutputObject = (jobId: string) => `jobs/${jobId}/reel.mp4`;
+/** Cover image of an uploaded video, next to its MP4 (same 30-day lifecycle). */
+export const getVideoCoverObject = (uploadId: string) => `jobs/${uploadId}/cover.jpg`;
 
 const encodeRfc3986 = (value: string) =>
   encodeURIComponent(value).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`);

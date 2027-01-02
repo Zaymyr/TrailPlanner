@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ tick: vi.fn(), deps: vi.fn() }));
 
 vi.mock("../../../../lib/instagram/publisher", () => ({ runPublishingTick: mocks.tick }));
-vi.mock("../../../../lib/social-video-uploads", () => ({ runVideoUploadTick: async () => { throw new Error("storage down"); } }));
+vi.mock("../../../../lib/social-video-uploads", () => ({
+  runVideoUploadTick: async () => { throw new Error("storage down"); },
+  runCoverUploadTick: async () => { throw new Error("storage down"); },
+}));
 vi.mock("../../../../lib/social-comments", () => ({ runCommentsTick: async () => { throw new Error("meta down"); } }));
 vi.mock("../../../../lib/instagram/runtime", () => ({ createPublisherDeps: mocks.deps }));
 

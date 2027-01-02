@@ -37,6 +37,7 @@ The first version of this decision chose the Instagram API with Instagram Login:
 - **Human validation guardrail.** Posts start as drafts. Only « Publier maintenant » or « Programmer » clicked by an admin can lead to a publication; the scheduler only executes what an admin scheduled.
 
 - **Facebook page and any video (2027-01-02).** The same state machine, scheduler and token publish reels on the linked page, one `social_posts` row per network, and accept an uploaded MP4 besides the renders. The page token is read from Meta at each step instead of being stored. `FB_PAGE_ID` is no longer only informational. Chosen over a third-party publishing tool: no subscription, no second access to the accounts. An upload URL written on a service-only row lets an assistant with database access send a file without an admin session.
+- **Cover image (2027-01-02).** An uploaded video can carry a JPEG, sent as `cover_url` to Instagram and as the preferred thumbnail to Facebook once the reel is online. It never adds a step that can publish twice, and a missing cover never holds back the video.
 
 ## Consequences
 

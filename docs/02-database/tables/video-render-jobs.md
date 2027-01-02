@@ -26,7 +26,7 @@ related_tables:
 
 ## Purpose
 
-Tracks background renders of the admin 3D reel. The render runs in a Google Cloud Run job; the composition snapshot and the MP4 live in Google Cloud Storage (`jobs/<id>/input.json`, `jobs/<id>/reel.mp4`), not in this table. See [Google Cloud Background Reel Render](../../05-integrations/google-cloud-video-render.md).
+Tracks background renders of the admin 3D reel. The render runs in a Google Cloud Run job; the composition snapshot and the MP4 live in Google Cloud Storage (`jobs/<id>/input.json`, `jobs/<id>/reel.mp4`), not in this table. An uploaded video uses the same folders for its MP4 and its `cover.jpg`. See [Google Cloud Background Reel Render](../../05-integrations/google-cloud-video-render.md).
 
 ## Columns
 

@@ -40,6 +40,7 @@ const setup = (row: SocialPostRow, graph: Partial<FacebookGraphClient> = {}, ext
     getReelStatus: vi.fn().mockResolvedValue(status()),
     finishReel: vi.fn().mockResolvedValue(undefined),
     getPermalink: vi.fn().mockResolvedValue("https://www.facebook.com/reel/99/"),
+    setThumbnail: vi.fn().mockResolvedValue(undefined),
     ...graph,
   };
   const deps = {
@@ -113,6 +114,20 @@ describe("Facebook publishing steps", () => {
     });
     expect(await step()).toBe("published");
     expect(facebook.finishReel).not.toHaveBeenCalled();
+  });
+
+  it("sets the cover once the reel is online, and a refusal never fails the post", async () => {
+    const online = basePost({ ig_container_id: "99", ig_container_created_at: NOW.toISOString(), publish_requested_at: NOW.toISOString(), ig_media_id: "99" });
+    const image = new Blob(["jpeg"]);
+    const extra = { getVideoUpload: vi.fn().mockResolvedValue({ uploadedAt: "2027-01-04T10:00:00Z", coverPath: "jobs/x/cover.jpg" }), readImage: vi.fn().mockResolvedValue(image) };
+    const getReelStatus = vi.fn().mockResolvedValue(status({ publishing: "complete" }));
+    const accepted = setup(online, { getReelStatus }, extra);
+    expect(await accepted.step()).toBe("published");
+    expect(accepted.facebook.setThumbnail).toHaveBeenCalledWith({ pageId: "1064", accessToken: "PAGE" }, "99", image);
+    expect(accepted.post.error).toBeNull();
+    const refused = setup(online, { getReelStatus, setThumbnail: vi.fn().mockRejectedValue(new InstagramGraphError("Unsupported", "permanent")) }, extra);
+    expect(await refused.step()).toBe("published");
+    expect(refused.post.error).toBe("Publiée sur Facebook, mais sans la miniature : Unsupported");
   });
 
   it("fails and can restart when Facebook refuses the file before publication", async () => {
