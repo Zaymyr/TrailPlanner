@@ -4,6 +4,7 @@ import type { SupabaseServiceConfig } from "../supabase";
 import {
   getGoogleAccessToken,
   getRenderJob,
+  getVideoCoverObject,
   getVideoRenderConfig,
   signStorageUrl,
   VideoRenderSetupError,
@@ -49,7 +50,7 @@ export const createPublisherDeps = (supabase: SupabaseServiceConfig, request: Re
     },
     getVideoUpload: async (uploadId) => {
       const upload = await getVideoUpload(supabase, uploadId);
-      return upload ? { uploadedAt: upload.uploaded_at } : null;
+      return upload ? { uploadedAt: upload.uploaded_at, coverPath: upload.cover_uploaded_at ? getVideoCoverObject(upload.id) : null } : null;
     },
     facebookFor: (dryRun) => (dryRun ? createDryRunFacebookClient() : createFacebookGraphClient()),
     getFacebookPage: async () => {
@@ -66,5 +67,10 @@ export const createPublisherDeps = (supabase: SupabaseServiceConfig, request: Re
       return job ? { status: job.status, finished_at: job.finished_at } : null;
     },
     signImageUrl: signForMeta,
+    readImage: async (objectPath) => {
+      const response = await fetch(await signForMeta(objectPath), { cache: "no-store" });
+      if (!response.ok) throw new Error(`Lecture de la miniature impossible (${response.status}).`);
+      return response.blob();
+    },
   };
 };

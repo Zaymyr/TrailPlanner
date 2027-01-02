@@ -9,14 +9,15 @@ vi.mock("./video-render", async () => ({
   signStorageUrl: mocks.sign,
 }));
 
-import { buildVideoPostRows, createVideoPostsSchema, runVideoUploadTick } from "./social-video-uploads";
+import { buildVideoPostRows, createVideoPostsSchema, MAX_COVER_BYTES, runCoverUploadTick, runVideoUploadTick } from "./social-video-uploads";
 
 const supabase = { supabaseUrl: "https://db", supabaseServiceRoleKey: "s" };
 const request = new Request("http://localhost");
 const now = new Date("2027-01-05T10:00:00Z");
 const row = (overrides: Record<string, unknown> = {}) => ({
   id: "33333333-3333-4333-8333-333333333333", title: "Le mur", upload_url: null, upload_url_expires_at: null, size_bytes: null, uploaded_at: null,
-  created_by: null, created_at: "2027-01-05T09:58:00Z", ...overrides,
+  created_by: null, created_at: "2027-01-05T09:58:00Z",
+  cover_requested_at: null, cover_upload_url: null, cover_upload_url_expires_at: null, cover_uploaded_at: null, ...overrides,
 });
 
 describe("video uploads", () => {
@@ -44,6 +45,26 @@ describe("video uploads", () => {
     mocks.size.mockResolvedValue(12_000_000);
     await expect(runVideoUploadTick(supabase, request, now)).resolves.toEqual({ arrived: 1, signed: 0 });
     expect(patches).toEqual([{ size_bytes: 12_000_000, uploaded_at: now.toISOString(), upload_url: null, upload_url_expires_at: null }]);
+  });
+
+  it("gives an upload URL for a requested cover, then records the image", async () => {
+    const asked = { uploaded_at: "2027-01-02T10:00:00Z", size_bytes: 1, cover_requested_at: "2027-01-05T09:59:00Z" };
+    serve([row(asked)]);
+    await expect(runCoverUploadTick(supabase, request, now)).resolves.toEqual({ arrived: 0, signed: 1 });
+    expect(mocks.sign).toHaveBeenCalledWith(expect.objectContaining({ method: "PUT", objectName: "jobs/33333333-3333-4333-8333-333333333333/cover.jpg" }));
+    mocks.size.mockResolvedValue(250_000);
+    await expect(runCoverUploadTick(supabase, request, now)).resolves.toEqual({ arrived: 1, signed: 0 });
+    expect(patches).toEqual([
+      { cover_upload_url: "https://storage.googleapis.com/put", cover_upload_url_expires_at: "2027-01-05T11:00:00.000Z" },
+      { cover_uploaded_at: now.toISOString(), cover_upload_url: null, cover_upload_url_expires_at: null },
+    ]);
+  });
+
+  it("never records a cover Meta would refuse for its size", async () => {
+    serve([row({ cover_requested_at: "2027-01-05T09:59:00Z", cover_upload_url: "https://x", cover_upload_url_expires_at: "2027-01-05T10:30:00Z" })]);
+    mocks.size.mockResolvedValue(MAX_COVER_BYTES + 1);
+    await expect(runCoverUploadTick(supabase, request, now)).resolves.toEqual({ arrived: 0, signed: 0 });
+    expect(patches).toEqual([]);
   });
 
   it("builds one post per network, scheduled together in the current mode", () => {

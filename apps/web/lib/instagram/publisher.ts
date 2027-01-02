@@ -69,8 +69,8 @@ export type PublisherDeps = {
   /** Live posts only: the configured System User credentials, or a reason. */
   getAccount: () => Promise<PublishingAccount | { error: string }>;
   getVideoJob: (jobId: string) => Promise<{ status: string; finished_at: string | null } | null>;
-  /** An uploaded MP4 (`social_video_uploads`); `uploadedAt` is null until the file is in the bucket. */
-  getVideoUpload: (uploadId: string) => Promise<{ uploadedAt: string | null } | null>;
+  /** An uploaded MP4 (`social_video_uploads`); `uploadedAt` is null until the file is in the bucket, `coverPath` without a cover. */
+  getVideoUpload: (uploadId: string) => Promise<{ uploadedAt: string | null; coverPath?: string | null } | null>;
   facebookFor: (dryRun: boolean) => FacebookGraphClient;
   /** Live Facebook posts only: the page and its access token, or a reason. */
   getFacebookPage: () => Promise<FacebookPage | { error: string }>;
@@ -78,8 +78,10 @@ export type PublisherDeps = {
   signVideoUrl: (objectPath: string) => Promise<string>;
   /** Carousel render behind a carousel post (its JPEGs live as long as a reel MP4). */
   getCarouselJob: (jobId: string) => Promise<{ status: string; finished_at: string | null } | null>;
-  /** Signed GET URL of one carousel JPEG for Meta (live posts only). */
+  /** Signed GET URL of one JPEG (carousel image or reel cover) for Meta (live posts only). */
   signImageUrl: (objectPath: string) => Promise<string>;
+  /** The cover's bytes, for Facebook, which takes a file and not a URL. */
+  readImage: (objectPath: string) => Promise<Blob>;
 };
 
 /** Fields cleared when a container is dropped (a carousel also drops its item containers). */
@@ -275,6 +277,7 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
         return wait(QUOTA_BACKOFF_MS, { error: `Quota Instagram atteint (${limit.usage}/${limit.total} sur 24 h) : nouvel essai automatique.` });
       }
 
+      const coverPath = !post.dry_run && post.video_upload_id ? (await deps.getVideoUpload(post.video_upload_id))?.coverPath : null;
       const videoUrl = post.dry_run ? `dry-run://${post.video_url}` : await deps.signVideoUrl(post.video_url as string);
       const containerId = await graph.createReelContainer({
         igUserId: account.igUserId,
@@ -282,6 +285,7 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
         videoUrl,
         caption: buildFullCaption(post.caption, post.hashtags),
         shareToFeed: true,
+        ...(coverPath ? { coverUrl: await deps.signImageUrl(coverPath) } : {}),
         ...(post.collaborators?.length ? { collaborators: post.collaborators } : {}),
         ...(post.is_ai_generated ? { isAiGenerated: true } : {}),
       });

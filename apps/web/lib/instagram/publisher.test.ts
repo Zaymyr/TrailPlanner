@@ -117,6 +117,22 @@ afterEach(() => {
 });
 
 describe("publishing state machine", () => {
+  it("sends the cover of an uploaded video, and only when there is one", async () => {
+    const upload = { video_job_id: null, video_upload_id: "33333333-3333-4333-8333-333333333333" };
+    for (const coverPath of ["jobs/33333333-3333-4333-8333-333333333333/cover.jpg", null]) {
+      const { repository } = memoryRepository([basePost(upload)]);
+      const graph = fakeGraph();
+      const { deps } = makeDeps(repository, graph, NOW, {
+        getVideoUpload: vi.fn().mockResolvedValue({ uploadedAt: "2026-11-18T10:00:00Z", coverPath }),
+        signImageUrl: vi.fn().mockResolvedValue("https://storage.googleapis.com/cover"),
+      });
+      expect((await claimAndAdvance(basePost().id, deps))?.outcome).toBe("container_created");
+      const sent = graph.createReelContainer.mock.calls[0][0];
+      expect(sent.coverUrl).toBe(coverPath ? "https://storage.googleapis.com/cover" : undefined);
+      if (coverPath) expect(deps.signImageUrl).toHaveBeenCalledWith(coverPath);
+    }
+  });
+
   it("creates the container, waits while Meta processes, then publishes exactly once", async () => {
     const { repository, store } = memoryRepository([basePost()]);
     const graph = fakeGraph({

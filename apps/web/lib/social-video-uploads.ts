@@ -9,7 +9,7 @@ import {
 } from "./social-posts";
 import { MAX_UPLOAD_BYTES } from "./social-video-limits";
 import type { SupabaseServiceConfig } from "./supabase";
-import { getGoogleAccessToken, getRenderOutputObject, getStorageObjectSize, getVideoRenderConfig, signStorageUrl } from "./video-render";
+import { getGoogleAccessToken, getRenderOutputObject, getStorageObjectSize, getVideoCoverObject, getVideoRenderConfig, signStorageUrl } from "./video-render";
 
 /**
  * MP4 files published as reels without a race render. The file goes straight to the render bucket
@@ -24,6 +24,8 @@ import { getGoogleAccessToken, getRenderOutputObject, getStorageObjectSize, getV
 export const UPLOAD_URL_TTL_SECONDS = 60 * 60;
 /** An upload nobody completed is ignored after a day. */
 export const PENDING_UPLOAD_LIFETIME_MS = 24 * 60 * 60_000;
+/** Meta refuses a larger cover, which would block the whole reel. */
+export const MAX_COVER_BYTES = 8 * 1024 * 1024;
 
 export const videoUploadRowSchema = z.object({
   id: z.string().uuid(),
@@ -34,6 +36,10 @@ export const videoUploadRowSchema = z.object({
   uploaded_at: z.string().nullable(),
   created_by: z.string().nullable(),
   created_at: z.string(),
+  cover_requested_at: z.string().nullable(),
+  cover_upload_url: z.string().nullable(),
+  cover_upload_url_expires_at: z.string().nullable(),
+  cover_uploaded_at: z.string().nullable(),
 });
 export type VideoUploadRow = z.infer<typeof videoUploadRowSchema>;
 const COLUMNS = Object.keys(videoUploadRowSchema.shape).join(",");
@@ -132,6 +138,38 @@ export const runVideoUploadTick = async (supabase: SupabaseServiceConfig, reques
     await updateVideoUpload(supabase, upload.id, {
       upload_url: await signUpload(storage, upload.id),
       upload_url_expires_at: new Date(now.getTime() + UPLOAD_URL_TTL_SECONDS * 1_000).toISOString(),
+    });
+    signed += 1;
+  }
+  return { arrived, signed };
+};
+
+/**
+ * Cron: same exchange for the covers asked for with `cover_requested_at`. It works at any time
+ * before the publication, also once the video itself has arrived. A cover that never comes, or
+ * that Meta would refuse for its size, leaves the video without one; it never blocks the post.
+ */
+export const runCoverUploadTick = async (supabase: SupabaseServiceConfig, request: Request, now = new Date()) => {
+  const since = encodeURIComponent(new Date(now.getTime() - PENDING_UPLOAD_LIFETIME_MS).toISOString());
+  const pending = await call(supabase, `cover_uploaded_at=is.null&cover_requested_at=gte.${since}&select=${COLUMNS}&order=cover_requested_at.asc&limit=10`);
+  const storage = pending.length ? await openStorage(request) : null;
+  let arrived = 0;
+  let signed = 0;
+  if (!storage) return { arrived, signed };
+  const update = (id: string, patch: Partial<VideoUploadRow>) =>
+    call(supabase, `id=eq.${id}&cover_uploaded_at=is.null&select=${COLUMNS}`, { method: "PATCH", body: patch });
+  for (const upload of pending) {
+    const objectName = getVideoCoverObject(upload.id);
+    const size = await getStorageObjectSize(storage.config, storage.accessToken, objectName);
+    if (size && size <= MAX_COVER_BYTES) {
+      await update(upload.id, { cover_uploaded_at: now.toISOString(), cover_upload_url: null, cover_upload_url_expires_at: null });
+      arrived += 1;
+      continue;
+    }
+    if (upload.cover_upload_url_expires_at && Date.parse(upload.cover_upload_url_expires_at) > now.getTime()) continue;
+    await update(upload.id, {
+      cover_upload_url: await signStorageUrl({ ...storage, method: "PUT", objectName, expiresSeconds: UPLOAD_URL_TTL_SECONDS }),
+      cover_upload_url_expires_at: new Date(now.getTime() + UPLOAD_URL_TTL_SECONDS * 1_000).toISOString(),
     });
     signed += 1;
   }

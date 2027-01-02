@@ -10,7 +10,8 @@ import { reelPermalink, type FacebookPage } from "./graph";
  *   no video id     -> start: store the video id at once (`ig_container_id`), then ask Meta to
  *                      download the MP4 from a signed URL
  *   video id        -> poll; upload complete -> finish (publishes), then `ig_media_id` = video id
- *   ig_media_id     -> poll until the publishing phase is complete, then mark published
+ *   ig_media_id     -> poll until the publishing phase is complete, then set the cover (best
+ *                      effort: a refusal is noted on the published post) and mark published
  *
  * A finish always targets the stored video id, so a lost answer can be asked again: the same
  * video can never become two reels. Errors are handled by the caller, as for Instagram.
@@ -47,9 +48,20 @@ export const advanceFacebookPost = async (post: SocialPostRow, deps: PublisherDe
   // A simulated post never waits on Meta.
   const nextPoll = post.dry_run ? null : new Date(now.getTime() + POLL_INTERVAL_MS).toISOString();
   const wait = (patch: Record<string, unknown>) => save({ locked_until: nextPoll, error: null, ...patch }, "waiting");
+  /** The reel is already online: a cover problem becomes a note, never a failure or a new try. */
+  const setCover = async (videoId: string): Promise<string | null> => {
+    if (post.dry_run || !post.video_upload_id) return null;
+    try {
+      const coverPath = (await deps.getVideoUpload(post.video_upload_id))?.coverPath;
+      if (coverPath) await graph.setThumbnail(page, videoId, await deps.readImage(coverPath));
+      return null;
+    } catch (error) {
+      return `Publiée sur Facebook, mais sans la miniature : ${error instanceof Error ? error.message.slice(0, 300) : "erreur inconnue"}`;
+    }
+  };
   const finalize = async (videoId: string) => {
     const permalink = post.dry_run ? null : await graph.getPermalink(page, videoId).catch(() => null) ?? reelPermalink(videoId);
-    return save({ status: "published", ig_media_id: videoId, ig_permalink: permalink, published_at: now.toISOString(), error: null, locked_until: null }, "published");
+    return save({ status: "published", ig_media_id: videoId, ig_permalink: permalink, published_at: now.toISOString(), error: await setCover(videoId), locked_until: null }, "published");
   };
 
   // 1. No video yet: reserve it, store its id, then hand Meta the signed URL.

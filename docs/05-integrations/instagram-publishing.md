@@ -24,6 +24,7 @@ related_files:
   - apps/web/app/admin/publications/video-file.ts
   - apps/web/app/admin/publications/video-file.test.ts
   - supabase/migrations/20270102120000_add_social_video_uploads.sql
+  - supabase/migrations/20270102180000_add_social_video_covers.sql
   - apps/web/lib/admin-renders.ts
   - apps/web/lib/admin-renders.test.ts
   - apps/web/lib/admin-renders-server.ts
@@ -182,6 +183,20 @@ where u.id = '<upload id>' and u.uploaded_at is not null;
 6. Read `status`, `error` and `ig_permalink`. To cancel before the time: `update public.social_posts set status = 'draft', scheduled_at = null where id = '<id>' and status = 'scheduled';`.
 
 `dry_run = false` is required in production: the default is a simulation, which fails at its time in live mode. At most 5 hashtags; text and hashtags together at most 2,200 characters (SQL does not go through the form's checks).
+
+### Cover image (2027-01-02)
+
+A JPEG (1080 × 1920, 8 MB at most) can go with an uploaded video, as `jobs/<upload id>/cover.jpg`. It can be added at any time before the publication, also on a video already scheduled. SQL only, no admin field yet:
+
+1. `update public.social_video_uploads set cover_requested_at = now() where id = '<upload id>';`
+2. Within 5 minutes the cron writes `cover_upload_url` (1 hour, renewed for 24 hours after the request).
+3. `curl -X PUT -H "Content-Type: image/jpeg" --data-binary @cover.jpg "<cover_upload_url>"`.
+4. Within 5 minutes `cover_uploaded_at` is set. To replace the image, `PUT` again on the same URL while it is valid (1 hour): keep it, the row no longer shows it.
+
+- **Instagram**: sent as `cover_url` (2-hour signed URL) when the container is created. Send a real JPEG: Meta may refuse the whole reel for a broken image. The API cannot change the cover of a published reel, only the app can.
+- **Facebook**: once the reel is online, `POST /{video id}/thumbnails` with the file and `is_preferred=true`. Meta documents this call for page videos without saying whether it applies to reels, and it has never run for real (first: 2027-01-05). A refusal leaves the post `published` with a note in `error`.
+- A cover that never arrives, or over 8 MB, is ignored: the video goes out without it. Renders and carousels have no cover.
+- The profile grid crops covers to 3:4 (y 240 to 1680 on a 1920 px image).
 
 ## Comments and replies (2027-01-02)
 

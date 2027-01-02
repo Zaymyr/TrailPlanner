@@ -31,6 +31,8 @@ export type FacebookGraphClient = {
   /** `upload_phase=finish` with `video_state=PUBLISHED`: the reel goes public once processed. */
   finishReel: (page: FacebookPage, input: { videoId: string; description: string; isAiGenerated: boolean }) => Promise<void>;
   getPermalink: (page: FacebookPage, videoId: string) => Promise<string | null>;
+  /** `POST /{video-id}/thumbnails` with `is_preferred`. Meta documents it for page videos, not explicitly for reels. */
+  setThumbnail: (page: FacebookPage, videoId: string, image: Blob) => Promise<void>;
 };
 
 const idSchema = z.string().regex(/^\d{1,40}$/);
@@ -129,6 +131,14 @@ export const createFacebookGraphClient = ({
       const url = new URL(link, "https://www.facebook.com");
       return url.protocol === "https:" && /(^|\.)facebook\.com$/.test(url.hostname) ? url.toString() : null;
     },
+    setThumbnail: async ({ accessToken }, videoId, image) => {
+      const body = new FormData();
+      body.set("access_token", accessToken);
+      body.set("is_preferred", "true");
+      body.set("source", image, "cover.jpg");
+      const result = await graphCall(fetcher, `${base}/${encodeURIComponent(videoId)}/thumbnails`, { method: "POST", body }, successSchema, NETWORK);
+      requireSuccess(result, "Facebook n’a pas accepté la miniature.");
+    },
   };
 };
 
@@ -140,4 +150,5 @@ export const createDryRunFacebookClient = (): FacebookGraphClient => ({
   getReelStatus: async () => ({ uploading: "complete", processing: "complete", publishing: "complete", error: null }),
   finishReel: async () => undefined,
   getPermalink: async () => null,
+  setThumbnail: async () => undefined,
 });

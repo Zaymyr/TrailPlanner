@@ -7,6 +7,7 @@ last_verified: 2026-11-26
 ai_priority: high
 related_files:
   - supabase/migrations/20270102150000_add_social_comments.sql
+  - supabase/migrations/20270102180000_add_social_video_covers.sql
   - supabase/migrations/20270102120000_add_social_video_uploads.sql
   - supabase/migrations/20261126090000_course_terrain.sql
   - supabase/migrations/20261109080000_fix_bulk_racebook_publish_ambiguous_race_id.sql
@@ -654,3 +655,5 @@ Organizer import cleanup additionally uses `organizer-import-cleanup-hourly` at 
 `20270102120000_add_social_video_uploads.sql` adds the service-only table `social_video_uploads`, and on `social_posts` the `facebook` platform, `video_upload_id` and `is_ai_generated` (default false). Additive: existing rows are unchanged and stay valid. Apply it with, or before, the web release that reads these columns. See [social_posts](tables/social-posts.md).
 
 `20270102150000_add_social_comments.sql` adds the service-only table `social_comments` (additive, no foreign key, no new cron job: it uses the publishing tick). See [social_comments](tables/social-comments.md).
+
+`20270102180000_add_social_video_covers.sql` adds the nullable `cover_*` columns of `social_video_uploads` (additive, no new grant, the cover image follows the same upload exchange as the video). See [social_video_uploads](tables/social-video-uploads.md).
