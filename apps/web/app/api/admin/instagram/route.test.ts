@@ -41,13 +41,20 @@ describe("Instagram status route", () => {
       const url = String(input);
       const body = url.includes("content_publishing_limit")
         ? { data: [{ quota_usage: 2, config: { quota_total: 50, quota_duration: 86400 } }] }
-        : { username: "pace_your.self", name: "Pace Yourself", id: "17841400000" };
+        : url.includes("/me/permissions")
+          ? { data: [{ permission: "instagram_content_publish", status: "granted" }] }
+          : url.includes("fields=access_token")
+            ? { access_token: "EAAGpagetoken456", id: "1234" }
+            : { username: "pace_your.self", name: "Pace Yourself", id: "17841400000" };
       return new Response(JSON.stringify(body), { status: 200 });
     });
     const response = await GET(request());
     const text = await response.text();
     expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain("EAAGpagetoken456");
+    expect(JSON.parse(text).missingPermissions).toContain("pages_manage_posts");
     expect(JSON.parse(text)).toMatchObject({
+      facebook: { ready: true, error: null },
       credentialsConfigured: true,
       dryRun: false,
       pageId: "1234",

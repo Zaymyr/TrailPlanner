@@ -4,6 +4,14 @@
 
 Journal en ajout seul, la plus récente en haut. Format : `## AAAA-MM-JJ — Titre`, puis Contexte / Décision / Conséquence (2 à 4 lignes chacun). Les décisions d'architecture détaillées (ADR) vont dans [docs/08-decisions/](../08-decisions/README.md).
 
+## 2027-01-02 — Instagram et Facebook se publient depuis le site, sans Windsor
+
+**Contexte.** L'essai de Windsor se termine le 3 janvier. Le site publiait déjà sur Instagram, mais seulement les vidéos de courses.
+
+**Décision.** Demande de Faustin : passer par le flux Meta du site. Il publie maintenant n'importe quel MP4 sur Instagram et sur la page Facebook, avec l'étiquette « contenu IA ».
+
+**Conséquence.** Un seul jeton, `IG_SYSTEM_USER_TOKEN`, avec les droits de la page en plus. `FB_PAGE_ID` devient obligatoire pour Facebook. Les publications automatiques restent coupées. Détail : [instagram-publishing.md](../05-integrations/instagram-publishing.md#any-video-on-instagram-and-facebook-2027-01-02).
+
 ## 2026-12-31 — « À emporter » : montrer le début de la répartition, vendre la suite
 
 **Contexte.** 20 coureurs ont un plan pour une course à venir, 2 seulement y ont mis des produits. Sans plan payant, « Répartir » ne montrait que l'offre.

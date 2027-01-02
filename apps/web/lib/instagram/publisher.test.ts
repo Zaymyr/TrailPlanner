@@ -50,6 +50,7 @@ const memoryRepository = (initial: SocialPostRow[]) => {
     get: async (id) => (store.has(id) ? { ...store.get(id)! } : null),
     list: async () => Array.from(store.values()),
     insert: async () => { throw new Error("not used"); },
+    insertMany: async () => { throw new Error("not used"); },
     update: async (id, patch, filter) => {
       const row = store.get(id);
       if (!row || !matches(row, filter)) return null;
@@ -102,6 +103,9 @@ const makeDeps = (repository: SocialPostRepository, graph: InstagramGraphClient,
     graphFor: (dryRun) => (dryRun ? createDryRunGraphClient() : graph),
     getAccount: vi.fn().mockResolvedValue({ igUserId: "1784", accessToken: "TOKEN" }),
     getVideoJob: vi.fn().mockResolvedValue({ status: "done", finished_at: "2026-11-18T10:00:00Z" }),
+    getVideoUpload: vi.fn().mockResolvedValue({ uploadedAt: "2026-11-18T10:00:00Z" }),
+    facebookFor: () => { throw new Error("not used"); },
+    getFacebookPage: vi.fn(),
     signVideoUrl: vi.fn().mockResolvedValue("https://storage.googleapis.com/signed"),
     ...extra,
   };

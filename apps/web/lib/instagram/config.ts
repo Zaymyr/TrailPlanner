@@ -13,7 +13,7 @@ export const FACEBOOK_GRAPH_HOST = "https://graph.facebook.com";
 export type InstagramCredentials = {
   accessToken: string;
   igUserId: string;
-  /** Informational only (shown in the admin); publishing does not need it. */
+  /** Facebook page of the page reels; Instagram publishing does not need it. */
   pageId: string | null;
 };
 
@@ -40,3 +40,15 @@ export const isInstagramPublishDryRun = () =>
 
 /** Shown on a post when Meta rejects the token or its permissions (OAuth codes 190, 10, 200-299). */
 export const INSTAGRAM_TOKEN_ERROR_MESSAGE = "Jeton Instagram invalide ou droits insuffisants — vérifier IG_SYSTEM_USER_TOKEN";
+
+/** Same, for the Facebook page (the System User needs a role on it and the pages_* permissions). */
+export const FACEBOOK_TOKEN_ERROR_MESSAGE = "Accès à la page Facebook refusé — vérifier les droits de IG_SYSTEM_USER_TOKEN";
+
+/** Permissions the page reels and the Instagram reels need, for the status card. */
+export const REQUIRED_PUBLISHING_PERMISSIONS = [
+  "instagram_basic",
+  "instagram_content_publish",
+  "pages_show_list",
+  "pages_read_engagement",
+  "pages_manage_posts",
+] as const;

@@ -298,7 +298,7 @@ Organizer access should be checked through an active `race_event_organizers` row
 
 ## Social publishing relationships
 
-`social_posts.video_job_id` references `video_render_jobs(id)` and `social_posts.race_id` references `races(id)`, both **on delete set null** so the publication history survives a deleted render or race. `social_posts.created_by` references `auth.users(id)` on delete set null. The Instagram account is not a table: its id and System User token are server env vars.
+`social_posts.video_job_id` references `video_render_jobs(id)` and `social_posts.race_id` references `races(id)`, both **on delete set null** so the publication history survives a deleted render or race. `social_posts.created_by` references `auth.users(id)` on delete set null. Since 2027-01-02 `social_posts.video_upload_id` references `social_video_uploads(id)` **on delete set null** (never set together with `video_job_id`), and `social_video_uploads.created_by` references `auth.users(id)` on delete set null. The Instagram account is not a table: its id and System User token are server env vars.
 
 ## Automatic reel relationships
 
@@ -341,6 +341,7 @@ Organizer access should be checked through an active `race_event_organizers` row
 - [race_slug_redirects](tables/race-slug-redirects.md)
 - [video_render_jobs](tables/video-render-jobs.md)
 - [social_posts](tables/social-posts.md)
+- [social_video_uploads](tables/social-video-uploads.md)
 - [reel_automation_items](tables/reel-automation-items.md)
 - [race_event_organizers](tables/race-event-organizers.md)
 - [race_aid_station_products](tables/race-aid-station-products.md)

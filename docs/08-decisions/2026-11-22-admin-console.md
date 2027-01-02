@@ -316,3 +316,9 @@ The audit gains the action `race-request.link`, in the `support` family. The dec
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `/admin/system/automation` lists the daily SQL job `inactive-guests-purge` (« Comptes invités vides », no manual run). No screen or route of the console changes.
+
+## Publications by network (2027-01-02)
+
+<!-- NEEDS REVIEW: 2027-01-02 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+The inbox and the overview now name the network of a post (Instagram or Facebook) and, when it has no race, the uploaded video's title. Their sources, counts and links are unchanged.

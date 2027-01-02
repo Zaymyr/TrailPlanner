@@ -23,6 +23,16 @@ describe("Instagram Graph client", () => {
     expect(body.get("collaborators")).toBe(JSON.stringify(["a", "b", "c"]));
   });
 
+  it("asks for Meta's AI label on a reel only when told to", async () => {
+    const fetcher = vi.fn<Parameters<typeof fetch>, Promise<Response>>().mockImplementation(async () => json({ id: "container-3" }));
+    const client = createInstagramGraphClient({ fetcher, version: "v27.0" });
+    const input = { igUserId: "1784", accessToken: "TOKEN", videoUrl: "https://v", caption: "c" };
+    await client.createReelContainer({ ...input, isAiGenerated: true });
+    await client.createReelContainer(input);
+    const sent = fetcher.mock.calls.map((call) => new URLSearchParams(String(call[1]?.body)).get("is_ai_generated"));
+    expect(sent).toEqual(["true", null]);
+  });
+
   it("creates a REELS container, polls it, publishes it and reads the permalink", async () => {
     const fetcher = vi.fn<Parameters<typeof fetch>, Promise<Response>>()
       .mockResolvedValueOnce(json({ id: "container-1" }))

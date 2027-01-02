@@ -51,6 +51,8 @@ export function CaptionForm({
   submitLabel,
   isSubmitting,
   disabled = false,
+  submitDisabled = false,
+  showCoverText = true,
   onSubmit,
   onCancel,
 }: {
@@ -59,6 +61,9 @@ export function CaptionForm({
   submitLabel: string;
   isSubmitting: boolean;
   disabled?: boolean;
+  /** Something outside this form is still missing (for example the video file). */
+  submitDisabled?: boolean;
+  showCoverText?: boolean;
   onSubmit: (payload: CaptionPayload) => void;
   onCancel?: () => void;
 }) {
@@ -83,18 +88,18 @@ export function CaptionForm({
         <Label htmlFor={`${idPrefix}-hashtags`}>Hashtags</Label>
         <textarea id={`${idPrefix}-hashtags`} rows={2} className={textareaClass} disabled={disabled} placeholder="#trail #trailrunning" {...form.register("hashtagsText")} />
       </div>
-      <div className="flex flex-col gap-1">
+      {showCoverText ? <div className="flex flex-col gap-1">
         <Label htmlFor={`${idPrefix}-cover`}>Texte de couverture (optionnel)</Label>
         <Input id={`${idPrefix}-cover`} disabled={disabled} {...form.register("coverText")} />
         {form.formState.errors.coverText ? <p className="text-xs text-red-600 dark:text-red-300">{form.formState.errors.coverText.message}</p> : null}
-      </div>
+      </div> : null}
       <p className={`text-xs ${check.problems.length ? "text-red-600 dark:text-red-300" : "text-muted-foreground"}`}>
         {check.length} / {CAPTION_MAX_CHARS} caractères · {check.hashtagCount} / {CAPTION_MAX_HASHTAGS} hashtags · {check.mentionCount} / 20 mentions
       </p>
       {captionError ? <p className="text-xs text-red-600 dark:text-red-300">{captionError}</p> : null}
       {disabled ? null : (
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Enregistrement…" : submitLabel}</Button>
+          <Button type="submit" disabled={isSubmitting || submitDisabled}>{isSubmitting ? "Enregistrement…" : submitLabel}</Button>
           {onCancel ? <Button type="button" variant="ghost" onClick={onCancel}>Annuler</Button> : null}
         </div>
       )}

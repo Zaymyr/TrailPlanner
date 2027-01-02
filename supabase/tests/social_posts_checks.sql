@@ -1,12 +1,14 @@
 -- Instagram social post checks.
 -- Run in a privileged SQL session after 20261119130000_add_social_posts.sql and
--- 20261119130100_schedule_social_posts_cron.sql and 20261119170000_add_render_job_auto_draft.sql.
+-- 20261119130100_schedule_social_posts_cron.sql and 20261119170000_add_render_job_auto_draft.sql
+-- and 20270102120000_add_social_video_uploads.sql.
 
 begin;
 
 do $$
 declare
   v_post_id uuid;
+  v_upload_id uuid;
 begin
   if not (select relrowsecurity from pg_class join pg_namespace on pg_namespace.oid = pg_class.relnamespace where nspname = 'public' and relname = 'social_posts') then
     raise exception 'social_posts must have RLS enabled.';
@@ -58,6 +60,31 @@ begin
   begin
     update public.social_posts set caption = repeat('a', 2201) where id = v_post_id;
     raise exception 'A caption over 2200 characters was accepted.';
+  exception when check_violation then null;
+  end;
+
+  -- Any video on Instagram and Facebook (2027-01-02).
+  if not (select relrowsecurity from pg_class where oid = 'public.social_video_uploads'::regclass)
+    or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'social_video_uploads')
+    or has_table_privilege('anon', 'public.social_video_uploads', 'SELECT')
+    or has_table_privilege('authenticated', 'public.social_video_uploads', 'SELECT')
+    or has_table_privilege('authenticated', 'public.social_video_uploads', 'INSERT')
+    or not has_table_privilege('service_role', 'public.social_video_uploads', 'UPDATE') then
+    raise exception 'social_video_uploads must be service-role only.';
+  end if;
+  insert into public.social_video_uploads (title) values ('Vidéo de test') returning id into v_upload_id;
+  insert into public.social_posts (platform, video_upload_id, is_ai_generated) values ('facebook', v_upload_id, true);
+  if (select is_ai_generated from public.social_posts where id = v_post_id) then
+    raise exception 'A new post must default to no AI label.';
+  end if;
+  begin
+    insert into public.social_posts (platform) values ('tiktok');
+    raise exception 'An unknown platform was accepted.';
+  exception when check_violation then null;
+  end;
+  begin
+    insert into public.social_posts (platform, media_type, carousel_series, image_paths) values ('facebook', 'carousel', 'plan', array['a', 'b']);
+    raise exception 'A Facebook carousel was accepted.';
   exception when check_violation then null;
   end;
 

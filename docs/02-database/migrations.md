@@ -6,6 +6,7 @@ last_verified: 2026-11-26
 
 ai_priority: high
 related_files:
+  - supabase/migrations/20270102120000_add_social_video_uploads.sql
   - supabase/migrations/20261126090000_course_terrain.sql
   - supabase/migrations/20261109080000_fix_bulk_racebook_publish_ambiguous_race_id.sql
   - supabase/tests/racebook_bulk_publication_checks.sql
@@ -644,3 +645,9 @@ Organizer import cleanup additionally uses `organizer-import-cleanup-hourly` at 
 <!-- NEEDS REVIEW: 2026-12-29 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
 `20261229170000_purge_inactive_empty_guests.sql` adds `purge_inactive_empty_guests(p_limit)` (security invoker, empty search path, no API role may run it) and the daily pg_cron job `inactive-guests-purge` (04:43 UTC, SQL only). The migration deletes nothing itself, and no guest is 6 months old before 2027-02-26. See [user_profiles](tables/user-profiles.md#inactive-empty-guests-are-deleted-2026-12-29).
+
+## Any video on Instagram and Facebook (2027-01-02)
+
+<!-- NEEDS REVIEW: 2027-01-02 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`20270102120000_add_social_video_uploads.sql` adds the service-only table `social_video_uploads`, and on `social_posts` the `facebook` platform, `video_upload_id` and `is_ai_generated` (default false). Additive: existing rows are unchanged and stay valid. Apply it with, or before, the web release that reads these columns. See [social_posts](tables/social-posts.md).

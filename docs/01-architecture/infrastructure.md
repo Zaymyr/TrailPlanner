@@ -212,7 +212,7 @@ The internal service verifies every uploaded object by downloading it from the p
 
 ## Instagram Reels Publishing
 
-`20261119130100_schedule_social_posts_cron.sql` schedules one pg_cron job because Vercel Hobby runs its own crons once a day only: `social-posts-publish` every 5 minutes (`POST /api/cron/social-posts-publish`, due posts and container polling). The Instagram System User token never expires, so there is no token job. It reuses the Vault values `web_app_url` and `cron_secret` of the organizer import cleanup, read when the job runs (never copied into `cron.job`); while either is missing the job sends nothing and the migration still succeeds. The route checks `CRON_SECRET` like the other web crons. See [Instagram Reels Publishing](../05-integrations/instagram-publishing.md).
+`20261119130100_schedule_social_posts_cron.sql` schedules one pg_cron job because Vercel Hobby runs its own crons once a day only: `social-posts-publish` every 5 minutes (`POST /api/cron/social-posts-publish`, due posts and container polling; since 2027-01-02 it covers Facebook reels and first follows the pending `social_video_uploads`). The Instagram System User token never expires, so there is no token job. It reuses the Vault values `web_app_url` and `cron_secret` of the organizer import cleanup, read when the job runs (never copied into `cron.job`); while either is missing the job sends nothing and the migration still succeeds. The route checks `CRON_SECRET` like the other web crons. See [Instagram Reels Publishing](../05-integrations/instagram-publishing.md).
 
 ## Organizer Flyover Orders
 

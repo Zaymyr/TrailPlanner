@@ -76,7 +76,9 @@ const postRows = z.array(z.object({
   dry_run: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
+  platform: z.enum(["instagram", "facebook"]).default("instagram"),
   races: eventRef,
+  social_video_uploads: z.object({ title: z.string() }).nullable().default(null),
 }));
 
 const pending = (table: string, select: string) => `${table}?status=eq.pending&select=${select}&order=created_at.asc&limit=${LIST_LIMIT}`;
@@ -142,7 +144,7 @@ export const loadAdminInbox = async (supabase: SupabaseServiceConfig, now = new 
       label: "Publications Instagram",
       load: async () => postRows.parse(await get(
         supabase,
-        `social_posts?status=in.(failed,draft)&select=id,status,media_type,carousel_series,error,auto_generated,dry_run,created_at,updated_at,races(name)&order=created_at.asc&limit=${LIST_LIMIT}`,
+        `social_posts?status=in.(failed,draft)&select=id,status,media_type,carousel_series,error,auto_generated,dry_run,created_at,updated_at,platform,races(name),social_video_uploads(title)&order=created_at.asc&limit=${LIST_LIMIT}`,
       )).map(postToItem),
     },
     {

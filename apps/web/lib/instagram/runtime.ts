@@ -8,6 +8,8 @@ import {
   signStorageUrl,
   VideoRenderSetupError,
 } from "../video-render";
+import { createDryRunFacebookClient, createFacebookGraphClient } from "../facebook/graph";
+import { getVideoUpload } from "../social-video-uploads";
 import { getInstagramCredentials, isInstagramPublishDryRun } from "./config";
 import { createDryRunGraphClient, createInstagramGraphClient } from "./graph";
 import type { PublisherDeps } from "./publisher";
@@ -44,6 +46,19 @@ export const createPublisherDeps = (supabase: SupabaseServiceConfig, request: Re
     getVideoJob: async (jobId) => {
       const job = await getRenderJob(supabase, jobId);
       return job ? { status: job.status, finished_at: job.finished_at } : null;
+    },
+    getVideoUpload: async (uploadId) => {
+      const upload = await getVideoUpload(supabase, uploadId);
+      return upload ? { uploadedAt: upload.uploaded_at } : null;
+    },
+    facebookFor: (dryRun) => (dryRun ? createDryRunFacebookClient() : createFacebookGraphClient()),
+    getFacebookPage: async () => {
+      const credentials = getInstagramCredentials();
+      if (!credentials?.pageId) return { error: "IG_SYSTEM_USER_TOKEN ou FB_PAGE_ID absent : publication réelle impossible." };
+      return {
+        pageId: credentials.pageId,
+        accessToken: await createFacebookGraphClient().getPageAccessToken(credentials.pageId, credentials.accessToken),
+      };
     },
     signVideoUrl: signForMeta,
     getCarouselJob: async (jobId) => {

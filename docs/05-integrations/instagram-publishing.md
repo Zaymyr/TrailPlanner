@@ -1,11 +1,26 @@
 ---
-title: Instagram Reels Publishing
+title: Instagram and Facebook Reels Publishing
 scope: integration
-last_verified: 2026-11-22
+last_verified: 2027-01-02
 # Reel caption voice (2026-11-20): drafts pre-filled from reel content now carry a livelier caption with a few emojis, distinct from the voice-over; the plain template (no content) is unchanged.
 # Admin publications workflow (2026-11-20): shared generate/publish switch, month calendar, list filters, « already published » marks on videos and races, and published posts can be removed from the admin list (never from Instagram).
 ai_priority: medium
 related_files:
+  - apps/web/lib/facebook/graph.ts
+  - apps/web/lib/facebook/graph.test.ts
+  - apps/web/lib/facebook/publisher.ts
+  - apps/web/lib/facebook/publisher.test.ts
+  - apps/web/lib/instagram/publishing-limits.ts
+  - apps/web/lib/social-video-limits.ts
+  - apps/web/lib/social-video-uploads.ts
+  - apps/web/lib/social-video-uploads.test.ts
+  - apps/web/app/api/admin/social-videos/route.ts
+  - apps/web/app/api/admin/social-videos/[id]/route.ts
+  - apps/web/app/api/admin/social-videos/[id]/route.test.ts
+  - apps/web/app/admin/publications/NewVideoCard.tsx
+  - apps/web/app/admin/publications/video-file.ts
+  - apps/web/app/admin/publications/video-file.test.ts
+  - supabase/migrations/20270102120000_add_social_video_uploads.sql
   - apps/web/lib/admin-renders.ts
   - apps/web/lib/admin-renders.test.ts
   - apps/web/lib/admin-renders-server.ts
@@ -69,15 +84,18 @@ related_files:
   - apps/web/lib/social-post-media.ts
   - apps/web/app/admin/publications/CarouselAutomationSection.tsx
 related_tables:
+  - social_video_uploads
   - social_posts
   - video_render_jobs
 ---
 
-# Instagram Reels Publishing
+# Instagram and Facebook Reels Publishing
 
 ## Purpose
 
 The admin Publications screens (since lot 1 of the admin console: `/admin/content` Calendrier, `/admin/content/posts` Reels / Carrousels / Publiées, `/admin/content/renders`, `/admin/content/flyovers`, `/admin/system/automation` and `/admin/system/integrations`; the former `/admin/publications?onglet=<tab>` redirects to the matching page) turn a finished background render (`video_render_jobs`, status `done`) into an Instagram Reel on the professional account `pace_your.self`. A draft is created first; nothing leaves Pace Yourself until an admin clicks « Publier maintenant » or « Programmer », or has turned « Publication automatique » on for automatic reels ([Automatic Reel Pipeline](reel-automation.md)). The decision record is [2026-11-19 Instagram publishing](../08-decisions/2026-11-19-instagram-publishing.md).
+
+Since 2027-01-02 the same screens also publish **any MP4** (no race needed) on Instagram **and on the linked Facebook page**, with Meta's AI label: see [Any video, on Instagram and Facebook](#any-video-on-instagram-and-facebook-2027-01-02).
 
 ## Key Concepts
 
@@ -112,6 +130,55 @@ All calls go to `https://graph.facebook.com/<INSTAGRAM_GRAPH_API_VERSION>` (defa
 
 `social_posts.collaborators` (at most 3 Instagram usernames) is sent by `createReelContainer` as the JSON `collaborators` parameter of the REELS container (`ReelContainerInput.collaborators`, capped at 3 in `graph.ts`; `publisher.ts` passes it only when the post has some). Today only the organizer flyover collab offer sets it: the cron route creates and schedules the post, then this publisher runs it like any other, in the current dry-run or live mode. Cancelling the order in Publications › Survols takes a scheduled collab post back to draft. See [Organizer Flyover Video Orders](../03-business-rules/flyover-video-orders.md).
 
+## Any video, on Instagram and Facebook (2027-01-02)
+
+One `social_posts` row per network (`platform` `instagram` or `facebook`, reels only on Facebook). Both rows point to the same file, a row of [social_video_uploads](../02-database/tables/social-video-uploads.md), and publish independently: one network failing never blocks the other.
+
+- **The file** goes straight from the browser to the render bucket through a 1-hour signed PUT URL, as `jobs/<upload id>/reel.mp4`, so the 30-day lifecycle and every rule about the render's MP4 apply. Limits checked in the browser (`video-file.ts`): MP4, 300 MB, 3 to 90 seconds (Facebook's reel limit).
+- **Admin**: « Nouvelle vidéo » (`NewVideoCard.tsx`, Reels tab): file, internal name, networks, « Étiquette « contenu IA » » (on by default), Paris date and time (empty = drafts), caption and hashtags. `POST /api/admin/social-videos` opens the upload, `POST /api/admin/social-videos/<id>` checks that the file is in the bucket then creates the posts. Both are in the admin audit journal.
+- **AI label** (`is_ai_generated`): sent as `is_ai_generated=true` on the Instagram reel or carousel container and on the Facebook finish call. Never sent when false.
+- **Delay**: the cron runs every 5 minutes and each Meta step takes at least one tick, so a post goes online 5 to 15 minutes after its time.
+
+### Facebook steps (`lib/facebook/publisher.ts`)
+
+The state machine, leases, dry run, error classes and cron are those of Instagram. The video id is stored in `ig_container_id`, then in `ig_media_id` once Meta accepted the publication.
+
+| Step | Call |
+| --- | --- |
+| Page token | `GET /{FB_PAGE_ID}?fields=access_token` with the System User token, at each step; never stored, logged or returned |
+| Start | `POST /{FB_PAGE_ID}/video_reels` `upload_phase=start` → video id, stored at once |
+| Upload | `POST https://rupload.facebook.com/video-upload/<version>/<video id>` with the headers `Authorization: OAuth <page token>` and `file_url` (signed URL); any other host returned by Meta is ignored |
+| Poll | `GET /{video id}?fields=status`: uploading, processing and publishing phases |
+| Publish | `POST /{FB_PAGE_ID}/video_reels` `upload_phase=finish`, `video_state=PUBLISHED`, `description`, `is_ai_generated`, once the upload is complete |
+| Done | the publishing phase is complete → `published` with the reel's link |
+
+A finish always targets the stored video id, so a lost answer is asked again without creating a second reel. A refused file before the finish drops the video id and « Réessayer » starts over. A failure after the finish, or more than 3 hours of processing, keeps the ids and asks the admin to look at the page first.
+
+Required permissions of the System User token: `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, besides the Instagram ones (`REQUIRED_PUBLISHING_PERMISSIONS`). The status card shows the access to the page and the missing permissions.
+
+### Scheduling a video without the admin page (SQL)
+
+For an assistant with database access only. It publishes for real when the production mode is live: only after Faustin approved the video, the text and the time.
+
+1. `insert into public.social_video_uploads (title) values ('<name>') returning id;` (no `created_by`).
+2. Within 5 minutes the cron writes `upload_url` on the row (valid 1 hour, renewed when it expires, for 24 hours).
+3. `curl -X PUT -H "Content-Type: video/mp4" --data-binary @video.mp4 "<upload_url>"`. The URL is a credential: never publish it.
+4. Within 5 minutes `uploaded_at` is set.
+5. Create the posts (times in UTC):
+
+```sql
+insert into public.social_posts
+  (platform, status, scheduled_at, dry_run, video_upload_id, video_url, caption, hashtags, is_ai_generated)
+select network, 'scheduled', '<UTC time>', false, u.id, 'jobs/' || u.id || '/reel.mp4',
+  '<text without hashtags>', array['trail'], true
+from public.social_video_uploads u, unnest(array['instagram', 'facebook']) as network
+where u.id = '<upload id>' and u.uploaded_at is not null;
+```
+
+6. Read `status`, `error` and `ig_permalink`. To cancel before the time: `update public.social_posts set status = 'draft', scheduled_at = null where id = '<id>' and status = 'scheduled';`.
+
+`dry_run = false` is required in production: the default is a simulation, which fails at its time in live mode. At most 5 hashtags; text and hashtags together at most 2,200 characters (SQL does not go through the form's checks).
+
 ## Carousels
 
 Carousel posts (`media_type = carousel`, [Automatic Instagram Carousels](instagram-carousels.md)) go through the same state machine. Step 3a replaces the REELS container: one item container per slide (`POST /{IG_USER_ID}/media` `image_url` = 2-hour signed GET URL of the JPEG, `is_carousel_item=true`), each id stored at once in `ig_child_container_ids` so a retry resumes after the last stored one, then the carousel container (`media_type=CAROUSEL`, `children` in slide order, `caption`) stored in `ig_container_id`. Poll, `media_publish`, permalink, dry run, leases, quota, deadlines and error classes are unchanged; a lost media id is looked up among `FEED` media (reels: `REELS`); dropping the container also clears the item containers (`DROPPED_CONTAINER`). The images live 30 days like the MP4: `getPostMedia` (`lib/social-post-media.ts`) gives the routes the reel's or the carousel's render, so « Programmer », « Publier maintenant » and « Réessayer » apply the same lifetime rule (messages speak of « images »). The post card shows a « Carrousel · série · N images » badge and the slides in order (`previewImages` of `GET /api/admin/social-posts/<id>`, loaded at once for a carousel draft); the calendar marks carousels with ▦ and planned carousel slots in violet. `readPublicationMarks` reads reels only.
@@ -144,7 +211,7 @@ Vercel, server-only (names in `apps/web/.env.example`, never values):
 
 - `IG_SYSTEM_USER_TOKEN`: System User token with no expiration, with the Instagram content publishing permission on the account. **Sensitive.**
 - `IG_USER_ID`: Instagram professional account id (numeric) used in `/{IG_USER_ID}/…`.
-- `FB_PAGE_ID`: linked Facebook Page id; informational (status card), not needed to publish.
+- `FB_PAGE_ID`: linked Facebook Page id; required to publish on Facebook since 2027-01-02, not needed for Instagram.
 - `INSTAGRAM_PUBLISH_DRY_RUN`: anything but `false`, or missing credentials, keeps the simulation.
 - `INSTAGRAM_GRAPH_API_VERSION` (optional, `vNN.N`, default `v27.0`).
 - `CRON_SECRET` and the Google Cloud render variables already exist.
@@ -170,6 +237,7 @@ The Meta side (app with Facebook Login, linked Page, System User and its token) 
 
 ## Gotchas
 
+- Unverified against the real Meta API: the whole Facebook flow and `is_ai_generated` (mocked tests only, written from Meta's documentation). Meta notes that a system user may also need `business_management` to read the page token: if the status card shows no access to the page while the permissions are complete, try that one. Watch the first real publication.
 - Unverified against the real Meta API (no credentials during development, all calls mocked in tests): the `v27.0` version, `access_token` as a form parameter on POST, the `content_publishing_limit` fields, the `username,name,profile_picture_url` fields, and the `timestamp` / `media_product_type` fields used to recover a lost media id. Watch the first real publication.
 - If the System User token is ever revoked, publishing fails with the token message: generate a new token in Meta Business Settings, replace `IG_SYSTEM_USER_TOKEN` and redeploy, then « Réessayer » (manual rotation).
 - The cron route signs the Google URL with the Vercel OIDC token of the incoming request: Vercel adds `x-vercel-oidc-token` to function requests, including the pg_net call. If signing fails with « Jeton OIDC Vercel absent », the post retries then fails with that message.
@@ -185,6 +253,7 @@ The Meta side (app with Facebook Login, linked Page, System User and its token) 
 ## Related Docs
 
 - [social_posts](../02-database/tables/social-posts.md)
+- [social_video_uploads](../02-database/tables/social-video-uploads.md)
 - [Google Cloud Background Reel Render](google-cloud-video-render.md)
 - [video_render_jobs](../02-database/tables/video-render-jobs.md)
 - [Infrastructure](../01-architecture/infrastructure.md)
