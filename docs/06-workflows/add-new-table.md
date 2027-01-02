@@ -289,4 +289,4 @@ No table was added. The mobile catalogue reads three existing columns of `race_e
 
 <!-- NEEDS REVIEW: 2027-01-02 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
 
-`20270102120000_add_social_video_uploads.sql` follows the `social_posts` service-only pattern (RLS on, no policy, client privileges revoked, service-role grants, one index per foreign key) and reuses its `updated_at` trigger function. `supabase/tests/social_posts_checks.sql` checks both tables.
+`20270102120000_add_social_video_uploads.sql` follows the `social_posts` service-only pattern (RLS on, no policy, client privileges revoked, service-role grants, one index per foreign key) and reuses its `updated_at` trigger function. `supabase/tests/social_posts_checks.sql` checks both tables, and `social_comments` (`20270102150000_add_social_comments.sql`), which follows the same pattern.

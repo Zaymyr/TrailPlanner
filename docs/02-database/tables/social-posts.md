@@ -127,6 +127,7 @@ from public.social_posts where status = 'publishing';
 
 ## Related Docs
 
+- [social_comments](social-comments.md)
 - [social_video_uploads](social-video-uploads.md)
 - [video_render_jobs](video-render-jobs.md)
 - [Instagram Reels Publishing](../../05-integrations/instagram-publishing.md)
