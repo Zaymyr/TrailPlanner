@@ -40,7 +40,9 @@ const graphErrorBodySchema = z.object({
 }).passthrough();
 
 // OAuth endpoints answer { error_type, code, error_message } instead of the Graph error object.
+// The Facebook video upload host answers { debug_info: { type, message } }.
 const oauthErrorBodySchema = z.object({
+  debug_info: z.object({ message: z.string().optional() }).passthrough().optional(),
   error_type: z.string().optional(),
   code: z.coerce.number().optional(),
   error_message: z.string().optional(),
@@ -58,51 +60,51 @@ export const classifyGraphError = (httpStatus: number, code?: number, subcode?: 
   return "permanent";
 };
 
-const sanitize = (message: string | undefined) =>
-  redactToken(message ?? "").replace(/access_token=[^&\s]+/gi, "access_token=***").replace(/\s+/g, " ").trim().slice(0, 300);
+export const sanitizeGraphMessage = (message: string | undefined) =>
+  redactToken(message ?? "").replace(/access_token=[^&\s]+/gi, "access_token=***").replace(/\bEAA[A-Za-z0-9]{8,}/g, "***").replace(/\s+/g, " ").trim().slice(0, 300);
 
-/** Removes the configured token if Meta ever echoes it back. */
+/** Removes the configured token if Meta ever echoes it back (Page tokens match the `EAA…` rule above). */
 const redactToken = (text: string) => {
   const token = process.env.IG_SYSTEM_USER_TOKEN?.trim();
   return token && token.length >= 8 ? text.split(token).join("***") : text;
 };
 
-const toGraphError = async (response: Response) => {
+const toGraphError = async (response: Response, network: string) => {
   const body = await response.json().catch(() => null);
   const graph = graphErrorBodySchema.safeParse(body);
   if (graph.success) {
     const { code, error_subcode: subcode, message, error_user_msg: userMessage } = graph.data.error;
     const kind = classifyGraphError(response.status, code, subcode);
     return new InstagramGraphError(
-      sanitize(userMessage || message) || `Erreur Instagram ${response.status}`,
+      sanitizeGraphMessage(userMessage || message) || `Erreur ${network} ${response.status}`,
       kind,
       { httpStatus: response.status, code, subcode },
     );
   }
   const oauth = oauthErrorBodySchema.safeParse(body);
   const code = oauth.success ? oauth.data.code : undefined;
-  const message = oauth.success ? oauth.data.error_message : undefined;
+  const message = oauth.success ? oauth.data.error_message ?? oauth.data.debug_info?.message : undefined;
   return new InstagramGraphError(
-    sanitize(message) || `Erreur Instagram ${response.status}`,
+    sanitizeGraphMessage(message) || `Erreur ${network} ${response.status}`,
     classifyGraphError(response.status, code === response.status ? undefined : code),
     { httpStatus: response.status, code },
   );
 };
 
-const call = async <T>(fetcher: typeof fetch, url: string, init: RequestInit, schema: z.ZodType<T, z.ZodTypeDef, unknown>): Promise<T> => {
+export const graphCall = async <T>(fetcher: typeof fetch, url: string, init: RequestInit, schema: z.ZodType<T, z.ZodTypeDef, unknown>, network = "Instagram"): Promise<T> => {
   let response: Response;
   try {
     response = await fetcher(url, { ...init, cache: "no-store" });
   } catch {
-    throw new InstagramGraphError("Instagram injoignable.", "transient");
+    throw new InstagramGraphError(`${network} injoignable.`, "transient");
   }
-  if (!response.ok) throw await toGraphError(response);
+  if (!response.ok) throw await toGraphError(response, network);
   const parsed = schema.safeParse(await response.json().catch(() => null));
-  if (!parsed.success) throw new InstagramGraphError("Réponse Instagram inattendue.", "transient", { httpStatus: response.status });
+  if (!parsed.success) throw new InstagramGraphError(`Réponse ${network} inattendue.`, "transient", { httpStatus: response.status });
   return parsed.data;
 };
 
-const form = (values: Record<string, string | undefined>) => {
+export const formBody = (values: Record<string, string | undefined>) => {
   const body = new URLSearchParams();
   Object.entries(values).forEach(([key, value]) => {
     if (value !== undefined) body.set(key, value);
@@ -122,13 +124,15 @@ export type ReelContainerInput = {
   shareToFeed?: boolean;
   /** Instagram usernames invited as collaborators (at most 3); they accept the invitation in the app. */
   collaborators?: string[];
+  /** Meta's AI label: declares a cloned voice or generated images. */
+  isAiGenerated?: boolean;
 };
 
 /** One slide of a carousel: a JPEG reachable by Meta (signed GCS URL). */
 export type CarouselItemInput = { igUserId: string; accessToken: string; imageUrl: string };
 
 /** The carousel itself: its item containers in slide order and the caption. */
-export type CarouselContainerInput = { igUserId: string; accessToken: string; children: string[]; caption: string };
+export type CarouselContainerInput = { igUserId: string; accessToken: string; children: string[]; caption: string; isAiGenerated?: boolean };
 
 export type RecentMedia = { id: string; permalink: string | null; timestampMs: number | null; mediaProductType: string | null };
 
@@ -150,6 +154,8 @@ export type InstagramGraphClient = {
   listRecentMedia: (igUserId: string, accessToken: string) => Promise<RecentMedia[]>;
   /** Username and profile of the professional account, for the admin status card. */
   getAccountProfile: (igUserId: string, accessToken: string) => Promise<AccountProfile>;
+  /** Permissions granted to the token, for the admin status card. */
+  getGrantedPermissions: (accessToken: string) => Promise<string[]>;
 };
 
 const idSchema = z.object({ id: z.coerce.string().min(1) }).passthrough();
@@ -174,6 +180,8 @@ export const parseInstagramTimestamp = (value: string | undefined) => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+const permissionsSchema = z.object({ data: z.array(z.object({ permission: z.string(), status: z.string() }).passthrough()) }).passthrough();
+
 const profileSchema = z.object({
   username: z.string().optional(),
   name: z.string().optional(),
@@ -196,16 +204,16 @@ export const createInstagramGraphClient = ({
 }: { fetcher?: typeof fetch; version?: string } = {}): InstagramGraphClient => {
   const base = `${FACEBOOK_GRAPH_HOST}/${version}`;
   const get = <T>(path: string, params: Record<string, string>, schema: z.ZodType<T, z.ZodTypeDef, unknown>) =>
-    call(fetcher, `${base}/${path}?${new URLSearchParams(params).toString()}`, { method: "GET" }, schema);
+    graphCall(fetcher, `${base}/${path}?${new URLSearchParams(params).toString()}`, { method: "GET" }, schema);
   const post = <T>(path: string, params: Record<string, string | undefined>, schema: z.ZodType<T, z.ZodTypeDef, unknown>) =>
-    call(fetcher, `${base}/${path}`, {
+    graphCall(fetcher, `${base}/${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: form(params),
+      body: formBody(params),
     }, schema);
 
   return {
-    createReelContainer: async ({ igUserId, accessToken, videoUrl, caption, coverUrl, shareToFeed = true, collaborators }) => {
+    createReelContainer: async ({ igUserId, accessToken, videoUrl, caption, coverUrl, shareToFeed = true, collaborators, isAiGenerated }) => {
       const result = await post(`${encodeURIComponent(igUserId)}/media`, {
         media_type: "REELS",
         video_url: videoUrl,
@@ -213,6 +221,7 @@ export const createInstagramGraphClient = ({
         cover_url: coverUrl ?? undefined,
         share_to_feed: shareToFeed ? "true" : "false",
         collaborators: collaborators?.length ? JSON.stringify(collaborators.slice(0, 3)) : undefined,
+        is_ai_generated: isAiGenerated ? "true" : undefined,
         access_token: accessToken,
       }, idSchema);
       return result.id;
@@ -225,18 +234,19 @@ export const createInstagramGraphClient = ({
       }, idSchema);
       return result.id;
     },
-    createCarouselContainer: async ({ igUserId, accessToken, children, caption }) => {
+    createCarouselContainer: async ({ igUserId, accessToken, children, caption, isAiGenerated }) => {
       const result = await post(`${encodeURIComponent(igUserId)}/media`, {
         media_type: "CAROUSEL",
         children: children.join(","),
         caption,
+        is_ai_generated: isAiGenerated ? "true" : undefined,
         access_token: accessToken,
       }, idSchema);
       return result.id;
     },
     getContainerStatus: async (containerId, accessToken) => {
       const result = await get(encodeURIComponent(containerId), { fields: "status_code,status", access_token: accessToken }, containerStatusSchema);
-      return { statusCode: result.status_code, status: result.status ? sanitize(result.status) : null };
+      return { statusCode: result.status_code, status: result.status ? sanitizeGraphMessage(result.status) : null };
     },
     publishContainer: async (igUserId, containerId, accessToken) => {
       const result = await post(`${encodeURIComponent(igUserId)}/media_publish`, { creation_id: containerId, access_token: accessToken }, idSchema);
@@ -272,6 +282,10 @@ export const createInstagramGraphClient = ({
         mediaProductType: item.media_product_type ?? null,
       }));
     },
+    getGrantedPermissions: async (accessToken) =>
+      (await get("me/permissions", { access_token: accessToken }, permissionsSchema)).data
+        .filter((entry) => entry.status === "granted")
+        .map((entry) => entry.permission),
     getAccountProfile: async (igUserId, accessToken) => {
       const result = await get(encodeURIComponent(igUserId), { fields: "username,name,profile_picture_url", access_token: accessToken }, profileSchema);
       return { username: result.username ?? null, name: result.name ?? null, profilePictureUrl: result.profile_picture_url ?? null };
@@ -292,6 +306,7 @@ export const createDryRunGraphClient = (): InstagramGraphClient => ({
   getPermalink: async () => null,
   getPublishingLimit: async () => ({ usage: 0, total: INSTAGRAM_DAILY_PUBLISH_BUDGET, durationSeconds: 86_400 }),
   listRecentMedia: async () => [],
+  getGrantedPermissions: async () => [],
   getAccountProfile: async () => ({ username: null, name: null, profilePictureUrl: null }),
 });
 

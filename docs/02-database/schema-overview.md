@@ -11,6 +11,7 @@ last_verified: 2026-12-08
 # Livret supporter private preview (2026-11-18): the catalog Livret supporter entry admits active organizers of a private event (preview only); runner badge, data and contracts unchanged.
 ai_priority: high
 related_files:
+  - supabase/migrations/20270102120000_add_social_video_uploads.sql
   - supabase/migrations/20261126090000_course_terrain.sql
   - supabase/migrations/20261123150000_admin_logs_service_privileges.sql
   - supabase/migrations/20261116150000_add_organizer_demo_requests.sql
@@ -289,7 +290,8 @@ The November 2026 mobile plan-flow polish changes catalog search controls, image
 | `reel_automation_settings` | Service-only single row of the automatic reel pipeline: generation and publication switches (off by default), caps, lead time, publication time. See [reel_automation_settings](tables/reel-automation-settings.md). |
 | `reel_automation_items` | Service-only planned automatic reels, one per race and edition (unique), with their status, step, lease and links to the render job and draft. See [reel_automation_items](tables/reel-automation-items.md). |
 | `flyover_video_orders` | Service-only organizer flyover video orders (`/survol`, independent of the catalog): offer, Stripe references, GPX path, status flow `pending_payment` to `ready`, retry lease, chosen `story_mode` and basemap preset (`20261122200000`), links to its `video_render_jobs` render (whose `race_id` is now nullable, with `flyover_order_id`) and collab `social_posts` row (new `collaborators` column). |
-| `social_posts` | Service-only Instagram Reels drafted from finished `video_render_jobs` (by an admin, or automatically when a one-click render finishes: `auto_generated`, one per render) and published by explicit admin action through a resumable state machine. See [social_posts](tables/social-posts.md). |
+| `social_video_uploads` | Service-only MP4 files sent to be published without a race render; linked by `social_posts.video_upload_id`. See [social_video_uploads](tables/social-video-uploads.md). |
+| `social_posts` | Service-only Instagram and Facebook reels drafted from finished `video_render_jobs` (by an admin, or automatically when a one-click render finishes: `auto_generated`, one per render) and published by explicit admin action through a resumable state machine. See [social_posts](tables/social-posts.md). |
 | `race_course_terrain` | Service-only OpenStreetMap terrain of a race GPX (one row per race, `20261126090000`): OSM segments, coverage, organizer overrides and the resumable cron job state; queued by a trigger on the race GPX columns. Display-only. See [race_course_terrain](tables/race-course-terrain.md). |
 | `races` | Current race catalog/private race table, renamed from `race_catalog`, with yearly organizer edition grouping on `edition_group_id` / `series_name`. |
 | `race_slug_redirects` | Former course slugs mapped to stable race ids for visibility-gated permanent redirects. |
@@ -377,6 +379,7 @@ erDiagram
 - [video_voices](tables/video-voices.md)
 - [video_narrations](tables/video-narrations.md)
 - [social_posts](tables/social-posts.md)
+- [social_video_uploads](tables/social-video-uploads.md)
 - [reel_automation_settings](tables/reel-automation-settings.md)
 - [reel_automation_items](tables/reel-automation-items.md)
 - [flyover_video_orders](tables/flyover-video-orders.md)

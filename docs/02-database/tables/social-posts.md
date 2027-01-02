@@ -1,10 +1,13 @@
 ---
 title: social_posts Table
 scope: database
-last_verified: 2026-11-22
+last_verified: 2027-01-02
 # Publication marks (2026-11-20): readPublicationMarks summarises non-failed rows per video and race for the admin; published rows can now be deleted from the admin list (DELETE accepts status published).
 ai_priority: medium
 related_files:
+  - supabase/migrations/20270102120000_add_social_video_uploads.sql
+  - apps/web/lib/social-video-uploads.ts
+  - apps/web/lib/facebook/publisher.ts
   - supabase/migrations/20261119130000_add_social_posts.sql
   - supabase/migrations/20261119130100_schedule_social_posts_cron.sql
   - supabase/migrations/20261119170000_add_render_job_auto_draft.sql
@@ -20,6 +23,7 @@ related_files:
   - apps/web/lib/social-post-media.ts
   - apps/web/lib/carousels/carousel-render.ts
 related_tables:
+  - social_video_uploads
   - social_posts
   - video_render_jobs
   - races
@@ -29,7 +33,7 @@ related_tables:
 
 ## Purpose
 
-One Instagram Reel drafted from a finished background render, or one Instagram carousel drafted from a finished slide render (`media_type = carousel`, [Automatic Instagram Carousels](../../05-integrations/instagram-carousels.md)), published from the admin « Publications » page. The publication itself is a resumable state machine; see [Instagram Reels Publishing](../../05-integrations/instagram-publishing.md).
+One Instagram or Facebook reel drafted from a finished background render or from an uploaded MP4 (one row per network), or one Instagram carousel drafted from a finished slide render (`media_type = carousel`, [Automatic Instagram Carousels](../../05-integrations/instagram-carousels.md)), published from the admin « Publications » page. The publication itself is a resumable state machine; see [Instagram Reels Publishing](../../05-integrations/instagram-publishing.md).
 
 ## Key Concepts
 
@@ -44,17 +48,19 @@ One Instagram Reel drafted from a finished background render, or one Instagram c
 | `id` | `uuid` | primary key | Post id. |
 | `race_id` | `uuid` | references `races(id)` on delete set null | Race of the reel (copied from the render). |
 | `video_job_id` | `uuid` | references `video_render_jobs(id)` on delete set null | Source render. |
-| `platform` | `text` | `instagram` only, default `instagram` | Target network. |
+| `video_upload_id` | `uuid` | references `social_video_uploads(id)` on delete set null; never with `video_job_id` (`social_posts_single_video_source`) | Source MP4 sent without a render. |
+| `is_ai_generated` | `boolean` | not null, default `false` | Asks Meta for the AI label. |
+| `platform` | `text` | `instagram` or `facebook`, default `instagram` | Target network. A Facebook post is always a reel (`social_posts_facebook_reel_only`). |
 | `status` | `text` | `draft`, `scheduled`, `publishing`, `published`, `failed`; default `draft` | Lifecycle. |
 | `caption` | `text` | ≤ 2,200 characters, default `''` | Text without hashtags. |
 | `hashtags` | `text[]` | ≤ 30 entries (DB check), default `{}` | Normalized hashtags without `#`, appended after a blank line. The app enforces Instagram's current limit of 5 hashtags per caption (`CAPTION_MAX_HASHTAGS`); the DB check is only an upper bound. |
 | `cover_text` | `text` | ≤ 200 characters | Text for a future generated cover (not sent yet). |
-| `video_url` | `text` | ≤ 300 characters | Cloud Storage object path `jobs/<job id>/reel.mp4`, not a URL: the signed URL Meta downloads is generated when the container is created. |
+| `video_url` | `text` | ≤ 300 characters | Cloud Storage object path `jobs/<render job or upload id>/reel.mp4`, not a URL: the signed URL Meta downloads is generated when the container is created. |
 | `scheduled_at` | `timestamptz` | required when `scheduled` | Planned time (UTC; entered and shown in Europe/Paris); set to now by « Publier maintenant » and « Réessayer » and used as the start of the 24-hour publishing deadline. |
 | `published_at` | `timestamptz` | required when `published` | Publication time. |
-| `ig_container_id`, `ig_container_created_at` | `text`, `timestamptz` | | Meta media container, stored as soon as it is created so a retry resumes it. |
-| `publish_requested_at` | `timestamptz` | | Set just before `media_publish`. While set without `ig_media_id`, the container status is read before any other rule, and dropping the container needs the admin's confirmation. |
-| `ig_media_id`, `ig_permalink` | `text` | | Published media id (never published twice once set) and its link. |
+| `ig_container_id`, `ig_container_created_at` | `text`, `timestamptz` | | Meta media container, stored as soon as it is created so a retry resumes it. On Facebook: the video id of the reel being sent. |
+| `publish_requested_at` | `timestamptz` | | Set just before `media_publish` (Facebook: before the finish call). While set without `ig_media_id`, the container status is read before any other rule, and dropping the container needs the admin's confirmation. |
+| `ig_media_id`, `ig_permalink` | `text` | | Published media id (never published twice once set) and its link. On Facebook, set once the publication is accepted, before the reel is online. |
 | `error` | `text` | ≤ 1,000 characters | Last failure or retry message (French, shown to the admin). |
 | `dry_run` | `boolean` | not null, default `true` | Simulated publication. |
 | `attempt_count` | `integer` | ≥ 0, default 0 | Transient failures in a row (8 → failed). |
@@ -80,7 +86,7 @@ One Instagram Reel drafted from a finished background render, or one Instagram c
 - `social_posts_status_scheduled_idx (status, scheduled_at)`: the cron's due-post and runnable-post scans.
 - `social_posts_created_idx (created_at desc)`: the admin list.
 - `social_posts_auto_generated_video_job_uidx (video_job_id) where auto_generated and video_job_id is not null` (unique, partial): at most one automatic draft per render, so a retried completion callback can never create a second one. It was added with `auto_generated` in `20261119170000_add_render_job_auto_draft.sql` (the idempotency is also checked in the application before inserting). Manual drafts are not constrained: an admin can still create several drafts for one render.
-- One index per foreign key (`race_id`, `video_job_id`, `created_by`, `carousel_job_id`).
+- One index per foreign key (`race_id`, `video_job_id`, `created_by`, `carousel_job_id`, `video_upload_id`).
 - `social_posts_auto_generated_carousel_job_uidx (carousel_job_id) where auto_generated and carousel_job_id is not null` (unique, partial): at most one automatic draft per carousel render (`20261120180000_add_instagram_carousels.sql`).
 - Checks `social_posts_carousel_shape` (a carousel has a series and images, never a video) and `social_posts_reel_shape` (a reel has no carousel field and no item container).
 
@@ -121,6 +127,7 @@ from public.social_posts where status = 'publishing';
 
 ## Related Docs
 
+- [social_video_uploads](social-video-uploads.md)
 - [video_render_jobs](video-render-jobs.md)
 - [Instagram Reels Publishing](../../05-integrations/instagram-publishing.md)
 - [RLS Policies](../rls-policies.md)

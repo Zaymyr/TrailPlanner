@@ -329,7 +329,7 @@ const parisDayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Pari
 export const parisDayOf = (iso: string) => parisDayFormat.format(new Date(iso));
 export const parisTimeOf = (iso: string) => parisTimeFormat.format(new Date(iso));
 
-export type AgendaPost = { id: string; media_type: "reel" | "carousel"; carousel_series: "plan" | "brief" | "week" | null; scheduled_at: string; dry_run: boolean; races?: { name: string } | null };
+export type AgendaPost = { id: string; media_type: "reel" | "carousel"; carousel_series: "plan" | "brief" | "week" | null; scheduled_at: string; dry_run: boolean; platform?: "instagram" | "facebook"; social_video_uploads?: { title: string } | null; races?: { name: string } | null };
 export type AgendaPlannedItem = { id: string; kind: "reel" | "carousel"; plannedDate: string; title: string };
 export type AgendaRace = { id: string; eventId: string; date: string; name: string };
 
@@ -353,13 +353,13 @@ export const buildAgenda = ({ today, posts, planned, publishTime, races }: {
     const series = post.carousel_series ? SERIES[post.carousel_series] : null;
     const title = post.media_type === "carousel"
       ? [series ?? "Carrousel", post.races?.name].filter(Boolean).join(" · ")
-      : post.races?.name ?? "Reel";
+      : post.races?.name ?? post.social_video_uploads?.title ?? "Reel";
     byDay.get(day)?.push({
       kind: post.media_type,
       scheduled: true,
       title,
       time: parisTimeOf(post.scheduled_at),
-      note: `${post.media_type === "carousel" ? "Carrousel" : "Reel"} programmé${post.dry_run ? " · simulation" : ""}`,
+      note: `${post.media_type === "carousel" ? "Carrousel" : "Reel"} programmé${post.platform === "facebook" ? " · Facebook" : ""}${post.dry_run ? " · simulation" : ""}`,
       href: `/admin/content/posts?${new URLSearchParams(post.media_type === "carousel" ? { onglet: "carousels", post: post.id } : { post: post.id }).toString()}`,
       sort: parisTimeOf(post.scheduled_at),
     });
@@ -517,7 +517,7 @@ export type FeedFlyoverOrder = { id: string; created_at: string; paid_at: string
 export type FeedRender = { id: string; kind: "reel" | "carousel"; title: string; status: "active" | "done" | "failed"; stage: string; finishedAt: string | null };
 /** An important admin action of the audit journal (lot 7), already named and linked by `mapAuditRow`. */
 export type FeedAdminAction = { id: string; actionLabel: string; summary: string; actorName: string; at: string; status: "ok" | "error" };
-export type FeedPublishedPost = { id: string; media_type: "reel" | "carousel"; published_at: string; dry_run: boolean; races?: { name: string } | null };
+export type FeedPublishedPost = { id: string; media_type: "reel" | "carousel"; published_at: string; dry_run: boolean; platform?: "instagram" | "facebook"; social_video_uploads?: { title: string } | null; races?: { name: string } | null };
 
 const TIER_LABELS: Record<string, string> = { racebook: "Livret", pro: "Pro", essential: "Essentiel", complete: "Complet", signature: "Signature", visibility: "Visibilité" };
 
@@ -560,7 +560,7 @@ export const buildActivityFeed = ({ payments, flyoverOrders, renders, posts, acc
   posts.forEach((post) => events.push({
     kind: "post_published",
     title: `${post.media_type === "carousel" ? "Carrousel" : "Reel"} publié`,
-    detail: [post.races?.name, post.dry_run ? "simulation" : null].filter(Boolean).join(" · ") || "Instagram",
+    detail: [post.races?.name ?? post.social_video_uploads?.title, post.platform === "facebook" ? "Facebook" : null, post.dry_run ? "simulation" : null].filter(Boolean).join(" · ") || "Instagram",
     at: post.published_at,
     href: `/admin/content/posts?onglet=published`,
   }));

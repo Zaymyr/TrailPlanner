@@ -212,3 +212,9 @@ All routes use `authorizeVideoAdmin`; the render page routes use the carousel-sc
 ## Admin audit journal (lot 7)
 
 `app/api/admin/carousel-automation/items/[id]/route.ts`, `app/api/admin/carousel-automation/route.ts` now export their write handlers through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`automation.carousel-item`, `automation.carousel-settings`, `automation.carousel-run`) to the admin action journal ([`admin_audit_log`](../02-database/tables/admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+## Shared publisher changes (2027-01-02)
+
+<!-- NEEDS REVIEW: 2027-01-02 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`getPostMedia` also accepts an uploaded video, and a carousel container can carry Meta's AI label (`social_posts.is_ai_generated`, false for every automatic carousel). Carousels stay Instagram only; nothing else changes here.

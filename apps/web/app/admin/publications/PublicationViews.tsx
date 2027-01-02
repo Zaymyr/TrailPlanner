@@ -15,6 +15,7 @@ import { CaptionForm } from "./CaptionForm";
 import { CarouselGenerateNow, CarouselPlanList, CarouselSeriesSettings } from "./CarouselAutomationSection";
 import { InstagramStatusCard } from "./InstagramStatusCard";
 import { LundiPlanList, LundiSeriesSettings } from "./LundiAutomationSection";
+import { NewVideoCard } from "./NewVideoCard";
 import { PostCard } from "./PostCard";
 import { adminFetch, flyoverOrdersResponseSchema } from "./publications-api";
 import { toPlannedFlyoverEntries } from "./automation-labels";
@@ -161,10 +162,11 @@ export function ReelsPanel({ workspace, highlight }: { workspace: PublicationsWo
 
   return (
     <div className="flex flex-col gap-6">
+      <NewVideoCard accessToken={workspace.accessToken} dryRunMode={workspace.dryRunMode} onCreated={workspace.onChanged} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="h-fit">
           <CardHeader>
-            <CardTitle className="text-base">Nouveau brouillon</CardTitle>
+            <CardTitle className="text-base">Nouveau brouillon depuis un rendu</CardTitle>
             <CardDescription>Choisis un rendu terminé (conservé 30 jours), puis rédige la description.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3 text-sm">

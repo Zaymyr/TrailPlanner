@@ -14,6 +14,9 @@ export type SocialPostStatus = (typeof SOCIAL_POST_STATUSES)[number];
 
 export const SOCIAL_MEDIA_TYPES = ["reel", "carousel"] as const;
 export type SocialMediaType = (typeof SOCIAL_MEDIA_TYPES)[number];
+export const SOCIAL_PLATFORMS = ["instagram", "facebook"] as const;
+export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
+export const PLATFORM_NAMES: Record<SocialPlatform, string> = { instagram: "Instagram", facebook: "Facebook" };
 export const CAROUSEL_SERIES_VALUES = ["plan", "brief", "week"] as const;
 
 /** Instagram limits for a caption: 2,200 characters, 5 hashtags (Instagram's limit since late 2025, 30 before), 20 @mentions. */
@@ -203,7 +206,7 @@ export type SocialPostAction = z.infer<typeof socialPostActionSchema>;
 
 /** Shown before an action that would drop a container whose publication was already requested. */
 export const PUBLISH_REQUESTED_CONFIRMATION =
-  "Une publication a déjà été demandée à Instagram pour ce post. Vérifie sur le compte qu’elle n’a pas été publiée : en confirmant, un nouveau conteneur sera créé et le reel pourrait apparaître deux fois.";
+  "Une publication a déjà été demandée à Meta pour ce post. Vérifie sur le compte qu’elle n’a pas été publiée : en confirmant, un nouvel envoi sera créé et le reel pourrait apparaître deux fois.";
 
 type RestartFields = Pick<SocialPostRow, "status" | "publish_requested_at" | "ig_media_id" | "ig_container_id" | "dry_run">;
 
@@ -237,7 +240,7 @@ export const socialPostRowSchema = z.object({
   id: z.string().uuid(),
   race_id: z.string().uuid().nullable(),
   video_job_id: z.string().uuid().nullable(),
-  platform: z.literal("instagram"),
+  platform: z.enum(SOCIAL_PLATFORMS),
   status: z.enum(SOCIAL_POST_STATUSES),
   caption: z.string(),
   hashtags: z.array(z.string()),
@@ -265,6 +268,10 @@ export const socialPostRowSchema = z.object({
   ig_child_container_ids: z.array(z.string()).default([]),
   // Instagram usernames invited as collaborators of the reel (organizer flyover orders).
   collaborators: z.array(z.string()).default([]),
+  // Any MP4 sent from the admin (social_video_uploads), instead of a race render.
+  video_upload_id: z.string().uuid().nullable().default(null),
+  // Meta's AI label.
+  is_ai_generated: z.boolean().default(false),
   created_by: z.string().nullable(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -288,6 +295,9 @@ export const toPublicSocialPost = (row: SocialPostRow, extra: { raceTitle?: stri
   id: row.id,
   raceId: row.race_id,
   videoJobId: row.video_job_id,
+  platform: row.platform,
+  videoUploadId: row.video_upload_id,
+  isAiGenerated: row.is_ai_generated,
   raceTitle: extra.raceTitle ?? null,
   status: row.status,
   caption: row.caption,
@@ -315,6 +325,9 @@ export const publicSocialPostSchema = z.object({
   id: z.string(),
   raceId: z.string().nullable(),
   videoJobId: z.string().nullable(),
+  platform: z.enum(SOCIAL_PLATFORMS).default("instagram"),
+  videoUploadId: z.string().nullable().default(null),
+  isAiGenerated: z.boolean().default(false),
   raceTitle: z.string().nullable(),
   status: z.enum(SOCIAL_POST_STATUSES),
   caption: z.string(),
@@ -355,6 +368,8 @@ export type SocialPostRepository = {
   findCarouselAutoDraft: (carouselJobId: string) => Promise<SocialPostRow | null>;
   list: (limit?: number) => Promise<SocialPostRow[]>;
   insert: (row: Record<string, unknown>) => Promise<SocialPostRow>;
+  /** Several posts in one request: all are created, or none. */
+  insertMany: (rows: Record<string, unknown>[]) => Promise<SocialPostRow[]>;
   /** Guarded update: applied only when the row matches `filter` (PostgREST query string). */
   update: (id: string, patch: Record<string, unknown>, filter?: string) => Promise<SocialPostRow | null>;
   remove: (id: string, filter: string) => Promise<boolean>;
@@ -412,7 +427,15 @@ export const createSocialPostRepository = (supabase: SupabaseServiceConfig, fetc
       cache: "no-store",
     }), "update");
 
+  const insertMany = async (body: Record<string, unknown>[]) => rows(await fetcher(`${base}?select=${SOCIAL_POST_COLUMNS}`, {
+    method: "POST",
+    headers: headers(supabase, { Prefer: "return=representation" }),
+    body: JSON.stringify(body),
+    cache: "no-store",
+  }), "create");
+
   return {
+    insertMany,
     get: async (id) => (await rows(await fetcher(`${base}?id=eq.${id}&select=${SOCIAL_POST_COLUMNS}&limit=1`, {
       headers: headers(supabase), cache: "no-store",
     }), "read"))[0] ?? null,

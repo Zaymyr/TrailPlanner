@@ -215,19 +215,23 @@ export type PostSourceRow = {
   dry_run: boolean;
   created_at: string;
   updated_at: string;
+  platform?: "instagram" | "facebook";
   races?: EventRef;
+  /** A video sent from the admin has a name instead of a race. */
+  social_video_uploads?: { title: string } | null;
 };
-const postName = (row: Pick<PostSourceRow, "media_type" | "carousel_series" | "races">) =>
+const postNetwork = (row: Pick<PostSourceRow, "platform">) => (row.platform === "facebook" ? "Facebook" : "Instagram");
+const postName = (row: Pick<PostSourceRow, "media_type" | "carousel_series" | "races" | "social_video_uploads">) =>
   row.media_type === "carousel"
     ? join(`Carrousel ${row.carousel_series ? CAROUSEL_SERIES_LABELS[row.carousel_series] : ""}`.trim(), row.races?.name)
-    : join("Reel", row.races?.name);
+    : join("Reel", row.races?.name ?? row.social_video_uploads?.title);
 export const postToItem = (row: PostSourceRow): InboxItem =>
   row.status === "failed"
     ? {
       id: `post_failed:${row.id}`,
       type: "post_failed",
       title: `Publication en échec · ${postName(row)}`,
-      context: join("Instagram", row.dry_run ? "simulation" : null, row.error ?? "raison inconnue"),
+      context: join(postNetwork(row), row.dry_run ? "simulation" : null, row.error ?? "raison inconnue"),
       since: row.updated_at,
       dueDate: null,
       href: inboxHref.post(row.id, row.media_type),
@@ -236,7 +240,7 @@ export const postToItem = (row: PostSourceRow): InboxItem =>
       id: `post_draft:${row.id}`,
       type: "post_draft",
       title: `Brouillon à relire · ${postName(row)}`,
-      context: join("Instagram", row.auto_generated ? "brouillon automatique" : "brouillon"),
+      context: join(postNetwork(row), row.auto_generated ? "brouillon automatique" : "brouillon"),
       since: row.created_at,
       dueDate: null,
       href: inboxHref.post(row.id, row.media_type),

@@ -17,7 +17,7 @@ Vercel n’appelle jamais les crons de `vercel.json` en production (voir [DECISI
 
 | Tâche pg_cron | Planification | Rôle |
 | --- | --- | --- |
-| `social-posts-publish` | toutes les 5 min | Publications Instagram programmées |
+| `social-posts-publish` | toutes les 5 min | Publications Instagram et Facebook programmées, arrivée des vidéos envoyées |
 | `flyover-orders` | toutes les 10 min | Commandes de vidéos de survol |
 | `course-terrain` | toutes les 10 min (:03, :13…) | Terrain OpenStreetMap des GPX en attente, une course à la fois, reprenable |
 | `demo-race-refresh` | toutes les heures à :05 | Démo Trail TST à la date du jour |

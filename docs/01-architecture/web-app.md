@@ -346,6 +346,9 @@ related_files:
   - apps/web/app/api/admin/render-activity/route.ts
   - apps/web/lib/render-activity.ts
   - apps/web/app/api/admin/social-posts/route.ts
+  - apps/web/app/api/admin/social-videos/route.ts
+  - apps/web/app/api/admin/social-videos/[id]/route.ts
+  - apps/web/app/admin/publications/NewVideoCard.tsx
   - apps/web/app/api/admin/social-posts/[id]/route.ts
   - apps/web/app/api/admin/instagram/route.ts
   - apps/web/app/api/admin/instagram/route.test.ts
@@ -1372,6 +1375,8 @@ One-click reel (2026-11-19; mode choice 2026-11-20): the generator opens on Temp
 Automatic reels (2026-11-20): `/admin/publications` adds the « Automatisation » card (two switches off by default, caps, upcoming plan with « Exclure » / « Rétablir », planned reels in grey in the month calendar), backed by `/api/admin/reel-automation` and `/api/admin/reel-automation/items/[id]` (`authorizeVideoAdmin`), and the cron route `/api/cron/reel-automation` (`CRON_SECRET`, pg_cron hourly). To run without a browser, the AI writer, voice and race detail route cores moved to `lib/reel-writer.ts`, `lib/reel-voice.ts` and `lib/video-generator-race.ts` (the routes keep their contracts), the editor's race info builder to `app/admin/video-generator/video-race-info.ts`, the Tilequery peak lookup to `place-labels.ts`, and `reel-composition.ts` rebuilds beats, writer requests and the render snapshot from the same pure modules; « Programmer » goes through `scheduleSocialPostDraft`. Since 2026-11-21 a reel no longer needs an aid station (GPX, 30 km or more, live solo future format). See [Automatic Reel Pipeline](../05-integrations/reel-automation.md).
 
 Publications tabs (2026-11-20): the page is split into Agenda, Reels, Carrousels, Publiées and Paramètres tabs (`publication-tabs.ts`, `?onglet=`), with « Rendus en cours » read from `/api/admin/render-activity` (`authorizeVideoAdmin`, `lib/render-activity.ts`); see [Instagram Reels Publishing](../05-integrations/instagram-publishing.md).
+
+Any video (2027-01-02): the Reels tab starts with « Nouvelle vidéo » (`NewVideoCard.tsx`): an MP4 sent straight to the render bucket, then one post per chosen network (Instagram, Facebook page) through `/api/admin/social-videos` and `/api/admin/social-videos/[id]` (`authorizeRenderAdmin`). Post cards, the calendar, the inbox and the overview name the network and, without a race, the video. The status card also shows the access to the Facebook page and the token's missing permissions. See [Instagram and Facebook Reels Publishing](../05-integrations/instagram-publishing.md).
 
 Automatic carousels (2026-11-20): the « Automatisation » card gains a « Carrousels » section (`CarouselAutomationSection.tsx`: one switch per series, weekly slots with « Exclure » / « Rétablir », « Générer maintenant » for a chosen race or week) backed by `/api/admin/carousel-automation` and `/api/admin/carousel-automation/items/[id]` (`authorizeVideoAdmin`) and the cron route `/api/cron/carousel-automation` (`CRON_SECRET`, pg_cron hourly at :47). The Cloud Run renderer opens the standalone noindex page `/render/carousel/[id]` (carousel-scoped job token in the fragment, `/api/carousel-render/jobs/[id]`), which draws the slides from a server snapshot and uploads JPEGs. Carousel drafts show their slides in order in the post card; the calendar marks carousels with ▦. See [Automatic Instagram Carousels](../05-integrations/instagram-carousels.md).
 

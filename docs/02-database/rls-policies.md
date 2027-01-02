@@ -552,3 +552,9 @@ using ((auth.jwt() -> 'user_metadata' ->> 'role') = 'admin')
 ## Guest purge (2026-12-29)
 
 `purge_inactive_empty_guests(integer)` deletes accounts, so `execute` is revoked from `public`, `anon`, `authenticated` and `service_role`: only the scheduled job, run by the database owner, may call it. No policy changes.
+
+## Social video uploads (2027-01-02)
+
+<!-- NEEDS REVIEW: 2027-01-02 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+`social_video_uploads` follows `social_posts`: RLS enabled, no client policy, every privilege revoked from `public`, `anon` and `authenticated`, `service_role` only. Its `upload_url` is a one-hour signed write URL, so it must never reach a client role. Checked by `supabase/tests/social_posts_checks.sql`.

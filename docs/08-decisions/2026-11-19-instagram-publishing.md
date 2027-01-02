@@ -36,6 +36,8 @@ The first version of this decision chose the Instagram API with Instagram Login:
 - **Carousels (2026-11-20).** The same state machine publishes carousels: one item container per JPEG (stored one by one), then the CAROUSEL container, then the usual poll and single `media_publish`; a lost media id is recovered among FEED media. Every guarantee above applies unchanged. See [Automatic Instagram Carousels](../05-integrations/instagram-carousels.md).
 - **Human validation guardrail.** Posts start as drafts. Only « Publier maintenant » or « Programmer » clicked by an admin can lead to a publication; the scheduler only executes what an admin scheduled.
 
+- **Facebook page and any video (2027-01-02).** The same state machine, scheduler and token publish reels on the linked page, one `social_posts` row per network, and accept an uploaded MP4 besides the renders. The page token is read from Meta at each step instead of being stored. `FB_PAGE_ID` is no longer only informational. Chosen over a third-party publishing tool: no subscription, no second access to the accounts. An upload URL written on a service-only row lets an assistant with database access send a file without an admin session.
+
 ## Consequences
 
 - Collaborators (2026-11-22): `social_posts.collaborators` is passed to the REELS container (at most 3), used by the organizer flyover collab offer ([Organizer Flyover Video Orders](../03-business-rules/flyover-video-orders.md)); the state machine and every guarantee above are unchanged, and the invitation must be accepted in Instagram.

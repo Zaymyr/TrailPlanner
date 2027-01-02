@@ -419,3 +419,9 @@ In `/admin/content/studio`, the finished message of « Générer le reel » link
 ## Admin audit journal (lot 7)
 
 `app/api/admin/video-generator/voices/[id]/route.ts`, `app/api/admin/video-generator/voices/route.ts` now export their write handlers through `withAdminAudit` (`apps/web/lib/admin-audit-log.ts`): each successful or server-failed call writes one best-effort line (`render.voice-update`, `render.voice-delete`, `render.voice-create`) to the admin action journal ([`admin_audit_log`](../02-database/tables/admin-audit-log.md), shown in `/admin/system/audit`). The request and response contracts, the business rules and the schema described here are unchanged.
+
+## `.env.example` change (2027-01-02)
+
+<!-- NEEDS REVIEW: 2027-01-02 — only this section was checked against the code; the rest of the document was not re-read in full, so last_verified is unchanged -->
+
+Only the comment of `FB_PAGE_ID` changed (it is now needed to publish on the Facebook page). No Mapbox variable or behaviour changes.

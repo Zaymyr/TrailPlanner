@@ -16,6 +16,10 @@ export const instagramStatusSchema = z.object({
     profilePictureUrl: z.string().nullable(),
   }).nullable(),
   profileError: z.string().nullable(),
+  /** Access to the Facebook page with the same token; null when nothing is configured. */
+  facebook: z.object({ ready: z.boolean(), error: z.string().nullable() }).nullable().default(null),
+  /** Permissions missing on the token; null when Meta did not answer. */
+  missingPermissions: z.array(z.string()).nullable().default(null),
   quota: z.object({
     usage: z.number(),
     total: z.number(),

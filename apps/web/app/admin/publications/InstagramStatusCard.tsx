@@ -18,7 +18,7 @@ export function InstagramStatusCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Compte Instagram</CardTitle>
+        <CardTitle>Comptes Instagram et Facebook</CardTitle>
         <CardDescription>
           Publication via l’API Instagram (connexion Facebook, page liée) avec un jeton d’utilisateur système configuré côté serveur.
         </CardDescription>
@@ -31,7 +31,7 @@ export function InstagramStatusCard({
             <p className={status.dryRun ? "rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" : "rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-100"}>
               {status.dryRun
                 ? "Mode : Simulation. Aucune publication n’est envoyée à Instagram ; les publications sont marquées « Simulation »."
-                : "Mode : Publication réelle. « Publier maintenant » et les programmations publient sur Instagram."}
+                : "Mode : Publication réelle. « Publier maintenant » et les programmations publient sur Instagram et Facebook."}
             </p>
             <dl className="grid gap-1 sm:grid-cols-[220px_1fr]">
               <dt className="text-muted-foreground">Identifiants configurés</dt>
@@ -49,12 +49,17 @@ export function InstagramStatusCard({
               <dd>{status.igUserId ?? "—"}</dd>
               <dt className="text-muted-foreground">Page Facebook (FB_PAGE_ID)</dt>
               <dd>{status.pageId ?? "—"}</dd>
+              <dt className="text-muted-foreground">Publication sur la page</dt>
+              <dd>{status.facebook ? (status.facebook.ready ? "Accès confirmé" : "Accès refusé") : "—"}</dd>
+              <dt className="text-muted-foreground">Droits du jeton</dt>
+              <dd>{status.missingPermissions === null ? "—" : status.missingPermissions.length ? `Manquants : ${status.missingPermissions.join(", ")}` : "Complets"}</dd>
               <dt className="text-muted-foreground">Quota de publication</dt>
               <dd>{status.quota ? `${status.quota.usage} / ${status.quota.total} sur 24 h` : "—"}</dd>
               <dt className="text-muted-foreground">Version de l’API</dt>
               <dd>{status.graphVersion}</dd>
             </dl>
             {status.profileError ? <p className="text-amber-700 dark:text-amber-200">{status.profileError}</p> : null}
+            {status.facebook?.error ? <p className="text-amber-700 dark:text-amber-200">{status.facebook.error}</p> : null}
           </>
         ) : null}
       </CardContent>

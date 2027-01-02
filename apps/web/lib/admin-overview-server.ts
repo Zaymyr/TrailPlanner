@@ -96,14 +96,18 @@ const scheduledPostRows = z.array(z.object({
   carousel_series: z.enum(["plan", "brief", "week"]).nullable().default(null),
   scheduled_at: z.string(),
   dry_run: z.boolean(),
+  platform: z.enum(["instagram", "facebook"]).default("instagram"),
   races: z.object({ name: z.string() }).nullable().optional(),
+  social_video_uploads: z.object({ title: z.string() }).nullable().optional(),
 }));
 const publishedPostRows = z.array(z.object({
   id: z.string(),
   media_type: z.enum(["reel", "carousel"]).default("reel"),
   published_at: z.string(),
   dry_run: z.boolean(),
+  platform: z.enum(["instagram", "facebook"]).default("instagram"),
   races: z.object({ name: z.string() }).nullable().optional(),
+  social_video_uploads: z.object({ title: z.string() }).nullable().optional(),
 }));
 const renderHealthRows = z.array(z.object({ status: z.string(), created_at: z.string() }));
 const paymentRows = z.array(z.object({
@@ -207,12 +211,12 @@ export const loadAdminOverview = async (
     settle<CarouselItem[]>(createCarouselItemRepository(supabase).list()),
     settle((async () => scheduledPostRows.parse(await getJson(
       supabase,
-      `social_posts?status=eq.scheduled&scheduled_at=gte.${parisMidnight(today)}&scheduled_at=lt.${parisMidnight(addDays(today, AGENDA_DAYS))}&select=id,media_type,carousel_series,scheduled_at,dry_run,races(name)&order=scheduled_at.asc&limit=200`,
+      `social_posts?status=eq.scheduled&scheduled_at=gte.${parisMidnight(today)}&scheduled_at=lt.${parisMidnight(addDays(today, AGENDA_DAYS))}&select=id,media_type,carousel_series,scheduled_at,dry_run,platform,races(name),social_video_uploads(title)&order=scheduled_at.asc&limit=200`,
     )))()),
     settle(loadOrganizerRaces(supabase, today)),
     settle((async () => publishedPostRows.parse(await getJson(
       supabase,
-      "social_posts?status=eq.published&published_at=not.is.null&select=id,media_type,published_at,dry_run,races(name)&order=published_at.desc&limit=5",
+      "social_posts?status=eq.published&published_at=not.is.null&select=id,media_type,published_at,dry_run,platform,races(name),social_video_uploads(title)&order=published_at.desc&limit=5",
     )))()),
     settle((async () => {
       const [reels, carousels] = await Promise.all([

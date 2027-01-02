@@ -67,10 +67,10 @@ export function PublicationCalendar({ posts, planned = [], onSelect, onSelectPla
                   key={post.id}
                   type="button"
                   onClick={() => onSelect(post.id)}
-                  title={`${post.raceTitle ?? "Vidéo supprimée"} · ${timeOf(post)}`}
+                  title={`${post.raceTitle ?? "Vidéo supprimée"} · ${timeOf(post)}${post.platform === "facebook" ? " · Facebook" : ""}`}
                   className={`truncate rounded border px-1 py-0.5 text-left text-[11px] leading-tight ${chipClass(post)}`}
                 >
-                  {post.mediaType === "carousel" ? `${CAROUSEL_MARK} ` : ""}{timeOf(post)} {post.raceTitle ?? (post.mediaType === "carousel" ? "Carrousel" : "Vidéo supprimée")}
+                  {post.mediaType === "carousel" ? `${CAROUSEL_MARK} ` : ""}{timeOf(post)} {post.raceTitle ?? (post.mediaType === "carousel" ? "Carrousel" : "Vidéo supprimée")}{post.platform === "facebook" ? " (Facebook)" : ""}
                 </button>
               ))}
               {(plannedByDay.get(day.day) ?? []).map((entry) => (

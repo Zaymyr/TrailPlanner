@@ -4,8 +4,20 @@ import {
   type SocialPostRepository,
   type SocialPostRow,
 } from "../social-posts";
-import { INSTAGRAM_TOKEN_ERROR_MESSAGE } from "./config";
+import { FACEBOOK_TOKEN_ERROR_MESSAGE, INSTAGRAM_TOKEN_ERROR_MESSAGE } from "./config";
+import type { FacebookGraphClient, FacebookPage } from "../facebook/graph";
+import { advanceFacebookPost } from "../facebook/publisher";
 import { InstagramGraphError, isDryRunId, type InstagramGraphClient } from "./graph";
+import {
+  CLAIM_LEASE_MS,
+  CONTAINER_LIFETIME_MS,
+  MAX_TRANSIENT_ATTEMPTS,
+  POLL_INTERVAL_MS,
+  PUBLISHING_DEADLINE_MS,
+  QUOTA_BACKOFF_MS,
+  RATE_LIMIT_BACKOFF_MS,
+  TRANSIENT_BACKOFF_MS,
+} from "./publishing-limits";
 
 /**
  * Resumable publishing state machine of one `publishing` post, advanced one step per call:
@@ -23,21 +35,24 @@ import { InstagramGraphError, isDryRunId, type InstagramGraphClient } from "./gr
  *     FINISHED publishes, ERROR/EXPIRED fails keeping every id; never a new container
  *   ig_media_id   -> fetch the permalink, mark published
  *
+ * A Facebook post follows its own steps (lib/facebook/publisher.ts) under the same lease, guards
+ * and error rules.
+ *
  * The caller holds the post lease (`locked_until`), so two workers never run the same step.
  * media_publish is only called on a FINISHED container with no ig_media_id: Meta refuses to
  * publish a container twice, so a crash between the call and the write cannot double-post.
  */
 
-export const CLAIM_LEASE_MS = 90_000;
-/** Meta suggests checking a container about once a minute. */
-export const POLL_INTERVAL_MS = 60_000;
-export const RATE_LIMIT_BACKOFF_MS = 15 * 60_000;
-export const QUOTA_BACKOFF_MS = 30 * 60_000;
-export const TRANSIENT_BACKOFF_MS = 2 * 60_000;
-export const MAX_TRANSIENT_ATTEMPTS = 8;
-/** Containers expire after 24 h; a publication never lasts longer. */
-export const CONTAINER_LIFETIME_MS = 24 * 60 * 60_000;
-export const PUBLISHING_DEADLINE_MS = 24 * 60 * 60_000;
+export {
+  CLAIM_LEASE_MS,
+  CONTAINER_LIFETIME_MS,
+  MAX_TRANSIENT_ATTEMPTS,
+  POLL_INTERVAL_MS,
+  PUBLISHING_DEADLINE_MS,
+  QUOTA_BACKOFF_MS,
+  RATE_LIMIT_BACKOFF_MS,
+  TRANSIENT_BACKOFF_MS,
+} from "./publishing-limits";
 
 /** Tolerance between our clock and Instagram's media timestamps when recovering a lost media id. */
 export const RECOVERY_CLOCK_SKEW_MS = 5 * 60_000;
@@ -54,6 +69,11 @@ export type PublisherDeps = {
   /** Live posts only: the configured System User credentials, or a reason. */
   getAccount: () => Promise<PublishingAccount | { error: string }>;
   getVideoJob: (jobId: string) => Promise<{ status: string; finished_at: string | null } | null>;
+  /** An uploaded MP4 (`social_video_uploads`); `uploadedAt` is null until the file is in the bucket. */
+  getVideoUpload: (uploadId: string) => Promise<{ uploadedAt: string | null } | null>;
+  facebookFor: (dryRun: boolean) => FacebookGraphClient;
+  /** Live Facebook posts only: the page and its access token, or a reason. */
+  getFacebookPage: () => Promise<FacebookPage | { error: string }>;
   /** Signed GET URL of the MP4 for Meta (live posts only). */
   signVideoUrl: (objectPath: string) => Promise<string>;
   /** Carousel render behind a carousel post (its JPEGs live as long as a reel MP4). */
@@ -83,6 +103,7 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
   if (post.status !== "publishing") return { outcome: "skipped", post };
   const now = deps.now();
   const graph = deps.graphFor(post.dry_run);
+  const network = post.platform === "facebook" ? "Facebook" : "Instagram";
 
   const save = async (patch: Record<string, unknown>, outcome: StepOutcome): Promise<StepResult> => {
     const updated = await deps.posts.update(post.id, patch, "status=eq.publishing");
@@ -103,6 +124,20 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
       error: note,
       locked_until: null,
     }, "published");
+
+  /** The reel's MP4, from a render or from an upload, must be there for the whole publication. */
+  const checkVideo = async (): Promise<string | null> => {
+    if (!post.video_url || (!post.video_job_id && !post.video_upload_id)) return "La vidéo de cette publication a été supprimée.";
+    if (post.video_upload_id) {
+      const upload = await deps.getVideoUpload(post.video_upload_id);
+      if (!upload) return "La vidéo de cette publication n’est plus disponible.";
+      if (!upload.uploadedAt) return "La vidéo de cette publication n’a pas fini d’être envoyée.";
+      return canPublishNow(upload.uploadedAt, now) ? null : "La vidéo arrive en fin de conservation (30 jours) : envoie-la à nouveau.";
+    }
+    const job = await deps.getVideoJob(post.video_job_id as string);
+    if (!job || job.status !== "done") return "La vidéo de cette publication n’est plus disponible.";
+    return canPublishNow(job.finished_at, now) ? null : "La vidéo arrive en fin de conservation (30 jours) : relance un rendu.";
+  };
 
   let account: PublishingAccount = DRY_RUN_ACCOUNT;
 
@@ -157,6 +192,8 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
     return fail(`Instagram indique ${result.statusCode} après une demande de publication : vérifie sur Instagram avant de relancer.`);
   };
   try {
+    if (post.platform === "facebook") return await advanceFacebookPost(post, deps, { now, save, fail, checkVideo });
+
     if (!post.dry_run) {
       // A post started in simulation can never reach Meta with its fake ids, and vice versa.
       if (isDryRunId(post.ig_container_id) || isDryRunId(post.ig_media_id) || (post.ig_child_container_ids ?? []).some(isDryRunId)) {
@@ -218,6 +255,7 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
         accessToken: account.accessToken,
         children,
         caption: buildFullCaption(post.caption, post.hashtags),
+        ...(post.is_ai_generated ? { isAiGenerated: true } : {}),
       });
       return save({
         ig_container_id: containerId,
@@ -229,17 +267,15 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
 
     // 3b. No container yet: create it (the video must still be in storage).
     if (!post.ig_container_id) {
-      if (!post.video_job_id || !post.video_url) return fail("La vidéo de cette publication a été supprimée.");
-      const job = await deps.getVideoJob(post.video_job_id);
-      if (!job || job.status !== "done") return fail("La vidéo de cette publication n’est plus disponible.");
-      if (!canPublishNow(job.finished_at, now)) return fail("La vidéo arrive en fin de conservation (30 jours) : relance un rendu.");
+      const problem = await checkVideo();
+      if (problem) return fail(problem);
 
       const limit = await graph.getPublishingLimit(account.igUserId, account.accessToken).catch(() => null);
       if (limit && limit.usage >= limit.total) {
         return wait(QUOTA_BACKOFF_MS, { error: `Quota Instagram atteint (${limit.usage}/${limit.total} sur 24 h) : nouvel essai automatique.` });
       }
 
-      const videoUrl = post.dry_run ? `dry-run://${post.video_url}` : await deps.signVideoUrl(post.video_url);
+      const videoUrl = post.dry_run ? `dry-run://${post.video_url}` : await deps.signVideoUrl(post.video_url as string);
       const containerId = await graph.createReelContainer({
         igUserId: account.igUserId,
         accessToken: account.accessToken,
@@ -247,6 +283,7 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
         caption: buildFullCaption(post.caption, post.hashtags),
         shareToFeed: true,
         ...(post.collaborators?.length ? { collaborators: post.collaborators } : {}),
+        ...(post.is_ai_generated ? { isAiGenerated: true } : {}),
       });
       return save({
         ig_container_id: containerId,
@@ -279,11 +316,11 @@ export const advanceSocialPost = async (post: SocialPostRow, deps: PublisherDeps
       if (error.kind === "auth") {
         // No reconnect exists with a System User token: the admin fixes the env var. The
         // container is kept, so « Réessayer » resumes from it afterwards.
-        return fail(`${INSTAGRAM_TOKEN_ERROR_MESSAGE} (${error.message}).`);
+        return fail(`${post.platform === "facebook" ? FACEBOOK_TOKEN_ERROR_MESSAGE : INSTAGRAM_TOKEN_ERROR_MESSAGE} (${error.message}).`);
       }
-      if (error.kind === "rate_limit") return wait(RATE_LIMIT_BACKOFF_MS, { error: `Limite Instagram atteinte : nouvel essai automatique (${error.message}).` });
+      if (error.kind === "rate_limit") return wait(RATE_LIMIT_BACKOFF_MS, { error: `Limite ${network} atteinte : nouvel essai automatique (${error.message}).` });
       if (error.kind === "not_ready") return wait(POLL_INTERVAL_MS, { error: null });
-      if (error.kind === "permanent") return fail(`Instagram a refusé la publication : ${error.message}`);
+      if (error.kind === "permanent") return fail(`${network} a refusé la publication : ${error.message}`);
     }
     const attempts = post.attempt_count + 1;
     const message = error instanceof Error ? error.message.slice(0, 300) : "Erreur inconnue";
